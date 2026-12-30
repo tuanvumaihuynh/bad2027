@@ -16,9 +16,25 @@ let failed = 0
 const check = (ok, name, detail) => { if (!ok) failed++; console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? ": " + detail : ""}`) }
 const list = (xs, f) => xs.map(f).filter(Boolean).join(", ")
 
+const pixels = file => ({ W: fs.readFileSync(file).readUInt32BE(16), px: execFileSync("ffmpeg", ["-loglevel", "error", "-i", file, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1e8 }) })
+// Players with background showing inside the head at the height of the eyes, and how many points.
+function holes(file) {
+  const { W, px } = pixels(file), w = Math.floor(W / 6), h = px.length / 3 / W / 2, sky = px.readUIntBE(((h - 3) * W + 3) * 3, 3), found = []
+  IDS.forEach((id, n) => {
+    const x0 = Math.ceil(n % 6 * W / 6) + 1, y0 = Math.floor(n / 6) * h + 1, cols = w - 3, rows = h - 3, open = new Uint8Array(cols * rows), queue = []
+    const reach = (x, y) => { if (x < 0 || y < 0 || x >= cols || y >= rows || open[y * cols + x] || px.readUIntBE(((y + y0) * W + x + x0) * 3, 3) !== sky) return; open[y * cols + x] = 1; queue.push([x, y]) }
+    for (let x = 0; x < cols; x++) { reach(x, 0); reach(x, rows - 1) }
+    for (let y = 0; y < rows; y++) { reach(0, y); reach(cols - 1, y) }
+    while (queue.length) { const [x, y] = queue.pop(); reach(x + 1, y); reach(x - 1, y); reach(x, y + 1); reach(x, y - 1) }
+    let count = 0
+    for (let y = Math.floor(rows * 0.42); y < rows * 0.54; y++) for (let x = 0; x < cols; x++) if (!open[y * cols + x] && px.readUIntBE(((y + y0) * W + x + x0) * 3, 3) === sky) count++
+    if (count) found.push([id, count])
+  })
+  return found
+}
 // Share of tooth-coloured points in the box around each mouth, in percent.
 function teeth(file, faces) {
-  const W = fs.readFileSync(file).readUInt32BE(16), px = execFileSync("ffmpeg", ["-loglevel", "error", "-i", file, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1e8 })
+  const { W, px } = pixels(file)
   return Object.fromEntries(IDS.map(id => {
     const xs = faces[id].pts.lips.map(p => Math.round(p[0])), ys = faces[id].pts.lips.map(p => Math.round(p[1])); let white = 0, all = 0
     for (let y = Math.min(...ys); y <= Math.max(...ys); y++) for (let x = Math.min(...xs); x <= Math.max(...xs); x++) { const i = (y * W + x) * 3; all++; if (px[i + 2] > 170 && px[i] - px[i + 2] < 45) white++ }
@@ -68,12 +84,21 @@ try {
     }
   }
 
-  // Speed, with the match behind the menu and the GPU forced to finish each frame.
+  // From the side the lids stand clear of the eyeball: nothing behind the head may
+  // show there. A hole is a patch of background that the head encloses; the hair is off,
+  // as gaps between its locks are no holes.
+  const views = [30, 60, 90, 120, -30, -60, -90, -120], leaks = []
+  const turned = await Promise.all(views.map(v => b.faces(path.join(dir, `turn${v}.png`), 0, v, true)))
+  turned.forEach((f, i) => holes(f).forEach(([id, n]) => leaks.push(`${id} at ${views[i]}: ${n} points`)))
+  check(!leaks.length, "no eye can be seen through from the side", leaks.join(", "))
+
+  // Speed, with the match behind the menu, at full size (a slow start makes the game
+  // lower its own resolution) and the GPU forced to finish each frame.
   p = await b.open("/")
   await p.until("window.game?.play && document.fonts.status === 'loaded'"); await new Promise(r => setTimeout(r, 3000))
-  const times = await p.run(`(() => { const g = game, gl = g.stage.renderer.getContext(), px = new Uint8Array(4), t = []; for (let i = 0; i < 300; i++) { const a = performance.now(); g.tick(1 / 60); g.stage.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a) } return t.slice(30).sort((a, b) => a - b) })()`)
+  const { times, size } = await p.run(`(() => { const g = game, r = g.stage.renderer, gl = r.getContext(), px = new Uint8Array(4), t = []; r.setPixelRatio(1); r.setSize(innerWidth, innerHeight, false); for (let i = 0; i < 300; i++) { const a = performance.now(); g.tick(1 / 60); g.stage.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a) } return { times: t.slice(30).sort((a, b) => a - b), size: gl.drawingBufferWidth + " x " + gl.drawingBufferHeight } })()`)
   const at = q => times[Math.floor(times.length * q)]
-  check(at(0.5) < FRAME && at(0.95) < FRAME, "a frame at 1168 x 730 stays under 8 ms", `median ${at(0.5).toFixed(1)}, 95% ${at(0.95).toFixed(1)}`)
+  check(size === "1168 x 730" && at(0.5) < FRAME && at(0.95) < FRAME, "19 of 20 frames at 1168 x 730 take under 8 ms", `drawn at ${size}, median ${at(0.5).toFixed(1)}, 95% ${at(0.95).toFixed(1)}`)
 } finally { await b.close() }
 console.log(failed ? `${failed} failed` : "all passed", `(renders in ${dir})`)
 process.exitCode = failed ? 1 : 0

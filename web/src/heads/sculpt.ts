@@ -245,9 +245,8 @@ export function eyeGeometry(l: Loft): THREE.BufferGeometry {
   for (const s of [1, -1]) {
     const first = b.count, from = b.index.length
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-      // The first column reaches in behind the nose, or the opening shows daylight from the side.
-      const at = l.f.eyeX + (i / (n - 1) * 2 - 1) * (l.f.eyeW + 7), x = i ? at : at - 14, y = 22 + (j / (m - 1) * 2 - 1) * 11
-      b.put([s * x, l.level(y), l.eyeZ(at, y) + (i ? 0 : 3)], [s * x, y, 0], [0, 0, 0, 1])
+      const x = l.f.eyeX + (i / (n - 1) * 2 - 1) * (l.f.eyeW + 7), y = 22 + (j / (m - 1) * 2 - 1) * 11
+      b.put([s * x, l.level(y), l.eyeZ(x, y)], [s * x, y, 0], [0, 0, 0, 1])
     }
     b.grid(first, n, m, false, s < 0)
     b.shade(from, first)

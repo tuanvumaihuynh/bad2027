@@ -34,17 +34,20 @@ export async function launch() {
       await to("Page.enable")
       await to("Emulation.setDeviceMetricsOverride", { width: 1168, height: 730, deviceScaleFactor: scale, mobile: false })
       // Gaze and blinks are random in play; a fixed seed makes a picture repeatable.
-      await to("Page.addScriptToEvaluateOnNewDocument", { source: "{ let s = 7; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647 }" })
+      // Three announces its scenes to developer tools, which hands us the heads.
+      await to("Page.addScriptToEvaluateOnNewDocument", { source: "globalThis.scenes = []; globalThis.__THREE_DEVTOOLS__ = new EventTarget(); __THREE_DEVTOOLS__.addEventListener('observe', e => { if (e.detail.isScene) scenes.push(e.detail) }); { let s = 7; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647 }" })
       await to("Page.navigate", { url: base + url })
       const run = async code => { const r = await to("Runtime.evaluate", { expression: code, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value }
       const until = async (code, ms = 20000) => { for (const end = Date.now() + ms; !(await run(code).catch(() => false));) { if (Date.now() > end) throw new Error(`${url}: timed out waiting for ${code}`); await new Promise(r => setTimeout(r, 100)) } }
       const shot = async file => { fs.writeFileSync(file, Buffer.from((await to("Page.captureScreenshot", { format: "png" })).data, "base64")); return file }
       return { run, until, shot, close: () => send("Target.closeTarget", { targetId }) }
     }
-    // Every face at rest, or clenched with effort 1.
-    const faces = async (file, effort = 0) => {
-      const p = await open(`/heads.html?names=0&still=1&effort=${effort}`, 2)
-      await p.until(`document.title === "ready"`); await p.run("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    // Every face at rest, or clenched with effort 1; turned ones stand further back to fit.
+    const faces = async (file, effort = 0, turn = 0, bald = false) => {
+      const p = await open(`/heads.html?names=0&still=1&effort=${effort}${turn ? `&dist=1.5&turn=${turn}` : ""}`, 2)
+      await p.until(`document.title === "ready"`)
+      if (bald) await p.run(`(() => { let n = 0; for (const s of scenes) s.traverse(o => { if (/head-(hair|cloth)/.test(o.material?.customProgramCacheKey())) { o.visible = false; n++ } }); if (!n) throw new Error("no hair to take off") })()`)
+      await p.run("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
       await p.shot(file); await p.close(); return file
     }
     return { open, faces, close }

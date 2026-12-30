@@ -39,8 +39,16 @@ Outlines set by hand are listed under `UNSEEN` in `measure.mjs`.
 
 ## Check
 
-`node tools/face/check.mjs [folder]` takes about 15 seconds and fails when a
-reference has an open or smiling mouth, a rendered feature is more than 3 mm from
-its target, teeth show at rest, two runs differ, or a frame takes 8 ms. It needs
-no photos and leaves its renders in the folder. It cannot tell whether a face
-looks like the player: judge that from the renders, close up and at playing distance.
+`node tools/face/check.mjs [folder]` takes 15 to 30 seconds and fails when:
+
+- a reference has an open or smiling mouth, or is turned away (Gaade, with slightly
+  parted lips, is a listed exception);
+- a fitted feature is more than 3 mm from its target. Outlines marked "by eye" are
+  not checked, which is most of them: only Zi Jya's face has all its widths measured;
+- teeth show at rest, or do not show with effort;
+- an eye can be seen through from any of eight sides;
+- two runs differ, a head has over 24,000 triangles, or more than one frame in 20
+  takes 8 ms at 1168 x 730.
+
+It needs no photos and leaves its renders in the folder. It cannot tell whether a
+face looks like the player: judge that from the renders, close up and at playing distance.

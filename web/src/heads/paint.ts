@@ -49,7 +49,8 @@ function wire(mat: THREE.MeshStandardMaterial, f: Face, l: Live, name: string, o
 const col = (h: string) => ({ value: new THREE.Color(h) })
 
 export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, l: Live): THREE.Material {
-  return wire(new THREE.MeshPhysicalMaterial({ roughness: 0.5, sheen: 0.15, sheenRoughness: 0.5, sheenColor: new THREE.Color(f.skin).multiplyScalar(0.6) }), f, l, "skin", {
+  // Both sides are drawn: from the side one looks past the eyeball at the skin's inside.
+  return wire(new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, shadowSide: THREE.BackSide, roughness: 0.5, sheen: 0.15, sheenRoughness: 0.5, sheenColor: new THREE.Color(f.skin).multiplyScalar(0.6) }), f, l, "skin", {
     uSkin: col(f.skin), uLipColor: col(f.lip), uHair: col(hair), uBuzz: { value: buzz }, uBeard: { value: new THREE.Vector4(f.beard, f.moustache, fade, f.blush) },
     uMole: { value: new THREE.Vector3(...f.mole) }, uNose: { value: new THREE.Vector2(f.noseW, f.fold) },
     uBrow: col(f.browColor ?? hair), uBrowAt: { value: new THREE.Vector4(f.browIn - 1, f.browOut + 2, f.browY - 1.5, f.browTall) }, uBrowBend: { value: new THREE.Vector2(f.browSlant, f.browArch) },
@@ -102,7 +103,7 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
       c *= 1. - .35 * exp(-pow((x - uLip.x) / 2., 2.) - pow((v - 0.) / 1.6, 2.));
       // Lids: cut the opening, darken the lash line, warm the rim and the fold.
       vec2 e = lids(x); float eu = (x - uEye.x) / uEye.y, in_ = step(abs(eu), 1.);
-      if (in_ > 0. && y < e.x && y > e.y) discard;
+      if (gl_FrontFacing && in_ > 0. && y < e.x && y > e.y) discard;
       float lash = (uLid.z + .35) * (1. + .5 * smoothstep(-.4, .9, eu)) * smoothstep(1.16, .92, abs(eu));
       float above = y - e.x;
       c = mix(c, vec3(.04, .024, .02), smoothstep(lash + .7, lash - .2, above) * step(-.6, above) * step(abs(eu), 1.14));
@@ -128,6 +129,7 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
     if (uMole.z > 0.) c = mix(c, vec3(.09, .05, .04), smoothstep(uMole.z + .3, uMole.z - .3, length(vRest.xy - uMole.xy)) * face);
     float ao = clamp(vFx.w, 0., 1.);
     c *= mix(vec3(.62, .42, .38), vec3(1.), ao);
+    if (!gl_FrontFacing) c = uSkin * vec3(.30, .14, .11);
     diffuseColor.rgb = c;
   `, [["#include <roughnessmap_fragment>", "float roughnessFactor = gGloss;"], ["#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.sheenColor *= 1. - cut;"],
     // Light bleeds a little past the shadow edge, as it does in skin.
