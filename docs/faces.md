@@ -27,7 +27,8 @@ The tools need macOS (Apple Vision), Google Chrome, ffmpeg and `pnpm install` in
 2. `node tools/face/refs.mjs` measures the pictures and writes `targets.json`:
    numbers only, averaged for each player. Run it after changing a picture.
 3. `node tools/face/browser.mjs shot.png` renders all faces at rest.
-4. `node tools/face/side.mjs shot.png side.png` puts each photo beside the model.
+4. `node tools/face/side.mjs shot.png ref/side.png` puts each photo beside the model.
+   Keep the result in `ref/`, which Git ignores: it shows the photos.
 5. `node tools/face/fit.mjs shot.png` moves `fit.json` one step towards the targets.
    Repeat from step 3 until the errors settle. It overwrites corrections made by
    hand, so commit first.
