@@ -86,6 +86,7 @@ sh sim/check.sh               # rules, stamina, difficulty and balance, under a 
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
+bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
 bun dev/netplay.ts            # two sides on made-up networks: they must stay the same
 bun dev/body.ts               # fails on holes, bad bone weights, skin through cloth or slow builds
 ```
