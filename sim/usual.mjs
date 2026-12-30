@@ -13,14 +13,15 @@ export function usual(seed) {
     tick++
     if (!m.phase) return !m.server && m.timer < .1 ? (seed & 1 ? DROP : CLEAR) : 0
     if (m.phase !== 1) return 0
-    if (!m.hitter) return move(0, 3.35)
-    if (seen !== m.hits) {
-      seen = m.hits
+    if (!m.hitter && !m.tell) return move(0, 3.35)
+    // A smash is read from the swing, before the hit.
+    if (seen !== m.hits + m.tell) {
+      seen = m.hits + m.tell
       wait = .22 + .08*rnd(); err = (rnd() + rnd() - 1)*.16; pick = rnd(); slip = rnd() < .15; aim = (rnd() < .65 ? -Math.sign(o.x || 1) : Math.sign(o.x || 1))*(1 + rnd()); long = (rnd() - .5)*.5; held = 0; done = false
     }
     if ((wait -= 1/120) > 0 || done) return 0
     // Under attack: run there and keep tapping drop, sometimes lift.
-    if (HARD.includes(m.last_stroke)) return move(m.spot_x, m.spot_z) | (tick % 16 < 8 ? pick < .75 ? DROP : CLEAR : 0)
+    if (m.tell || m.counter || HARD.includes(m.last_stroke)) return move(m.spot_x, m.spot_z) | (tick % 16 < 8 ? pick < .75 ? DROP : CLEAR : 0)
     if (Math.abs(m.land_x) > 2.73 + long || m.land_z > 6.85 + long) return 256
     if (m.cue > 8) return move(m.land_x, m.land_z)
     if (!held && !m.lock) {
