@@ -113,17 +113,19 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
   for (let k = 0; k < 28; k++) { sim.step(J); if (m.tell) { told++; assert(m.mark_z > -2 && Math.abs(m.mark_x) < .1, "an old aim shows") } }
   assert(told > 10)
   // In practice a shot let go before the last shuttle fell must not answer the next feed.
-  for (let at = 0; at < 60; at++) {
+  let late = 0
+  for (let at = 10; at < 120; at += 2) {
     sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 })
-    let feeds = 0, since = 0, was = 0
-    for (let k = 0; k < 120*8 && feeds < 2; k++) {
-      if (m.phase === 1 && m.hitter === 1) since++
-      if (m.hits !== was) { was = m.hits; feeds++; since = 0 }
-      sim.feed(feeds === 1 && since >= at && since < at + 3 && m.phase === 1 ? L : 0, 4)
+    let feeds = 0, since = 0, was = 0, tapped = false
+    for (let k = 0; k < 1200 && feeds < 2; k++) {
+      const on = feeds === 1 && m.phase === 1 && m.hitter === 1 && since++ >= at && since < at + 4
+      sim.feed(on ? L : 0, 4)
+      tapped ||= on
+      if (m.hits !== was) { was = m.hits; if (m.hitter) { feeds++; since = 0 } }
     }
-    if (feeds < 2) continue
-    const hits = m.hits
-    for (let k = 0; k < 200 && m.hits === hits && m.phase === 1; k++) sim.feed(0, 4)
-    assert(m.hitter || m.hits === hits, "practice answered a feed by itself")
+    assert.equal(feeds, 2); late += tapped ? 1 : 0
+    while (m.phase === 1 && m.hits === was) sim.feed(0, 4)
+    assert(m.hitter, "practice answered a feed by itself")
   }
+  assert(late > 10)
 }

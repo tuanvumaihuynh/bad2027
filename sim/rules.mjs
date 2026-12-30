@@ -100,7 +100,7 @@ for (const [codes, want] of [["JZ", "serveShort"], ["KX", "serveHigh"]]) for (co
   const seen = {}
   for (let k = 0; k < 60; k++) for (const y of [2.7, 3.1]) {
     const from = { name: "a smash", last: SMASH, x: -.3, z: 2.4 + k*.04, s: { x: .3, y, z: -3.4, vx: 0, vy: -10 + k*.18, vz: 45 } }
-    init(); setM({ phase: PHASE.RALLY, hitter: 1, last_stroke: SMASH, served: 0, timer: 0 }); setS(from.s); setP(0, { x: -.3, z: from.z, think: 0 })
+    init(); setM({ phase: PHASE.RALLY, hitter: 1, last_stroke: SMASH, last_speed: 50, served: 0, timer: 0 }); setS(from.s); setP(0, { x: -.3, z: from.z, think: 0 })
     let held = false
     while (m.phase === PHASE.RALLY && m.hitter === 1) { const on = !held || m.cue > 0; held = true; sim.step(on ? KEYS.KeyL : 0) }
     if (m.hitter) continue
