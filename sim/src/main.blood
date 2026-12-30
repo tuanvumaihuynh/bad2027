@@ -113,6 +113,7 @@ pub struct Match {
     guard: f64         // human: drop presses since the rival attacked, 0.5 while a block waits for the release, -1 once it was well timed
     tell: f64          // 1 while the rival's swing already gives an attack away
     counter: f64       // 1 when the last shot was a drive that sent an attack straight back
+    clean: f64         // human: how far off the release of this shot could be and still be clean, 0 for a block that played itself
 }
 
 // An attack leaves no time for a full swing: it is met with a short punch.
@@ -280,7 +281,7 @@ pub fn sim_init(mut m: Match, seed: f64, level: f64, style: f64, target: f64, ne
         land_x: 0.0, land_z: 0.0, land_t: 0.0, land_in: 0.0,
         winner: 0.0, fastest: 0.0, longest: 0.0, style: style,
         cue: 9.0, mark_x: 0.0, mark_z: 0.0, chance: 0.0, habit_x: 0.0, habit_s: 0.0, habit_d: 0.3, duel: 0.0,
-        spot_x: 0.0, spot_z: 3.4, side: 0.0, lock: 0.0, stale: 0.0, fit: 0.0, stray: 0.0, guard: 0.0, tell: 0.0, counter: 0.0,
+        spot_x: 0.0, spot_z: 3.4, side: 0.0, lock: 0.0, stale: 0.0, fit: 0.0, stray: 0.0, guard: 0.0, tell: 0.0, counter: 0.0, clean: 0.0,
     }
     set_serve(mut m)
 }
@@ -377,7 +378,8 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
     let s = m.s
     let t: f64 = 0.0
     let hard = rapid(m)
-    let stretch = (if hard { lunge(p) } else { 0.6 }) * reach(p)
+    // A human under attack is always shown the best place, even one too far away to reach in time.
+    let stretch = if hard && !cpu { 9.0 } else { (if hard { lunge(p) } else { 0.6 }) * reach(p) }
     let best: f64 = 1000.0
     let out = p
     let hand = if cpu { if p.backhand > 0.5 { -1.0 } else { 1.0 } } else { m.side }
@@ -1110,6 +1112,7 @@ fn human(mut m: Match, input: u32) {
                 m.guard = if once && held { 0.5 } else { 0.0 }
                 if once && !held && abs(p.grade) <= TIMED { timed(mut m, mut p) }
                 p.grade = 0.0
+                m.clean = 0.0
             } else {
                 m.guard = 0.0
                 p.slow = 0.3
@@ -1122,9 +1125,10 @@ fn human(mut m: Match, input: u32) {
             let n = plan(m, 0.0, p.button, 0.09, 0.32, lead, 2.2, false)
             if n.ok && there && m.cue < (if hard { 0.03 } else { 0.12 }) {
                 let miss = abs(n.p.grade)
+                m.clean = window(p, n.p.stroke, hard)
                 let gap = 1.0 - n.p.quality
                 let q = n.p
-                q.quality = clamp(1.0 - std.f64.max(0.0, miss - window(p, n.p.stroke, hard)) * strict(n.p.stroke, hard) - p.err * 0.45 - gap * 0.2, 0.15, 1.0)
+                q.quality = clamp(1.0 - std.f64.max(0.0, miss - m.clean) * strict(n.p.stroke, hard) - p.err * 0.45 - gap * 0.2, 0.15, 1.0)
                 p = q
             } else {
                 p.buffer -= DT

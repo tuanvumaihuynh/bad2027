@@ -28,9 +28,9 @@ the keys in four steps.
 | Key | Action |
 | --- | --- |
 | WASD or arrows | Run to the ring; while holding a shot, aim it |
-| J or Z | Drop, or net shot at the front |
+| J or Z | Drop, net shot at the front, or block against a smash |
 | K or X | Clear, or lift a low shuttle |
-| L or C | Smash, or drive at body height |
+| L or C | Smash, drive below smash height, or counter-drive against a smash |
 | Space | Jump |
 | Shift | Leave a shuttle that is flying out |
 | Esc | Pause |
@@ -38,6 +38,11 @@ the keys in four steps.
 Hold a shot, aim, and let go when the closing ring meets the circle. A yellow
 ring means a forehand, a blue one a backhand. The aim mark turns orange when the
 shot may land out and red when it will.
+
+When the rival smashes, a larger ring flashes as the racket comes down. Run to it
+and hold or tap J: the racket blocks by itself, better the closer you stand, and
+not at all from far away. One press let go as the rings meet is a perfect block,
+tighter to the net. L sends the smash straight back: faster, and riskier.
 
 The bar at each player's feet is stamina, and the upright bar beside you is the
 power of the shot you are holding. From the tenth shot of a rally every stroke

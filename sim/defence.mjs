@@ -19,8 +19,8 @@ const WAYS = {
   still: (t, w) => (t > w.react && Math.floor((t + w.phase)*16) % 2 ? w.key : 0),
   none: () => 0,
 }
-function rally(way, key, level, n) {
-  const r = { n, hit: 0, back: 0, strokes: {}, height: 0, depth: 0, timed: 0, speed: 0 }
+function rally(way, key, level, n, anywhere = false) {
+  const r = { n, hit: 0, back: 0, strokes: {}, height: 0, depth: 0, timed: 0, speed: 0, told: 0, shown: 0 }
   for (let k = 0; k < n; k++) {
     seed = 1000 + 7919*k + 1; rnd(); rnd()
     sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 })
@@ -29,10 +29,11 @@ function rally(way, key, level, n) {
     setS({ x, y: 2.55, z, vx: 0, vy: 0, vz: 0 })
     setP(1, { x: x + .15, z: z - .38, y: 0, cx: x, cy: 2.55, cz: z, stroke: SMASH, lead: .24, t: 0, hit: 0, quality: .75 + .25*rnd(), charge: Math.min(1, .62 + .24*m.level), aim_x: (rnd()*2 - 1)*(.84 + .32*Math.min(.5, m.level)), aim_z: rnd()*1.4 - .7 })
     setP(0, { x: (rnd() - .5)*.8, z: 3.35 + (rnd() - .5)*.5 })
+    if (anywhere) setP(0, { x: (rnd() - .5)*5, z: .8 + 5.5*rnd() })
     const w = { react: .2 + .06*rnd(), phase: rnd(), err: (rnd() + rnd() - 1)*.05, key, held: false, late: 0, done: false }
     let t = -1/120
     const base = m.hits
-    while (m.phase === 1 && (m.hits === base || m.hitter === 1) && t < 3) { if (m.tell || m.hitter === 1) t += 1/120; sim.step(t < 0 ? 0 : WAYS[way](t, w)) }
+    while (m.phase === 1 && (m.hits === base || m.hitter === 1) && t < 3) { if (m.tell || m.hitter === 1) t += 1/120; sim.step(t < 0 ? 0 : WAYS[way](t, w)); if (m.tell) { r.told++; r.shown += m.cue < 8 ? 1 : 0 } }
     if (m.phase === 1 && m.hitter === 0) {
       r.hit++; const st = STROKES[m.last_stroke]; r.strokes[st] = (r.strokes[st] || 0) + 1; r.speed += m.last_speed*3.6
       r.timed += m.guard === -1 ? 1 : 0
@@ -69,3 +70,6 @@ for (const level of [0, 1, 2]) {
   assert(pace("L timed") > 2.5*pace("J timed") && high("L timed") < 2.1)
   assert(1 - got["L mash"].back/got["L mash"].hit > 1 - got["J mash"].back/got["J mash"].hit, "a counter-drive must miss more than a block")
 }
+// The place to run to shows from the first moment of the swing, wherever the player is.
+const lost = rally("none", J, 1, 300, true)
+assert(lost.told > 3000 && lost.shown === lost.told, `no spot in ${lost.told - lost.shown} of ${lost.told} moments`)
