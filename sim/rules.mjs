@@ -4,11 +4,8 @@ import { KEYS } from "../web/src/input.ts"
 import { LONG, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
 import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
-import { sim, m, p, o } from "./match.mjs"
-const at = Object.keys(p), FLOOR = .45, CLEAR = 3, SMASH = 5, DRIVE = 6, LIFT = 8, KILL = 10
-const setP = (i, v) => { for (const k in v) { assert(at.includes(k), k); sim.raw()[6 + i*at.length + at.indexOf(k)] = v[k] } }
-const mAt = Object.keys(m), setM = v => { for (const k in v) { assert(mAt.includes(k), k); sim.raw()[6 + 2*at.length + mAt.indexOf(k)] = v[k] } }
-const setS = v => ["x","y","z","vx","vy","vz"].forEach((k, n) => { if (k in v) sim.raw()[n] = v[k] })
+import { sim, m, p, o, setP, setM, setS } from "./match.mjs"
+const FLOOR = .45, CLEAR = 3, SMASH = 5, DRIVE = 6, LIFT = 8, KILL = 10
 const init = (seed = 5, level = 1) => sim.init({ seed, level, style: 0, target: 11, need: 1 })
 const near = (a, b, what, eps = 1e-9) => assert(Math.abs(a - b) < eps, `${what}: ${a} against ${b}`)
 const done = name => console.log("ok", name)
@@ -80,7 +77,7 @@ function shot(code, from) {
 const DEEP = { name: "a clear", last: CLEAR, x: 0, z: 4, s: { x: .3, y: 2.4, z: -5, vx: 0, vy: 14, vz: 22 } }
 const TIGHT = { name: "a net shot", last: 7, x: 0, z: 2.3, s: { x: .3, y: 1.5, z: -.8, vx: 0, vy: 2.2, vz: 2.6 } }
 const LOOSE = { name: "a loose net shot", last: 7, x: 0, z: 1.8, s: { x: .3, y: 1.9, z: -.7, vx: 0, vy: 4.2, vz: 2.6 } }
-const HARD = { name: "a smash", last: SMASH, x: 0, z: 3.4, s: { x: .3, y: 2.7, z: -3.4, vx: 0, vy: -9, vz: 60 } }
+const HARD = { name: "a smash", last: SMASH, x: -.3, z: 3.4, s: { x: .3, y: 2.7, z: -3.4, vx: 0, vy: -9, vz: 60 } }
 const WANT = [
   [DEEP, c => c.cy > 1.75 && c.depth > 2.3, { J: "drop", K: "clear", L: "smash" }],
   [TIGHT, c => c.cy < 1.75 && c.depth < 2.3, { J: "net", K: "lift", L: "drive" }],
@@ -97,6 +94,21 @@ for (const [codes, want] of [["JZ", "serveShort"], ["KX", "serveHigh"]]) for (co
   init()
   for (let i = 0; i < 600 && !m.hits; i++) sim.step(m.timer > 1 ? KEYS["Key" + c] : 0)
   assert.equal(STROKES[m.last_stroke], want, c + " serve")
+}
+// Against a smash, L follows the height: too low to go flat becomes a lift, high enough is a smash of its own.
+{
+  const seen = {}
+  for (let k = 0; k < 60; k++) for (const y of [2.7, 3.1]) {
+    const from = { name: "a smash", last: SMASH, x: -.3, z: 2.4 + k*.04, s: { x: .3, y, z: -3.4, vx: 0, vy: -10 + k*.18, vz: 45 } }
+    init(); setM({ phase: PHASE.RALLY, hitter: 1, last_stroke: SMASH, last_speed: 50, served: 0, timer: 0 }); setS(from.s); setP(0, { x: -.3, z: from.z, think: 0 })
+    let held = false
+    while (m.phase === PHASE.RALLY && m.hitter === 1) { const on = !held || m.cue > 0; held = true; sim.step(on ? KEYS.KeyL : 0) }
+    if (m.hitter) continue
+    const st = STROKES[m.last_stroke]; seen[st] = (seen[st] || 0) + 1
+    assert.equal(st, p.cy > 1.95 ? "smash" : p.cy > .7 ? "drive" : "lift", `L met at ${p.cy.toFixed(2)} m`)
+    assert.equal(m.counter, st === "drive" ? 1 : 0, "a drive off a smash is a counter-drive")
+  }
+  assert(seen.drive > 5, JSON.stringify(seen))
 }
 done("J K L and Z X C in the back court, at the net, against a smash and on serve")
 

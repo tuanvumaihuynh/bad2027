@@ -74,9 +74,9 @@
       </header>
       <dl class="controls-list">
         <div class="control-row"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run to the ring on the floor. Yellow is a forehand, blue a backhand, green means you are there.</dd></div>
-        <div class="control-row"><dt><kbd>J</kbd></dt><dd>Hold for a drop, or a net shot at the front.</dd></div>
+        <div class="control-row"><dt><kbd>J</kbd></dt><dd>Hold for a drop, or a net shot at the front. Against a smash, run to the flashing ring and tap or hold it to block. Let go on time to keep it tight.</dd></div>
         <div class="control-row"><dt><kbd>K</kbd></dt><dd>Hold for a clear. Low shuttles become a lift.</dd></div>
-        <div class="control-row"><dt><kbd>L</kbd></dt><dd>Hold for a smash, or a flat drive at body height.</dd></div>
+        <div class="control-row"><dt><kbd>L</kbd></dt><dd>Hold for a smash. Below smash height it is a flat drive, and against a smash a counter-drive: fast, but riskier than a block.</dd></div>
         <div class="control-row"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>While you hold a shot, steer where it goes. Orange is risky, red will land out.</dd></div>
         <div class="control-row"><dt>Let go</dt><dd>When the closing ring meets the circle. That is the whole timing.</dd></div>
         <div class="control-row"><dt><kbd>Space</kbd></dt><dd>Jump, for a steeper smash.</dd></div>
@@ -343,8 +343,9 @@
 
       <ul class="result-actions" role="list">
         <li><button type="button" class="action-btn" data-res-idx="0" data-res-action="again">Play again</button></li>
-        <li><button type="button" class="action-btn" data-res-idx="1" data-res-action="player">Change player</button></li>
-        <li><button type="button" class="action-btn" data-res-idx="2" data-res-action="home">Main menu</button></li>
+        <li><button type="button" class="action-btn" data-res-idx="1" data-res-action="clips"><span>Highlights</span><span class="quiet-val" id="res-clips">5 points</span></button></li>
+        <li><button type="button" class="action-btn" data-res-idx="2" data-res-action="player">Change player</button></li>
+        <li><button type="button" class="action-btn" data-res-idx="3" data-res-action="home">Main menu</button></li>
       </ul>
     </div>
   </section>
@@ -360,7 +361,20 @@
       </ul>
     </div>
   </section>
-  <div id="replay" hidden>Replay <kbd>Space</kbd> skip</div>
+  <button type="button" id="repeat" hidden>Watch again <kbd>R</kbd></button>
+  <section id="replay" hidden aria-label="Replay">
+    <p class="replay-title"><span id="replay-note"></span><span class="replay-hint">Drag or use the arrows to look around, scroll or press + and - to zoom</span></p>
+    <div class="replay-bar">
+      <button type="button" data-replay="prev">Previous <kbd>W</kbd></button>
+      <button type="button" data-replay="next">Next <kbd>S</kbd></button>
+      <button type="button" data-replay="pause"><span id="replay-pause">Pause</span> <kbd>P</kbd></button>
+      <button type="button" data-replay="back" aria-label="One step back">&lsaquo; <kbd>A</kbd></button>
+      <input type="range" id="replay-at" min="0" value="0" aria-label="Place in the replay">
+      <button type="button" data-replay="on" aria-label="One step on"><kbd>D</kbd> &rsaquo;</button>
+      <button type="button" data-replay="save">Save picture <kbd>F</kbd></button>
+      <button type="button" data-replay="close"><span id="replay-close">Skip</span> <kbd id="replay-close-key">Space</kbd></button>
+    </div>
+  </section>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

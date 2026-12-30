@@ -26,7 +26,8 @@ function keyboard(seed, mode) {
     if (Math.abs(m.land_x)>2.73 || m.land_z>6.85) return 256
     if (m.cue > 8) return move(m.land_x, m.land_z)
     if (!m.lock && !held) {
-      if (mode === "smash") held = 64
+      if (mode === "smash" || mode === "drive" && p.cy <= 1.95) held = 64
+      else if (mode === "drop") held = 32
       else if (mode === "clear") held = 16
       else if (p.cy > 1.95 || p.cy > 1.6 && p.cz < 1.5) held = choice < .5 || m.chance ? 64 : choice < .8 ? 32 : 16
       else held = choice < .5 ? 32 : 16
@@ -42,7 +43,7 @@ function keyboard(seed, mode) {
 // Rotate both ends over the same field, with each player's starting racket.
 const field = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
 const count = Number(process.argv[2] || 32), proper = []
-for (const [mode,level] of [["good",0],["good",1],["good",2],["low",0],["low",1],["smash",1],["tap",1],["clear",1],["smash",2],["clear",2]]) {
+for (const [mode,level] of [["good",0],["good",1],["good",2],["low",0],["low",1],["smash",1],["drop",1],["drive",1],["tap",1],["clear",1],["smash",2],["drop",2],["clear",2]]) {
   let wins=0, points=0, total=0
   const obs = report()
   for (let g=0; g<count; g++) {
@@ -56,6 +57,6 @@ for (const [mode,level] of [["good",0],["good",1],["good",2],["low",0],["low",1]
   assert(Math.max(...obs.rallies) < 400, mode + ": a rally must end")
   // Repeating one shot wins less than half as often as the same hands playing properly.
   if (mode === "good") proper[level] = wins
-  if (["smash","clear"].includes(mode)) assert(wins*2 < proper[level], `${mode} alone wins ${wins} of ${count}, against ${proper[level]}`)
-  if (mode === "tap") assert(wins < proper[level], "loading a shot must pay")
+  if (["smash","drop","clear"].includes(mode)) assert(wins*2 < proper[level], `${mode} alone wins ${wins} of ${count}, against ${proper[level]}`)
+  if (["tap","drive"].includes(mode)) assert(wins < proper[level], `${mode} wins ${wins}, against ${proper[level]}`)
 }

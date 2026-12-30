@@ -1,10 +1,11 @@
 // Marks on the floor: where to stand, when to let go, where the shot will go,
 // and in practice the target to hit. Bars beside the players show stamina and power.
 import * as THREE from "three"
-import type { MatchState, PlayerState } from "./sim"
+import { STROKES, type MatchState, type PlayerState, type Stroke } from "./sim"
 
 export const SIDE = 2.59, END = 6.7
 const SPOT = 0.24, FORE = 0xffe14d, BACK = 0x58b8ff, GOOD = 0x5dff9b
+const ATTACKS: Stroke[] = ["smash", "kill"]
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 
 export class Marks {
@@ -16,6 +17,7 @@ export class Marks {
   private dot: Flat
   private stray: Flat
   private shown = false
+  private flash = 0
 
   constructor(scene: THREE.Object3D) {
     const flat = (geo: THREE.BufferGeometry, color: number, opacity: number): Flat => {
@@ -35,16 +37,20 @@ export class Marks {
 
   update(dt: number, m: MatchState, me: PlayerState, live: boolean) {
     // The good spot: yellow for a forehand, blue for a backhand, green once the player stands in it.
-    const show = live && m.hitter === 1 && m.cue < 8 && (me.stroke === 0 || me.hit === 1)
+    const show = live && (m.hitter === 1 || m.tell > 0.5) && m.cue < 8 && (me.stroke === 0 || me.hit === 1)
     this.spot.visible = this.rim.visible = this.closing.visible = show
     if (show) {
+      // Under attack there is half a second to get there: the ring is larger and flashes.
+      const rush = m.tell > 0.5 || ATTACKS.includes(STROKES[m.last_stroke]) || m.counter > 0.5, size = rush ? 1.6 : 1
+      this.flash = rush ? this.flash + dt : 0
       const p = this.spot.position, color = m.fit > 0.9 ? GOOD : m.side < 0 ? BACK : FORE, k = this.shown ? 1 - Math.exp(-22 * dt) : 1
       p.x += (m.spot_x - p.x) * k; p.z += (m.spot_z - p.z) * k
       this.rim.position.copy(p); this.closing.position.copy(p)
       this.spot.material.color.set(color); this.rim.material.color.set(color)
       const now = Math.abs(m.cue) < 0.05
-      this.spot.material.opacity = now ? 0.75 : 0.28
-      this.closing.scale.setScalar(SPOT + Math.min(0.9, Math.max(0, m.cue)) * 0.95); this.closing.material.color.set(now ? GOOD : 0xffffff)
+      this.spot.scale.setScalar(size); this.rim.scale.setScalar(size)
+      this.spot.material.opacity = now ? 0.75 : rush ? 0.55 + 0.25 * Math.cos(this.flash * 38) : 0.28
+      this.closing.scale.setScalar(SPOT * size + Math.min(0.9, Math.max(0, m.cue)) * 0.95); this.closing.material.color.set(now ? GOOD : 0xffffff)
     }
     this.shown = show
     const aiming = live && m.lock > 0.5 && (me.hold > 0 || me.stroke > 0 && me.hit === 0 || me.buffer > 0)

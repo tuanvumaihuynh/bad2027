@@ -13,14 +13,15 @@ export function usual(seed) {
     tick++
     if (!m.phase) return !m.server && m.timer < .1 ? (seed & 1 ? DROP : CLEAR) : 0
     if (m.phase !== 1) return 0
-    if (!m.hitter) return move(0, 3.35)
-    if (seen !== m.hits) {
-      seen = m.hits
+    if (!m.hitter && !m.tell) return move(0, 3.35)
+    // A smash is read from the swing, before the hit.
+    if (seen !== m.hits + m.tell) {
+      seen = m.hits + m.tell
       wait = .22 + .08*rnd(); err = (rnd() + rnd() - 1)*.16; pick = rnd(); slip = rnd() < .15; aim = (rnd() < .65 ? -Math.sign(o.x || 1) : Math.sign(o.x || 1))*(1 + rnd()); long = (rnd() - .5)*.5; held = 0; done = false
     }
     if ((wait -= 1/120) > 0 || done) return 0
     // Under attack: run there and keep tapping drop, sometimes lift.
-    if (HARD.includes(m.last_stroke)) return move(m.spot_x, m.spot_z) | (tick % 16 < 8 ? pick < .75 ? DROP : CLEAR : 0)
+    if (m.tell || m.counter || HARD.includes(m.last_stroke)) return move(m.spot_x, m.spot_z) | (tick % 16 < 8 ? pick < .75 ? DROP : CLEAR : 0)
     if (Math.abs(m.land_x) > 2.73 + long || m.land_z > 6.85 + long) return 256
     if (m.cue > 8) return move(m.land_x, m.land_z)
     if (!held && !m.lock) {
@@ -37,7 +38,7 @@ export function usual(seed) {
 const pc = (a, b) => (b ? Math.round(a/b*100) + "%" : "-").padStart(4)
 export function measure(level, count, player = usual) {
   const ids = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
-  const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0 }
+  const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, counters: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0 }
   for (let g = 0; g < count; g++) {
     let hits = 0, last = null
     const settle = won => { if (last?.kind === "soft") { if (m.phase === 2 && m.hitter === 0) { if (won) r.softIn++; else if (m.land_z > -.3) r.softNet++; else r.softOut++ } if (won) r.softWon++ } if (last?.kind === "smash" && won && m.hitter === 0) { r.smashWon++; r.bestWon += last.good } }
@@ -56,6 +57,7 @@ export function measure(level, count, player = usual) {
           if (last?.kind === "soft") { r.softIn++; if (["kill", "smash"].includes(st)) r.softKilled++ }
           // A weak reply comes back short and high enough to attack, or misses.
           if (last?.kind === "smash") { const weak = !m.land_in || ["lift", "clear"].includes(st) && m.land_z < 5 || ["block", "net"].includes(st) && m.last_quality < .55 ? 1 : 0; r.smashWeak += weak; r.bestWeak += weak && last.good }
+          r.counters += m.counter || 0
           last = ["smash", "kill"].includes(st) ? (r.faced++, { kind: "faced" }) : null
         }
       },
@@ -65,7 +67,7 @@ export function measure(level, count, player = usual) {
   }
   return r
 }
-export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest}`
+export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest}`
 if (import.meta.main) for (const [level, skill] of SKILL.entries()) {
   const count = Number(process.argv[2] || 100), r = measure(level, count)
   // Wide enough for luck, tight enough that a level cannot quietly become another.

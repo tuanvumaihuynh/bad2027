@@ -59,4 +59,14 @@ export class Stage {
   }
 
   render() { this.renderer.render(this.scene, this.camera) }
+
+  // The view without any menu, at least 1920 pixels wide and signed with the name of the game.
+  picture(): Promise<Blob | null> {
+    const r = this.renderer, from = r.domElement
+    const out = document.createElement("canvas"), g = out.getContext("2d")!, w = out.width = Math.max(1920, Math.round(innerWidth * this.ratio)), h = out.height = Math.round(w * innerHeight / innerWidth)
+    try { r.setPixelRatio(1); r.setSize(w, h, false); this.render(); g.drawImage(from, 0, 0) } finally { this.resize(); this.render() }
+    g.fillStyle = "#f4f6f2"; g.shadowColor = "rgba(7, 10, 16, .7)"; g.shadowBlur = w * 0.006
+    g.font = `800 ${w * 0.026}px "Archivo Variable", sans-serif`; g.textAlign = "right"; g.fillText("BAD2027", w * 0.975, h - w * 0.022)
+    return new Promise(done => out.toBlob(done))
+  }
 }

@@ -13,16 +13,16 @@ import { Shuttle } from "./shuttle"
 import { PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
-import { Tape } from "./tape"
+import { Tape, type Clip } from "./tape"
 
 export interface Pick { player: PlayerId, racket: RacketId }
 export type Tone = "" | "good" | "bad"
 export interface Hooks {
   say(text: string, tone: Tone, small: boolean): void
-  speed(kmh: number, stroke: Stroke, mine: boolean): void
+  speed(kmh: number, stroke: Stroke, mine: boolean, counter: boolean): void
   board(): void
   over(): void
-  replay(on: boolean): void
+  replay(): void   // a replay began or ended
 }
 export const FEEDS = ["Mixed", "High", "Short", "Flat", "Smash", "Backhand"], SPEEDS = [1, 0.75, 0.5]
 const BIG = ["smash", "clear", "kill"]
@@ -43,13 +43,18 @@ export class Play {
   private marks: Marks
   private bars: Bars
   private machine: Machine
-  private tape: Tape
+  readonly tape: Tape
   private acc = 0
   private slow = 0
   private joy = 0
   private replayed = true
+  private good = false        // the last point is worth showing without being asked
+  private snap = false        // the camera cuts back to the match instead of travelling
+  private held = false        // the replay waits at its end instead of returning to the match
+  asked = false               // the player called for the replay, so every key is meant for it
+  private want = -1           // the step of the replay to go to
+  private look = { yaw: 0, pitch: 0, zoom: 1 }
   private drawn = 0
-  private incoming = "none"
   private seen = { hits: 0, nets: 0, lands: 0, whiffs: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }
 
   constructor(private sim: Sim, private stage: Stage, private cast: Cast, private sound: Sound, private input: Input, private hooks: Hooks) {
@@ -71,15 +76,41 @@ export class Play {
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 })
     this.tape.clear(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
     if (mode === "practice") this.newTarget()
-    this.place(); this.input.clear()
+    this.place(); this.input.clear(); this.hooks.replay()
   }
   // Clears the court for a menu that shows players of its own.
-  leave() { this.layer.visible = false; this.tape.stop(true); this.cast.show() }
+  leave() { this.layer.visible = false; this.tape.stop(true); this.cast.show(); this.hooks.replay() }
   // Brings it back after such a menu.
   resume() { if (!this.layer.visible) { this.layer.visible = true; this.cast.show(...this.athletes); this.place() } }
-  private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle) }
-  skipReplay(): boolean { if (!this.tape.playing) return false; this.endReplay(); return true }
-  private endReplay() { this.tape.stop(); this.place(); this.hooks.replay(false) }
+  private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
+
+  // ---- Replays ----
+  watch(clip: Clip, hold: boolean, asked = true) {
+    this.tape.play(clip); this.held = hold; this.asked = asked; this.want = 0; this.look = { yaw: 0, pitch: 0, zoom: 1 }
+    this.place(); this.drawn = this.m.hits; this.hooks.replay()
+  }
+  // The last point can be seen again until the next rally starts.
+  get canRepeat() { return this.mode === "match" && !this.tape.playing && !!this.tape.latest && this.replayed && (this.m.phase === PHASE.DEAD || this.m.phase === PHASE.SERVE) }
+  endReplay() { this.tape.stop(); this.snap = true; this.place(); this.drawn = this.m.hits; this.input.clear(); this.hooks.replay() }
+  // Someone who stops the picture wants to look at it, so it no longer runs off by itself.
+  pauseReplay(on = !this.tape.paused) {
+    if (!on && this.tape.place >= this.tape.last) this.seek(0)
+    this.tape.paused = on; this.held ||= on
+  }
+  seek(step: number) { this.want = Math.max(0, Math.min(this.tape.last, Math.round(step))) }
+  nudge(by: number) { this.pauseReplay(true); this.seek((this.want < 0 ? this.tape.place : this.want) + by) }
+  turn(dx: number, dy: number, wheel: number) {
+    const l = this.look
+    l.yaw -= dx * 0.006; l.pitch = Math.max(-0.35, Math.min(1.2, l.pitch + dy * 0.005)); l.zoom = Math.max(0.35, Math.min(2.2, l.zoom * Math.exp(wheel * 0.001)))
+  }
+  // Draws the step last asked for, if the picture is not there yet.
+  settle(): boolean { if (this.want < 0) return false; this.jump(this.want); this.want = -1; return true }
+  // Players carry their movement from step to step, so a jump starts a little earlier and runs up to its step.
+  private jump(to: number) {
+    const { tape } = this, from = Math.max(0, to - 90)
+    tape.show(from); this.place(); this.drawn = this.m.hits
+    for (let i = from; i <= to; i++) { tape.show(i); this.draw(STEP, 0, false) }
+  }
 
   // Short, middle and deep targets suit the drop, the smash and the clear.
   newTarget(depths = [1.5, 4.4, 5.9]) {
@@ -106,16 +137,18 @@ export class Play {
       this.slow = Math.min(0.06, 0.008 + m.last_speed * 0.0008)
       if (hard && !practice) { this.stage.shake = mine ? 0.55 : 0.35; this.joy = Math.max(this.joy, 0.25) }
     }
-    if (this.mode !== "demo" && (mine || !practice)) this.hooks.speed(m.last_speed * 3.6, st, mine)
+    if (this.mode !== "demo" && (mine || !practice)) this.hooks.speed(m.last_speed * 3.6, st, mine, m.counter > 0.5)
     if (mine && this.mode !== "demo") {
       if (m.served < 0.5) {
-        const late = me.grade, ok = this.incoming === "smash" || this.incoming === "kill" ? 0.09 : 0.045, stood = me.err > 0.45, hand = me.backhand > 0.5 ? " backhand" : ""
-        const off = Math.abs(late) > ok ? `${late > 0 ? "Late" : "Early"}${hand}${practice ? ` by ${Math.round(Math.abs(late) * 1000)} ms` : ""}` : ""
-        if (off || stood) this.hooks.say(off ? off + (stood ? ", badly placed" : "") : "Badly placed", "bad", true)
+        const late = me.grade, stood = me.err > 0.45, hand = me.backhand > 0.5 ? " backhand" : ""
+        const off = Math.abs(late) > m.clean ? `${late > 0 ? "Late" : "Early"}${hand}${practice ? ` by ${Math.round(Math.abs(late) * 1000)} ms` : ""}` : ""
+        // Nothing to time: a raised racket blocked by itself. Only one let go on time is praised.
+        if (m.clean === 0) this.hooks.say(m.guard < 0 ? "Perfect block" : stood ? "Stretched" : "Block", m.guard < 0 ? "good" : stood ? "bad" : "", true)
+        else if (off || stood) this.hooks.say(off ? off + (stood ? ", badly placed" : "") : "Badly placed", "bad", true)
         else this.hooks.say(`Perfect${hand}`, "good", true)
       }
     }
-    this.incoming = st; this.seen.mine = mine
+    this.seen.mine = mine
   }
 
   private landed() {
@@ -135,7 +168,7 @@ export class Play {
     }
     const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14), big = worth || m.rally > 10
     this.sound.cheer(big ? 1 : 0.4); this.joy = big ? 1 : 0.35
-    this.replayed = this.mode === "demo" || !worth
+    this.replayed = this.mode === "demo"; this.good = worth
     if (this.mode === "match") { this.hooks.board(); this.hooks.say(m.land_in ? "In" : this.verdict(), m.winner === 0 ? "good" : "bad", false) }
   }
 
@@ -159,11 +192,13 @@ export class Play {
     seen.locked = locked
     if (m.phase !== seen.phase && this.mode !== "practice") {
       if (seen.phase === PHASE.DEAD && m.phase === PHASE.SERVE && this.mode === "match") {
+        this.tape.begin()
         this.hooks.board()
         const lead = Math.max(m.score0, m.score1), cap = m.target > 15 ? 30 : m.target + 4
         if (lead >= m.target - 1 && m.score0 !== m.score1 || lead === cap - 1) this.hooks.say("Match point", "", true)
       }
-      if (m.phase === PHASE.OVER) { this.sound.cheer(1); this.joy = 1; if (this.mode === "demo") this.start("demo", this.picks); else this.hooks.over() }
+      if (m.phase === PHASE.OVER) { this.sound.cheer(1); this.joy = 1; if (this.mode === "demo") this.start("demo", this.picks); else { this.hooks.over(); this.hooks.replay() } }
+      if (m.phase === PHASE.RALLY && this.tape.latest) { this.tape.latest = null; this.hooks.replay() }
       seen.phase = m.phase
     }
   }
@@ -173,7 +208,11 @@ export class Play {
     let dt = this.mode === "practice" ? real * SPEEDS[this.pace] : real, ahead = 0
     if (this.slow > 0) { this.slow -= real; dt *= 0.12 }
     const { sim, m, tape } = this
-    if (tape.playing) { ahead = tape.step(dt); dt *= Tape.RATE; if (ahead < 0) { this.endReplay(); ahead = 0 } }
+    if (tape.playing) {
+      if (this.settle() || tape.paused) return
+      ahead = tape.step(dt); dt *= Tape.RATE
+      if (ahead < 0) { if (this.held) tape.paused = true; else this.endReplay(); ahead = 0 }
+    }
     else {
       this.acc += dt
       while (this.acc >= STEP) {
@@ -184,15 +223,26 @@ export class Play {
         this.events()
         if (this.slow > 0) { this.acc = 0; break }
       }
-      if (this.mode === "match" && !this.replayed && m.phase === PHASE.DEAD && m.timer > 0.85) { this.replayed = true; tape.play(); this.place(); this.hooks.replay(true) }
+      if (this.mode === "match" && !this.replayed && (m.phase === PHASE.DEAD || m.phase === PHASE.OVER) && m.timer > 0.85) {
+        this.replayed = true; tape.cut(this.good)
+        // The last point of a match waits on the result screen.
+        if (this.good && m.phase === PHASE.DEAD) this.watch(tape.latest!, false, false); else this.hooks.replay()
+      }
       ahead = this.acc
     }
     if (dt <= 0) return
+    this.draw(dt, ahead, live)
+    this.joy = Math.max(0, this.joy - dt * 0.45)
+    this.stage.arena.update(dt, this.joy)
+  }
+
+  private draw(dt: number, ahead: number, live: boolean) {
+    const { sim, m, tape } = this
     const rally = m.phase === PHASE.RALLY, me = this.me
     this.athletes.forEach((a, n) => {
       if (n && this.mode === "practice") return
       const i = n as 0 | 1, sc = sceneFor(sim, i)
-      if (!i && this.mode !== "demo" && rally && m.hitter === 1 && m.cue < 8) {
+      if (!i && this.mode !== "demo" && rally && (m.hitter === 1 || m.tell > 0.5) && m.cue < 8) {
         // Shape up for the stroke that is coming, and raise the racket when it is held.
         sc.back = m.side < 0 && me.cy > 1.75 ? 1 : 0
         if (me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
@@ -210,17 +260,27 @@ export class Play {
       if (rally && h.hit > 0.5 && h.t - h.lead < 0.03 && !(this.mode === "practice" && m.hitter === 1)) this.burst.fire(h.cx, h.cy, h.cz, b.vx, b.vy, b.vz, m.last_speed)
     }
     this.burst.update(dt, this.stage.camera)
-    this.joy = Math.max(0, this.joy - dt * 0.45)
-    this.stage.arena.update(dt, this.joy)
   }
 
   private eye = new THREE.Vector3()
   private at = new THREE.Vector3()
+  private ball = new THREE.Spherical()
   // The match camera, and the low side view of a replay.
   camera(real: number) {
     const s = this.sim.shuttle, me = this.me, st = this.stage, t = this.tape
-    st.arena.chair.visible = !(t.playing && t.side > 0)
-    if (t.playing) st.frame(real, this.eye.set(t.side * 5.6, 1.3, 1.6 + s.z * 0.35), this.at.set(0, 1 + s.y * 0.3, s.z * 0.86), 46, t.fresh ? 1e3 : 7)
-    else st.frame(real, this.eye.set(me.x * 0.2, 5.1, 13.2 + st.back), this.at.set(me.x * 0.15 + s.x * 0.03, 0.35 + Math.max(0, s.y - 3.2) * 0.09, 0.4), 38, 5)
+    if (t.clip) {
+      const { yaw, pitch, zoom } = this.look, own = yaw !== 0 || pitch !== 0 || zoom !== 1
+      // Low enough to keep the players clear of the controls while the shuttle is high.
+      this.at.set(0, 0.75 + Math.min(s.y, 4.5) * 0.2, s.z * 0.86)
+      this.ball.setFromVector3(this.eye.set(t.clip.side * 5.6, 1.3, 1.6 + s.z * 0.35).sub(this.at))
+      this.ball.theta += yaw; this.ball.phi = Math.max(0.12, this.ball.phi - pitch); this.ball.radius *= zoom
+      this.eye.setFromSpherical(this.ball).add(this.at); this.eye.y = Math.max(0.2, this.eye.y)
+      st.arena.chair.visible = !own && t.clip.side < 0
+      st.frame(real, this.eye, this.at, 46, t.fresh ? 1e3 : own ? 16 : 7)
+      return
+    }
+    st.arena.chair.visible = true
+    st.frame(real, this.eye.set(me.x * 0.2, 5.1, 13.2 + st.back), this.at.set(me.x * 0.15 + s.x * 0.03, 0.35 + Math.max(0, s.y - 3.2) * 0.09, 0.4), 38, this.snap ? 1e3 : 5)
+    this.snap = false
   }
 }
