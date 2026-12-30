@@ -76,3 +76,54 @@ for (const level of [0, 1, 2]) {
 // The place to run to shows from the first moment of the swing, wherever the player is.
 const lost = rally("none", J, 1, 300, true)
 assert(lost.told > 3000 && lost.shown === lost.told, `no spot in ${lost.told - lost.shown} of ${lost.told} moments`)
+
+// ---- One attack, step by step ----
+// A smash on its way to the player, who presses `keys(t)`.
+function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, before = {} } = {}, keys) {
+  sim.init({ seed, level: 1, style: 0, target: 11, need: 1 })
+  setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: last, last_speed: speed, timer: 0, ...before })
+  setS({ x, y: 2.9, z: -3.4, vx, vy: -7, vz: 45 }); setP(0, { x: -.3, z: 3.2, think: 0 })
+  for (let k = 0; m.phase === 1 && m.hitter === 1; k++) sim.step(keys(k, aim))
+}
+{
+  // Shift puts the raised racket down for good.
+  attack({}, k => k < 3 ? J : 0); assert(!m.hitter, "a tap blocks")
+  attack({}, k => k < 3 ? J : k < 9 ? 256 : 0); assert(m.hitter, "Shift must cancel the block")
+  // The mark tells where a counter-drive goes, and its ring how far it may stray.
+  for (const last of [SMASH, 6]) {
+    let off = 0, n = 0, z = 0, ring = 0
+    for (let seed = 1; seed <= 60; seed++) {
+      attack({ last, seed }, () => { const k = m.cue > 0 || !p.hold ? L : 0; if (m.cue < 8 && p.hold) { z = m.mark_z; ring = m.stray } return k })
+      if (m.hitter || STROKES[m.last_stroke] !== "drive") continue
+      n++; off += m.land_z - z
+      assert.equal(m.counter, 1); assert(Math.abs(m.land_z - z) < 1.1 + ring, `marked ${z.toFixed(2)}, lands ${m.land_z.toFixed(2)}`)
+    }
+    assert(n > 40 && Math.abs(off/n) < .5, `the mark is ${(off/n).toFixed(2)} m out over ${n} counter-drives`)
+  }
+  // The same stroke against a faster attack flies back faster.
+  const pace = speed => { let v = 0, n = 0; for (let seed = 1; seed <= 40; seed++) { attack({ speed, seed }, () => m.cue > 0 || !p.hold ? L : 0); if (!m.hitter && STROKES[m.last_stroke] === "drive") { v += m.last_speed; n++ } } assert(n > 25); return v/n }
+  const slow = pace(30), fast = pace(60)
+  console.log("counter-drive off 30 and 60 m/s:", slow.toFixed(1), fast.toFixed(1), "m/s")
+  assert(fast > slow + 2, "a counter-drive must borrow pace")
+  // From the first moment of the swing the mark belongs to this shot, not to the last one.
+  sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 })
+  setM({ phase: 1, hitter: 0, served: 0, rally: 4, last_stroke: 8, mark_x: 1.7, mark_z: -5.75 }); setS({ x: .3, y: 2.55, z: -4, vx: 0, vy: 0, vz: 0 })
+  setP(1, { x: .45, z: -4.38, cx: .3, cy: 2.55, cz: -4, stroke: SMASH, lead: .24, t: 0, hit: 0, quality: 1, charge: .9 }); setP(0, { x: 0, z: 3.4 })
+  let told = 0
+  for (let k = 0; k < 28; k++) { sim.step(J); if (m.tell) { told++; assert(m.mark_z > -2 && Math.abs(m.mark_x) < .1, "an old aim shows") } }
+  assert(told > 10)
+  // In practice a shot let go before the last shuttle fell must not answer the next feed.
+  for (let at = 0; at < 60; at++) {
+    sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 })
+    let feeds = 0, since = 0, was = 0
+    for (let k = 0; k < 120*8 && feeds < 2; k++) {
+      if (m.phase === 1 && m.hitter === 1) since++
+      if (m.hits !== was) { was = m.hits; feeds++; since = 0 }
+      sim.feed(feeds === 1 && since >= at && since < at + 3 && m.phase === 1 ? L : 0, 4)
+    }
+    if (feeds < 2) continue
+    const hits = m.hits
+    for (let k = 0; k < 200 && m.hits === hits && m.phase === 1; k++) sim.feed(0, 4)
+    assert(m.hitter || m.hits === hits, "practice answered a feed by itself")
+  }
+}
