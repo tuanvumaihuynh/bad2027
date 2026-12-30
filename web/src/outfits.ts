@@ -5,6 +5,7 @@
 // Paint one side of the body with a mask, not an `if`: edges are sharpened by
 // screen derivatives, which leave specks where neighbouring pixels branch apart.
 import * as THREE from "three"
+import { HEADS } from "./heads/data"
 import type { Band, Build, Cut } from "./mesh"
 import { PLAYERS, type PlayerId } from "./roster"
 
@@ -29,14 +30,15 @@ export interface Outfit {
 // A colour as a GLSL constant, in the renderer's linear space.
 const c = (hex: string) => { const k = new THREE.Color(hex); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})` }
 
-const MAN: Build = { legs: 0, arms: 1, shoulders: 0, chest: 1, waist: 1, seat: 1, arm: 1, leg: 1, neck: 1, bust: 0 }
-const WOMAN: Build = { legs: 0.012, arms: 0.985, shoulders: -0.026, chest: 0.88, waist: 0.80, seat: 0.985, arm: 0.76, leg: 0.93, neck: 0.80, bust: 0.017 }
+const MAN: Build = { legs: 0, arms: 1, shoulders: 0, chest: 1, waist: 1, seat: 1, arm: 1, leg: 1, neck: 0.050, bust: 0 }
+const WOMAN: Build = { legs: 0.012, arms: 0.985, shoulders: -0.026, chest: 0.88, waist: 0.80, seat: 0.985, arm: 0.76, leg: 0.93, neck: 0.045, bust: 0.017 }
 // Girth follows from weight and height; the adjustments say where it sits.
 function build(id: PlayerId, more: Partial<Build> = {}): Build {
   const { sex, height, weight } = PLAYERS[id], base = sex === "w" ? WOMAN : MAN, g = Math.sqrt(weight / height ** 3 / 12.2) * (sex === "w" ? 0.985 : 1)
   const b = { ...base }
   for (const k of ["chest", "waist", "seat", "arm", "leg"] as const) b[k] = base[k] * g * (more[k] ?? 1)
-  b.neck = base.neck * (more.neck ?? 1)
+  // As wide as the neck of their head, at the size `athlete.ts` gives it.
+  b.neck = HEADS[id].face.neckW / 1000 * (sex === "m" ? 1.12 * (1 + 1.84 / height) / 2 : 1.09 * 1.84 / height)
   b.legs += more.legs ?? 0; b.shoulders += more.shoulders ?? 0; b.arms *= more.arms ?? 1; b.bust += more.bust ?? 0
   return b
 }
@@ -62,7 +64,7 @@ export const OUTFITS: Record<PlayerId, Outfit> = {
   },
   // London 2012: red, with a gold flame across the front and wings on the back.
   dang: {
-    skin: "#c59370", hair: "#171616", build: build("dang", { shoulders: 0.010, chest: 1.06, waist: 0.97, arm: 1.09, leg: 1.04, neck: 1.05 }), cut: cut({ sleeve: 0.1, hem: 0.835, shorts: 0.62, wide: 1.06 }),
+    skin: "#c59370", hair: "#171616", build: build("dang", { shoulders: 0.010, chest: 1.06, waist: 0.97, arm: 1.09, leg: 1.04 }), cut: cut({ sleeve: 0.1, hem: 0.835, shorts: 0.62, wide: 1.06 }),
     bands: [], neck: { v: 0, trim: "#a90f1a", width: 0.010 }, sock: WHITE,
     shoe: { upper: "#d92828", toe: "#d92828", panel: "#5e6166", sole: "#d8d9db", gum: "#3b2f2a", lace: "#c01c20" },
     shirt: `
@@ -197,7 +199,7 @@ export const OUTFITS: Record<PlayerId, Outfit> = {
   },
   // Paris 2024: navy with blue shards from the left shoulder, red armholes, white shorts.
   zia: {
-    skin: "#cf9d78", hair: "#141212", build: build("zia", { legs: 0.010, arms: 1.01, shoulders: 0.012, chest: 1.04, waist: 1.01, arm: 1.05, neck: 1.04 }), cut: cut({ sleeve: 0.1, hem: 0.835, shorts: 0.60, wide: 1.05 }),
+    skin: "#cf9d78", hair: "#141212", build: build("zia", { legs: 0.010, arms: 1.01, shoulders: 0.012, chest: 1.04, waist: 1.01, arm: 1.05 }), cut: cut({ sleeve: 0.1, hem: 0.835, shorts: 0.60, wide: 1.05 }),
     bands: [], neck: { v: 0.045, trim: "#c9d3ea", width: 0.0065 }, sock: "#15151a",
     shoe: { upper: "#1c1c24", toe: "#1c1c24", panel: "#4a40c0", sole: "#39a9e6", gum: "#39a9e6", lace: "#15151a" },
     shirt: `
@@ -225,7 +227,7 @@ export const OUTFITS: Record<PlayerId, Outfit> = {
   },
   // World Championships 2025: red, white slashes across the sleeves, navy neck and underarms.
   yuki: {
-    skin: "#e2b592", hair: "#8f764f", build: build("yuki", { legs: 0.016, shoulders: 0.0, chest: 0.97, waist: 0.93, arm: 0.94, leg: 0.98, neck: 0.97 }), cut: cut({ sleeve: 0.41, hem: 0.83, shorts: 0.60, wide: 1.06 }),
+    skin: "#e2b592", hair: "#8f764f", build: build("yuki", { legs: 0.016, shoulders: 0.0, chest: 0.97, waist: 0.93, arm: 0.94, leg: 0.98 }), cut: cut({ sleeve: 0.41, hem: 0.83, shorts: 0.60, wide: 1.06 }),
     bands: [], neck: { v: 0, trim: "#252b66", width: 0.018 }, sock: "#eae6ee",
     shoe: { upper: "#e9e6ec", toe: "#e9e6ec", panel: "#17171b", sole: "#e9e6ec", gum: "#17171b", lace: "#26262b" },
     shirt: `
@@ -305,7 +307,7 @@ export const OUTFITS: Record<PlayerId, Outfit> = {
 export function plain(k: Kit): Outfit {
   const g = k.girth
   return {
-    skin: k.skin, hair: k.hair, build: { ...MAN, chest: g, waist: g, seat: g, arm: g, leg: g, neck: g }, cut: cut(),
+    skin: k.skin, hair: k.hair, build: { ...MAN, chest: g, waist: g, seat: g, arm: g, leg: g }, cut: cut(),
     bands: [wrist("R", "#f0f0f0", 0.048)], neck: { v: 0, trim: k.shirt, width: 0.014 }, sock: "#f0f0f0",
     shoe: { upper: k.shoes, toe: k.shoes, panel: k.shirt, sole: "#eeeeee", gum: "#c9a26b", lace: "#eeeeee" },
     shirt: `
