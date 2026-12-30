@@ -147,8 +147,8 @@ function tick(real: number) {
       rally = m.rally; $("#hud-rally-val").textContent = String(rally)
       const long = rally >= LONG - 1; $("#hud-rally").classList.toggle("is-long", long); $("#hud-rally-note").hidden = !long
     }
-    // A few reminders between the first points.
-    if (m.phase !== phase) {
+    // A few reminders between the first points. A replay goes through the phases again and counts for none.
+    if (m.phase !== phase && !play.tape.playing) {
       phase = m.phase
       if (phase !== PHASE.SERVE) tip(""); else if (served < TIPS.length) { tip(TIPS[served]); served++ } else if (m.server === 0) tip(TIPS[0])
     }

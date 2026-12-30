@@ -64,10 +64,10 @@ export class Replayer {
 
   private async save() {
     if (this.play.settle()) this.play.camera(1)
-    const c = this.play.tape.clip!, blob = await this.stage.picture()
+    const { clip, place } = this.play.tape, blob = await this.stage.picture()
     if (!blob) return
     const a = document.createElement("a"), url = URL.createObjectURL(blob)
-    a.href = url; a.download = `bad2027-${c.score.join("-")}-${this.play.tape.place}.png`; a.click()
+    a.href = url; a.download = `bad2027-${clip!.score.join("-")}-${place}.png`; a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
