@@ -7,6 +7,11 @@ import { RACKETS, type RacketId } from "./roster"
 export const SWEET = 0.455
 const { PI, sin, cos, abs, sign, max, min } = Math
 const TAU = PI * 2, CENTRE = SWEET * 1000, TOTAL = 675
+// The handle, for the hand that holds it: its end below the origin, and its radius
+// at a height. A round 27 mm grip, then the cone that narrows to the shaft.
+export const BUTT = -0.105
+const GRIP = 13.4, CONE = 74
+export const handleRadius = (y: number) => (GRIP - 8 * max(0, min(1, (y * 1000 - CONE) / 30))) / 1000
 const TW = 4096, TH = 512, BED = 1024
 
 type Ctx = CanvasRenderingContext2D
@@ -174,7 +179,7 @@ function build(id: RacketId, f: Finish): THREE.Group {
   }
 
   // ---- Throat, shaft and cone: ovals along the axis ----
-  const low = 74, r0 = f.shaft / 2, span = throat + 3 - low
+  const low = CONE, r0 = f.shaft / 2, span = throat + 3 - low
   const ovals: [number, number, number][] = [[low - 4, 13.2, 13.2], [low, 13.4, 13.4], [low + 3, 12.9, 12.9], [low + 12, 10.2, 10.2], [low + 26, 6.9, 6.9], [low + 38, 5.1, 5.1], [low + 42, 4.9, 4.9], [low + 42.5, r0 + 0.1, r0 + 0.1],
     ...Array.from({ length: 6 }, (_, i): [number, number, number] => [low + 46 + (throat - 30 - low - 46) * i / 5, r0, r0]), ...Array.from({ length: 10 }, (_, i): [number, number, number] => { const u = i / 9, k = u * u * u; return [throat - 26 + 29 * u, r0 + 13.5 * k + 0.8 * u, r0 + (f.deep / 2 - 1.2 - r0) * u] })]
   ovals.forEach(([y, rx, rz], i) => painted.ring(Array.from({ length: 17 }, (_, j) => {
@@ -191,7 +196,7 @@ function build(id: RacketId, f: Finish): THREE.Group {
       const t = j / 16 * TAU, turn = ((y - from) / (to - from) * TURNS + j / 16) % 1
       // The tape overlaps itself: each turn rises, then drops at the seam.
       const lap = 0.55 * min(1, turn * 9) - 0.75 * max(0, 1 - turn * 11), flare = 2.1 * max(0, 1 - (y - from) / 26) ** 2, facet = 0.35 * cos(8 * t)
-      const r = 13.4 + flare + lap + facet - 0.6 * (i / ROWS)
+      const r = GRIP + flare + lap + facet - 0.6 * (i / ROWS)
       return { p: [r * sin(t) * 0.96, y, r * cos(t) * 1.03], uv: [0, 0] }
     }), i === 0, leather)
     for (let j = 0; j <= 16; j++) { const turn = (i / ROWS * TURNS + j / 16) % 1; if (turn < 0.09) { const n = soft.c.length - (17 - j) * 3; soft.c[n] = seam.r; soft.c[n + 1] = seam.g; soft.c[n + 2] = seam.b } }
