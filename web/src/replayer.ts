@@ -63,7 +63,7 @@ export class Replayer {
   }
 
   private async save() {
-    this.play.settle()
+    if (this.play.settle()) this.play.camera(1)
     const c = this.play.tape.clip!, blob = await this.stage.picture()
     if (!blob) return
     const a = document.createElement("a"), url = URL.createObjectURL(blob)

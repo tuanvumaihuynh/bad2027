@@ -196,7 +196,7 @@ export class Play {
         const lead = Math.max(m.score0, m.score1), cap = m.target > 15 ? 30 : m.target + 4
         if (lead >= m.target - 1 && m.score0 !== m.score1 || lead === cap - 1) this.hooks.say("Match point", "", true)
       }
-      if (m.phase === PHASE.OVER) { this.sound.cheer(1); this.joy = 1; if (this.mode === "demo") this.start("demo", this.picks); else this.hooks.over() }
+      if (m.phase === PHASE.OVER) { this.sound.cheer(1); this.joy = 1; if (this.mode === "demo") this.start("demo", this.picks); else { this.hooks.over(); this.hooks.replay() } }
       if (m.phase === PHASE.RALLY && this.tape.latest) { this.tape.latest = null; this.hooks.replay() }
       seen.phase = m.phase
     }
