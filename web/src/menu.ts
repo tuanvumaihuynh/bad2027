@@ -203,6 +203,7 @@ export class Menu {
     for (const b of $$("[data-points]")) b.onclick = () => { c.points = Number(b.dataset.points); this.changed() }
     $("#setup-start").onclick = () => { this.at.setup = 3; this.confirm() }
     // Focus stays with this class, so a click never leaves a second highlight behind.
-    for (const b of $$("button")) { b.tabIndex = -1; b.onmousedown = e => e.preventDefault() }
+    // The controls of a replay are no menu, so Tab reaches them.
+    for (const b of $$("button")) { if (!b.matches("#repeat, [data-replay]")) b.tabIndex = -1; b.onmousedown = e => e.preventDefault() }
   }
 }

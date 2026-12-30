@@ -42,17 +42,19 @@ export class Replayer {
     this.draw()
   }
 
-  // Returns true when the key was for the replay.
+  // Returns true when the key was for the replay. A control that has the focus keeps the keys it knows.
   key(e: KeyboardEvent): boolean {
     if (e.metaKey || e.ctrlKey || e.altKey) return false
-    const { play, alone } = this
-    if (!play.tape.playing) { if (e.code !== "KeyR" || this.screen() !== "hud" || !play.canRepeat) return false; this.repeat(); return true }
+    const { play, alone } = this, on = document.activeElement
+    if (on?.matches("#repeat, [data-replay]") && (e.code === "Space" || e.code === "Enter") || on === this.range && /^(Arrow|Page|Home|End)/.test(e.code)) return true
+    if (!play.tape.playing) { if (e.code !== "KeyR" || this.screen() !== "hud" || !play.canRepeat) return false; e.preventDefault(); this.repeat(); return true }
     if (this.screen() === "pause") return false
     // During a match the arrows still belong to the player until the picture is stopped.
     const step = alone || play.tape.paused, keys: Record<string, string> = { KeyP: "pause", KeyF: "save", Space: alone ? "pause" : "close", ...(alone && { Escape: "close", Enter: "pause", KeyW: "prev", ArrowUp: "prev", KeyS: "next", ArrowDown: "next" }), ...(step && { KeyA: "back", ArrowLeft: "back", KeyD: "on", ArrowRight: "on" }) }
     if (e.code === "KeyR") { play.seek(0); play.pauseReplay(false); this.draw(); return true }
     const what = keys[e.code]
     if (!what) return step && e.code !== "Escape"
+    e.preventDefault()
     if (!e.repeat || what === "back" || what === "on") this.act(what)
     return true
   }
@@ -80,7 +82,7 @@ export class Replayer {
   update() {
     const { tape } = this.play
     if (!tape.playing) return
-    if (document.activeElement !== this.range || !tape.paused) this.range.value = String(tape.place)
+    this.range.value = String(tape.place)
     this.range.style.setProperty("--done", `${100 * tape.place / tape.last}%`)
     if (tape.paused !== document.body.classList.contains("is-stopped")) this.draw()
     this.bar.classList.toggle("is-quiet", tape.paused && performance.now() - this.stirred > QUIET)

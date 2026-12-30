@@ -34,7 +34,7 @@ the keys in four steps.
 | Space | Jump |
 | Shift | Leave a shuttle that is flying out |
 | Esc | Pause |
-| R | See the last good point again |
+| R | See the last point again |
 
 Hold a shot, aim, and let go when the closing ring meets the circle. A yellow
 ring means a forehand, a blue one a backhand. The aim mark turns orange when the

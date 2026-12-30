@@ -103,7 +103,7 @@ function begin(mode: "match" | "practice") {
 }
 
 addEventListener("keydown", e => {
-  if (replayer.key(e)) { e.preventDefault(); return }
+  if (replayer.key(e)) return
   if (menu.screen !== "hud") { menu.key(e); return }
   if (e.code === "Escape") { if (!e.repeat) menu.pause(); return }
   if (play.mode === "practice" && !e.repeat) {

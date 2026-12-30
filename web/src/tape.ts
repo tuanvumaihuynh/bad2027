@@ -5,8 +5,9 @@ import { STEP, STROKES, type Sim, type Stroke } from "./sim"
 const SHOWN = 250, RATE = 0.38, KEPT = 5
 
 // One point: the match at every step, and what there is to say about it.
-export interface Clip { steps: Float64Array[], side: 1 | -1, stroke: Stroke, kmh: number, shots: number, score: [number, number] }
-const worth = (c: Clip) => c.kmh / 15 + c.shots
+export interface Clip { steps: Float64Array[], side: 1 | -1, stroke: Stroke, kmh: number, shots: number, good: boolean, score: [number, number] }
+// A point won by a fine shot comes before one lost by a mistake.
+const worth = (c: Clip) => c.kmh / 15 + c.shots + (c.good ? 40 : 0)
 
 export class Tape {
   static readonly RATE = RATE
@@ -31,12 +32,14 @@ export class Tape {
 
   clear() { this.at = this.filled = 0; this.clips.length = 0; this.latest = this.clip = null }
   record() { this.sim.save(this.ring[this.at]); this.at = (this.at + 1) % SHOWN; this.filled = Math.min(SHOWN, this.filled + 1) }
+  // A new point starts, so the end of the last one is not part of it.
+  begin() { this.filled = 0 }
   // Keeps the point that has just been played.
-  cut() {
+  cut(good: boolean) {
     const m = this.sim.m, from = this.at - this.filled + SHOWN
     this.latest = {
       steps: Array.from({ length: this.filled }, (_, i) => this.ring[(from + i) % SHOWN].slice()), side: m.land_x > 0 ? 1 : -1,
-      stroke: STROKES[m.last_stroke], kmh: m.last_speed * 3.6, shots: m.rally, score: [m.score0, m.score1],
+      stroke: STROKES[m.last_stroke], kmh: m.last_speed * 3.6, shots: m.rally, good, score: [m.score0, m.score1],
     }
     this.clips.push(this.latest)
     if (this.clips.length > KEPT) this.clips.splice(this.clips.indexOf(this.clips.reduce((a, b) => worth(b) < worth(a) ? b : a)), 1)

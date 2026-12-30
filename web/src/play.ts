@@ -48,6 +48,8 @@ export class Play {
   private slow = 0
   private joy = 0
   private replayed = true
+  private good = false        // the last point is worth showing without being asked
+  private snap = false        // the camera cuts back to the match instead of travelling
   private held = false        // the replay waits at its end instead of returning to the match
   private want = -1           // the step of the replay to go to
   private look = { yaw: 0, pitch: 0, zoom: 1 }
@@ -80,16 +82,16 @@ export class Play {
   leave() { this.layer.visible = false; this.tape.stop(true); this.cast.show(); this.hooks.replay() }
   // Brings it back after such a menu.
   resume() { if (!this.layer.visible) { this.layer.visible = true; this.cast.show(...this.athletes); this.place() } }
-  private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle) }
+  private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
 
   // ---- Replays ----
   watch(clip: Clip, hold: boolean) {
     this.tape.play(clip); this.held = hold; this.want = -1; this.look = { yaw: 0, pitch: 0, zoom: 1 }
     this.place(); this.drawn = this.m.hits; this.hooks.replay()
   }
-  // The last good point can be seen again until the next rally starts.
+  // The last point can be seen again until the next rally starts.
   get canRepeat() { return this.mode === "match" && !this.tape.playing && !!this.tape.latest && this.replayed && (this.m.phase === PHASE.DEAD || this.m.phase === PHASE.SERVE) }
-  endReplay() { this.tape.stop(); this.place(); this.drawn = this.m.hits; this.input.clear(); this.hooks.replay() }
+  endReplay() { this.tape.stop(); this.snap = true; this.place(); this.drawn = this.m.hits; this.input.clear(); this.hooks.replay() }
   // Someone who stops the picture wants to look at it, so it no longer runs off by itself.
   pauseReplay(on = !this.tape.paused) {
     if (!on && this.tape.place >= this.tape.last) this.seek(0)
@@ -104,7 +106,7 @@ export class Play {
   // Players carry their movement from step to step, so a jump starts a little earlier and runs up to its step.
   private jump(to: number) {
     const { tape } = this, from = Math.max(0, to - 90)
-    tape.show(from); this.place(); this.burst.clear(); this.drawn = this.m.hits
+    tape.show(from); this.place(); this.drawn = this.m.hits
     for (let i = from; i <= to; i++) { tape.show(i); this.draw(STEP, 0, false) }
   }
 
@@ -162,7 +164,7 @@ export class Play {
     }
     const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14), big = worth || m.rally > 10
     this.sound.cheer(big ? 1 : 0.4); this.joy = big ? 1 : 0.35
-    this.replayed = this.mode === "demo" || !worth
+    this.replayed = this.mode === "demo"; this.good = worth
     if (this.mode === "match") { this.hooks.board(); this.hooks.say(m.land_in ? "In" : this.verdict(), m.winner === 0 ? "good" : "bad", false) }
   }
 
@@ -186,6 +188,7 @@ export class Play {
     seen.locked = locked
     if (m.phase !== seen.phase && this.mode !== "practice") {
       if (seen.phase === PHASE.DEAD && m.phase === PHASE.SERVE && this.mode === "match") {
+        this.tape.begin()
         this.hooks.board()
         const lead = Math.max(m.score0, m.score1), cap = m.target > 15 ? 30 : m.target + 4
         if (lead >= m.target - 1 && m.score0 !== m.score1 || lead === cap - 1) this.hooks.say("Match point", "", true)
@@ -218,9 +221,9 @@ export class Play {
         if (this.slow > 0) { this.acc = 0; break }
       }
       if (this.mode === "match" && !this.replayed && (m.phase === PHASE.DEAD || m.phase === PHASE.OVER) && m.timer > 0.85) {
-        this.replayed = true; tape.cut()
+        this.replayed = true; tape.cut(this.good)
         // The last point of a match waits on the result screen.
-        if (m.phase === PHASE.DEAD) this.watch(tape.latest!, false)
+        if (this.good && m.phase === PHASE.DEAD) this.watch(tape.latest!, false); else this.hooks.replay()
       }
       ahead = this.acc
     }
@@ -274,6 +277,7 @@ export class Play {
       return
     }
     st.arena.chair.visible = true
-    st.frame(real, this.eye.set(me.x * 0.2, 5.1, 13.2 + st.back), this.at.set(me.x * 0.15 + s.x * 0.03, 0.35 + Math.max(0, s.y - 3.2) * 0.09, 0.4), 38, 5)
+    st.frame(real, this.eye.set(me.x * 0.2, 5.1, 13.2 + st.back), this.at.set(me.x * 0.15 + s.x * 0.03, 0.35 + Math.max(0, s.y - 3.2) * 0.09, 0.4), 38, this.snap ? 1e3 : 5)
+    this.snap = false
   }
 }

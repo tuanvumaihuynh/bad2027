@@ -1674,7 +1674,9 @@ kbd {
 }
 
 .replay-bar button:hover,
-#repeat:hover {
+.replay-bar button:focus-visible,
+#repeat:hover,
+#repeat:focus-visible {
   background: var(--bg-cell-focus);
 }
 

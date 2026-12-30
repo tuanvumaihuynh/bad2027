@@ -9,6 +9,7 @@ export class Streak {
   private mesh: THREE.Mesh
   private rows: { a: THREE.Vector3, b: THREE.Vector3, age: number }[] = Array.from({ length: N }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), age: 1 }))
   private last = new THREE.Vector3()
+  private cut = true
 
   constructor(scene: THREE.Object3D) {
     const g = new THREE.BufferGeometry()
@@ -25,7 +26,11 @@ export class Streak {
     scene.add(this.mesh)
   }
 
+  // The racket is about to be somewhere else, and must not draw a ribbon on its way there.
+  clear() { this.cut = true; this.mesh.visible = false }
+
   update(dt: number, who: Athlete, p: PlayerState) {
+    if (this.cut) { this.cut = false; this.last.copy(who.racketHead); for (const q of this.rows) { q.a.copy(who.racketNeck); q.b.copy(who.racketHead); q.age = LIFE } }
     const v = this.last.distanceTo(who.racketHead) / Math.max(dt, 1e-4)
     this.last.copy(who.racketHead)
     const r = this.rows.pop()!
