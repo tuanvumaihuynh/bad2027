@@ -53,8 +53,8 @@ the dark end of the bar.
 
 To play a friend, choose **Play a friend**, pick a player and send the link. The match starts
 when both are ready. Nobody needs an account; a name is asked for and may stay empty. It has no pause and no replays, because neither
-can stop the other's game. Whoever loses the connection has ten seconds to come back. Switching to another tab or
-window holds the match for up to two minutes in all.
+can stop the other's game. Whoever loses the connection has ten seconds to come back. Switching to another tab, or
+hiding the window, holds the match for up to two minutes in all.
 
 ## How it fits together
 
