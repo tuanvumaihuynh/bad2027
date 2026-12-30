@@ -92,6 +92,7 @@ function begin(mode: "match" | "practice") {
   board(); menu.show("hud")
 }
 
+addEventListener("keydown", () => document.body.classList.add("has-keys"), { once: true })
 addEventListener("keydown", e => {
   if (menu.screen !== "hud") { menu.key(e); return }
   if (e.code === "Escape") { if (!e.repeat) menu.pause(); return }

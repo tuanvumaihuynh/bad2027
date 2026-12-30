@@ -85,6 +85,16 @@ To compare faces, open the player screen and run `(await import("/dev/sheet.js")
 `tools/face` compares the faces with reference photos on a Mac: see [docs/faces.md](docs/faces.md).
 Open work is in [docs/roadmap.md](docs/roadmap.md).
 
+## Deploy
+
+The game is a static site, set up for Vercel in `web/vercel.json`. Import the
+repository once with **Root Directory** set to `web`, and leave the other
+settings alone. Every push to `main` then goes live and every pull request gets
+its own preview. The match is not compiled there, so commit `sim.wasm` after
+changing `sim/`.
+
+`web/public/share.jpg` is the picture shown with a shared link, taken from the game.
+
 ## Limits
 
 Blood is pre-alpha and changes without backward compatibility. The project is
