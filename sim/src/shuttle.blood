@@ -77,10 +77,13 @@ fn elev_for(from_y: f64, speed: f64, dist: f64) -> f64 {
     (lo + hi) / 2.0
 }
 
+// Steeper than this a shuttle goes up and down on the spot: no speed carries it to its target.
+const STEEP: f64 = 1.1
+
 // Fixed launch angle, solved speed: clears, drops, net shots and lifts.
 // Raises the angle until the shuttle passes the net by `margin`.
 pub fn lofted(from_y: f64, elev: f64, dist: f64, net: f64, margin: f64) -> Launch {
-    let e = elev
+    let e = std.f64.min(elev, STEEP)
     let v = speed_for(from_y, e, dist)
     let n: u64 = 0
     while n < 24 && height_at(from_y, v, e, net) < NET_TOP + margin {

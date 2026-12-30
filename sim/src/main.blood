@@ -569,6 +569,9 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else {
         shuttle.lofted(p.cy, 0.62 + rushed * 0.6 + sit * 0.6, dist, net, safe)
     }
+    // From right under the tape only a steep shot gets over. It then lands short of its aim: a net
+    // shot is a touch, and no hand swings hard enough to carry that angle further.
+    if st == NET || st == BLOCK { l.speed = std.f64.min(l.speed, 20.0) }
     // Catching the shuttle too early closes the racket face.
     if !practice {
         if st != CLEAR && st != LIFT { l.elev -= 0.10 * early * early * (if soft(st) { 0.4 } else { 1.0 }) }
