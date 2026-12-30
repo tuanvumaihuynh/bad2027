@@ -8,6 +8,8 @@ const RUN_PACKETS = SEND_HZ * (RUN_MS / 1000) + 60
 const STRAYS = 60 // packets one socket may send that no run asked for
 const TEXTS = 200 // JSON messages one socket may send
 
+interface Channel { session: string; id: number }
+
 interface Seat {
   ws: WebSocket
   colo: string
@@ -31,7 +33,7 @@ export class Room extends DurableObject<Env> {
   private dials = 0
   private attempt = 0 // goes up whenever the pair changes, so nothing from an older one counts
   private joining = false
-  private channels: { session: string; id: number }[] = []
+  private channels: Channel[] = [] // not known to be closed
   private path: boolean | null = null // whether the SFU works, null until known
   private where?: Promise<string>
   private sfu = new Sfu(this.env)
@@ -40,6 +42,7 @@ export class Room extends DurableObject<Env> {
     super(ctx, env)
     this.ends = ctx.storage.kv.get<number>("ends") ?? 0
     this.runs = ctx.storage.kv.get<number>("runs") ?? 0
+    this.channels = ctx.storage.kv.get<Channel[]>("channels") ?? []
     this.dials = ctx.storage.kv.get<number>("dials") ?? 0
   }
 
@@ -54,7 +57,8 @@ export class Room extends DurableObject<Env> {
     this.seats = [null, null]
     this.ends = 0
     this.attempt++
-    await this.closeChannels()
+    await this.close(this.channels)
+    if (this.channels.length) throw new Error("channels are still open") // the alarm runs again
     await this.ctx.storage.deleteAll()
   }
 
@@ -137,7 +141,9 @@ export class Room extends DurableObject<Env> {
     let msg: ToRoom
     try { msg = JSON.parse(data) } catch { return this.expel(me, "That message makes no sense.") }
     if (msg?.t === "run") this.run()
-    else if (msg?.t === "report") { if (other) this.send(other, { t: "report", data: msg.data }) }
+    else if (msg?.t === "report") {
+      if (other && msg.n === this.runs) this.send(other, { t: "report", n: msg.n, data: msg.data })
+    }
     else this.ctx.waitUntil(this.negotiate(me, msg).catch(err => this.settle(msg.e, false, String(err.message))))
   }
 
@@ -148,6 +154,7 @@ export class Room extends DurableObject<Env> {
     else if (msg.t === "answer" && !me.answered) {
       me.answered = true
       await this.sfu.answer(me.session, String(msg.sdp))
+      if (e !== this.attempt) return // the seat has moved on to a new session
       me.accepted = true
       await this.join(e)
     } else if (msg.t === "up") {
@@ -167,26 +174,40 @@ export class Room extends DurableObject<Env> {
     const open = async (session: string, asking: Promise<number>) => {
       const channel = { session, id: await asking }
       this.channels.push(channel)
-      return channel.id
+      this.saveChannels()
+      if (e === this.attempt) return channel.id
+      await this.close([channel]) // someone left meanwhile, and others may be connected by now
+      return null
     }
     const from = await open(a.session, this.sfu.publish(a.session))
-    const to = e === this.attempt ? await open(b.session, this.sfu.subscribe(b.session, a.session)) : 0
-    if (e !== this.attempt) return this.closeChannels() // someone left meanwhile
+    if (from === null) return
+    const to = await open(b.session, this.sfu.subscribe(b.session, a.session))
+    if (to === null) return
     this.send(a, { t: "channel", e, id: from })
     this.send(b, { t: "channel", e, id: to })
   }
 
-  private async closeChannels() {
-    const gone = this.channels.splice(0)
-    await Promise.all(gone.map(c => this.sfu.close(c.session, c.id).catch(err => console.warn("channel left open:", err.message))))
+  /** Closes these channels and forgets only those that did close; the alarm tries the rest again. */
+  private async close(list: Channel[]) {
+    for (const wait of [0, 1000, 4000]) {
+      if (wait) await scheduler.wait(wait)
+      const closed = await Promise.all(list.map(c => this.sfu.close(c.session, c.id)))
+      this.channels = this.channels.filter(c => !closed[list.indexOf(c)])
+      this.saveChannels()
+      list = list.filter((_, i) => !closed[i])
+      if (!list.length) return
+    }
+    console.warn("channels left open:", list.length)
   }
+
+  private saveChannels() { this.ctx.storage.kv.put("channels", this.channels) }
 
   private leave(me: Seat) {
     const i = this.seats.indexOf(me)
     if (i < 0) return
     this.seats[i] = null
     this.attempt++
-    this.ctx.waitUntil(this.closeChannels())
+    this.ctx.waitUntil(this.close(this.channels))
     this.path = null
     this.running = 0
     this.all({ t: "peer", colo: null })

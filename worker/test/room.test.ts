@@ -7,7 +7,9 @@ import type { ToPlayer } from "../src/protocol.ts"
 const HOME = "http://bad.test"
 const calls: { path: string; body: any; auth: string | null }[] = []
 let broken = false
-let slow: Promise<void> | undefined // holds back the SFU's reply to an answer
+let made = 0 // numbers sessions and channels
+let hold: { path: string; until: Promise<void> } | undefined // holds back the SFU's reply to such calls
+let stuck = 0 // how many closes fail
 
 /** Stands in for Cloudflare's SFU and records what the room asks of it. */
 async function outside(req: Request) {
@@ -15,17 +17,18 @@ async function outside(req: Request) {
   if (hostname === "www.cloudflare.com") return new Response("fl=1\ncolo=TST\n")
   const path = pathname.replace("/v1/apps/app/sessions/", ""), text = await req.text()
   calls.push({ path, body: text ? JSON.parse(text) : null, auth: req.headers.get("Authorization") })
+  if (hold && path.endsWith(hold.path)) await hold.until
+  if (path.endsWith("/close") && stuck-- > 0) return Response.json({}, { status: 500 })
   if (broken) return Response.json({ errorCode: "down" }, { status: 500 })
-  if (path === "new") return Response.json({ sessionId: `s${calls.length}` })
+  if (path === "new") return Response.json({ sessionId: `s${++made}` })
   if (path.endsWith("/establish")) return Response.json({ sessionDescription: { type: "offer", sdp: "offer" } })
-  if (path.endsWith("/datachannels/new")) return Response.json({ dataChannels: [{ id: 10 + calls.length }] })
-  if (path.endsWith("/renegotiate")) await slow
+  if (path.endsWith("/datachannels/new")) return Response.json({ dataChannels: [{ id: ++made }] })
   return Response.json({})
 }
 
 const start = (vars = {}) => new Miniflare(options(vars, { outboundService: outside } as object))
 let mf: Miniflare
-before(() => { mf = start() })
+before(() => { mf = start({ ROOMS_OPEN: "99", ROOMS_PER_DAY: "99" }) })
 after(() => mf.dispose())
 
 let ip = 0 // a new address each time, unless a test wants to hit the limit
@@ -110,14 +113,15 @@ test("two players connect through one lossy channel and get packets both ways", 
   assert.ok(calls.every(c => c.auth === "Bearer secret"))
 
   a.ws.send(new Uint8Array([1, 2, 3])); b.ws.send(new Uint8Array([4]))
-  a.say({ t: "report", data: { x: 1 } })
-  assert.deepEqual(await b.next("report"), { t: "report", data: { x: 1 } })
-  b.say({ t: "report", data: 2 }); await a.next("report")
+  a.say({ t: "report", n: 1, data: { x: 1 } })
+  assert.deepEqual(await b.next("report"), { t: "report", n: 1, data: { x: 1 } })
+  b.say({ t: "report", n: 1, data: 2 }); await a.next("report")
   assert.deepEqual(new Uint8Array(b.packets[0]), new Uint8Array([1, 2, 3]))
   assert.deepEqual(new Uint8Array(a.packets[0]), new Uint8Array([4]))
 
   // Asking again during a run does nothing, so one room cannot measure without end.
-  a.say({ t: "run" }); a.say({ t: "report", data: 3 }); await b.next("report")
+  a.say({ t: "run" }); a.say({ t: "report", n: 2, data: "of another run" })
+  a.say({ t: "report", n: 1, data: 3 }); assert.equal((await b.next("report")).data, 3)
   assert.ok(!b.heard.some(m => m.t === "run"))
 
   b.ws.close()
@@ -133,21 +137,57 @@ test("two players connect through one lossy channel and get packets both ways", 
 
 test("no channel is asked for before the SFU has taken both answers", async () => {
   let go = () => {}
-  slow = new Promise(done => { go = done })
+  hold = { path: "/renegotiate", until: new Promise(done => { go = done }) }
   try {
     const n = calls.length, room = await code(), b = await join(room), c = await join(room)
     for (const p of [b, c]) {
       const { e } = await p.next("offer")
       p.say({ t: "answer", e, sdp: "answer" }); p.say({ t: "up", e })
     }
-    b.say({ t: "report", data: 0 }); await c.next("report")
-    c.say({ t: "report", data: 0 }); await b.next("report")
+    b.say({ t: "report", n: 0, data: 0 }); await c.next("report")
+    c.say({ t: "report", n: 0, data: 0 }); await b.next("report")
     const asked = () => calls.slice(n).filter(x => x.path.endsWith("/datachannels/new")).length
     assert.equal(asked(), 0)
     go()
     await Promise.all([b.next("channel"), c.next("channel")])
     assert.equal(asked(), 2)
-  } finally { go(); slow = undefined }
+  } finally { go(); hold = undefined }
+})
+
+test("what an earlier pair still waited for does not touch the next pair", async () => {
+  for (const path of ["/renegotiate", "/datachannels/new"]) {
+    let go = () => {}
+    const old = hold = { path, until: new Promise<void>(done => { go = done }) }
+    try {
+      const room = await code(), a = await join(room), b = await join(room), n = calls.length
+      for (const p of [a, b]) {
+        const { e } = await p.next("offer")
+        p.say({ t: "answer", e, sdp: "answer" }); p.say({ t: "up", e })
+      }
+      while (!calls.slice(n).some(c => c.path.endsWith(path))) await new Promise(done => setTimeout(done, 5))
+      b.ws.close()
+      while ((await a.next("peer")).colo) { /* until b has left */ }
+      hold = undefined
+      const c = await join(room), ids = await connect(a, c)
+      assert.equal((await c.next("path")).sfu, true)
+      go()
+      await old.until
+      await new Promise(done => setTimeout(done, 100))
+      const closed = calls.slice(n).filter(x => x.path.endsWith("/close")).map(x => x.body.dataChannels[0].id)
+      assert.ok(!ids.some(id => closed.includes(id)), "the new pair's channels stay open")
+      assert.equal(closed.length, path === "/renegotiate" ? 0 : 1, "and the late one is closed")
+    } finally { go(); hold = undefined }
+  }
+})
+
+test("a channel that will not close is tried again", async () => {
+  const room = await code(), a = await join(room), b = await join(room), ids = await connect(a, b)
+  await a.next("path")
+  const n = calls.length
+  stuck = 2
+  b.ws.close()
+  await new Promise(done => setTimeout(done, 1500))
+  assert.deepEqual(calls.slice(n).filter(c => c.path.endsWith("/close")).map(c => c.body.dataChannels[0].id), [...ids, ...ids])
 })
 
 test("after too many reconnects a pair still gets the WebSocket", async () => {
@@ -185,7 +225,7 @@ test("strangers are kept out and floods are cut off", async () => {
 
   await a.next("offer")
   a.ws.send(new Uint8Array(100)) // no run yet, so it goes nowhere
-  a.say({ t: "report", data: 0 }); await b.next("report")
+  a.say({ t: "report", n: 0, data: 0 }); await b.next("report")
   assert.equal(b.packets.length, 0)
   a.ws.send(new Uint8Array(257))
   assert.match((await a.next("over")).why, /too big/)

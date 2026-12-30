@@ -35,7 +35,7 @@ export class Link {
 
   /** How the browser reaches the SFU, such as "udp, srflx". Never includes an address. */
   async route() {
-    const stats = [...(await this.pc?.getStats() ?? new Map()).values()]
+    const stats = [...(await this.pc?.getStats().catch(() => undefined) ?? new Map()).values()]
     const pair = stats.find(s => s.type === "candidate-pair" && s.nominated && s.state === "succeeded")
     const local = stats.find(s => s.id === pair?.localCandidateId)
     return local ? `${local.protocol}, ${local.candidateType}` : "unknown"

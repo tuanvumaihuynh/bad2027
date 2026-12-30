@@ -11,7 +11,7 @@ const net = $<HTMLInputElement>("net"), code = $<HTMLInputElement>("code"), resu
 
 let link: Link | undefined
 let place = { me: "?", room: "?", peer: null as string | null }
-let run: { n: number; meters: Record<Way, Meter>; hidden: boolean; route?: string; counts?: Record<Way, number>; mine?: Side; theirs?: Side; shown?: boolean } | undefined
+let run: { n: number; left: number; meters: Record<Way, Meter>; hidden: boolean; route?: string; counts?: Record<Way, number>; mine?: Side; theirs?: Side; shown?: boolean } | undefined
 let ended = ""
 const log: string[] = []
 
@@ -60,7 +60,7 @@ function hear(msg: ToPlayer) {
     again.hidden = false
     offer(msg.left)
   } else if (msg.t === "run") measure(msg.n, msg.left)
-  else if (msg.t === "report" && run) {
+  else if (msg.t === "report" && msg.n === run?.n) {
     const counts = (msg.data as { counts?: Record<Way, number> } | null)?.counts
     if (counts) { run.counts = { sfu: count(counts.sfu), ws: count(counts.ws) }; finish() }
     else { run.theirs = readSide(msg.data); show() }
@@ -78,7 +78,7 @@ const count = (n: unknown) => typeof n === "number" ? Math.max(0, Math.min(SEND_
 
 async function measure(n: number, left: number) {
   const start = performance.now(), end = start + LEAD_MS + RUN_MS
-  const me = run = { n, meters: { sfu: new Meter(n, start), ws: new Meter(n, start) }, hidden: document.hidden } as NonNullable<typeof run>
+  const me = run = { n, left, meters: { sfu: new Meter(n, start), ws: new Meter(n, start) }, hidden: document.hidden } as NonNullable<typeof run>
   offer(left)
   again.disabled = true
   for (let next = start + LEAD_MS; next < end; ) {
@@ -95,9 +95,10 @@ async function measure(n: number, left: number) {
   if (run !== me) return
   me.route = await link!.route()
   if (run !== me) return
-  link!.say({ t: "report", data: { counts: { sfu: me.meters.sfu.sent, ws: me.meters.ws.sent } } })
+  link!.say({ t: "report", n: me.n, data: { counts: { sfu: me.meters.sfu.sent, ws: me.meters.ws.sent } } })
   say("Waiting for the other computer's figures…")
-  again.disabled = !left
+  // Starting over throws unfinished figures away, so allow it only once they are clearly not coming.
+  setTimeout(() => { if (run === me) offer(left) }, 5000)
   finish()
 }
 
@@ -109,7 +110,7 @@ function finish() {
     net: net.value.trim(), hidden: me.hidden, route: me.route,
     paths: { sfu: me.meters.sfu.report(me.counts.sfu), ws: me.meters.ws.report(me.counts.ws) },
   }
-  link!.say({ t: "report", data: me.mine })
+  link!.say({ t: "report", n: me.n, data: me.mine })
   show()
 }
 
@@ -133,9 +134,10 @@ function verdict(a: Report | null, b: Report | null) {
 }
 
 function show() {
-  const { mine, theirs, n, shown } = run!
+  const { mine, theirs, n, left, shown } = run!
   if (!mine || !theirs || shown) return
   run!.shown = true
+  offer(left)
   const rows: [string, (me: Report, them: Report) => string][] = [
     ["Round trip, typical / 95% / 99% (ms)", me => ms(me.rtt50, me.rtt95, me.rtt99)],
     ["Their keys reach you*, typical / 95% / 99% (ms)", me => ms(me.in50, me.in95, me.in99)],

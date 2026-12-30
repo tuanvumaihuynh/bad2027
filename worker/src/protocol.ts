@@ -23,7 +23,7 @@ export type ToRoom =
   | { t: "open"; e: number } // the data channel is open
   | { t: "fail"; e: number; why: string }
   | { t: "run" }
-  | { t: "report"; data: unknown } // handed to the other player as it is
+  | { t: "report"; n: number; data: unknown } // about run `n`, handed to the other player as it is
 
 export type ToPlayer =
   | { t: "hello"; seat: number; colo: string; room: string; ends: number }
@@ -32,5 +32,5 @@ export type ToPlayer =
   | { t: "channel"; e: number; id: number }
   | { t: "path"; sfu: boolean; why: string; left: number } // `left` runs remain
   | { t: "run"; n: number; left: number }
-  | { t: "report"; data: unknown }
+  | { t: "report"; n: number; data: unknown }
   | { t: "over"; why: string }

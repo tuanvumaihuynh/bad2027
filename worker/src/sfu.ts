@@ -14,13 +14,17 @@ interface Reply {
 export class Sfu {
   constructor(private env: Env) {}
 
-  private async call(method: "POST" | "PUT", path: string, body?: unknown): Promise<Reply> {
-    const res = await fetch(`${API}/${this.env.SFU_APP_ID}/sessions/${path}`, {
+  private fetch(method: "POST" | "PUT", path: string, body?: unknown) {
+    return fetch(`${API}/${this.env.SFU_APP_ID}/sessions/${path}`, {
       method,
       headers: { Authorization: `Bearer ${this.env.SFU_APP_SECRET}`, "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(8000),
     })
+  }
+
+  private async call(method: "POST" | "PUT", path: string, body?: unknown): Promise<Reply> {
+    const res = await this.fetch(method, path, body)
     const reply = await res.json<Reply>().catch((): Reply => ({}))
     const code = reply.errorCode ?? reply.dataChannels?.find(c => c.errorCode)?.errorCode
     if (!res.ok || code) throw new Error(`SFU ${path.split("/").slice(1).join("/") || path}: ${code ?? res.status}`)
@@ -46,8 +50,14 @@ export class Sfu {
   publish(session: string) { return this.add(session, { location: "local" }) }
   subscribe(session: string, to: string) { return this.add(session, { location: "remote", sessionId: to, canReply: true }) }
 
-  /** Browsers could keep talking after their room is gone, and that traffic is ours to pay for. */
-  close(session: string, id: number) { return this.call("PUT", `${session}/datachannels/close`, { dataChannels: [{ id }] }) }
+  /** Browsers could keep talking after their room is gone, and that traffic is ours to pay for.
+   *  False means try again. A refusal means the channel or its session is already gone. */
+  async close(session: string, id: number) {
+    try {
+      const { status } = await this.fetch("PUT", `${session}/datachannels/close`, { dataChannels: [{ id }] })
+      return status < 500 && status !== 429
+    } catch { return false }
+  }
 
   private async add(session: string, channel: object) {
     const { dataChannels } = await this.call("POST", `${session}/datachannels/new`, {
