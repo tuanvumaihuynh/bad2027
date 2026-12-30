@@ -96,7 +96,7 @@ function watch(id: PlayerId) {
 // Computer matches, at 60 and at 120 frames a second.
 for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
   const pair = [ids[n], ids[(n + 1) % ids.length]], sim = await Sim.from(wasm)
-  sim.init({ seed: 5 + n, level: 0.8, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
+  sim.init({ seed: 5 + n, level: 1, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
   const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
   let hits = sim.m.hits
   for (let i = 0; i < 130 * 120; i += every) {

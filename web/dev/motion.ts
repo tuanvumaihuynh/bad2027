@@ -13,7 +13,7 @@ const secs = Number(process.argv[2] ?? 240), seed = Number(process.argv[3] ?? 5)
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
 const gltf = await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), "")
 const who = process.argv.slice(4) as PlayerId[], sim = await Sim.from(await buf("../public/sim.wasm"))
-sim.init({ seed, level: 0.8, style: 0, target: 21, need: 9 })
+sim.init({ seed, level: 1, style: 0, target: 21, need: 9 })
 who.forEach((id, i) => sim.player(i, PLAYERS[id]))
 const A = [new Athlete(clone(gltf.scene), who[0] ?? KITS.red, 0), new Athlete(clone(gltf.scene), who[1] ?? KITS.blue, 1)]
 sim.players.forEach((p, i) => A[i].place(p.x, p.z))

@@ -1,0 +1,77 @@
+// An ordinary user against each level of the menu: the main yardstick for difficulty.
+// Reactions and timing lie between "low" and "good" in human.mjs; it likes to smash and now and then picks the wrong shot.
+import assert from "node:assert/strict"
+import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
+import { SKILL, STROKES } from "../web/src/sim.ts"
+import { sim, play, m, p, o } from "./match.mjs"
+const SMASH = 64, DROP = 32, CLEAR = 16, HARD = [5, 10]
+export function usual(seed) {
+  const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
+  let seen = -1, wait = 0, err = 0, aim = 0, pick = 0, slip = false, held = 0, done = false, tick = 0, long = 0
+  const move = (x, z) => (x < p.x-.18 ? 1 : x > p.x+.18 ? 2 : 0) | (z < p.z-.18 ? 4 : z > p.z+.18 ? 8 : 0)
+  return () => {
+    tick++
+    if (!m.phase) return !m.server && m.timer < .1 ? (seed & 1 ? DROP : CLEAR) : 0
+    if (m.phase !== 1) return 0
+    if (!m.hitter && !m.tell) return move(0, 3.35)
+    if (seen !== m.hits && !(m.tell && seen === -m.hits - 1)) {
+      const told = seen === -m.hits   // already reading the swing when the shuttle came
+      seen = m.tell ? -m.hits - 1 : m.hits
+      if (!told) { wait = .22 + .08*rnd(); err = (rnd() + rnd() - 1)*.16; pick = rnd(); slip = rnd() < .15; aim = (rnd() < .65 ? -Math.sign(o.x || 1) : Math.sign(o.x || 1))*(1 + rnd()); long = (rnd() - .5)*.5; held = 0; done = false }
+    }
+    if ((wait -= 1/120) > 0 || done) return 0
+    // Under attack: run there and keep tapping drop, sometimes lift.
+    if (m.tell || HARD.includes(m.last_stroke) || m.counter) return move(m.spot_x, m.spot_z) | (tick % 16 < 8 ? pick < .75 ? DROP : CLEAR : 0)
+    if (Math.abs(m.land_x) > 2.73 + long || m.land_z > 6.85 + long) return 256
+    if (m.cue > 8) return move(m.land_x, m.land_z)
+    if (!held && !m.lock) {
+      const high = p.cy > 1.95 && p.cz > 1.6
+      held = slip ? [SMASH, DROP, CLEAR][Math.floor(pick*3)] : high ? pick < .6 || m.chance ? SMASH : pick < .8 ? DROP : CLEAR : p.cy > 1.6 && p.cz < 1.5 ? SMASH : pick < .55 ? DROP : CLEAR
+    }
+    let key = m.lock ? 0 : move(m.spot_x, m.spot_z)
+    if (m.lock && !m.stale) key = m.mark_x < aim-.15 ? 2 : m.mark_x > aim+.15 ? 1 : 0
+    if (p.hold && m.cue <= err) done = true
+    else if (m.cue < .6) key |= held
+    return key
+  }
+}
+const pc = (a, b) => (b ? Math.round(a/b*100) + "%" : "-").padStart(4)
+export function measure(level, count, player = usual) {
+  const ids = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
+  const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0, theirs: 0, theirsWon: 0 }
+  for (let g = 0; g < count; g++) {
+    let hits = 0, last = null
+    const settle = won => { if (last?.kind === "soft") { if (m.phase === 2 && m.hitter === 0) { if (won) r.softIn++; else if (m.land_z > -.3) r.softNet++; else r.softOut++ } if (won) r.softWon++ } if (last?.kind === "smash" && won && m.hitter === 0) { r.smashWon++; r.bestWon += last.good } }
+    const watch = {
+      reset() { hits = 0; last = null },
+      observe() {
+        if (m.hits === hits || !m.hits) return
+        hits = m.hits
+        const st = STROKES[m.last_stroke]
+        if (m.hitter === 0) {
+          if (last?.kind === "faced") r.met++
+          last = { kind: "" }
+          if (["drop", "net"].includes(st)) { r.soft++; last = { kind: "soft" } }
+          if (st === "smash") { const good = m.last_quality > .75 && p.cz < 5.4 ? 1 : 0; r.smash++; r.best += good; last = { kind: "smash", good } }
+        } else {
+          if (last?.kind === "soft") { r.softIn++; if (["kill", "smash"].includes(st)) r.softKilled++ }
+          // A weak reply comes back short and high enough to attack, or misses.
+          if (last?.kind === "smash") { const weak = !m.land_in || ["lift", "clear"].includes(st) && m.land_z < 5 || ["block", "net"].includes(st) && m.last_quality < .55 ? 1 : 0; r.smashWeak += weak; r.bestWeak += weak && last.good }
+          last = ["smash", "kill"].includes(st) ? (r.faced++, { kind: "faced" }) : null
+          if (st === "smash") r.theirs++
+        }
+      },
+      point() { settle(m.winner === 0); if (last?.kind === "faced" && m.winner === 1) r.theirsWon++; r.stam += p.stam; r.cap += p.cap; r.total++; r.points += m.winner === 0; r.longest = Math.max(r.longest, m.rally); if (m.rally >= 15) { r.long++; r.longStam += p.stam } },
+    }
+    r.wins += play(87 + 47*g, level, player(325 + 123*g), [ids[g % ids.length], ids[(g*3 + 1 + Math.floor(g/8)) % ids.length]], watch)
+  }
+  return r
+}
+export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest}`
+if (import.meta.main) for (const [level, skill] of SKILL.entries()) {
+  const count = Number(process.argv[2] || 100), r = measure(level, count)
+  // Wide enough for luck, tight enough that a level cannot quietly become another.
+  const [lo, hi] = [[.7, .92], [.38, .62], [.06, .26]][level]
+  console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r))
+  if (count >= 100) assert(r.wins >= lo*count && r.wins <= hi*count, `an ordinary user wins ${r.wins} of ${count} at level ${level}`)
+}

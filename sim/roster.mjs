@@ -7,7 +7,7 @@ const wins = ids.map(()=>0), points = ids.map(()=>0), total = ids.map(()=>0)
 let female = 0, games = 0
 if (!isMainThread) for (let i=0; i<ids.length; i++) for (let j=i+1; j<ids.length; j++) for (let k=workerData; k<count; k+=THREADS) {
   const [a,b] = k%2 ? [j,i] : [i,j]
-  const w = play(191 + 137*i + 701*j + 3953*k, .5, null, [ids[a], ids[b]]) ? a : b
+  const w = play(191 + 137*i + 701*j + 3953*k, 1, null, [ids[a], ids[b]]) ? a : b
   wins[w]++
   points[a]+=m.score0
   points[b]+=m.score1
