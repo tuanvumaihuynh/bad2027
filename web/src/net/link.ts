@@ -5,11 +5,13 @@ import { AWAY_MS, CHANNEL, CODE, DELIVERY, type ToPlayer, type ToRoom } from "./
 
 const SERVER = import.meta.env.VITE_ROOMS ?? "https://bad2027-online.vumht.workers.dev"
 const SILENT = 400          // ms without a packet before the WebSocket carries them as well
-const MATCH = 1, PING = 2, PONG = 3   // the first byte of a packet
+const MATCH = 1, PING = 2, PONG = 3, AWAY = 4   // the first byte of a packet
+const REST = 500            // ms between packets to someone who is away
 
 export interface Ears {
   room(msg: ToPlayer): void
   packet(data: ArrayBuffer, now: number): void
+  away(away: boolean): void       // the friend's page went out of sight, or is back
   closed(why: string): void
 }
 
@@ -25,6 +27,8 @@ export class Link {
   rtt = 0                   // ms to the friend and back, 0 until known
   own = 0                   // the part of it from here to Cloudflare, 0 until known
   playing = false           // packets of a match are due
+  resting = false           // the friend is away, so few packets will do
+  private sent = 0
   private ws!: WebSocket
   private pc?: RTCPeerConnection
   private channel?: RTCDataChannel
@@ -38,7 +42,10 @@ export class Link {
   constructor(readonly code: string, private build: string, private on: Ears) {
     this.dial()
     this.timer = setInterval(() => this.ping(), 500)
+    addEventListener("pagehide", this.hide)
   }
+  // Left to itself a closed page may take minutes to be missed, and the friend would wait for it.
+  private hide = () => this.ws.close()
 
   // Kept for the life of the tab, so that a reload leads back to the same seat.
   private get key() { return sessionStorage.getItem(this.code) ?? "" }
@@ -74,14 +81,19 @@ export class Link {
 
   say(msg: ToRoom) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)) }
 
+  /** Tells the friend that this page is out of sight or back, and may ask the same of theirs. Over the WebSocket, because it must arrive. */
+  sayAway(away: boolean, ask = false) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(new Uint8Array([AWAY, Number(away) | Number(ask) << 1])) }
+
   send(data: ArrayBuffer) {
     const now = performance.now()
+    if (this.resting && now - this.sent < REST) return
+    this.sent = now
     if (this.direct) { this.channel!.send(data); if (now - this.heard < SILENT) return }
     // The server counts these, so only every other one goes this way. Each repeats what is missing.
     if (this.ws.readyState === WebSocket.OPEN && this.spare++ % 2 === 0) this.ws.send(data)
   }
 
-  close() { this.done = true; clearInterval(this.timer); this.hangUp(); this.ws.close() }
+  close() { this.done = true; clearInterval(this.timer); removeEventListener("pagehide", this.hide); this.hangUp(); this.ws.close() }
   private end(why: string) { this.close(); this.on.closed(why) }
   private hangUp() { this.pc?.close(); this.pc = this.channel = undefined }
 
@@ -95,6 +107,10 @@ export class Link {
   private hear(data: ArrayBuffer) {
     const now = performance.now(), p = new DataView(data), kind = p.byteLength ? p.getUint8(0) : 0
     if (kind === MATCH) this.on.packet(data, now)
+    else if (kind === AWAY && p.byteLength === 2) {
+      if (p.getUint8(1) & 2) this.sayAway(document.hidden)
+      this.on.away((p.getUint8(1) & 1) === 1)
+    }
     else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.spare = 0; this.send(data) }
     else if (kind === PONG && p.byteLength === 3) {
       const rtt = (Math.round(now) - p.getUint16(1)) & 0xffff

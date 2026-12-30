@@ -14,6 +14,7 @@ export class Duel {
   readonly back: Rollback
   rtt = 0                            // ms, smoothed; 0 until known
   split = false                      // the two machines no longer agree
+  held = false                       // this side stands still, and the other waits for it
   readonly heardAt = { ms: 0 }       // when the last packet came in
   private lead = 0                   // steps this side is ahead of the other, smoothed
   private acc = 0
@@ -34,7 +35,7 @@ export class Duel {
   }
 
   /** Seconds the picture lies past the last step. */
-  get ahead() { return this.back.free ? this.acc : 0 }
+  get ahead() { return this.back.free && !this.held ? this.acc : 0 }
 
   hear(data: ArrayBuffer, now: number) {
     if (data.byteLength < HEAD) return
@@ -72,7 +73,7 @@ export class Duel {
     this.acc += real * (1 - Math.max(-0.04, Math.min(0.08, this.lead * 0.015)))
     let played = 0
     while (this.acc >= STEP) {
-      if (!this.back.free) { this.acc = 0; break }
+      if (this.held || !this.back.free) { this.acc = 0; break }
       this.acc -= STEP; this.back.advance(keys()); played++
     }
     for (; this.printed + EVERY <= this.back.sure; this.prints.delete(this.printed - EVERY * 8)) {
