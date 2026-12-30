@@ -35,7 +35,6 @@
  "axelson": {
   "noseY": -3.58,
   "mouthY": 2.36,
-  "browY": 1.67,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,
@@ -84,8 +83,7 @@
   "chinP": 0.27,
   "noseY": -2.63,
   "mouthY": -5.67,
-  "chinY": -16.58,
-  "browY": 2.31
+  "chinY": -16.58
  },
  "yin": {
   "noseY": -1.57,
@@ -101,7 +99,6 @@
  "yong": {
   "noseY": -14,
   "mouthY": -16,
-  "browY": 0.59,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,

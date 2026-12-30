@@ -52,9 +52,9 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
   // Both sides are drawn: from the side one looks past the eyeball at the skin's inside.
   return wire(new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, shadowSide: THREE.BackSide, roughness: 0.5, sheen: 0.15, sheenRoughness: 0.5, sheenColor: new THREE.Color(f.skin).multiplyScalar(0.6) }), f, l, "skin", {
     uSkin: col(f.skin), uLipColor: col(f.lip), uHair: col(hair), uBuzz: { value: buzz }, uBeard: { value: new THREE.Vector4(f.beard, f.moustache, fade, f.blush) },
-    uMole: { value: new THREE.Vector3(...f.mole) }, uNose: { value: new THREE.Vector2(f.noseW, f.fold) },
+    uMole: { value: new THREE.Vector3(...f.mole) }, uNose: { value: new THREE.Vector3(f.noseW, f.fold, f.dimple) },
     uBrow: col(f.browColor ?? hair), uBrowAt: { value: new THREE.Vector4(f.browIn - 1, f.browOut + 2, f.browY - 1.5, f.browTall) }, uBrowBend: { value: new THREE.Vector2(f.browSlant, f.browArch) },
-  }, "uniform vec3 uSkin, uLipColor, uHair, uMole, uBrow; uniform vec4 uBrowAt; uniform vec2 uBrowBend; uniform vec4 uBeard; uniform vec2 uNose; uniform float uBuzz; float gGloss;\n", /* glsl */`
+  }, "uniform vec3 uSkin, uLipColor, uHair, uMole, uBrow; uniform vec4 uBrowAt; uniform vec2 uBrowBend; uniform vec4 uBeard; uniform vec3 uNose; uniform float uBuzz; float gGloss;\n", /* glsl */`
     float x = abs(vRest.x), y = vRest.y, face = smoothstep(20., 45., vRest.z);
     vec3 c = uSkin; gGloss = .52;
     // Skin is never one colour: blotches, pores that fade with distance, and
@@ -125,6 +125,7 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
       c *= 1. - .3 * uGrit * exp(-pow((x - 5.5) / 1.1, 2.) - pow((y - 38.) / 6., 2.));
       float along = uNose.x + 4. + (-16. - y) * .5;
       c *= 1. - (.07 * uNose.y + .16 * uGrit) * exp(-pow((x - along) / 1.5, 2.)) * smoothstep(-44., -34., y) * smoothstep(-8., -15., y);
+      c *= 1. - .13 * uNose.z * exp(-pow((x - uLip.x - 13. - v * .12) / 1.7, 2.)) * smoothstep(-62., -48., y) * smoothstep(-14., -28., y);
     }
     if (uMole.z > 0.) c = mix(c, vec3(.09, .05, .04), smoothstep(uMole.z + .3, uMole.z - .3, length(vRest.xy - uMole.xy)) * face);
     float ao = clamp(vFx.w, 0., 1.);

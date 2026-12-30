@@ -101,6 +101,7 @@ export function loft(f: Face): Loft {
     const crease = f.noseW + 4 + (-16 - Y) * 0.5
     z -= f.fold * bell(x - crease, 4) * smooth(-46, -34, Y) * smooth(-6, -14, Y)
     z += f.fold * 0.8 * bell(x - crease - 8, 8) * smooth(-44, -30, Y) * smooth(4, -10, Y)
+    z -= f.dimple * bell(x - f.mouthW - 13 - (Y + 36) * 0.12, 3.4) * smooth(-64, -48, Y) * smooth(-12, -28, Y)
     // Nose: a ridge that grows towards the tip, a ball, and two wings.
     const t = clamp((34 - Y) / 46), under = smooth(-21.5, -8.5, Y - 0.2 * x)
     const ridge = mix(f.bridge, f.noseH, t ** 1.25) + f.hump * bell(t - 0.42, 0.22), w = mix(f.bridgeW, f.tipW, t ** 1.4)

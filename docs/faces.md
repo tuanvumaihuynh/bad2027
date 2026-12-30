@@ -36,7 +36,7 @@ The tools need macOS (Apple Vision), Google Chrome, ffmpeg and `pnpm install` in
 The detector pulls eyes, brows, noses and lips towards an average face, and takes
 a neck for a jaw when they are equally wide. So `fit.mjs` only places the features
 and fits the outlines it can see; the rest is judged by eye in `data.ts`.
-Outlines set by hand are listed under `UNSEEN` in `measure.mjs`.
+Outlines and brows set by hand are listed under `UNSEEN` in `measure.mjs`.
 
 ## Check
 

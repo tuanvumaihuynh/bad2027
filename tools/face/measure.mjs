@@ -20,7 +20,7 @@ export const TARGETS = here("targets.json"), WOMEN = ["yin", "yong", "marinn"]
 // microphone or a raised cheek in the way, or a neck as wide as the jaw, which the
 // detector takes for it.
 const outline = ["w1", "w3", "w4", "chinY"]
-export const UNSEEN = { dang: outline.slice(0, 3), hidaya: outline.slice(0, 3), wey: outline, momoto: outline, yuki: outline, yin: outline, yong: outline, gaade: outline, axelson: outline, marinn: ["mouthY", ...outline] }
+export const UNSEEN = { dang: outline.slice(0, 3), hidaya: outline.slice(0, 3), wey: outline, momoto: outline, yuki: [...outline, "browY"], yin: outline, yong: [...outline, "browY"], gaade: outline, axelson: [...outline, "browY"], marinn: ["mouthY", ...outline] }
 export const FITTED = ["w1", "w3", "w4", "noseY", "mouthY", "chinY", "browY"]
 // How far a rendered face is from its target. Differences from the average man or
 // woman are pushed by `amp`. A measurement nobody can trust comes back as null.
