@@ -115,6 +115,50 @@ kbd {
   padding: var(--pad-y) clamp(28px, 6vw, 96px);
 }
 
+.fan-note {
+  margin-top: 8px;
+  padding: 8px 14px;
+  background: var(--bg-plate-soft);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+/* ---- Touch screens without a keyboard ---- */
+#no-keys {
+  display: none;
+}
+
+/* A trackpad or mouse means a computer, whichever pointer the browser puts first. */
+@media (hover: none) and (pointer: coarse) and (not (any-pointer: fine)) {
+  body:not(.has-keys) .screen {
+    visibility: hidden;
+  }
+
+  body:not(.has-keys) #no-keys {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    align-content: center;
+    gap: 14px;
+    padding: 32px;
+    background: var(--bg-plate);
+  }
+
+  #no-keys h2 {
+    font-size: 34px;
+    font-weight: 820;
+    line-height: 1.05;
+  }
+
+  #no-keys p {
+    max-width: 34ch;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+}
+
 .home-column {
   width: min(412px, 100%);
 }

@@ -2,6 +2,7 @@
   "name": "bad2027-web",
   "private": true,
   "type": "module",
+  "engines": { "node": "26.x" },
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5188",
     "build": "tsc --noEmit && vite build",
