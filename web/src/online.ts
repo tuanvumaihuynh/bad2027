@@ -159,7 +159,7 @@ export class Online {
     if (!away && quiet > AWAY_MS) { link?.say({ t: "done" }); return this.stop("The connection to your friend was lost. Nobody wins.") }
     if (duel.held && !l.away && now >= this.from) duel.held = false
     const s = Math.ceil(left / 1000), text = away ? `${name} is in another window. Waiting ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
-      : duel.held ? this.back ? `${name} is back. Get ready…` : "Get ready…" : quiet > QUIET ? "Waiting for your friend…" : ""
+      : duel.held && !l.away ? this.back ? `${name} is back. Get ready…` : "Get ready…" : quiet > QUIET ? "Waiting for your friend…" : ""
     if (text !== this.waiting) this.shows.wait(this.waiting = text)
   }
 }
