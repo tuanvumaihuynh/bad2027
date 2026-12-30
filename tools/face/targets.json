@@ -1,0 +1,352 @@
+{
+ "wey": {
+  "pictures": [
+   {
+    "gape": 3.8,
+    "smile": 3.7,
+    "off": -0.5
+   }
+  ],
+  "face": {
+   "eyeW": 27.64,
+   "eyeH": 8.73,
+   "slant": 4.17,
+   "browY": 16.45,
+   "browSlant": 4.18,
+   "noseW": 31.7,
+   "noseY": -57.15,
+   "mouthY": -80.73,
+   "mouthW": 46.82,
+   "lipH": 23.22,
+   "chinY": -116.29,
+   "w0": 70.23,
+   "w1": 68.37,
+   "w2": 63.41,
+   "w3": 37.17,
+   "w4": 21.9,
+   "gape": 3.78,
+   "smile": 3.7,
+   "off": -0.48
+  }
+ },
+ "dang": {
+  "pictures": [
+   {
+    "gape": 1.6,
+    "smile": 2.5,
+    "off": 3.5
+   },
+   {
+    "gape": 2.1,
+    "smile": 3.4,
+    "off": 4.9
+   }
+  ],
+  "face": {
+   "eyeW": 27.68,
+   "eyeH": 7.76,
+   "slant": 2.86,
+   "browY": 15.77,
+   "browSlant": 0.49,
+   "noseW": 33.25,
+   "noseY": -48.13,
+   "mouthY": -68.6,
+   "mouthW": 53.58,
+   "lipH": 18.97,
+   "chinY": -117.24,
+   "w0": 73.57,
+   "w1": 73.05,
+   "w2": 70.14,
+   "w3": 56.09,
+   "w4": 26.69,
+   "gape": 1.84,
+   "smile": 2.91,
+   "off": 4.18
+  }
+ },
+ "hidaya": {
+  "pictures": [
+   {
+    "gape": 2.6,
+    "smile": 0.6,
+    "off": -3.9
+   }
+  ],
+  "face": {
+   "eyeW": 27.07,
+   "eyeH": 7.95,
+   "slant": 1.33,
+   "browY": 19.38,
+   "browSlant": -10.09,
+   "noseW": 33.61,
+   "noseY": -47.96,
+   "mouthY": -73.2,
+   "mouthW": 48.37,
+   "lipH": 20.5,
+   "chinY": -119.64,
+   "w0": 73.53,
+   "w1": 73.19,
+   "w2": 70.62,
+   "w3": 55.59,
+   "w4": 27.58,
+   "gape": 2.6,
+   "smile": 0.59,
+   "off": -3.95
+  }
+ },
+ "axelson": {
+  "pictures": [
+   {
+    "gape": 0.6,
+    "smile": 0.3,
+    "off": -2.6
+   },
+   {
+    "gape": 1.6,
+    "smile": 3.1,
+    "off": -0.5
+   }
+  ],
+  "face": {
+   "eyeW": 28.1,
+   "eyeH": 8.42,
+   "slant": 2.64,
+   "browY": 15.9,
+   "browSlant": -4.06,
+   "noseW": 34.25,
+   "noseY": -51.91,
+   "mouthY": -70.43,
+   "mouthW": 66.27,
+   "lipH": 11.79,
+   "chinY": -125.02,
+   "w0": 76.27,
+   "w1": 76.32,
+   "w2": 74.55,
+   "w3": 64.05,
+   "w4": 29.98,
+   "gape": 1.14,
+   "smile": 1.68,
+   "off": -1.56
+  }
+ },
+ "gaade": {
+  "pictures": [
+   {
+    "gape": 7,
+    "smile": -5.7,
+    "off": 5.3
+   }
+  ],
+  "face": {
+   "eyeW": 27.53,
+   "eyeH": 9.2,
+   "slant": -0.26,
+   "browY": 22.05,
+   "browSlant": -8.39,
+   "noseW": 32.54,
+   "noseY": -44.34,
+   "mouthY": -72.56,
+   "mouthW": 59.06,
+   "lipH": 21.45,
+   "chinY": -129.8,
+   "w0": null,
+   "w1": 77.38,
+   "w2": 77.15,
+   "w3": 69.27,
+   "w4": 34.1,
+   "gape": 7.01,
+   "smile": -5.71,
+   "off": 5.28
+  }
+ },
+ "momoto": {
+  "pictures": [
+   {
+    "gape": 2.1,
+    "smile": 4.1,
+    "off": 4.9
+   },
+   {
+    "gape": 1.4,
+    "smile": 1.9,
+    "off": 7
+   }
+  ],
+  "face": {
+   "eyeW": 26.74,
+   "eyeH": 7.04,
+   "slant": 2.5,
+   "browY": 21.15,
+   "browSlant": -2.14,
+   "noseW": 34.83,
+   "noseY": -55.59,
+   "mouthY": -76.41,
+   "mouthW": 51.28,
+   "lipH": 20.71,
+   "chinY": -124.06,
+   "w0": 73.94,
+   "w1": 74,
+   "w2": 71.02,
+   "w3": 50,
+   "w4": 25.18,
+   "gape": 1.76,
+   "smile": 2.99,
+   "off": 5.96
+  }
+ },
+ "zia": {
+  "pictures": [
+   {
+    "gape": 0.6,
+    "smile": -1.9,
+    "off": -1
+   }
+  ],
+  "face": {
+   "eyeW": 27,
+   "eyeH": 8.3,
+   "slant": 1.18,
+   "browY": 19.38,
+   "browSlant": -5.13,
+   "noseW": 32.45,
+   "noseY": -41.43,
+   "mouthY": -67.46,
+   "mouthW": 52.37,
+   "lipH": 13.59,
+   "chinY": -119.15,
+   "w0": null,
+   "w1": 72.29,
+   "w2": 70.58,
+   "w3": 61.01,
+   "w4": 29.4,
+   "gape": 0.63,
+   "smile": -1.88,
+   "off": -0.99
+  }
+ },
+ "yuki": {
+  "pictures": [
+   {
+    "gape": 1.4,
+    "smile": -2.1,
+    "off": -6.8
+   }
+  ],
+  "face": {
+   "eyeW": 27.82,
+   "eyeH": 9.6,
+   "slant": 2.47,
+   "browY": 19.42,
+   "browSlant": -2.95,
+   "noseW": 31.81,
+   "noseY": -48.42,
+   "mouthY": -72.19,
+   "mouthW": 53.87,
+   "lipH": 27.39,
+   "chinY": -124.25,
+   "w0": null,
+   "w1": null,
+   "w2": null,
+   "w3": null,
+   "w4": null,
+   "gape": 1.38,
+   "smile": -2.08,
+   "off": -6.76
+  }
+ },
+ "yin": {
+  "pictures": [
+   {
+    "gape": 1.1,
+    "smile": 0.5,
+    "off": -0.3
+   }
+  ],
+  "face": {
+   "eyeW": 26.77,
+   "eyeH": 6.5,
+   "slant": 2.52,
+   "browY": 18.13,
+   "browSlant": -3.27,
+   "noseW": 37.63,
+   "noseY": -47.1,
+   "mouthY": -64.91,
+   "mouthW": 67.04,
+   "lipH": 14.96,
+   "chinY": -113.94,
+   "w0": 73.8,
+   "w1": 73.99,
+   "w2": 71.94,
+   "w3": 61.17,
+   "w4": 29.91,
+   "gape": 1.1,
+   "smile": 0.52,
+   "off": -0.34
+  }
+ },
+ "yong": {
+  "pictures": [
+   {
+    "gape": 4,
+    "smile": 3.9,
+    "off": 9
+   },
+   {
+    "gape": 4.5,
+    "smile": 1.9,
+    "off": 2.9
+   }
+  ],
+  "face": {
+   "eyeW": 26.73,
+   "eyeH": 6.62,
+   "slant": 2.04,
+   "browY": 22.24,
+   "browSlant": -3.65,
+   "noseW": 33.78,
+   "noseY": -58.8,
+   "mouthY": -81.21,
+   "mouthW": 47.74,
+   "lipH": 27.15,
+   "chinY": -130.16,
+   "w0": 80.78,
+   "w1": 79.96,
+   "w2": 76.28,
+   "w3": 53.31,
+   "w4": 25.68,
+   "gape": 4.24,
+   "smile": 2.88,
+   "off": 5.98
+  }
+ },
+ "marinn": {
+  "pictures": [
+   {
+    "gape": 3.9,
+    "smile": 1.7,
+    "off": 3
+   }
+  ],
+  "face": {
+   "eyeW": 27.77,
+   "eyeH": 10.05,
+   "slant": 1.36,
+   "browY": 30.19,
+   "browSlant": -7.74,
+   "noseW": 32.32,
+   "noseY": -51.84,
+   "mouthY": -83.9,
+   "mouthW": 49.57,
+   "lipH": 27.52,
+   "chinY": -140.46,
+   "w0": 74.83,
+   "w1": 75.67,
+   "w2": 74,
+   "w3": 57.52,
+   "w4": 24.59,
+   "gape": 3.95,
+   "smile": 1.68,
+   "off": 3.02
+  }
+ }
+}

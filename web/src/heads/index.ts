@@ -38,7 +38,7 @@ export function buildHead(id: PlayerId): Head {
   const update = (dt: number, motion: THREE.Vector3, effort: number) => {
     dt = Math.min(dt, 0.05); clock += dt
     const b = clock - blink
-    l.lid.value = b < 0 ? 0 : b < 0.06 ? b / 0.06 : Math.max(0, 1 - (b - 0.09) / 0.11)
+    l.lid.value = b < 0 ? 0 : b < 0.06 ? b / 0.06 : Math.min(1, Math.max(0, 1 - (b - 0.09) / 0.11))
     if (b > 0.25) blink = clock + (Math.random() < 0.15 ? 0.05 : 1.6 + Math.random() * 3.4)
     if (clock > hop) { hop = clock + 0.5 + Math.random() * 1.8; look.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.2) }
     l.gaze.value.lerp(look, 1 - Math.exp(-dt * 45))
