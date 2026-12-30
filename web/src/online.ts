@@ -108,12 +108,16 @@ export class Online {
       if (!this.duel) { if (msg.playing) this.link?.say({ t: "done" }); this.tell() }
     } else if (msg.t === "peer") {
       if (!msg.peer) this.friendAway(false)
+      // Their ten seconds to come back start here, however long they were quiet in another tab before.
+      if (this.duel && l.peer?.here && msg.peer && !msg.peer.here) this.duel.heardAt.ms = performance.now()
       l.peer = msg.peer
-      // The room asks the guest again when the points change.
-      if (!l.host && l.points !== msg.points) { l.points = msg.points; if (!this.duel) l.ready = false }
+      // Nobody is ready for points they have not seen, and a word sent just before may say so in the room.
+      if (!l.host && l.points !== msg.points) { l.points = msg.points; if (!this.duel) return this.tell({ ready: false }) }
       if (!this.duel) this.shows.lobby()
     } else if (msg.t === "stop") { if (this.duel && this.sure!.m.phase !== PHASE.OVER) this.stop(this.from === Infinity ? "The match ended while you were away. Nobody wins." : "Your friend left the match. Nobody wins.") }
     else if (msg.t === "start") {
+      // The room had not heard yet that this side is no longer ready.
+      if (!l.ready) { this.link?.say({ t: "done" }); return this.stop("The match was about to start as something changed. Press Ready again.") }
       l.ready = false
       const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map((p, i) => ({ player: p.player, racket: p.racket, name: nameOf(p.name, i) })) as [Pick, Pick]
       if (picks.some(p => !Object.hasOwn(PLAYERS, p.player) || !Object.hasOwn(RACKETS, p.racket))) { this.link?.say({ t: "done" }); return this.stop("Your friend's player is not known here. Reload the page on both computers.") }
