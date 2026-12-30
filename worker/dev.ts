@@ -5,4 +5,4 @@ import "./build.ts"
 
 const { SFU_APP_ID = "", SFU_APP_SECRET = "", PORT = "8791" } = process.env
 const mf = new Miniflare(options({ SFU_APP_ID, SFU_APP_SECRET }, { host: "127.0.0.1", port: +PORT }))
-console.log(`${await mf.ready}probe`)
+console.log(`rooms on ${await mf.ready}`)

@@ -1,5 +1,5 @@
 import type { Env } from "./env.ts"
-import { CHANNEL, DELIVERY } from "./protocol.ts"
+import { CHANNEL, DELIVERY } from "../../web/src/net/protocol.ts"
 
 const API = "https://rtc.live.cloudflare.com/v1/apps"
 

@@ -28,7 +28,7 @@ assert.throws(() => init(5, .5), "only levels of the menu can be played")
   // The level goes from the menu to Sim.init untouched. These lines need a DOM to run, so they are held to the letter.
   assert((await read("src/main.ts")).includes("play.start(mode, [pick(), rival()], menu.choice.level, menu.choice.points)"))
   const start = await read("src/play.ts")
-  assert(start.includes('start(mode: Play["mode"], picks: [Pick, Pick], level = 1, target = 21) {'))
+  assert(start.includes('start(mode: "demo" | "match" | "practice", picks: [Pick, Pick], level = 1, target = 21) {'))
   assert(start.includes("this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, style: 0, target, "))
   assert.equal(start.match(/\blevel\b/g).length, 2, "nothing else touches the level")
 }

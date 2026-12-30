@@ -3,7 +3,7 @@
 ![The main menu, with a match playing behind it](docs/home.png)
 
 BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
-singles against the computer, or practise against a shuttle machine. There are
+singles against the computer or a friend, or practise against a shuttle machine. There are
 11 players, each with their own look, build and strengths, and 8 rackets.
 
 The match runs in [Blood](https://blood-lang.org), compiled to 57 KB of
@@ -51,6 +51,10 @@ costs more. Tired players run slower, hit softer and miss more, the computer
 too. A long rally also lowers the most you can recover for the rest of the match:
 the dark end of the bar.
 
+To play a friend, choose **Play a friend**, pick a player and send the link. The match starts
+when both are ready. Nobody needs an account. It has no pause and no replays, because neither
+can stop the other's game. Whoever loses the connection has ten seconds to come back.
+
 ## How it fits together
 
 `sim/src/shuttle.blood` flies the shuttle: gravity and quadratic drag, 120 steps
@@ -60,9 +64,15 @@ copies of it. A match between two people turns the court by half a circle, so on
 rules serves both ends. `web/src/sim.ts` lists its fields in the same order; the game
 refuses to start when the two differ in size.
 
+Against a friend, both browsers run the same match and send only the keys. Each guesses that the
+other's keys stay as they were; when a late one shows otherwise, it goes back to that step and
+plays forward again. The compiled match takes nothing from the browser, not even a sine, so both get the
+same result to the last bit, and each checks the other's with a hash.
+
 In `web/src`:
 
 - `main.ts` joins the parts, `menu.ts` holds the screens, `play.ts` one session on court, `lesson.ts` the first lesson.
+- `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `roster.ts` lists players and rackets with their stats.
 - `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
@@ -76,6 +86,7 @@ sh sim/check.sh               # rules, stamina, difficulty and balance, under a 
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
+bun dev/netplay.ts            # two sides on made-up networks: they must stay the same
 bun dev/body.ts               # fails on holes, bad bone weights, skin through cloth or slow builds
 ```
 
@@ -105,19 +116,22 @@ changing `sim/`.
 
 ### Cloudflare
 
-`worker/` will carry online play. For now it serves one page, `/probe`, that measures the network
-between two computers. `infra/cloudflare` sets up the Worker, its two Durable Object classes, the
-Realtime SFU app and the `workers.dev` address with OpenTofu. You need `tofu`, `task` and pnpm.
+`worker/` holds the rooms where two people meet: `lobby.ts` counts rooms, `room.ts` seats the two,
+starts the match and helps their browsers connect. `infra/cloudflare` sets up the Worker, its two Durable Object classes, the Realtime SFU app and the `workers.dev` address with OpenTofu. You need `tofu`, `task` and pnpm.
 
 ```sh
 task test                       # Worker tests against a stand-in SFU, tofu validation
-task worker:dev                 # http://127.0.0.1:8791/probe, WebSocket only
+task worker:dev                 # http://127.0.0.1:8791, WebSocket only
 cp .env.example .env            # add a token
 cp infra/cloudflare/terraform.tfvars.example infra/cloudflare/terraform.tfvars   # add the account ID
 task infra:account infra:plan   # whose account, and what would change
 task infra:deploy
 task infra:url
 ```
+
+To play against yourself on one machine, start the Worker with `task worker:dev`, the game with
+`VITE_ROOMS=http://127.0.0.1:8791 pnpm dev --port 5199` in `web/`, and open the link in a second window.
+Deploy the Worker before a page that needs something new from it goes live.
 
 `.env`, `terraform.tfvars` and the state always sit in the main checkout, also when you run this from
 a worktree. The state holds the SFU secret and is the only copy: keep it, and never commit it.
@@ -129,8 +143,7 @@ them: `worker/src/index.ts` hints at Southeast Asia.
 ## Limits
 
 Blood is pre-alpha and changes without backward compatibility. The project is
-written for 0.0.26. Players do not change ends, and there is no online play or
-doubles.
+written for 0.0.26. Players do not change ends, and there are no doubles.
 
 This is a fan-made game. Players and rackets are caricatures under altered names.
 It has no connection with, or approval from, any athlete, brand or federation.

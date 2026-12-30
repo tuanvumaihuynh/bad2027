@@ -1,0 +1,128 @@
+// The browser's way to a friend: a room on the server, and a data channel through Cloudflare's
+// SFU once that is set up. Packets go over the room's WebSocket until then, and whenever the
+// channel falls silent.
+import { AWAY_MS, CHANNEL, CODE, DELIVERY, type ToPlayer, type ToRoom } from "./protocol"
+
+const SERVER = import.meta.env.VITE_ROOMS ?? "https://bad2027-online.vumht.workers.dev"
+const SILENT = 400          // ms without a packet before the WebSocket carries them as well
+const MATCH = 1, PING = 2, PONG = 3   // the first byte of a packet
+
+export interface Ears {
+  room(msg: ToPlayer): void
+  packet(data: ArrayBuffer, now: number): void
+  closed(why: string): void
+}
+
+/** Makes a room and returns its code, or throws with something to tell the player. */
+export async function makeRoom(): Promise<string> {
+  let reply: { code?: string, why?: string }
+  try { reply = await (await fetch(`${SERVER}/rooms`, { method: "POST" })).json() } catch { throw new Error("The server does not answer. Check your connection and try again.") }
+  if (!reply.code || !CODE.test(reply.code)) throw new Error(reply.why ?? "The server could not make a room.")
+  return reply.code
+}
+
+export class Link {
+  rtt = 0                   // ms to the friend and back, 0 until known
+  playing = false           // packets of a match are due
+  private ws!: WebSocket
+  private pc?: RTCPeerConnection
+  private channel?: RTCDataChannel
+  private heard = -1e9      // when the channel last brought something
+  private spare = 0
+  private lost = 0          // when the WebSocket broke, 0 while it works
+  private known = false     // the room has let us in
+  private done = false
+  private timer: ReturnType<typeof setInterval>
+
+  constructor(readonly code: string, private build: string, private on: Ears) {
+    this.dial()
+    this.timer = setInterval(() => this.ping(), 500)
+  }
+
+  // Kept for the life of the tab, so that a reload leads back to the same seat.
+  private get key() { return sessionStorage.getItem(this.code) ?? "" }
+  private set key(key: string) { sessionStorage.setItem(this.code, key) }
+
+  get direct() { return this.channel?.readyState === "open" }
+
+  private dial() {
+    const ws = this.ws = new WebSocket(`${SERVER.replace("http", "ws")}/rooms/${this.code}?build=${this.build}&key=${this.key}`)
+    let known = false
+    ws.binaryType = "arraybuffer"
+    ws.onmessage = ev => {
+      if (this.ws !== ws || this.done) return
+      if (typeof ev.data !== "string") return this.hear(ev.data)
+      const msg = JSON.parse(ev.data) as ToPlayer
+      if (msg.t === "hello") { known = this.known = true; this.lost = 0; this.key = msg.key }
+      if (msg.t === "offer") this.answer(msg.e, msg.sdp).catch(() => this.say({ t: "fail", e: msg.e }))
+      else if (msg.t === "channel") this.join(msg.e, msg.id)
+      else if (msg.t === "over") this.end(msg.why)
+      else this.on.room(msg)
+    }
+    ws.onclose = ev => {
+      if (this.ws !== ws || this.done) return
+      if (ev.reason === "moved") return this.end("This room was opened in another tab.")
+      const now = performance.now()
+      this.lost ||= now
+      // Outside a match nothing is lost by starting over, but a short break should not need it.
+      if (!known && !this.known) return this.end("The room does not answer. The code may be wrong, or the room closed.")
+      if (now - this.lost > AWAY_MS) return this.end("Your connection to the room was lost.")
+      setTimeout(() => { if (!this.done) this.dial() }, 700)
+    }
+  }
+
+  say(msg: ToRoom) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)) }
+
+  send(data: ArrayBuffer) {
+    const now = performance.now()
+    if (this.direct) { this.channel!.send(data); if (now - this.heard < SILENT) return }
+    // The server counts these, so only every other one goes this way. Each repeats what is missing.
+    if (this.ws.readyState === WebSocket.OPEN && this.spare++ % 2 === 0) this.ws.send(data)
+  }
+
+  close() { this.done = true; clearInterval(this.timer); this.hangUp(); this.ws.close() }
+  private end(why: string) { this.close(); this.on.closed(why) }
+  private hangUp() { this.pc?.close(); this.pc = this.channel = undefined }
+
+  private ping() {
+    if (this.playing) return
+    const p = new DataView(new ArrayBuffer(3))
+    p.setUint8(0, PING); p.setUint16(1, Math.round(performance.now()) & 0xffff)
+    this.spare = 0; this.send(p.buffer)
+  }
+  private hear(data: ArrayBuffer) {
+    const now = performance.now(), p = new DataView(data), kind = p.byteLength ? p.getUint8(0) : 0
+    if (kind === MATCH) this.on.packet(data, now)
+    else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.spare = 0; this.send(data) }
+    else if (kind === PONG && p.byteLength === 3) {
+      const rtt = (Math.round(now) - p.getUint16(1)) & 0xffff
+      if (rtt < 5000) this.rtt = this.rtt ? this.rtt + (rtt - this.rtt) * 0.3 : Math.max(1, rtt)
+    }
+  }
+
+  // ---- The data channel ----
+  private async answer(e: number, sdp: string) {
+    this.hangUp()
+    const pc = this.pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] })
+    pc.onconnectionstatechange = () => {
+      if (pc !== this.pc) return
+      if (pc.connectionState === "connected") this.say({ t: "up", e })
+      if (pc.connectionState === "failed") { this.hangUp(); this.say({ t: "fail", e }) }
+    }
+    await pc.setRemoteDescription({ type: "offer", sdp })
+    await pc.setLocalDescription(await pc.createAnswer())
+    // The SFU takes the answer once, so wait for the addresses, but not for a dead STUN server.
+    if (pc.iceGatheringState !== "complete") await new Promise<void>(done => {
+      setTimeout(done, 2000)
+      pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === "complete") done() }
+    })
+    if (pc === this.pc) this.say({ t: "answer", e, sdp: pc.localDescription!.sdp })
+  }
+  private join(e: number, id: number) {
+    const channel = this.channel = this.pc?.createDataChannel(CHANNEL, { negotiated: true, id, ...DELIVERY })
+    if (!channel) return
+    channel.binaryType = "arraybuffer"
+    channel.onmessage = ev => { if (channel === this.channel) { this.heard = performance.now(); this.hear(ev.data) } }
+    channel.onopen = () => { this.rtt = 0; this.say({ t: "open", e }) }
+  }
+}

@@ -1,5 +1,5 @@
-// One session on court: a match against the computer, or practice against the
-// shuttle machine. It steps the simulation, draws it and reports what happened.
+// One session on court: a match against the computer or a friend, or practice against
+// the shuttle machine. It steps the simulation, draws it and reports what happened.
 import * as THREE from "three"
 import { sceneFor, type Athlete } from "./athlete"
 import type { Sound } from "./audio"
@@ -8,6 +8,8 @@ import type { Cast } from "./cast"
 import type { Input } from "./input"
 import { Machine } from "./machine"
 import { Bars, END, Marks, SIDE } from "./marks"
+import type { Duel } from "./net/duel"
+import { Fresh } from "./net/fresh"
 import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { Shuttle } from "./shuttle"
 import { PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
@@ -30,7 +32,7 @@ const BIG = ["smash", "clear", "kill"]
 export class Play {
   readonly m: Sim["m"]
   readonly me: Sim["players"][0]
-  mode: "demo" | "match" | "practice" = "demo"
+  mode: "demo" | "match" | "practice" | "online" = "demo"
   picks: [Pick, Pick] = [{ player: "wey", racket: "voltrix" }, { player: "dang", racket: "ninety" }]
   feed = 0
   pace = 0
@@ -52,26 +54,43 @@ export class Play {
   private snap = false        // the camera cuts back to the match instead of travelling
   private held = false        // the replay waits at its end instead of returning to the match
   asked = false               // the player called for the replay, so every key is meant for it
+  private duel: Duel | null = null
+  // What is certain. Online the picture runs ahead on a guess, so points are called from here.
+  private sure: Sim
+  private fresh = new Fresh()
   private want = -1           // the step of the replay to go to
   private look = { yaw: 0, pitch: 0, zoom: 1 }
   private drawn = 0
-  private seen = { hits: 0, nets: 0, lands: 0, whiffs: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }
+  private seen = { lands: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }
 
   constructor(private sim: Sim, private stage: Stage, private cast: Cast, private sound: Sound, private input: Input, private hooks: Hooks) {
-    this.m = sim.m; this.me = sim.players[0]
+    this.m = sim.m; this.me = sim.players[0]; this.sure = sim
     const s = this.layer; stage.scene.add(s)
     this.shuttle = new Shuttle(s); this.burst = new Burst(s); this.streaks = [new Streak(s), new Streak(s)]
     this.marks = new Marks(s); this.bars = new Bars(s); this.machine = new Machine(s); this.tape = new Tape(sim)
   }
 
-  start(mode: Play["mode"], picks: [Pick, Pick], level = 1, target = 21) {
-    this.mode = mode; this.picks = picks; this.layer.visible = true
+  /** The match both are sure of: the score and the end come from here. */
+  get told() { return this.sure.m }
+
+  start(mode: "demo" | "match" | "practice", picks: [Pick, Pick], level = 1, target = 21) {
     this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, style: 0, target, need: mode === "demo" ? 9 : 1 })
     picks.forEach((p, i) => { this.sim.player(i as 0 | 1, PLAYERS[p.player]); this.sim.racket(i as 0 | 1, RACKETS[p.racket]) })
+    this.duel = null; this.sure = this.sim
+    this.begin(mode, picks)
+  }
+  // A match against a friend. `duel` runs it, and `sim` only holds the picture.
+  online(picks: [Pick, Pick], duel: Duel, sure: Sim) {
+    this.duel = duel; this.sure = sure
+    duel.show(this.sim); duel.showSure(sure)
+    this.begin("online", picks)
+  }
+  private begin(mode: Play["mode"], picks: [Pick, Pick]) {
+    this.mode = mode; this.picks = picks; this.layer.visible = true
     this.athletes = [this.cast.get(picks[0].player, 0, picks[0].racket), this.cast.get(picks[1].player, 1, picks[1].racket)]
     this.cast.show(...(mode === "practice" ? [this.athletes[0]] : this.athletes))
     this.machine.root.visible = mode === "practice"
-    this.seen = { hits: 0, nets: 0, lands: 0, whiffs: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }
+    this.seen = { lands: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
     this.acc = this.slow = this.drawn = 0; this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 })
     this.tape.clear(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
@@ -120,7 +139,7 @@ export class Play {
 
   // Says which line the shot missed, and by how much.
   private verdict(): string {
-    const m = this.m, near = m.hitter === 0 ? -m.land_z : m.land_z
+    const m = this.told, near = m.hitter === 0 ? -m.land_z : m.land_z
     if (near < 0.3) return "Into the net"
     if (m.served > 0.5) return "Service fault"
     const wide = Math.abs(m.land_x) - SIDE, long = near - END, cm = (v: number) => `${Math.max(1, Math.round(v * 100))} cm`
@@ -152,7 +171,7 @@ export class Play {
   }
 
   private landed() {
-    const m = this.m, s = this.sim.shuttle
+    const m = this.told, s = this.sure.shuttle
     this.sound.land(Math.hypot(s.vx, s.vy, s.vz), s.x)
     if (this.mode === "practice") {
       const { score, seen } = this, t = this.marks.target.position
@@ -168,8 +187,8 @@ export class Play {
     }
     const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14), big = worth || m.rally > 10
     this.sound.cheer(big ? 1 : 0.4); this.joy = big ? 1 : 0.35
-    this.replayed = this.mode === "demo"; this.good = worth
-    if (this.mode === "match") { this.hooks.board(); this.hooks.say(m.land_in ? "In" : this.verdict(), m.winner === 0 ? "good" : "bad", false) }
+    this.replayed = this.mode !== "match"; this.good = worth
+    if (this.mode !== "demo") { this.hooks.board(); this.hooks.say(m.land_in ? "In" : this.verdict(), m.winner === 0 ? "good" : "bad", false) }
   }
 
   private events() {
@@ -183,15 +202,23 @@ export class Play {
       if (free) seen.swing[i] = 0
       if (Math.abs(p.vx) + Math.abs(p.vz) > 3 && Math.random() < 0.006) this.sound.squeak(p.x)
     }
-    if (m.hits !== seen.hits) { seen.hits = m.hits; this.struck() }
-    if (m.nets !== seen.nets) { seen.nets = m.nets; this.sound.net(sim.shuttle.vy > 0, sim.shuttle.x); this.stage.arena.shakeNet(sim.shuttle.x, 0.10) }
-    if (m.whiffs !== seen.whiffs) { seen.whiffs = m.whiffs; this.sound.swish(0.6, this.me.x); if (this.mode !== "demo" && m.hitter === 1) this.hooks.say("Missed", "bad", true) }
-    if (m.lands !== seen.lands) { seen.lands = m.lands; this.landed() }
+    // Going back and playing forward again passes the same moment twice, and it is heard once.
+    const fresh = this.fresh.of(sim), is = (what: string) => fresh.some(k => k.startsWith(what))
+    if (is("hit")) this.struck()
+    if (is("net")) { this.sound.net(sim.shuttle.vy > 0, sim.shuttle.x); this.stage.arena.shakeNet(sim.shuttle.x, 0.10) }
+    if (is("whiff")) { this.sound.swish(0.6, this.me.x); if (this.mode !== "demo" && m.hitter === 1) this.hooks.say("Missed", "bad", true) }
+    this.points()
     const locked = this.mode !== "demo" && m.lock > 0.5 && this.me.hold > 0
     if (locked && !seen.locked) this.sound.click()
     seen.locked = locked
+  }
+
+  // The rules' side of what happened: the shuttle is down, a point, the match.
+  private points() {
+    const m = this.told, seen = this.seen
+    if (m.lands !== seen.lands) { seen.lands = m.lands; this.landed() }
     if (m.phase !== seen.phase && this.mode !== "practice") {
-      if (seen.phase === PHASE.DEAD && m.phase === PHASE.SERVE && this.mode === "match") {
+      if (seen.phase === PHASE.DEAD && m.phase === PHASE.SERVE && this.mode !== "demo") {
         this.tape.begin()
         this.hooks.board()
         const lead = Math.max(m.score0, m.score1), cap = m.target > 15 ? 30 : m.target + 4
@@ -205,6 +232,7 @@ export class Play {
 
   // Draws one frame. `live` is false while a menu covers the match.
   frame(real: number, live: boolean) {
+    if (this.duel) return this.together(real, live)
     let dt = this.mode === "practice" ? real * SPEEDS[this.pace] : real, ahead = 0
     if (this.slow > 0) { this.slow -= real; dt *= 0.12 }
     const { sim, m, tape } = this
@@ -234,6 +262,18 @@ export class Play {
     this.draw(dt, ahead, live)
     this.joy = Math.max(0, this.joy - dt * 0.45)
     this.stage.arena.update(dt, this.joy)
+  }
+
+  // A frame against a friend. Nothing here may slow the match down or stop it.
+  private together(real: number, live: boolean) {
+    const { duel, sim } = this
+    this.slow = 0
+    duel!.tick(performance.now(), real, () => live ? this.input.take() : 0)
+    duel!.show(sim); duel!.showSure(this.sure)
+    this.events()
+    this.draw(real, duel!.ahead, live)
+    this.joy = Math.max(0, this.joy - real * 0.45)
+    this.stage.arena.update(real, this.joy)
   }
 
   private draw(dt: number, ahead: number, live: boolean) {

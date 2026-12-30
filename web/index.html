@@ -34,7 +34,13 @@
             </button>
           </li>
           <li>
-            <button type="button" class="mode-btn" data-home-idx="1" data-action="practice">
+            <button type="button" class="mode-btn" data-home-idx="1" data-action="online">
+              <span class="mode-title">Play a friend</span>
+              <span class="mode-note">1v1 online, by link</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="mode-btn" data-home-idx="2" data-action="practice">
               <span class="mode-title">Practice</span>
               <span class="mode-note">Shuttle machine and targets</span>
             </button>
@@ -42,13 +48,13 @@
         </ul>
         <ul class="menu-secondary" role="list">
           <li>
-            <button type="button" class="quiet-btn" data-home-idx="2" data-action="sound">
+            <button type="button" class="quiet-btn" data-home-idx="3" data-action="sound">
               <span>Sound</span>
               <span id="home-sound-val" class="quiet-val">8 / 10</span>
             </button>
           </li>
           <li>
-            <button type="button" class="quiet-btn" data-home-idx="3" data-action="howto">
+            <button type="button" class="quiet-btn" data-home-idx="4" data-action="howto">
               <span>How to play</span>
               <span class="quiet-val">Controls</span>
             </button>
@@ -263,6 +269,61 @@
     </div>
   </section>
 
+  <!-- The room of a match against a friend -->
+  <section id="screen-lobby" class="screen setup-screen" hidden aria-label="Play a friend">
+    <header class="topbar">
+      <ol class="crumbs" id="lobby-crumbs"></ol>
+      <div class="topbar-hints">
+        <span><kbd>W</kbd><kbd>S</kbd> row</span>
+        <span><kbd>Enter</kbd> or <kbd>J</kbd> confirm</span>
+        <span><kbd>Esc</kbd> back</span>
+      </div>
+    </header>
+
+    <div class="setup-slate">
+      <div class="matchup-card">
+        <div class="matchup-side">
+          <i class="kit-bar kit-you"></i>
+          <div class="matchup-info">
+            <span class="matchup-role" id="l-you-state">You</span>
+            <strong id="l-you-name"></strong>
+            <span id="l-you-meta" class="matchup-sub"></span>
+          </div>
+        </div>
+        <div class="matchup-vs">vs</div>
+        <div class="matchup-side">
+          <i class="kit-bar kit-opp"></i>
+          <div class="matchup-info">
+            <span class="matchup-role" id="l-opp-state">Friend</span>
+            <strong id="l-opp-name"></strong>
+            <span id="l-opp-meta" class="matchup-sub"></span>
+          </div>
+        </div>
+      </div>
+      <p class="lobby-note" id="l-note" role="status"></p>
+
+      <div class="setup-rows">
+        <button type="button" class="setup-row lobby-link" data-lobby-idx="0">
+          <span class="setup-row-main"><span class="setup-label">Invitation</span><span class="stepper-val" id="l-code"></span></span>
+          <span class="setup-detail" id="l-link"></span>
+        </button>
+        <div class="setup-row" data-lobby-idx="1" tabindex="-1">
+          <div class="setup-row-main">
+            <span class="setup-label">Points</span>
+            <div class="seg-group">
+              <button type="button" class="seg-opt" data-far-points="11">First to 11</button>
+              <button type="button" class="seg-opt" data-far-points="21">First to 21</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="start-match-btn" data-lobby-idx="2">
+          <span id="l-ready">Ready</span>
+          <span class="start-summary" id="l-ready-note"></span>
+        </button>
+      </div>
+    </div>
+  </section>
+
   <!-- Screen 5: In-Match HUD (entire player half stays completely unobstructed) -->
   <section id="screen-hud" class="screen hud-screen" hidden aria-label="In-match HUD">
     <div class="hud-left">
@@ -352,12 +413,12 @@
 
   <section id="screen-pause" class="screen" hidden aria-label="Paused">
     <div class="slate-panel">
-      <header class="panel-head"><h2>Paused</h2></header>
+      <header class="panel-head"><h2 id="pause-title">Paused</h2></header>
       <ul class="result-actions" role="list">
         <li><button type="button" class="action-btn" data-pause-idx="0">Resume</button></li>
         <li><button type="button" class="action-btn" data-pause-idx="1">Start again</button></li>
         <li><button type="button" class="action-btn" data-pause-idx="2"><span>Sound</span><span class="quiet-val" id="pause-sound">8 / 10</span></button></li>
-        <li><button type="button" class="action-btn" data-pause-idx="3">Main menu</button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="3" id="pause-leave">Main menu</button></li>
       </ul>
     </div>
   </section>

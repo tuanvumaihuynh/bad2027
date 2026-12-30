@@ -17,12 +17,17 @@ const STATS = [["smash", "Smash"], ["speed", "Speed"], ["net", "Net"], ["defence
 const TRAITS = [["power", "Power"], ["swing", "Swing speed"], ["control", "Control"], ["touch", "Touch"], ["forgive", "Forgiveness"]] as const
 export const LEVELS = ["Rookie", "Pro", "Ace"]
 
-export type Screen = "home" | "howto" | "player" | "racket" | "setup" | "hud" | "pause" | "result" | "clips"
+export type Screen = "home" | "howto" | "player" | "racket" | "setup" | "lobby" | "hud" | "pause" | "result" | "clips"
 export interface Choice { player: PlayerId, racket: RacketId, rival: PlayerId, level: number, points: number, volume: number }
-export interface Result { won: boolean, you: number, rival: number, fastest: number, longest: number, clips: number }
+export interface Result { won: boolean, you: number, rival: number, fastest: number, longest: number, clips: number, points: number, friend?: PlayerId }
 export interface MenuHooks {
   view(screen: Screen): void                 // the screen or a choice on it changed
   start(mode: "match" | "practice"): void
+  lobby(): void                              // the way to a friend is open: go in, or tell of a new choice
+  ready(): void
+  invite(): void                             // copy the link
+  points(): void                             // the number of points for a match with a friend
+  leave(): void                              // out of the room
   resume(): void
   again(): void
   volume(v: number): void                    // 0 to 1
@@ -31,9 +36,9 @@ export interface MenuHooks {
 
 export class Menu {
   screen: Screen = "home"
-  mode: "match" | "practice" = "match"
+  mode: "match" | "practice" | "online" = "match"
   readonly choice: Choice = { player: "wey", racket: "voltrix", rival: "axelson", level: 0, points: 11, volume: 8 }
-  private at = { home: 0, setup: 0, result: 0, pause: 0 }
+  private at = { home: 0, setup: 0, lobby: 0, result: 0, pause: 0 }
 
   constructor(private hooks: MenuHooks) {
     try {
@@ -43,7 +48,7 @@ export class Menu {
     // Newcomers start on the practice court, where the lesson is.
     let known = false
     try { known = localStorage.getItem("bad2027.learned") === "1" } catch { /* private window */ }
-    if (!known) { this.at.home = 1; $("[data-home-idx='1'] .mode-note").textContent = "Start here to learn the keys" }
+    if (!known) { this.at.home = 2; $("[data-home-idx='2'] .mode-note").textContent = "Start here to learn the keys" }
     this.build()
   }
   private save() { try { localStorage.setItem("bad2027.choice", JSON.stringify(this.choice)) } catch { /* private window */ } }
@@ -53,13 +58,18 @@ export class Menu {
     for (const el of $$(".screen")) el.hidden = el.id !== `screen-${screen}` && !(screen === "pause" && el.id === "screen-hud")
     this.draw(0); this.hooks.view(screen)
   }
+  /** Asks for the picture again after something else than a choice here has changed. */
+  look() { this.hooks.view(this.screen) }
+  /** Someone followed an invitation: choose a player, then into the room. */
+  invited() { this.mode = "online"; this.at.lobby = 2; this.show("player") }
   result(r: Result) {
     const c = this.choice, set = (who: string, id: PlayerId, pts: number, won: boolean) => {
       $(`#res-${who}-code`).textContent = CODE[PLAYERS[id].country]; $(`#res-${who}-name`).textContent = PLAYERS[id].name; $(`#res-${who}-pts`).textContent = String(pts)
       $(`#res-${who}-pts`).parentElement!.classList.toggle("is-winner", won)
     }
-    $("#res-context").textContent = this.terms(); $("#res-title").textContent = r.won ? "You win" : `${SHORT[c.rival]} wins`
-    set("you", c.player, r.you, r.won); set("opp", c.rival, r.rival, !r.won)
+    const rival = r.friend ?? c.rival
+    $("#res-context").textContent = r.friend ? `Against a friend, first to ${r.points}` : this.terms(); $("#res-title").textContent = r.won ? "You win" : r.friend ? "Your friend wins" : `${SHORT[c.rival]} wins`
+    set("you", c.player, r.you, r.won); set("opp", rival, r.rival, !r.won)
     $("#res-smash").textContent = r.fastest > 0 ? `${Math.round(r.fastest * 3.6)} km/h` : "None"; $("#res-rally").textContent = `${r.longest} shots`
     $("[data-res-idx='1']").parentElement!.hidden = !r.clips; $("#res-clips").textContent = r.clips === 1 ? "1 point" : `${r.clips} points`
     this.at.result = 0; this.show("result")
@@ -69,7 +79,7 @@ export class Menu {
   // ---- Drawing ----
   private focus(kind: string, i: number) { for (const b of $$(`[data-${kind}-idx]`)) b.classList.toggle("is-focused", Number(b.dataset[kind + "Idx"]) === i) }
   private crumbs(step: number) {
-    const c = this.choice, items = [["Player", step > 0 ? PLAYERS[c.player].name : ""], ["Racket", step > 1 ? RACKETS[c.racket].name : ""], ...(this.mode === "match" ? [["Match", ""]] : [])]
+    const c = this.choice, items = [["Player", step > 0 ? PLAYERS[c.player].name : ""], ["Racket", step > 1 ? RACKETS[c.racket].name : ""], ...(this.mode === "match" ? [["Match", ""]] : this.mode === "online" ? [["Friend", ""]] : [])]
     $(`#${this.screen}-crumbs`).innerHTML = items.map(([label, pick], i) => `<li class="${i === step ? "is-current" : i < step ? "is-done" : ""}">${label}${pick ? `<span class="crumb-pick">${pick}</span>` : ""}</li>`).join("")
   }
   private kick(el: HTMLElement, dir: number) {
@@ -84,7 +94,13 @@ export class Menu {
     switch (this.screen) {
       case "home": this.focus("home", this.at.home); set("#home-sound-val", `${c.volume} / 10`); break
       case "howto": $("#howto-back").classList.add("is-focused"); break
-      case "pause": this.focus("pause", this.at.pause); set("#pause-sound", `${c.volume} / 10`); break
+      case "pause": {
+        // A match against a friend goes on behind this screen.
+        const alone = this.mode !== "online"
+        set("#pause-title", alone ? "Paused" : "The match goes on"); set("#pause-leave", alone ? "Main menu" : "Leave the match"); $("[data-pause-idx='1']").parentElement!.hidden = !alone
+        this.focus("pause", this.at.pause); set("#pause-sound", `${c.volume} / 10`); break
+      }
+      case "lobby": this.crumbs(2); this.focus("lobby", this.at.lobby); break
       case "result": this.focus("res", this.at.result); break
       case "player": {
         this.crumbs(0)
@@ -140,25 +156,29 @@ export class Menu {
     this.hooks.blip()
     switch (this.screen) {
       case "home":
-        if (at.home < 2) { this.mode = at.home ? "practice" : "match"; this.show("player") }
-        else if (at.home === 2) this.volume(c.volume === 10 ? 0 : c.volume + 1)
+        if (at.home < 3) { this.mode = (["match", "online", "practice"] as const)[at.home]; at.lobby = 0; this.show("player") }
+        else if (at.home === 3) this.volume(c.volume === 10 ? 0 : c.volume + 1)
         else this.show("howto")
         break
       case "howto": this.show("home"); break
       case "player": this.show("racket"); break
       case "racket":
         if (this.mode === "practice") this.hooks.start("practice")
+        else if (this.mode === "online") { this.show("lobby"); this.hooks.lobby() }
         else { if (c.rival === c.player) this.step("rival", 1); at.setup = 3; this.show("setup") }
         break
       case "setup": if (at.setup === 3) this.hooks.start("match"); else { at.setup++; this.changed() } break
+      case "lobby": if (at.lobby === 0) this.hooks.invite(); else if (at.lobby === 1) this.hooks.points(); else this.hooks.ready(); break
       case "pause":
-        if (at.pause === 0) this.hooks.resume(); else if (at.pause === 1) this.hooks.again(); else if (at.pause === 2) this.volume(c.volume === 10 ? 0 : c.volume + 1); else this.show("home")
+        if (at.pause === 0) this.hooks.resume(); else if (at.pause === 1) this.hooks.again(); else if (at.pause === 2) this.volume(c.volume === 10 ? 0 : c.volume + 1); else this.home()
         break
-      case "result": if (at.result === 0) this.hooks.again(); else this.show((["clips", "player", "home"] as const)[at.result - 1])
+      case "result": if (at.result === 0) this.hooks.again(); else if (at.result === 3) this.home(); else this.show((["clips", "player", "home"] as const)[at.result - 1])
     }
   }
+  private home() { if (this.mode === "online") this.hooks.leave(); this.show("home") }
   private back() {
-    const to: Partial<Record<Screen, Screen>> = { howto: "home", player: "home", racket: "player", setup: "racket", result: "home" }
+    const to: Partial<Record<Screen, Screen>> = { howto: "home", racket: "player", setup: "racket", lobby: "racket" }
+    if (this.screen === "player" || this.screen === "result") { this.hooks.blip(); this.home(); return }
     if (this.screen === "pause") this.hooks.resume(); else if (to[this.screen]) { this.hooks.blip(); this.show(to[this.screen]!) }
   }
   pause() { this.at.pause = 0; this.show("pause") }
@@ -173,11 +193,14 @@ export class Menu {
     const c = this.choice, at = this.at
     if (this.screen === "player" || this.screen === "racket") return this.step(this.screen, x || y)
     if (y) {
-      if (this.screen === "home") at.home = wrap(at.home + y, 4); else if (this.screen === "pause") at.pause = wrap(at.pause + y, 4)
+      if (this.screen === "home") at.home = wrap(at.home + y, 5)
+      else if (this.screen === "pause") do at.pause = wrap(at.pause + y, 4); while ($(`[data-pause-idx="${at.pause}"]`).parentElement!.hidden)
+      else if (this.screen === "lobby") at.lobby = wrap(at.lobby + y, 3)
       else if (this.screen === "setup") at.setup = wrap(at.setup + y, 4)
       else if (this.screen === "result") do at.result = wrap(at.result + y, 4); while ($(`[data-res-idx="${at.result}"]`).parentElement!.hidden)
       this.draw(0); this.hooks.blip()
-    } else if (this.screen === "home" && at.home === 2 || this.screen === "pause" && at.pause === 2) this.volume(c.volume + x)
+    } else if (this.screen === "home" && at.home === 3 || this.screen === "pause" && at.pause === 2) this.volume(c.volume + x)
+    else if (this.screen === "lobby") { if (at.lobby === 1) this.hooks.points() }
     else if (this.screen === "setup") {
       if (at.setup === 0) this.step("rival", x)
       else if (at.setup === 1) { c.level = wrap(c.level + x, LEVELS.length); this.changed() } else if (at.setup === 2) { c.points = c.points === 11 ? 21 : 11; this.changed() }
@@ -192,13 +215,14 @@ export class Menu {
     for (const t of $$("[data-p]")) t.onclick = () => { const id = t.dataset.p as PlayerId; if (id === c.player) this.confirm(); else { const d = PLAYER_IDS.indexOf(id) - PLAYER_IDS.indexOf(c.player); c.player = id; c.racket = PLAYERS[id].racket; this.changed(d) } }
     for (const t of $$("[data-r]")) t.onclick = () => { const id = t.dataset.r as RacketId; if (id === c.racket) this.confirm(); else { const d = RACKET_IDS.indexOf(id) - RACKET_IDS.indexOf(c.racket); c.racket = id; this.changed(d) } }
     for (const q of ["#player-confirm", "#racket-confirm", "#howto-back"]) $(q).onclick = () => this.confirm()
-    for (const [kind, key] of [["home", "home"], ["pause", "pause"], ["res", "result"]] as const) for (const b of $$(`[data-${kind}-idx]`)) {
+    for (const [kind, key] of [["home", "home"], ["pause", "pause"], ["res", "result"], ["lobby", "lobby"]] as const) for (const b of $$(`[data-${kind}-idx]`)) {
       const i = Number(b.dataset[kind + "Idx"])
       b.onmouseenter = () => { this.at[key] = i; this.draw(0) }
       b.onclick = () => { this.at[key] = i; this.confirm() }
     }
     for (const row of $$("[data-setup-idx]")) row.onmouseenter = () => { this.at.setup = Number(row.dataset.setupIdx); this.draw(0) }
     for (const b of $$("[data-step]")) b.onclick = () => this.step("rival", Number(b.dataset.step))
+    for (const b of $$("[data-far-points]")) b.onclick = e => { e.stopPropagation(); this.at.lobby = 1; if (!b.classList.contains("is-selected")) this.hooks.points() }
     for (const b of $$("[data-level]")) b.onclick = () => { c.level = Number(b.dataset.level); this.changed() }
     for (const b of $$("[data-points]")) b.onclick = () => { c.points = Number(b.dataset.points); this.changed() }
     $("#setup-start").onclick = () => { this.at.setup = 3; this.confirm() }
