@@ -33,7 +33,7 @@ export class Warp {
 // small turns and swings back in large ones, so it never has a turn to let go of.
 const JOINTS: [string, string, string][] = [["upper_arm", "shoulder", "~=^123"], ["forearm", "upper_arm", "~="], ["hand", "forearm", "~@123"], ["thigh", "hips", "~="], ["shin", "thigh", "~"], ["foot", "shin", "~"]]
 interface Helper { bone: THREE.Bone, kind: string }
-interface Bend { name: string, child: number, parent: number, at: THREE.Vector3, axis: THREE.Vector3, helpers: Helper[], twist: number }
+interface Bend { name: string, child: number, parent: number, at: THREE.Vector3, axis: THREE.Vector3, helpers: Helper[], twist: number, was?: { pose: THREE.Quaternion, swing: THREE.Quaternion } }
 
 class Rig extends THREE.Skeleton {
   private bends: Bend[]
@@ -62,7 +62,7 @@ class Rig extends THREE.Skeleton {
       b.multiplyMatrices(this.bones[child].matrixWorld, this.boneInverses[child]).premultiply(turnBack.copy(a).invert())
       q.setFromRotationMatrix(b)
       const free = name === "upper_arm"
-      if (free) turn.copy(point(swing, axis, p.copy(axis).applyQuaternion(q))).invert().multiply(q); else turn.copy(q)
+      if (free) turn.copy(follow(joint, q)).invert().multiply(q); else turn.copy(q)
       const dot = turn.x * axis.x + turn.y * axis.y + turn.z * axis.z, w = turn.w
       turn.set(axis.x * dot, axis.y * dot, axis.z * dot, w)
       if (turn.lengthSq() < 1e-8) turn.identity(); else turn.normalize()
@@ -104,13 +104,28 @@ class Rig extends THREE.Skeleton {
 }
 const NONE = new THREE.Quaternion(), pose = new THREE.Quaternion(), back = new THREE.Quaternion(), swing = new THREE.Quaternion(), turnBack = new THREE.Matrix4()
 
-// Turns an upper arm from the T-pose to `to` without a turn along itself. Going by the
-// shortest way would leave that turn undefined, and flip the shoulder, where the arm
-// lies straight across the chest. Going by way of a point in front moves that spot up
-// behind the neck, some 35 degrees from anywhere an arm gets to in play.
+// Turns an upper arm from the T-pose to `to` without a turn along itself, by way of a
+// point in front. That leaves the turn undefined only up behind the neck, where arms
+// seldom point; the shortest way would leave it so straight across the chest.
 const FRONT = new THREE.Vector3(0.74, -0.45, 0.50).normalize(), front = new THREE.Vector3(), first = new THREE.Quaternion()
 const ahead = (axis: THREE.Vector3) => front.set(FRONT.x * Math.sign(axis.x), FRONT.y, FRONT.z)
 const point = (out: THREE.Quaternion, axis: THREE.Vector3, to: THREE.Vector3) => out.setFromUnitVectors(ahead(axis), to).multiply(first.setFromUnitVectors(axis, front))
+// The swing of an upper arm. Near that undefined spot `point` spins round, and would
+// take the sleeve with it. So the last swing is carried along with the arm, and only
+// drawn back to `point` at a rate that keeps to the arm's own.
+function follow(joint: Bend, q: THREE.Quaternion): THREE.Quaternion {
+  const { axis } = joint, to = limb.copy(axis).applyQuaternion(q)
+  point(swing, axis, to)
+  const was = joint.was ??= { pose: q.clone(), swing: swing.clone() }
+  back.setFromUnitVectors(from.copy(axis).applyQuaternion(was.swing), to)
+  was.swing.premultiply(back).normalize()
+  back.copy(was.swing).invert().multiply(swing)
+  const off = 2 * Math.atan2(back.x * axis.x + back.y * axis.y + back.z * axis.z, back.w), most = 0.12 + 0.5 * was.pose.angleTo(q)
+  was.swing.multiply(back.setFromAxisAngle(axis, clamp(off - 2 * Math.PI * Math.round(off / (2 * Math.PI)), -most, most)))
+  was.pose.copy(q)
+  return swing.copy(was.swing)
+}
+const limb = new THREE.Vector3(), from = new THREE.Vector3()
 
 type Weights = [string, number][]
 // Shares a chain of bones out: at `steps[i]` along the limb bone i gives way to the next.

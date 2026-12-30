@@ -145,8 +145,8 @@ async function wring(pair: PlayerId[], secs: number, seed: number) {
         if (old && off(old[0], now[0]) > Math.max(off(old[1], now[1]), off(old[2], now[2])) + 60) jumps[i]++
         was.set(key, now)
       }
-      // A shoulder and its sleeve must not jump: folds and print would show it. In the
-      // fastest swings they sweep some 40 degrees a step past the arm; a jump is above 100.
+      // A shoulder and its sleeve must not jump: folds and print would show it. They
+      // may turn a little faster than the arm, as they catch up with it.
       for (const S of ["L", "R"]) {
         const now = [at("upper_arm~" + S), at("upper_arm=" + S), at("upper_arm^" + S), at("upper_arm" + S)], old = was.get(i + S + "sleeve")
         if (old) for (const k of [0, 1, 2]) sleeve[i] = Math.max(sleeve[i], off(old[k], now[k]) - off(old[3], now[3]))
@@ -218,13 +218,15 @@ for (const id of who) {
     check(most === 0, `${name}: ${most} points of skin through the cloth at ${when} s, one at ${where}`)
   }
 }
-await Promise.all(who.map(async (id, i) => {
-  const { wrung, sleeve, jumps } = await wring([id, PLAYER_IDS[(PLAYER_IDS.indexOf(id) + 1) % PLAYER_IDS.length]], 30, i + 1)
+// Two matches each, the same ones whoever else is checked. Seed 1 has the swings that
+// once made sleeves jump.
+await Promise.all(who.flatMap(id => [1, PLAYER_IDS.indexOf(id) + 2].map(async seed => {
+  const { wrung, sleeve, jumps } = await wring([id, PLAYER_IDS[(PLAYER_IDS.indexOf(id) + 1) % PLAYER_IDS.length]], 30, seed)
   check(wrung[0] < 65, `${id}: an arm is wrung by ${wrung[0].toFixed(0)} degrees`)
-  check(sleeve[0] < 45, `${id}: a sleeve jumps ${sleeve[0].toFixed(0)} degrees beyond its arm`)
+  check(sleeve[0] < 35, `${id}: a sleeve jumps ${sleeve[0].toFixed(0)} degrees beyond its arm`)
   check(jumps[0] < 1, `${id}: an arm jumps ${jumps[0].toFixed(1)} times a second`)
   if (args.length) console.log(`${id}: arms wrung by ${wrung[0].toFixed(0)} degrees at most, ${jumps[0].toFixed(2)} jumps a second, sleeves ${sleeve[0].toFixed(0)} degrees beyond the arm`)
-}))
+})))
 units.sort((a, b) => a - b)
 const middle = units[units.length >> 1]
 console.log(`build: ${(spent.reduce((a, b) => a + b, 0) / spent.length).toFixed(0)} ms each, ${middle.toFixed(1)} units`)
