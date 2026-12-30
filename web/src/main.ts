@@ -142,6 +142,8 @@ async function copy() {
   if (!online.lobby.code) { if (!online.open) void online.enter(); return }
   try { await navigator.clipboard.writeText(online.invitation); copied = performance.now(); setTimeout(lobby, 2100); lobby() } catch { /* the link stays on screen to be copied by hand */ }
 }
+// A VPN that leaves the network in a far country is the usual reason, and only the one who has it can turn it off.
+const blame = (rtt: number, own: number) => !own ? "If one of you uses a VPN, turn it off." : own > rtt * 0.4 ? "Most of it is on your side: turn off any VPN, or try a cable." : "Most of it is on your friend's side: ask them to turn off any VPN."
 function lobby() {
   const l = online.lobby, c = menu.choice, you = PLAYERS[c.player], f = friend(), them = f && PLAYERS[f.player], set = (q: string, t: string) => { $(q).textContent = t }
   if (f) void cast.ready(f.player)
@@ -151,7 +153,7 @@ function lobby() {
   stripes(c.player, f ? f.player : c.rival)
   const way = Math.round(l.rtt / 2)
   set("#l-note", l.note || !l.rtt || !l.peer ? l.note || (l.code ? l.peer ? "Connecting…" : "Send the link to a friend and keep this page open." : "Opening a room…")
-    : `${way} ms between you. ${way <= 60 ? "Plays like a match in one hall." : way <= LATE ? "Good enough. A fast smash may jump now and then." : "That is slow: shots will jump. A cable or better Wi-Fi may help."}`)
+    : `${way} ms between you. ${way <= 60 ? "Plays like a match in one hall." : way <= LATE ? "Good enough. A fast smash may jump now and then." : `That is slow: shots will jump. ${blame(l.rtt, l.own)}`}`)
   $("#l-note").classList.toggle("is-bad", !!l.note || way > LATE)
   $<HTMLInputElement>("#l-name").placeholder = nameOf("", l.host ? 0 : 1)
   set("#l-code", l.code || "…"); set("#l-link", performance.now() - copied < 2000 ? "Copied. Send it to your friend." : l.code ? `${online.invitation.replace(/^https?:\/\//, "")}\nPress Enter to copy` : "Press Enter to make a new room")

@@ -13,7 +13,7 @@ export const LATE = 90   // ms one way: up to here nearly every key is there bef
 /** What to call the one in this seat. Names come from the other computer, so only ever show them as text. */
 export const nameOf = (name: unknown, seat: number) => cleanName(name) || `Player ${seat + 1}`
 
-export interface Lobby { code: string, host: boolean, peer: Peer | null, points: number, ready: boolean, rtt: number, direct: boolean, note: string }
+export interface Lobby { code: string, host: boolean, peer: Peer | null, points: number, ready: boolean, rtt: number, own: number, direct: boolean, note: string }
 export interface Shows {
   lobby(): void                                       // something in the room changed
   start(picks: [Pick, Pick], points: number): void    // the match is on; Play has it
@@ -22,7 +22,7 @@ export interface Shows {
 }
 
 export class Online {
-  readonly lobby: Lobby = { code: "", host: true, peer: null, points: 11, ready: false, rtt: 0, direct: false, note: "" }
+  readonly lobby: Lobby = { code: "", host: true, peer: null, points: 11, ready: false, rtt: 0, own: 0, direct: false, note: "" }
   private link: Link | null = null
   private duel: Duel | null = null
   private world: Sim | null = null
@@ -40,7 +40,7 @@ export class Online {
   async enter(code = "") {
     this.leave()
     const mine = ++this.entry, l = this.lobby
-    Object.assign(l, { code, host: true, peer: null, ready: false, rtt: 0, direct: false, note: "" })
+    Object.assign(l, { code, host: true, peer: null, ready: false, rtt: 0, own: 0, direct: false, note: "" })
     this.shows.lobby()
     try {
       if (!this.world) {
@@ -111,7 +111,7 @@ export class Online {
     const l = this.lobby, { link, duel } = this
     if (link && !duel) {
       const rtt = Math.ceil(link.rtt)
-      if (rtt !== l.rtt || link.direct !== l.direct) { l.rtt = rtt; l.direct = link.direct; this.shows.lobby() }
+      if (rtt !== l.rtt || link.direct !== l.direct) { l.rtt = rtt; l.own = link.own; l.direct = link.direct; this.shows.lobby() }
     }
     if (!duel) return
     if (duel.split) { link?.say({ t: "done" }); return this.stop("The two computers no longer agree on the match. Reload the page on both.") }

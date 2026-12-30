@@ -23,6 +23,7 @@ export async function makeRoom(): Promise<string> {
 
 export class Link {
   rtt = 0                   // ms to the friend and back, 0 until known
+  own = 0                   // the part of it from here to Cloudflare, 0 until known
   playing = false           // packets of a match are due
   private ws!: WebSocket
   private pc?: RTCPeerConnection
@@ -89,6 +90,7 @@ export class Link {
     const p = new DataView(new ArrayBuffer(3))
     p.setUint8(0, PING); p.setUint16(1, Math.round(performance.now()) & 0xffff)
     this.spare = 0; this.send(p.buffer)
+    void this.pc?.getStats().then(all => all.forEach(s => { if (s.type === "candidate-pair" && s.nominated && s.currentRoundTripTime) this.own = s.currentRoundTripTime * 1000 }))
   }
   private hear(data: ArrayBuffer) {
     const now = performance.now(), p = new DataView(data), kind = p.byteLength ? p.getUint8(0) : 0
