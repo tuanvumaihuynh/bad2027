@@ -46,9 +46,10 @@ function steer(want: Vec, last: Vec, axis: Vec, ease: number) {
 }
 
 // How far a forearm turns, and how far a wrist bends: palm or back, towards the little finger, towards the thumb.
-const TURN = 95 * rad, FLEX = 57 * rad, ULNAR = 36 * rad, RADIAL = 22 * rad
-// How much a joint minds a turn: a little anywhere, a lot near its limit.
-const past = (x: number, limit: number) => x * 0.12 + Math.sign(x) * Math.max(0, Math.abs(x) - limit * 0.7) * 3
+const TURN = 95 * rad, FLEX = 57 * rad, ULNAR = 36 * rad, RADIAL = 22 * rad, SOFT = 3 * rad
+// How much a joint minds a turn: a little anywhere, a lot near its limit. It sets in
+// gently: at a sudden bend the answer would hop from one side to the other every frame.
+const past = (x: number, limit: number) => { const over = Math.max(0, Math.abs(x) - limit * 0.7); return x * 0.12 + Math.sign(x) * 3 * over * over / (over + SOFT) }
 
 // Moves `now` towards `want`, by `most` radians at the most.
 const chase = (now: Quat, want: Quat, most: number) => { const far = now.angleTo(want); return far > most ? now.slerp(want, most / far) : now.copy(want) }
@@ -132,6 +133,7 @@ export class Athlete {
   private spin = 0         // twirl of the handle in the fingers
   private met = false      // a swing was under way in the last frame
   private quick = 20       // how fast a joint of the racket arm may turn, rad/s
+  private asked = new V()      // where the pose wanted the racket in the last frame
   private pinned = new V()     // how far the hand moved so the racket still met the shuttle
   private gaze = { yaw: 0, pitch: 0 }
   private source = 0       // which swing drives the pose; 0 when none
@@ -146,6 +148,7 @@ export class Athlete {
   private turn = 0
   private away = clone(LOADED)
   private weight = 0
+  private rest = 0         // 1 while the racket arm has nothing to do
   private idle = clone(READY)
   private sinkV = 0
   private sink = 0
@@ -451,6 +454,7 @@ export class Athlete {
       this.give.add(from.add(this.spot).sub(this.pelvis).sub(this.give).multiplyScalar(go))
     } else this.give.multiplyScalar(Math.exp(-14 * dt))
     this.met = swinging
+    this.rest = swinging || sc.incoming ? 0 : damp(this.rest, 1, 5, dt)
     // At contact the sweet spot is on the shuttle; then the hand drifts back.
     const pin = !swinging || t < 0 ? 0 : t === 0 ? 1 : -t
 
@@ -596,10 +600,11 @@ export class Athlete {
       if (early) { e[10] = short.x * 20; e[11] = short.y * 20; e[12] = short.z * 20; e[13] = (had.x + body.x) * 2; e[14] = (had.y + body.y) * 2; e[15] = (had.z + body.z) * 2 }
       return turned
     }
-    // Start from the last hand, carried along with the racket.
+    // Start from the last hand, carried along with the racket as far as the pose has turned it. Going
+    // for the pose itself would push a wrist that cannot get there away from its answer every frame.
     const q = arm.q.clone(), trial = new Q(), axis = [X, Y, Z]
     let swing = arm.swing
-    if (!early) q.premultiply(fix.setFromUnitVectors(at.copy(G).applyQuaternion(q), asked).slerp(new Q(), 0.5))
+    if (!early) { q.premultiply(fix.setFromUnitVectors(this.asked.lengthSq() ? this.asked : asked, asked)); this.asked.copy(asked) }
     const count = early ? 7 : 4, e: number[] = [], f: number[] = [], J: number[][] = Array.from({ length: count }, () => []), H = 1e-3, hold = early ? 0.02 : 0.002 / this.dt, gone = J.map(() => 0)
     const sum = (a: number[], b: number[]) => { let x = 0; for (let i = 0; i < a.length; i++) x += a[i] * b[i]; return x }
     // One step along `x`: hand, elbow, body.
@@ -629,7 +634,7 @@ export class Athlete {
         better = sum(f, f) + hold * hold * sum(then, then) < cost
         if (better) { q.copy(next); swing = to; then.forEach((m, i) => { gone[i] = m }); for (let i = 0; i < f.length; i++) e[i] = f[i]; was.copy(body); stiff *= 0.02 } else body.copy(was)
       }
-      if (!better || cost - sum(e, e) - hold * hold * sum(gone, gone) < 1e-4) break
+      if (!better || cost - sum(e, e) - hold * hold * sum(gone, gone) < 1e-7) break
     }
     arm.roll = wrong(q, swing, e, true)
     arm.swing = swing
@@ -645,6 +650,8 @@ export class Athlete {
     }
     // An arm that has far to go sets off straight away.
     if (this.meet && near > 0) this.blend(to, this.meet, Math.max(near, smooth(0.5, 0.9, this.apart(this.meet) / Math.max(1e-3, left * 50))))
+    // While nothing hurries, a new answer is drifted into rather than taken at once.
+    if (this.joints && this.rest > 0.01) this.blend(to, this.joints, this.rest * Math.exp(-22 * this.dt))
     this.move(to)
     const lacks = off(arm.q)
     if (pin === 1) moved.copy(lacks)
