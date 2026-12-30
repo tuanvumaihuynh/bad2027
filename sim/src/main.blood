@@ -110,8 +110,13 @@ pub struct Match {
     stale: f64         // direction keys still down from running; they do not aim
     fit: f64           // 0..1, how well the human stands
     stray: f64         // metres the human's next shot may land from its mark
+    guard: f64         // human: drop presses since the rival attacked, 0.5 while a block waits for the release, -1 once it was well timed
+    tell: f64          // 1 while the rival's swing already gives an attack away
+    counter: f64       // 1 when the last shot was a drive that sent an attack straight back
 }
 
+// An attack leaves no time for a full swing: it is met with a short punch.
+fn rapid(m: Match) -> bool { m.last_stroke == SMASH || m.last_stroke == KILL || m.counter > 0.5 }
 fn abs(x: f64) -> f64 { if x < 0.0 { 0.0 - x } else { x } }
 fn clamp(x: f64, lo: f64, hi: f64) -> f64 { std.f64.max(lo, std.f64.min(hi, x)) }
 fn side(i: f64) -> f64 { if i < 0.5 { 1.0 } else { -1.0 } }
@@ -224,6 +229,9 @@ fn set_serve(mut m: Match) {
     m.served = 1.0
     m.rally = 0.0
     m.duel = 0.0
+    m.counter = 0.0
+    m.guard = 0.0
+    m.tell = 0.0
     m.hitter = sv
     let a = reset_player(get(m, sv), sx, sd * 2.55)
     let b = reset_player(get(m, 1.0 - sv), 0.0 - sx * 1.5, 0.0 - sd * 3.6)
@@ -268,7 +276,7 @@ pub fn sim_init(mut m: Match, seed: f64, level: f64, style: f64, target: f64, ne
         land_x: 0.0, land_z: 0.0, land_t: 0.0, land_in: 0.0,
         winner: 0.0, fastest: 0.0, longest: 0.0, style: style,
         cue: 9.0, mark_x: 0.0, mark_z: 0.0, chance: 0.0, habit_x: 0.0, habit_s: 0.0, habit_d: 0.3, duel: 0.0,
-        spot_x: 0.0, spot_z: 3.4, side: 0.0, lock: 0.0, stale: 0.0, fit: 0.0, stray: 0.0,
+        spot_x: 0.0, spot_z: 3.4, side: 0.0, lock: 0.0, stale: 0.0, fit: 0.0, stray: 0.0, guard: 0.0, tell: 0.0, counter: 0.0,
     }
     set_serve(mut m)
 }
@@ -288,6 +296,9 @@ fn exert(mut p: Player, cost: f64, n: f64) {
 
 // ---- Striking ----
 
+const LOW: f64 = 0.7
+const REACH_HARD: f64 = 0.3
+
 // The stroke a button gives depends on where the shuttle is met.
 fn pick(button: f64, cy: f64, depth: f64, fast: bool) -> f64 {
     // Above the tape and close to the net, attack is a kill.
@@ -295,10 +306,11 @@ fn pick(button: f64, cy: f64, depth: f64, fast: bool) -> f64 {
     if button < 1.5 {
         if cy > 1.75 { CLEAR } else { LIFT }
     } else if button < 2.5 {
-        if cy > 1.75 && depth > 2.3 { DROP } else if depth > 2.3 && fast { BLOCK } else { NET }
+        if cy > 1.75 && depth > 2.3 { DROP } else if depth > 1.3 && fast { BLOCK } else { NET }
     } else if cy > 1.95 {
         if depth < 2.0 { KILL } else { SMASH }
-    } else { DRIVE }
+    // From below the knee nothing goes flat over the net.
+    } else if cy > LOW { DRIVE } else { LIFT }
 }
 
 // How far from the net a stroke is aimed. `az` is -1 (short, steep) to 1 (long, flat).
@@ -357,8 +369,8 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
     let vmax = top_speed(m, i)
     let s = m.s
     let t: f64 = 0.0
-    let hard = m.last_stroke == SMASH || m.last_stroke == KILL
-    let stretch = (if hard { 0.85 } else { 0.6 }) * reach(p)
+    let hard = rapid(m)
+    let stretch = (if hard { REACH_HARD } else { 0.6 }) * reach(p)
     let best: f64 = 1000.0
     let out = p
     let hand = if cpu { if p.backhand > 0.5 { -1.0 } else { 1.0 } } else { m.side }
@@ -381,7 +393,8 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
         let left = std.f64.max(0.0, gap - vmax * air * std.f64.max(0.0, t - idle) * 0.95)
         if left > stretch { continue }
         // A smash is met late and low, in front of the body: that leaves time to react.
-        let want = if hard { 0.85 } else if s.y > 1.6 || button > 2.5 && s.z * sd > 1.5 { 2.5 + hop + (p.height - 1.78) } else if s.z * sd < 1.6 { 1.8 } else { 1.45 }
+        // Driving it back means meeting it earlier and higher.
+        let want = if hard { if button > 2.5 { 1.25 } else { 0.95 } } else if s.y > 1.6 || button > 2.5 && s.z * sd > 1.5 { 2.5 + hop + (p.height - 1.78) } else if s.z * sd < 1.6 { 1.8 } else { 1.45 }
         // Given the choice, take a high shuttle overhead instead of letting it drop.
         let lofty = m.last_stroke == CLEAR || m.last_stroke == LIFT || m.last_stroke == SERVE_HIGH
         let wait = if lofty && s.y <= 1.6 { 0.2 } else { 0.0 }
@@ -398,7 +411,7 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
     }
     if best > 999.0 { return Swing { ok: false, p: p } }
     let depth = out.cz * sd
-    let fast = std.f64.sqrt(m.s.vx * m.s.vx + m.s.vz * m.s.vz) > 13.0
+    let fast = hard || std.f64.sqrt(m.s.vx * m.s.vx + m.s.vz * m.s.vz) > 13.0
     out.stroke = pick(button, out.cy, depth, fast)
     out.t = 0.0
     out.hit = 0.0
@@ -456,6 +469,8 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let sit = if st == NET || st == BLOCK { std.f64.min(1.0, m.duel * (0.10 + 0.5 * rushed)) } else { 0.0 }
     depth += sit * 0.5
     m.duel = if st == NET || st == BLOCK || st == DROP { m.duel + 1.0 } else { 0.0 }
+    // A counter-drive borrows the pace of the attack and carries deep.
+    if st == DRIVE && (rapid(m) || m.last_stroke == DRIVE) { depth += 1.4 }
     let tx = ax * width * sd
     if st == SERVE_HIGH || st == SERVE_SHORT {
         depth = if st == SERVE_HIGH { 6.1 } else { 2.4 }
@@ -464,12 +479,14 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     }
     // Loose timing and a long stretch cost accuracy.
     let slack = stray(p, st, q, m.last_stroke)
+    let counter = st == DRIVE && (rapid(m) || m.last_stroke == DRIVE)
+    if counter { slack = slack * 1.8 + 0.18 }
     if st == SERVE_HIGH || st == SERVE_SHORT { slack = 0.08 }
     // How the human misses: a late swing drags the shuttle out to the racket
     // side, an early one pulls it across and down, and a run carries it along.
     let early: f64 = 0.0
     if st != SERVE_HIGH && st != SERVE_SHORT {
-        let grace = window(p, m.last_stroke == SMASH || m.last_stroke == KILL)
+        let grace = window(p, rapid(m) && st != DRIVE)
         let off = clamp((abs(p.grade) - grace) / 0.10, 0.0, 1.0)
         let out = sd * hand_sign(p) * (if p.backhand > 0.5 { -1.0 } else { 1.0 })
         if p.grade > 0.0 {
@@ -496,7 +513,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else if st == KILL {
         flat_shot(p, pace * (34.0 + 8.0 * q + 6.0 * load), dist, net, safe)
     } else if st == DRIVE {
-        flat_shot(p, (1.0 + 0.09 * p.power) * (22.0 + 6.0 * q + 7.0 * load), dist, net, safe + 0.05)
+        flat_shot(p, (1.0 + 0.09 * p.power) * (22.0 + 6.0 * q + 7.0 * load) + (if counter { 0.4 * std.f64.sqrt(m.s.vx * m.s.vx + m.s.vz * m.s.vz) * q } else { 0.0 }), dist, net, safe + 0.05)
     } else if st == CLEAR {
         shuttle.lofted(p.cy, (if hop > 0.1 { 0.36 } else { 0.78 }) - 0.24 * az + rushed * 0.2, dist, net, 0.3)
     } else if st == LIFT {
@@ -532,12 +549,16 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     m.hits += 1.0
     m.rally += 1.0
     m.last_stroke = st
+    m.counter = if counter { 1.0 } else { 0.0 }
+    if i > 0.5 && m.tell < 0.5 { m.guard = 0.0 }
     m.last_speed = l.speed
     m.last_quality = q
     if i < 0.5 && st == SMASH { m.fastest = std.f64.max(m.fastest, l.speed) }
     predict(mut m)
-    m.side = 0.0
-    m.lock = 0.0
+    if m.tell < 0.5 {
+        m.side = 0.0
+        m.lock = 0.0
+    }
     // The other player starts to read the shot.
     let o = get(m, 1.0 - i)
     let read = 0.355 - 0.09 * std.f64.min(0.5, m.level) - 0.04 * std.f64.max(0.0, m.level - 0.5)
@@ -718,7 +739,7 @@ fn bot(mut m: Match, i: f64) {
     let bt: f64 = 9.0
     let by: f64 = 1.0
     let vmax = top_speed(m, i)
-    let hard = m.last_stroke == SMASH || m.last_stroke == KILL
+    let hard = rapid(m)
     let candidate = p
     while t < 3.0 {
         s = shuttle.step(s)
@@ -765,8 +786,8 @@ fn bot(mut m: Match, i: f64) {
     if n.ok {
         let q = n.p
         q.grade = if p.err < 0.0 && bt >= due { p.err } else { std.f64.max(p.err, due - bt) }
-        let miss = std.f64.max(0.0, abs(q.grade) - window(q, hard))
-        q.quality = clamp(q.quality - miss * (if hard { 3.0 } else { 5.0 }), 0.15, 1.0)
+        let miss = std.f64.max(0.0, abs(q.grade) - window(q, hard && q.stroke != DRIVE))
+        q.quality = clamp(q.quality - miss * (if hard && q.stroke != DRIVE { 3.0 } else { 5.0 }), 0.15, 1.0)
         // It loads the shot only when it got there in time.
         let v = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz) / rating(p.speed)
         q.charge = clamp((0.62 + 0.24 * m.level) * (1.15 - v / 5.0), 0.1, 1.0)
@@ -821,14 +842,14 @@ fn move_player(mut m: Match, i: f64, mx: f64, mz: f64, seek: bool) {
         let k = if d > 0.02 { v / d } else { 0.0 }
         let tired = if p.slow > 0.0 { 0.45 } else { 1.0 }
         drive(mut p, dx * k * tired, dz * k * tired, grip)
-    } else if i < 0.5 && p.hold > 0.0 && m.lock > 0.5 {
+    } else if i < 0.5 && (p.hold > 0.0 || m.guard > 0.0) && m.lock > 0.5 {
         // One stride away: the feet finish the job while the keys aim.
         let dx = m.spot_x - p.x
         let dz = m.spot_z - p.z
         let d = std.f64.sqrt(dx * dx + dz * dz)
         // Against a smash there is no time to choose: the legs go at full speed.
-        let hard = m.last_stroke == SMASH || m.last_stroke == KILL || m.last_stroke == DRIVE
-        let k = if d > 0.02 { std.f64.min(vmax * (if hard || p.cy <= 1.75 && p.cz < 2.8 { 1.0 } else { 0.75 }), d * 9.0) / d } else { 0.0 }
+        let hard = m.tell > 0.5 || rapid(m) || m.last_stroke == DRIVE
+        let k = if d > 0.02 { std.f64.min(vmax * (if hard || p.cy <= 1.75 && p.cz < 2.8 { 1.0 } else { 0.75 }), d * (if hard { 16.0 } else { 9.0 })) / d } else { 0.0 }
         drive(mut p, dx * k, dz * k, grip)
     } else {
         let n = std.f64.sqrt(mx * mx + mz * mz)
@@ -869,6 +890,8 @@ const STRIDE: f64 = 0.8
 // At the net there is less time: the feet take over sooner and the aim is quicker.
 const NET_STRIDE: f64 = 1.35
 const NET_AIM: f64 = 5.0
+// Farther than this from the good spot, a raised racket does not reach the shuttle.
+const GUARD_REACH: f64 = 0.4
 
 // Bits: 1 left, 2 right, 4 up, 8 down, 16 clear, 32 drop, 64 smash, 128 jump, 256 leave.
 // A shot button is held to load the shot and released to swing.
@@ -890,6 +913,47 @@ fn hand_for(m: Match, i: f64, p: Player, left: f64, hard: bool, was: f64) -> f64
     if r < edge - 0.18 { -1.0 } else if r > edge + 0.18 { 1.0 } else { was }
 }
 
+// Marks the good spot for a contact, picks the hand, and lets the feet finish the
+// last stride. Against an attack only a user who is running gets that help.
+fn settle(mut m: Match, mut p: Player, at: Player, b: f64, hard: bool, input: u32) {
+    p.cx = at.cx
+    p.cy = at.cy
+    p.cz = at.cz
+    if m.lock < 0.5 { m.side = hand_for(m, 0.0, p, at.lead, hard, m.side) }
+    p.backhand = if m.side < 0.0 { 1.0 } else { 0.0 }
+    if p.cy > 1.75 {
+        m.spot_x = if m.side < 0.0 { p.cx + 0.52 * hand_sign(p) } else { p.cx - 0.15 * hand_sign(p) }
+        m.spot_z = p.cz + (if m.side < 0.0 { 0.22 } else { 0.38 })
+    } else {
+        m.spot_x = p.cx - 0.62 * m.side * hand_sign(p)
+        m.spot_z = p.cz + 0.55
+    }
+    m.spot_x = clamp(m.spot_x, -3.4, 3.4)
+    m.spot_z = clamp(m.spot_z, 0.5, 7.6)
+    let ex = m.spot_x - p.x
+    let ez = m.spot_z - p.z
+    let away = std.f64.sqrt(ex * ex + ez * ez)
+    m.fit = clamp(1.0 - (away - 0.22) / 0.8, 0.0, 1.0)
+    let stride = if hard { if (input & 15) == 0 { 0.15 } else { STRIDE } } else if p.cy <= 1.75 && p.cz < 2.8 { NET_STRIDE } else { STRIDE }
+    if (p.hold > 0.0 || m.guard > 0.0) && m.lock < 0.5 && (away < stride || !hard && m.cue < 0.08) {
+        m.lock = 1.0
+        m.stale = (input & 15).to_f64()
+    }
+}
+
+// A smash is given away by the swing: the spot shows a moment before the hit,
+// later against a player who hides the shot well.
+fn telling(m: Match) -> bool {
+    let foe = m.p1
+    m.phase == RALLY && m.hitter < 0.5 && foe.hit < 0.5 && (foe.stroke == SMASH || foe.stroke == KILL)
+        && foe.lead - foe.t < 0.22 - 0.016 * (foe.guile - 5.0)
+}
+
+fn timed(mut m: Match, mut p: Player) {
+    m.guard = -1.0
+    p.quality = std.f64.min(1.0, p.quality + 0.2)
+}
+
 fn human(mut m: Match, input: u32) {
     let p = m.p0
     let before = p.prev.to_u32()
@@ -900,7 +964,10 @@ fn human(mut m: Match, input: u32) {
     let press = if bit(fresh_bits, 64) { B_SMASH } else if bit(fresh_bits, 32) { B_DROP } else if bit(fresh_bits, 16) { B_CLEAR } else { 0.0 }
     let swinging = p.stroke != NONE && p.hit < 0.5
     // Blocking a smash is a short punch, not a full swing.
-    let hard = m.last_stroke == SMASH || m.last_stroke == KILL
+    let tell = telling(m)
+    if tell && m.tell < 0.5 { m.guard = 0.0; m.lock = 0.0; m.side = 0.0 }
+    m.tell = if tell { 1.0 } else { 0.0 }
+    let hard = tell || rapid(m) && m.hitter > 0.5
     let lead = windup(p, hard)
     // Stay with the contact chosen on the last step unless a better one turns up.
     let known = m.cue < 8.0
@@ -939,11 +1006,14 @@ fn human(mut m: Match, input: u32) {
         p.hold = press
         p.buffer = 0.0
         p.button = 0.0
+        if hard { m.guard = if press == B_DROP { std.f64.max(0.0, m.guard) + 1.0 } else { 0.0 } }
     }
     // Keys that were down from running count only after they are pressed again.
     let stale = m.stale.to_u32() & input
     m.stale = stale.to_f64()
     let keys = input & (stale ^ 511)
+    // Holding drop since before the attack raises the racket as well.
+    if hard && p.hold == B_DROP && m.guard == 0.0 && !swinging { m.guard = 1.0 }
     if m.lock > 0.5 && (swinging || p.hold > 0.0 || p.buffer > 0.0) {
         let pace = if p.cy <= 1.75 && p.cz < 2.8 { NET_AIM } else { AIM }
         p.aim_x = clamp(p.aim_x + axis(keys, 1, 2) * pace * DT, -1.0, 1.0)
@@ -954,47 +1024,51 @@ fn human(mut m: Match, input: u32) {
         spend(mut p, 0.05)
     }
     m.p0 = p
-    if m.hitter > 0.5 && !swinging && p.think > 0.0 {
+    // A block that began with the key down is still timed if the key comes up now.
+    if swinging && m.guard == 0.5 && (input & 32) == 0 {
+        if p.t <= window(p, true) { timed(mut m, mut p) } else { m.guard = 0.0 }
+        m.p0 = p
+    }
+    if tell && !swinging {
+        // Play the rival's shot ahead on a copy and see where it will be met.
+        let soon = m
+        let tell_was = was - (m.p1.lead - m.p1.t)   // the contact chosen before, seen from the hit
+        strike(mut soon, 1.0, false, false)
+        soon.p0 = p
+        soon.side = m.side
+        let best = plan(soon, 0.0, if p.hold > 0.0 { p.hold } else { B_DROP }, 0.0, 2.4, if known { tell_was } else { 0.0 }, if known { 12.0 } else { 0.05 }, false)
+        if best.ok {
+            m.cue = best.p.lead - lead + m.p1.lead - m.p1.t
+            settle(mut m, mut p, best.p, B_DROP, true, input)
+        }
+        if p.hold > 0.0 {
+            p.charge = std.f64.min(1.0, p.charge + DT / 0.42)
+            // Too soon for a full swing. A raised racket stays up.
+            if (input & (if p.hold > 2.5 { 64 } else if p.hold > 1.5 { 32 } else { 16 })) == 0 { p.hold = 0.0; p.grade = 0.0 - m.cue }
+        }
+        m.p0 = p
+    } else if m.hitter > 0.5 && !swinging && p.think > 0.0 {
         m.p0.think = p.think - DT
     } else if m.hitter > 0.5 && !swinging {
         let b = if p.hold > 0.0 { p.hold } else if p.button > 0.0 { p.button } else { B_CLEAR }
-        let best = plan(m, 0.0, b, 0.0, 2.4, if known { was } else { 0.0 }, if known { 1.2 } else { 0.05 }, false)
+        let best = plan(m, 0.0, b, 0.0, 2.4, if known { was } else { 0.0 }, if known { if hard { 12.0 } else { 1.2 } } else { 0.05 }, false)
         if best.ok {
             m.cue = best.p.lead - lead
             let depth = best.p.cz
             m.chance = if best.p.cy > 2.1 && depth < 4.7 { 1.0 } else { 0.0 }
-            p.cx = best.p.cx
-            p.cy = best.p.cy
-            p.cz = best.p.cz
-            let st = pick(b, p.cy, depth, false)
-            m.mark_x = p.aim_x * WIDE
-            if m.lock < 0.5 { m.side = hand_for(m, 0.0, p, best.p.lead, hard, m.side) }
-            p.backhand = if m.side < 0.0 { 1.0 } else { 0.0 }
-            if p.cy > 1.75 {
-                m.spot_x = if m.side < 0.0 { p.cx + 0.52 * hand_sign(p) } else { p.cx - 0.15 * hand_sign(p) }
-                m.spot_z = p.cz + (if m.side < 0.0 { 0.22 } else { 0.38 })
-            } else {
-                m.spot_x = p.cx - 0.62 * m.side * hand_sign(p)
-                m.spot_z = p.cz + 0.55
-            }
-            m.spot_x = clamp(m.spot_x, -3.4, 3.4)
-            m.spot_z = clamp(m.spot_z, 0.5, 7.6)
-            let ex = m.spot_x - p.x
-            let ez = m.spot_z - p.z
-            let away = std.f64.sqrt(ex * ex + ez * ez)
-            m.fit = clamp(1.0 - (away - 0.22) / 0.8, 0.0, 1.0)
+            settle(mut m, mut p, best.p, b, hard, input)
+            let st = pick(b, p.cy, depth, hard)
             m.stray = 1.2 * stray(p, st, 0.55 + 0.45 * m.fit, m.last_stroke)
-            if p.hold > 0.0 && m.lock < 0.5 && (away < (if p.cy <= 1.75 && p.cz < 2.8 { NET_STRIDE } else { STRIDE }) || m.cue < 0.08) {
-                m.lock = 1.0
-                m.stale = (input & 15).to_f64()
-            }
+            m.mark_x = p.aim_x * WIDE
             m.mark_z = 0.0 - depth_for(st, p.aim_z, true)
         }
         if p.hold > 0.0 {
             if best.ok || m.hitter > 0.5 { p.charge = std.f64.min(1.0, p.charge + DT / 0.42) }
             let held = bit(input, if p.hold > 2.5 { 64 } else if p.hold > 1.5 { 32 } else { 16 })
             // Released, or held so long that the shuttle is about to pass.
-            if !held || m.cue < -0.10 {
+            if m.guard > 0.0 {
+                if !held { p.hold = 0.0; p.grade = 0.0 - m.cue }
+            } else if !held || m.cue < -0.10 {
                 p.button = p.hold
                 p.hold = 0.0
                 p.buffer = 0.45
@@ -1002,15 +1076,41 @@ fn human(mut m: Match, input: u32) {
                 p.err = 1.0 - m.fit
             }
         }
+        // Against an attack the feet must be there: the punch is too short to run through.
+        let gap = std.f64.sqrt((m.spot_x - p.x) * (m.spot_x - p.x) + (m.spot_z - p.z) * (m.spot_z - p.z))
+        let there = !hard || gap < GUARD_REACH * reach(p)
+        // Drop raises the racket: the block plays itself once the shuttle is there,
+        // better the closer the feet are. One press let go on time is a timed block,
+        // which stays tighter to the net.
+        if m.guard > 0.0 && best.ok && m.cue <= 0.0 {
+            m.p0 = p
+            let n = plan(m, 0.0, B_DROP, 0.09, 0.32, lead, 2.2, false)
+            let once = m.guard < 1.5
+            let held = p.hold > 0.0
+            p.hold = 0.0
+            if n.ok && there {
+                p = n.p
+                p.err = clamp((gap - 0.12) / 0.5, 0.0, 1.0)
+                p.quality = clamp(0.8 - 0.6 * p.err, 0.1, 1.0)
+                m.guard = if once && held { 0.5 } else { 0.0 }
+                if once && !held && p.grade <= 0.0 && 0.0 - p.grade <= window(p, true) { timed(mut m, mut p) }
+                p.grade = 0.0
+            } else {
+                m.guard = 0.0
+                p.slow = 0.3
+                m.whiffs += 1.0
+            }
+        }
         if p.buffer > 0.0 && p.button > 0.0 {
             m.p0 = p
             // An early release waits a moment for the shuttle, but the swing is spoiled.
             let n = plan(m, 0.0, p.button, 0.09, 0.32, lead, 2.2, false)
-            if n.ok && m.cue < 0.12 {
+            if n.ok && there && m.cue < (if hard { 0.03 } else { 0.12 }) {
                 let miss = abs(n.p.grade)
+                let easy = hard && n.p.stroke != DRIVE   // a counter-drive has to be struck clean
                 let gap = 1.0 - n.p.quality
                 let q = n.p
-                q.quality = clamp(1.0 - std.f64.max(0.0, miss - window(p, hard)) * (if hard { 3.0 } else { 5.0 }) - p.err * 0.45 - gap * 0.2, 0.15, 1.0)
+                q.quality = clamp(1.0 - std.f64.max(0.0, miss - window(p, easy)) * (if easy { 3.0 } else { 5.0 }) - p.err * 0.45 - gap * 0.2, 0.15, 1.0)
                 p = q
             } else {
                 p.buffer -= DT
@@ -1094,6 +1194,9 @@ fn feed_hit(mut m: Match) {
     m.p0.think = 0.0
     m.served = 0.0
     m.duel = 0.0
+    m.counter = 0.0
+    m.guard = 0.0
+    m.tell = 0.0
     m.rally = 0.0   // every feed is a new rally
     m.side = 0.0
     m.lock = 0.0
