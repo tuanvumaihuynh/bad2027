@@ -45,6 +45,7 @@ resource "cloudflare_workers_script" "online" {
     { name = "ROOMS_OPEN", type = "plain_text", text = tostring(var.rooms_open) },
     { name = "ROOMS_PER_DAY", type = "plain_text", text = tostring(var.rooms_per_day) },
     { name = "ROOM_MINUTES", type = "plain_text", text = tostring(var.room_minutes) },
+    { name = "ORIGINS", type = "plain_text", text = join(",", var.origins) },
     { name = "SFU_APP_ID", type = "plain_text", text = cloudflare_calls_sfu_app.online.uid },
     { name = "SFU_APP_SECRET", type = "secret_text", text = cloudflare_calls_sfu_app.online.secret },
   ]

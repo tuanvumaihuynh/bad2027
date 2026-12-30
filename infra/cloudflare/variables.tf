@@ -13,20 +13,26 @@ variable "name" {
   }
 }
 
+variable "origins" {
+  type        = list(string)
+  default     = ["https://bad2027.vercel.app", "https://bad2027-*.vercel.app", "http://localhost:5188", "http://127.0.0.1:5188"]
+  description = "Pages that may use the rooms. A * stands for part of a host name, as in previews."
+}
+
 variable "rooms_open" {
   type        = number
-  default     = 6
+  default     = 30
   description = "Rooms that may be open at once, over all visitors."
 }
 
 variable "rooms_per_day" {
   type        = number
-  default     = 15
-  description = "Rooms that may be made in a day (UTC). A full room sends about 6,000 WebSocket messages; the free plan allows 100,000 Durable Object requests a day."
+  default     = 150
+  description = "Rooms that may be made in a day (UTC)."
 }
 
 variable "room_minutes" {
   type        = number
-  default     = 15
-  description = "Minutes until a room closes."
+  default     = 90
+  description = "Minutes until a room closes. It closes earlier when nobody uses it."
 }

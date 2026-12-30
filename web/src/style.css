@@ -1731,3 +1731,31 @@ body[data-screen="clips"] #view {
   background: linear-gradient(rgba(7, 10, 16, 0.92), rgba(7, 10, 16, 0.6) 38%, transparent);
   pointer-events: none;
 }
+
+/* ---- The room of a match against a friend ---- */
+.lobby-note {
+  margin: -4px 0 14px;
+  min-height: 40px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+.lobby-note.is-bad {
+  color: var(--neg);
+}
+
+.lobby-link {
+  width: 100%;
+  text-align: left;
+}
+
+#l-code {
+  letter-spacing: 0.1em;
+}
+
+#l-link {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

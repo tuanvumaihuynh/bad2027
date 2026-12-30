@@ -40,4 +40,4 @@ tasks:
         . ./env.sh
         SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/subdomain" \
           | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["subdomain"])')
-        echo "https://$(sh tofu.sh output -raw worker_name).$SUB.workers.dev/probe"
+        echo "https://$(sh tofu.sh output -raw worker_name).$SUB.workers.dev"

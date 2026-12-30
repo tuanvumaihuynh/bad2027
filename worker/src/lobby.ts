@@ -2,7 +2,6 @@ import { DurableObject } from "cloudflare:workers"
 import type { Env } from "./env.ts"
 
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // nothing that reads like another
-export const CODE = /^[A-HJKMNP-Z2-9]{6}$/
 
 export function newCode() {
   let code = ""
@@ -30,5 +29,13 @@ export class Lobby extends DurableObject<Env> {
     open[code] = ends
     this.ctx.storage.kv.put("book", { day, made: made + 1, open } satisfies Book)
     return { code, ends }
+  }
+
+  /** A room that closes early makes place for another. */
+  free(code: string) {
+    const book = this.ctx.storage.kv.get<Book>("book")
+    if (!book) return
+    delete book.open[code]
+    this.ctx.storage.kv.put("book", book)
   }
 }

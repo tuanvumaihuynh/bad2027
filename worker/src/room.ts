@@ -1,159 +1,164 @@
 import { DurableObject } from "cloudflare:workers"
+import {
+  AWAY_MS, MAX_PACKET, MAX_TEXT, POINTS, type Peer, type Pick, type ToPlayer, type ToRoom,
+} from "../../web/src/net/protocol.ts"
 import type { Env } from "./env.ts"
-import { DIAL_MS, DRAIN_MS, LEAD_MS, MAX_PACKET, MAX_TEXT, RUN_MS, RUNS, SEND_HZ, type ToPlayer, type ToRoom } from "./protocol.ts"
 import { Sfu } from "./sfu.ts"
 
-const DIALS = 5 // attempts to connect per room, so a page that keeps reloading cannot open sessions for ever
-const RUN_PACKETS = SEND_HZ * (RUN_MS / 1000) + 60
-const STRAYS = 60 // packets one socket may send that no run asked for
+const DIALS = 12 // attempts to connect per room, so pages that keep reloading cannot open sessions for ever
+const DIAL_MS = 15000
+const RATE = 80 // packets a second one player may send on average
+const BURST = 400
+const TEXTS = 2000 // JSON messages one socket may send
+const EMPTY_MS = 5 * 60000 // an empty room waits this long for someone to come back
+const IDLE_MS = 15 * 60000 // and one where nobody does anything this long
 const CLEANUP_MS = 60 * 60000 // how long after its end a room keeps trying to close channels
-const TEXTS = 200 // JSON messages one socket may send
 
 interface Channel { session: string; id: number }
 
 interface Seat {
-  ws: WebSocket
-  colo: string
-  greeted: boolean
+  key: string // lets the same player back in
+  build: string
+  ws: WebSocket | null // null while they are away from a match
+  left: number // when that began, in ms
+  pick: Pick | null
+  ready: boolean
   session: string
   answered: boolean // an answer is on its way
   accepted: boolean // and the SFU took it
   up: boolean
-  open: boolean
-  packets: number // left in this run
-  strays: number // left on this socket
+  packets: number // that may be sent at `at`
+  at: number
   texts: number // left on this socket
 }
 
-/** One room, two players. It introduces them to the SFU and relays packets itself for comparison. */
+/** One room, two players: who they are, when they start, and how their browsers reach each other. */
 export class Room extends DurableObject<Env> {
   private seats: (Seat | null)[] = [null, null]
+  private code = ""
   private ends = 0
-  private over = false // the alarm at the end has gone off
-  private runs = 0
-  private running = 0 // when the current run is over
+  private over = false // the room has closed
+  private points = POINTS[0]
+  private playing = false
+  private round = 0
   private dials = 0
-  private attempt = 0 // goes up whenever the pair changes, so nothing from an older one counts
+  private attempt = 0 // goes up whenever the connection is made anew, so nothing from an older one counts
   private joining = false
+  private settled = true // the current attempt has worked or failed
   private channels: Channel[] = [] // not known to be closed
-  private path: boolean | null = null // whether the SFU works, null until known
-  private where?: Promise<string>
+  private touched = Date.now()
   private sfu = new Sfu(this.env)
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
-    this.ends = ctx.storage.kv.get<number>("ends") ?? 0
-    this.runs = ctx.storage.kv.get<number>("runs") ?? 0
-    this.channels = ctx.storage.kv.get<Channel[]>("channels") ?? []
-    this.dials = ctx.storage.kv.get<number>("dials") ?? 0
+    const { kv } = ctx.storage
+    this.ends = kv.get<number>("ends") ?? 0
+    this.code = kv.get<string>("code") ?? ""
+    this.channels = kv.get<Channel[]>("channels") ?? []
+    this.dials = kv.get<number>("dials") ?? 0
   }
 
-  async open(ends: number) {
+  async open(code: string, ends: number) {
+    this.code = code
     this.ends = ends
     this.over = false // a code can come up again while its old room is still in memory
+    this.ctx.storage.kv.put("code", code)
     this.ctx.storage.kv.put("ends", ends)
-    await this.ctx.storage.setAlarm(ends)
+    await this.ctx.storage.setAlarm(Math.min(ends, Date.now() + EMPTY_MS))
   }
 
+  /** Goes off at the end of the room, and before that whenever it may have been left alone. */
   async alarm() {
-    for (const seat of this.seats) if (seat) this.drop(seat, "This room has closed.")
-    this.seats = [null, null]
-    this.over = true
-    this.attempt++
+    const now = Date.now(), someone = this.seats.some(s => s?.ws)
+    if (!this.over && now < this.ends && someone && (this.playing || now < this.touched + IDLE_MS)) {
+      await this.ctx.storage.setAlarm(Math.min(this.ends, now + EMPTY_MS))
+      return
+    }
+    if (!this.over) {
+      this.over = true
+      this.attempt++
+      this.ends = Math.min(this.ends, now)
+      for (const seat of this.seats) if (seat) this.drop(seat, now < this.touched + IDLE_MS ? "This room has reached its time limit." : "The room closed because nothing happened for a while.")
+      this.seats = [null, null]
+      await this.env.LOBBY.getByName("lobby").free(this.code)
+    }
     await this.close(this.channels)
-    if (this.channels.length && Date.now() < this.ends + CLEANUP_MS) return // saveChannels() has set another alarm
+    if (this.channels.length && now < this.ends + CLEANUP_MS) return // saveChannels() has set another alarm
     await this.ctx.storage.deleteAll()
   }
 
   async fetch(req: Request) {
-    if (Date.now() >= this.ends) return new Response("No such room", { status: 404 })
-    const seat = this.seats.indexOf(null)
-    if (seat < 0) return new Response("This room is full", { status: 409 })
+    const { searchParams } = new URL(req.url), key = searchParams.get("key"), build = searchParams.get("build") ?? ""
     const [client, ws] = Object.values(new WebSocketPair())
     ws.binaryType = "arraybuffer"
     ws.accept()
-    const me: Seat = {
-      ws, colo: String(req.cf?.colo ?? "?"), greeted: false, session: "", answered: false, accepted: false, up: false, open: false,
-      packets: 0, strays: STRAYS, texts: TEXTS,
+    // A browser cannot read why a WebSocket was refused, so it is let in and told.
+    const refuse = (why: string) => {
+      post(ws, JSON.stringify({ t: "over", why } satisfies ToPlayer))
+      ws.close(1000, "refused")
+      return new Response(null, { status: 101, webSocket: client })
     }
+    if (this.over || Date.now() >= this.ends) return refuse("This room is no longer open. Ask for a new link.")
+    let seat = key ? this.seats.findIndex(s => s?.key === key) : -1
+    const back = seat >= 0
+    if (!back) seat = this.seats.indexOf(null)
+    if (seat < 0) return refuse("Two players are already in this room.")
+    const other = this.seats[1 - seat]
+    if (other && other.build !== build) return refuse("You two have different versions of the game. Reload the page on both computers.")
+
+    const old = this.seats[seat]
+    const me: Seat = old ?? {
+      key: crypto.randomUUID(), build, ws: null, left: 0, pick: null, ready: false,
+      session: "", answered: false, accepted: false, up: false, packets: BURST, at: Date.now(), texts: 0,
+    }
+    const was = me.ws
+    me.ws = ws
+    me.texts = TEXTS
     this.seats[seat] = me
-    ws.addEventListener("message", ev => this.hear(me, ev.data))
-    ws.addEventListener("close", () => this.leave(me))
-    ws.addEventListener("error", () => this.leave(me))
-    this.ctx.waitUntil(this.greet(me, seat))
+    this.touched = Date.now()
+    if (was) try { was.close(1000, "moved") } catch { /* already closed */ }
+    ws.addEventListener("message", ev => { if (me.ws === ws) this.hear(me, ev.data) })
+    for (const type of ["close", "error"] as const) ws.addEventListener(type, () => { if (me.ws === ws) this.leave(me) })
+    this.send(me, { t: "hello", seat, key: me.key, playing: this.playing })
+    this.tell()
+    this.ctx.waitUntil(this.dial())
     return new Response(null, { status: 101, webSocket: client })
   }
 
-  private async greet(me: Seat, seat: number) {
-    this.where ??= whereAmI()
-    this.send(me, { t: "hello", seat, colo: me.colo, room: await this.where, ends: this.ends })
-    me.greeted = true
-    const [a, b] = this.seats
-    if (!a?.greeted || !b?.greeted) return // whoever is greeted last starts the connection, once
-    this.send(a, { t: "peer", colo: b.colo })
-    this.send(b, { t: "peer", colo: a.colo })
-    await this.dial(a, b)
-  }
+  // ---- The way between the two browsers ----
 
-  private async dial(a: Seat, b: Seat) {
-    const e = ++this.attempt
-    this.path = null
+  /** Connects both to the SFU, whenever two are here. Until that works the room passes packets on. */
+  private async dial() {
+    const [a, b] = this.seats, e = ++this.attempt
+    this.ctx.waitUntil(this.close(this.channels))
     this.joining = false
-    if (this.dials >= DIALS) return this.settle(e, false, "Too many reconnects. Make a new room.")
+    this.settled = true
+    if (!a?.ws || !b?.ws || this.dials >= DIALS) return this.begin()
+    this.settled = false
     this.ctx.storage.kv.put("dials", ++this.dials)
-    setTimeout(() => this.settle(e, false, "It took too long to connect."), DIAL_MS)
+    setTimeout(() => this.settle(e), DIAL_MS)
     await Promise.all([a, b].map(async seat => {
-      Object.assign(seat, { session: "", answered: false, accepted: false, up: false, open: false })
+      Object.assign(seat, { session: "", answered: false, accepted: false, up: false })
       const { session, sdp } = await this.sfu.dial()
       if (e !== this.attempt) return
       seat.session = session
       this.send(seat, { t: "offer", e, sdp })
-    })).catch(err => this.settle(e, false, String(err.message)))
+    })).catch(err => this.settle(e, err))
   }
 
-  /** Decides once per attempt whether the SFU works, then measures either way. */
-  private settle(e: number, sfu: boolean, why: string) {
-    if (e !== this.attempt || this.path !== null) return
-    this.path = sfu
-    if (!sfu) console.warn("no SFU path:", why)
-    this.all({ t: "path", sfu, why, left: RUNS - this.runs })
-    if (this.runs === 0) this.run()
+  /** The attempt is over, well or badly: a match may start. */
+  private settle(e: number, err?: Error) {
+    if (e !== this.attempt || this.settled) return
+    if (err) console.warn("no SFU path:", err.message)
+    this.settled = true
+    this.begin()
   }
 
-  private run() {
-    const now = Date.now()
-    if (this.path === null || now < this.running || this.runs >= RUNS || this.seats.includes(null)) return
-    this.running = now + LEAD_MS + RUN_MS + DRAIN_MS
-    this.ctx.storage.kv.put("runs", ++this.runs)
-    for (const seat of this.seats) seat!.packets = RUN_PACKETS
-    this.all({ t: "run", n: this.runs, left: RUNS - this.runs })
-  }
-
-  private hear(me: Seat, data: unknown) {
-    const other = this.seats.find(s => s !== me)
-    if (typeof data !== "string") {
-      if (!(data instanceof ArrayBuffer) || data.byteLength > MAX_PACKET) return this.expel(me, "That packet is too big.")
-      // Each packet counts against the account even when it goes nowhere.
-      const asked = me.packets > 0 && Date.now() < this.running
-      if (asked) me.packets--
-      else if (--me.strays < 0) return this.expel(me, "Too many packets.")
-      if (asked && other) post(other.ws, data)
-      return
-    }
-    if (data.length > MAX_TEXT || --me.texts < 0) return this.expel(me, "Too many messages.")
-    let msg: ToRoom
-    try { msg = JSON.parse(data) } catch { return this.expel(me, "That message makes no sense.") }
-    if (msg?.t === "run") this.run()
-    else if (msg?.t === "report") {
-      if (other && msg.n === this.runs) this.send(other, { t: "report", n: msg.n, data: msg.data })
-    }
-    else this.ctx.waitUntil(this.negotiate(me, msg).catch(err => this.settle(msg.e, false, String(err.message))))
-  }
-
-  private async negotiate(me: Seat, msg: Exclude<ToRoom, { t: "run" | "report" }>) {
-    const e = msg?.e
-    if (e !== this.attempt || this.path !== null || !me.session) return
-    if (msg.t === "fail") this.settle(e, false, String(msg.why).slice(0, 200))
+  private async negotiate(me: Seat, msg: Extract<ToRoom, { e: number }>) {
+    const { e } = msg
+    if (e !== this.attempt || !me.session) return
+    // A channel that breaks later asks for a new one with the same word.
+    if (msg.t === "fail") { if (this.settled) await this.dial(); else this.settle(e, new Error("a browser found no route")) }
     else if (msg.t === "answer" && !me.answered) {
       me.answered = true
       await this.sfu.answer(me.session, String(msg.sdp))
@@ -163,10 +168,7 @@ export class Room extends DurableObject<Env> {
     } else if (msg.t === "up") {
       me.up = true
       await this.join(e)
-    } else if (msg.t === "open") {
-      me.open = true
-      if (this.seats.every(s => s?.open)) this.settle(e, true, "")
-    }
+    } else if (msg.t === "open") this.settle(e)
   }
 
   /** Opens the channel once both browsers are connected and the SFU has taken both answers. */
@@ -193,6 +195,7 @@ export class Room extends DurableObject<Env> {
   /** Closes these channels, not ones added meanwhile, and forgets only those that did close. */
   private async close(channels: Channel[]) {
     let list = [...channels]
+    if (!list.length) return
     for (const wait of [0, 1000, 4000]) {
       if (wait) await scheduler.wait(wait)
       const closed = await Promise.all(list.map(c => this.sfu.close(c.session, c.id)))
@@ -215,42 +218,104 @@ export class Room extends DurableObject<Env> {
     void this.ctx.storage.setAlarm(Date.now() + 60000)
   }
 
+  // ---- The players ----
+
+  private hear(me: Seat, data: unknown) {
+    const now = Date.now(), other = this.seats.find(s => s !== me)
+    if (typeof data !== "string") {
+      me.packets = Math.min(BURST, me.packets + (now - me.at) * RATE / 1000)
+      me.at = now
+      if (!(data instanceof ArrayBuffer) || data.byteLength > MAX_PACKET || --me.packets < 0) return this.expel(me, "Your browser sent more than a match needs.")
+      if (other?.ws) post(other.ws, data)
+      return
+    }
+    this.touched = now
+    if (data.length > MAX_TEXT || --me.texts < 0) return this.expel(me, "Your browser sent more than a match needs.")
+    let msg: ToRoom
+    try { msg = JSON.parse(data) } catch { return this.expel(me, "Your browser sent something this room does not know.") }
+    if (msg?.t === "pick") this.choose(me, msg)
+    else if (msg?.t === "done") this.stop(me)
+    else if (typeof msg?.e === "number") this.ctx.waitUntil(this.negotiate(me, msg).catch(err => this.settle(msg.e, err)))
+  }
+
+  private choose(me: Seat, msg: Extract<ToRoom, { t: "pick" }>) {
+    if (this.playing) return
+    const name = (v: unknown) => /^\w{1,20}$/.test(String(v)) ? String(v) : ""
+    me.pick = { player: name(msg.pick?.player), racket: name(msg.pick?.racket) }
+    me.ready = msg.ready === true
+    if (me === this.seats[0] && POINTS.includes(msg.points) && msg.points !== this.points) {
+      this.points = msg.points
+      const other = this.seats[1]
+      if (other) other.ready = false // they agreed to something else
+    }
+    this.tell()
+    this.begin()
+  }
+
+  /** Starts a match when both are ready and it is settled how their packets travel. */
+  private begin() {
+    const [a, b] = this.seats
+    if (this.playing || !this.settled || !a?.ws || !b?.ws || !a.ready || !b.ready || !a.pick || !b.pick) return
+    this.playing = true
+    a.ready = b.ready = false
+    this.round = this.round % 255 + 1
+    const [seed] = crypto.getRandomValues(new Uint32Array(1))
+    this.all({ t: "start", round: this.round, seed: 1 + seed % 2e9, points: this.points, picks: [a.pick, b.pick] })
+  }
+
+  private stop(by: Seat | null) {
+    if (!this.playing) return
+    this.playing = false
+    for (const seat of this.seats) if (seat && seat !== by) this.send(seat, { t: "stop" })
+    this.seats = this.seats.map(s => s?.ws ? s : null)
+    this.tell()
+  }
+
+  /** Someone's socket has closed. In a match their seat is kept for a while. */
   private leave(me: Seat) {
-    const i = this.seats.indexOf(me)
-    if (i < 0) return
-    this.seats[i] = null
+    me.ws = null
+    const gone = Date.now()
+    this.touched = me.left = gone
+    if (this.playing && this.seats.some(s => s?.ws)) {
+      this.tell()
+      setTimeout(() => { if (!me.ws && this.seats.includes(me) && me.left === gone) this.stop(me) }, AWAY_MS + 500)
+      return
+    }
+    this.playing = false
+    this.seats = this.seats.map(s => s === me || !s?.ws ? null : s)
     this.attempt++
+    this.settled = true
     this.ctx.waitUntil(this.close(this.channels))
-    this.path = null
-    this.running = 0
-    this.all({ t: "peer", colo: null })
+    this.tell()
+    if (!this.seats.some(Boolean) && !this.over) void this.ctx.storage.setAlarm(Math.min(this.ends, gone + EMPTY_MS))
   }
 
   private expel(me: Seat, why: string) {
     this.drop(me, why)
+    if (this.playing) this.stop(me)
     this.leave(me)
   }
 
   private drop(me: Seat, why: string) {
     this.send(me, { t: "over", why })
-    try { me.ws.close(1000, "over") } catch { /* already closed */ }
+    try { me.ws?.close(1000, "over") } catch { /* already closed */ }
+  }
+
+  /** Tells both who sits opposite. */
+  private tell() {
+    this.seats.forEach((seat, i) => {
+      const o = this.seats[1 - i], peer: Peer | null = o && { pick: o.pick, ready: o.ready, here: !!o.ws }
+      if (seat) this.send(seat, { t: "peer", peer, points: this.points })
+    })
   }
 
   private all(msg: ToPlayer) {
     for (const seat of this.seats) if (seat) this.send(seat, msg)
   }
 
-  private send(seat: Seat, msg: ToPlayer) { post(seat.ws, JSON.stringify(msg)) }
+  private send(seat: Seat, msg: ToPlayer) { if (seat.ws) post(seat.ws, JSON.stringify(msg)) }
 }
 
 function post(ws: WebSocket, data: string | ArrayBuffer) {
   try { ws.send(data) } catch { /* it is closing, and the close event follows */ }
-}
-
-/** The data center this object runs in: a location hint is a wish, so show where it landed. */
-async function whereAmI() {
-  try {
-    const res = await fetch("https://www.cloudflare.com/cdn-cgi/trace", { signal: AbortSignal.timeout(2000) })
-    return /^colo=(\w+)$/m.exec(await res.text())?.[1] ?? "?"
-  } catch { return "?" }
 }

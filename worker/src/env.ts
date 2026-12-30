@@ -9,6 +9,7 @@ export interface Env {
   ROOMS_OPEN: string
   ROOMS_PER_DAY: string
   ROOM_MINUTES: string
+  ORIGINS: string // pages that may use this, by commas; * stands for part of a host name
   SFU_APP_ID: string
   SFU_APP_SECRET: string
 }

@@ -6,9 +6,11 @@ import { Sound } from "./audio"
 import { Cast } from "./cast"
 import { Input } from "./input"
 import { Lesson } from "./lesson"
-import { $, CODE, Menu, stripes, type Screen } from "./menu"
+import { CODE as ROOM } from "./net/protocol"
+import { LATE, Online } from "./online"
+import { $, $$, CODE, Menu, stripes, type Screen } from "./menu"
 import { FEEDS, Play, SPEEDS, type Pick, type Tone } from "./play"
-import { PLAYER_IDS, PLAYERS, type PlayerId } from "./roster"
+import { PLAYER_IDS, PLAYERS, RACKETS, type PlayerId } from "./roster"
 import { Replayer } from "./replayer"
 import { Showcase } from "./showcase"
 import { LONG, NONE, PHASE, Sim, type Stroke } from "./sim"
@@ -36,7 +38,7 @@ function say(text: string, tone: Tone, small: boolean) {
 }
 function tip(html: string) { const t = $("#hud-tip"); t.hidden = !html; t.innerHTML = html }
 function board() {
-  const { m, score } = play
+  const { told: m, score } = play
   if (play.mode === "practice") {
     $("#drill-on").textContent = `${score.on} / ${score.shots}`; $("#drill-note").textContent = score.best > 1 ? `on target, best run ${score.best}` : "on target"
     $("#drill-feeds").innerHTML = FEEDS.map((f, i) => `<li class="${i === play.feed ? "on" : ""}"><kbd>${i + 1}</kbd> ${f}</li>`).join("") + `<li class="rate"><kbd>T</kbd> Speed ${SPEEDS[play.pace] * 100}%</li>`
@@ -66,7 +68,7 @@ let ending = 0, served = 0, phase = -1
 // ---- Screens ----
 const pick = (): Pick => ({ player: menu.choice.player, racket: menu.choice.racket })
 const rival = (): Pick => ({ player: menu.choice.rival, racket: PLAYERS[menu.choice.rival].racket })
-const COVERED: Screen[] = ["player", "racket", "setup", "result"]   // screens with a picture of their own
+const COVERED: Screen[] = ["player", "racket", "setup", "lobby", "result"]   // screens with a picture of their own
 let shown = ""
 const draw = (from: readonly PlayerId[]) => from[Math.floor(Math.random() * from.length)]
 const pair: PlayerId[] = [draw(PLAYER_IDS)]
@@ -74,7 +76,7 @@ pair.push(draw(PLAYER_IDS.filter(p => p !== pair[0])))
 const demo = () => play.start("demo", pair.map(p => ({ player: p, racket: PLAYERS[p].racket })) as [Pick, Pick])
 const menu: Menu = new Menu({
   view(screen) {
-    const c = menu.choice, key = `${screen}${c.player}${c.racket}${c.rival}`
+    const c = menu.choice, them = screen === "lobby" ? friend() : null, key = `${screen}${c.player}${c.racket}${c.rival}${them?.player}${them?.racket}`
     if (key === shown) return
     const fresh = !shown.startsWith(screen); shown = key
     if (COVERED.includes(screen)) {
@@ -82,25 +84,69 @@ const menu: Menu = new Menu({
       if (screen === "player") showcase.players([[c.player, PLAYERS[c.player].racket]], 0.3)
       else if (screen === "racket") showcase.show(c.racket)
       else if (screen === "setup") showcase.players([[c.player, c.racket], [c.rival, PLAYERS[c.rival].racket]], 0.34)
-      else { const w = sim.m.winner === 0 ? pick() : rival(); showcase.players([[w.player, w.racket]], -0.32, true) }
+      // The same player with the same racket is one model, so two of them show as one.
+      else if (screen === "lobby") showcase.players(them && (them.player !== c.player || them.racket !== c.racket) ? [[c.player, c.racket], [them.player, them.racket]] : [[c.player, c.racket]], 0.34)
+      else { const w = play.picks[play.told.winner]; showcase.players([[w.player, w.racket]], -0.32, true) }
     } else { showcase.clear(); if ((screen === "home" || screen === "howto") && play.mode !== "demo" || !play.athletes) demo(); else if (screen === "home" && fresh) play.resume(); else if (screen === "clips") { play.resume(); replayer.open() } }
   },
   start(mode) { begin(mode) },
-  again() { begin(menu.mode) },
+  again() { if (menu.mode === "online") back(); else begin(menu.mode) },
+  lobby() { if (online.open) online.tell(); else void online.enter(invited); invited = "" },
+  ready() { const { peer, ready } = online.lobby; if (ready || peer?.pick?.player) online.tell({ ready: !ready }); else copy() },
+  invite: () => copy(),
+  points() { const l = online.lobby; if (l.host && online.open) online.tell({ points: l.points === 11 ? 21 : 11, ready: false }) },
+  leave() { online.leave(); tip("") },
   resume() { input.clear(); menu.show("hud") },
   volume(v) { sound.setVolume(v) },
   blip() { sound.start(); sound.click() },
 })
 function begin(mode: "match" | "practice") {
-  const practice = mode === "practice"
-  showcase.clear(); ending = speedFor = served = 0; rally = phase = -1; tip("")
-  stripes(menu.choice.player, menu.choice.rival)
   play.start(mode, [pick(), rival()], menu.choice.level, menu.choice.points)
+  onCourt()
+}
+// The session has begun in Play: clears the display and shows the court.
+function onCourt() {
+  const practice = play.mode === "practice"
+  showcase.clear(); ending = speedFor = served = 0; rally = phase = -1; tip("")
+  stripes(play.picks[0].player, play.picks[1].player)
   $("#hud-drill").hidden = !practice; $("#hud-board").hidden = $("#hud-rally").hidden = practice
   $("#hud-speed").classList.remove("is-visible"); $("#hud-call").className = "hud-call"
   if (practice) lesson.start(); else lesson.stop()
   board(); menu.show("hud")
 }
+
+// ---- A match against a friend ----
+const known = (id: string): id is PlayerId => id in PLAYERS
+const friend = (): Pick | null => { const p = online.lobby.peer?.pick; return p && known(p.player) && p.racket in RACKETS ? p as Pick : null }
+const online: Online = new Online(play, "/sim.wasm", pick, {
+  lobby: () => lobby(),
+  start(_, points) { matchTo = points; sound.start(); sound.click(); onCourt(); say(`First to ${points}`, "", false) },
+  ended() { input.clear(); tip(""); play.leave(); menu.show("lobby"); lobby() },
+  wait: tip,
+})
+let invited = ROOM.test(location.hash.slice(1)) ? location.hash.slice(1) : "", matchTo = 11, copied = 0
+function back() { menu.show("lobby"); if (online.open) online.tell({ ready: false, note: "" }); else void online.enter() }
+async function copy() {
+  if (!online.lobby.code) { if (!online.open) void online.enter(); return }
+  try { await navigator.clipboard.writeText(online.invitation); copied = performance.now(); setTimeout(lobby, 2100); lobby() } catch { /* the link stays on screen to be copied by hand */ }
+}
+function lobby() {
+  const l = online.lobby, c = menu.choice, you = PLAYERS[c.player], f = friend(), them = f && PLAYERS[f.player], set = (q: string, t: string) => { $(q).textContent = t }
+  if (f) void cast.ready(f.player)
+  if (menu.screen !== "lobby") return
+  set("#l-you-state", l.ready ? "You, ready" : "You"); set("#l-you-name", you.name); set("#l-you-meta", `${you.country}, ${RACKETS[c.racket].name}`)
+  set("#l-opp-state", l.peer?.ready ? "Friend, ready" : "Friend"); set("#l-opp-name", them ? them.name : l.peer ? "Choosing" : "Not here yet"); set("#l-opp-meta", f && them ? `${them.country}, ${RACKETS[f.racket].name}` : "")
+  stripes(c.player, f ? f.player : c.rival)
+  const way = Math.round(l.rtt / 2)
+  set("#l-note", l.note || !l.rtt || !l.peer ? l.note || (l.code ? l.peer ? "Connecting…" : "Send the link to a friend and keep this page open." : "Opening a room…")
+    : `${way} ms between you. ${way <= 60 ? "Plays like a match in one hall." : way <= LATE ? "Good enough. A fast smash may jump now and then." : "That is slow: shots will jump. A cable or better Wi-Fi may help."}`)
+  $("#l-note").classList.toggle("is-bad", !!l.note || way > LATE)
+  set("#l-code", l.code || "…"); set("#l-link", performance.now() - copied < 2000 ? "Copied. Send it to your friend." : l.code ? `${online.invitation.replace(/^https?:\/\//, "")}\nPress Enter to copy` : "Press Enter to make a new room")
+  for (const b of $$("[data-far-points]")) { b.classList.toggle("is-selected", Number(b.dataset.farPoints) === l.points); b.toggleAttribute("disabled", !l.host) }
+  set("#l-ready", l.ready ? "Not ready" : f ? "Ready" : "Copy the link"); set("#l-ready-note", l.ready ? "Waiting for your friend" : `First to ${l.points}`)
+  menu.look()
+}
+addEventListener("hashchange", () => { const code = location.hash.slice(1); if (ROOM.test(code) && code !== online.lobby.code) location.reload() })
 
 addEventListener("keydown", e => {
   if (replayer.key(e)) return
@@ -114,7 +160,7 @@ addEventListener("keydown", e => {
   input.press(e)
 })
 // A stopped replay stays in view for whoever leaves to take a picture of it.
-addEventListener("blur", () => { if (play.tape.playing) play.pauseReplay(true); else if (menu.screen === "hud") menu.pause() })
+addEventListener("blur", () => { if (play.tape.playing) play.pauseReplay(true); else if (menu.screen === "hud" && play.mode !== "online") menu.pause() })
 
 // ---- Frame ----
 const eye = new THREE.Vector3(), at = new THREE.Vector3()
@@ -128,16 +174,19 @@ function frame(now: number) {
 }
 function tick(real: number) {
   clock += real
-  const screen = menu.screen, m = play.m
+  online.update()
+  // Someone who goes back to choose again is not ready.
+  if (online.lobby.ready && menu.screen !== "lobby") online.tell({ ready: false })
+  const screen = menu.screen, m = play.told
   if (COVERED.includes(screen)) { showcase.update(real); stage.arena.update(real, screen === "result" ? 0.6 : 0); return }
-  if (screen !== "pause") play.frame(real, screen === "hud")
+  if (screen !== "pause" || play.mode === "online") play.frame(real, screen === "hud")
   if (screen === "home" || screen === "howto") {
     // A slow walk along the side of the court, with the menu on the left.
     const a = 0.62 + Math.sin(clock * 0.07) * 0.22
     stage.frame(real, eye.set(Math.sin(a) * 11.5, 3.3, Math.cos(a) * 11.5), at.set(-2.1 * Math.cos(a), 0.9, 2.1 * Math.sin(a)), 40, 2)
     return
   }
-  if (screen === "hud" || screen === "clips") play.camera(real)
+  if (screen === "hud" || screen === "clips" || play.mode === "online") play.camera(real)
   replayer.update()
   if (screen === "clips") return
   if (speedFor > 0 && (speedFor -= real) <= 0) $("#hud-speed").classList.remove("is-visible")
@@ -153,12 +202,17 @@ function tick(real: number) {
       if (phase !== PHASE.SERVE) tip(""); else if (served < TIPS.length) { tip(TIPS[served]); served++ } else if (m.server === 0) tip(TIPS[0])
     }
   }
-  if (ending > 0 && m.phase === PHASE.OVER && (ending -= real) <= 0) menu.result({ won: m.winner === 0, you: m.score0, rival: m.score1, fastest: m.fastest, longest: m.longest, clips: play.tape.clips.length })
+  if (ending > 0 && m.phase === PHASE.OVER && (ending -= real) <= 0) {
+    const friend = play.mode === "online" ? play.picks[1].player : undefined
+    if (friend) online.finish()
+    menu.result({ friend, points: friend ? matchTo : menu.choice.points, won: m.winner === 0, you: m.score0, rival: m.score1, fastest: m.fastest, longest: m.longest, clips: play.tape.clips.length })
+  }
 }
 
 await Promise.all(pair.map(id => cast.ready(id)))
 sound.setVolume(menu.choice.volume / 10)
 menu.show("home")
+if (invited) menu.invited()
 requestAnimationFrame(t => { last = t; frame(t) })
 void cast.ready(menu.choice.player).then(() => cast.warm())
-if (import.meta.env.DEV) Object.assign(window, { game: { sim, play, menu, stage, input, showcase, cast, lesson, tick } })
+if (import.meta.env.DEV) Object.assign(window, { game: { sim, play, menu, stage, input, showcase, cast, lesson, tick, online } })
