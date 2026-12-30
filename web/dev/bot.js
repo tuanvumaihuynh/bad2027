@@ -15,7 +15,7 @@ function step() {
   const m = play.m, me = play.me
   if (m.hits !== hits) { hits = m.hits; bot.shot = null }
   if (m.phase === 0) { const mine = m.server === 0; set("KeyK", mine && m.timer > 0.6 && tick++ % 20 < 10); return }
-  if (m.hitter !== 1 || m.cue > 8 || m.phase !== 1) { for (const k of [...held]) set(k, false); return }
+  if (m.hitter !== 1 && m.tell < 0.5 || m.cue > 8 || m.phase !== 1) { for (const k of [...held]) set(k, false); return }
   if (!bot.shot) { bot.shot = me.cy > 2.1 ? (Math.random() < 0.6 ? "KeyL" : "KeyJ") : Math.random() < 0.5 ? "KeyK" : "KeyJ"; bot.aim = Math.random() < 0.5 ? 1 : -1 }
   const hold = m.cue < 0.45 && m.cue > 0.01 + bot.late
   const locked = m.lock > 0.5 && me.hold > 0, dx = m.spot_x - me.x, dz = m.spot_z - me.z

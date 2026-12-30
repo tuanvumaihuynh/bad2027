@@ -51,8 +51,8 @@ function board() {
 const NAMES: Record<Stroke, string> = { [NONE]: "", serveHigh: "High serve", serveShort: "Short serve", clear: "Clear", drop: "Drop", smash: "Smash", drive: "Drive", net: "Net shot", lift: "Lift", block: "Block", kill: "Net kill" }
 const play: Play = new Play(sim, stage, cast, sound, input, {
   say, board,
-  speed(kmh, stroke, mine) {
-    $("#hud-speed-val").textContent = String(Math.round(kmh)); $("#hud-speed-label").textContent = NAMES[stroke]
+  speed(kmh, stroke, mine, counter) {
+    $("#hud-speed-val").textContent = String(Math.round(kmh)); $("#hud-speed-label").textContent = counter ? "Counter-drive" : NAMES[stroke]
     $("#hud-speed").classList.toggle("is-rival", !mine); $("#hud-speed").classList.add("is-visible"); speedFor = 1.6
   },
   replay() { replayer.draw() },
@@ -60,7 +60,7 @@ const play: Play = new Play(sim, stage, cast, sound, input, {
 })
 const lesson = new Lesson(play, tip)
 const replayer: Replayer = new Replayer(play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
-const TIPS = ["Your serve: <kbd>J</kbd> short, <kbd>K</kbd> high", "<kbd>Shift</kbd> leaves a shuttle that is flying out", "<kbd>Space</kbd> jumps for a steeper smash"]
+const TIPS = ["Your serve: <kbd>J</kbd> short, <kbd>K</kbd> high", "<kbd>Shift</kbd> leaves a shuttle that is flying out", "<kbd>Space</kbd> jumps for a steeper smash", "Against a smash, run to the flashing ring and press <kbd>J</kbd> to block", "<kbd>L</kbd> sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
 
 // ---- Screens ----
