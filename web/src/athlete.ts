@@ -116,7 +116,8 @@ export class Athlete {
   private now: Hold = { q: new Q().setFromAxisAngle(new V(0, 1, 0), -Math.PI / 2), swing: 0, roll: 0 }
   private ahead: Hold = { q: new Q(), swing: 0, roll: 0 }   // the same at the coming contact
   private meet: Arm | null = null
-  private body = new V()   // where the hips must be for that contact
+  private body = new V()   // how far the hips give way for that contact
+  private spot = new V()   // the same, with what the joints' limits leave missing
   private give = new V()   // how far the hips have gone there
   private last = new Map<string, Quat>()   // turns of the racket arm in the last frame
   private joints: Arm | null = null   // the arm as it is
@@ -430,22 +431,24 @@ export class Athlete {
         let cost = 0
         for (; rounds > 0; rounds--) {
           trunk(key, down, new V().addVectors(from, body), meet)
-          cost = this.hit(arm, meet.clone(), to.clone(), key, face, 1, 1, 0, body)
+          cost = this.hit(arm, meet.clone(), to.clone(), key, face, 1, 1, t > -0.05 && !fresh ? 1 : 0, body)   // too late now for another arm: only the body still adjusts
         }
         return cost
       }
       if (fresh || !this.met) {
         // A new stroke: try the arm as it is and the perfect racket with the elbow low, level and high, and keep the best.
         const now = this.now, ideal = frame(new Q(), to, face).multiply(new Q().copy(this.grip.q).invert())
-        let best = Infinity, won = { q: now.q, swing: 0, roll: 0, body: new V(), meet: this.meet }
+        let best = Infinity, won = { q: now.q, swing: 0, roll: 0, body: new V(), spot: new V(), meet: this.meet }
         for (const [q, swing] of [[now.q, now.swing], [ideal, 0], [ideal, 0.8], [ideal, -0.8]] as [Quat, number][]) {
           arm.q.copy(q); arm.swing = swing; arm.roll = now.roll; body.set(0, 0, 0)
           const cost = search(3)
-          if (cost < best) { best = cost; won = { q: arm.q.clone(), swing: arm.swing, roll: arm.roll, body: body.clone(), meet: this.meet } }
+          if (cost < best) { best = cost; won = { q: arm.q.clone(), swing: arm.swing, roll: arm.roll, body: body.clone(), spot: this.spot.clone(), meet: this.meet } }
         }
-        arm.q.copy(won.q); arm.swing = won.swing; arm.roll = won.roll; body.copy(won.body); this.meet = won.meet
+        arm.q.copy(won.q); arm.swing = won.swing; arm.roll = won.roll; body.copy(won.body); this.spot.copy(won.spot); this.meet = won.meet
       } else search(1)
-      this.give.add(from.add(this.body).sub(this.pelvis).multiplyScalar(pull).sub(this.give).clampLength(0, 12 * dt))
+      // The hips travel at an even speed that brings them there on time.
+      const time = Math.min(0.2, p.lead), go = smooth(-time - dt, -time * 0.75, t) * dt / (dt - t)
+      this.give.add(from.add(this.spot).sub(this.pelvis).sub(this.give).multiplyScalar(go))
     } else this.give.multiplyScalar(Math.exp(-14 * dt))
     this.met = swinging
     // At contact the sweet spot is on the shuttle; then the hand drifts back.
@@ -454,7 +457,7 @@ export class Athlete {
     // ---- Racket arm ----
     trunk(pose, low, new V().addVectors(this.pelvis, this.give), grip)
     const left = new V()
-    this.hit(this.now, grip, dir, pose, faceOf(pose), square, pin, swinging && t <= 0 ? pull * pull : 0, left)
+    this.hit(this.now, grip, dir, pose, faceOf(pose), square, pin, swinging && t <= 0 ? pull * pull : 0, left, -t)
     // Whatever the arm could not do in time, the whole body makes up for.
     this.give.add(left)
     for (const n of ["spine001", "spine002", "spine003", "shoulderR", "shoulderL", "upper_armR", "forearmR", "handR"]) this.g(n).p.add(left)
@@ -561,7 +564,7 @@ export class Athlete {
   // over (`near`) to the one worked out ahead. For that one the body gives way too:
   // `moved` gets its move, and otherwise what is still missing at contact. Returns how
   // much is wrong with the answer. Changes `grip` and `dir`.
-  private hit(arm: Hold, grip: Vec, dir: Vec, pose: Key, face: Vec, square: number, pin: number, near: number, moved: Vec): number {
+  private hit(arm: Hold, grip: Vec, dir: Vec, pose: Key, face: Vec, square: number, pin: number, near: number, moved: Vec, left = 0): number {
     const early = arm === this.ahead, ua = this.g("upper_armR"), elbow = fromAuthor(new V(), pose.elbow), pole = new V(), fix = new Q(), bent = new V(), wrist = new V(), mid = new V(), line = new V(), fore = new V(), at = new V(), short = new V(), body = new V(), had = moved.clone()
     ua.p.copy(ua.len).applyQuaternion(ua.parent!.q).add(ua.parent!.p)
     // A hand against its own shoulder leaves the elbow nowhere to go.
@@ -609,7 +612,7 @@ export class Athlete {
     const next = new Q(), was = new V()
     wrong(q, swing, e)
     let stiff = 1e-3
-    for (let round = 0; round < 6; round++) {
+    for (let round = 0; round < (early && near ? 0 : 6); round++) {
       for (let k = 0; k < count; k++) {
         if (k < 3) wrong(trial.setFromAxisAngle(axis[k], H).multiply(q), swing, f)
         else if (k === 3) wrong(q, swing + H, f)
@@ -630,15 +633,22 @@ export class Athlete {
     }
     arm.roll = wrong(q, swing, e, true)
     arm.swing = swing
-    const to = this.armOf(q, arm.roll)
-    if (early) { arm.q.copy(q); this.meet = to; moved.add(body); return sum(e, e) }
-    if (this.meet) this.blend(to, this.meet, near)
+    const to = early && near && this.meet ? this.meet : this.armOf(q, arm.roll)
+    // How far the sweet spot of the racket is off, in the hand as placed and turned to `q`.
+    const off = (q: Quat) => {
+      dir.copy(G).applyQuaternion(q)
+      return new V().copy(this.grip.at).applyQuaternion(q).add(this.g("handR").p).addScaledVector(dir, this.sweet).negate().add(sweet)
+    }
+    if (early) {
+      arm.q.copy(q); this.meet = to; this.spot.copy(had).add(off(this.setArm(to))); moved.add(body)
+      return sum(e, e)
+    }
+    // An arm that has far to go sets off straight away.
+    if (this.meet && near > 0) this.blend(to, this.meet, Math.max(near, smooth(0.5, 0.9, this.apart(this.meet) / Math.max(1e-3, left * 50))))
     this.move(to)
-    // Where that puts the racket.
-    const held = this.g("handR").p.clone().add(new V().copy(this.grip.at).applyQuaternion(arm.q))
-    dir.copy(G).applyQuaternion(arm.q)
-    if (pin === 1) moved.copy(sweet).addScaledVector(dir, -this.sweet).sub(held)
-    if (pin >= 0) this.pinned.copy(held).add(moved).sub(last)
+    const lacks = off(arm.q)
+    if (pin === 1) moved.copy(lacks)
+    if (pin >= 0) this.pinned.copy(sweet).addScaledVector(dir, -this.sweet).sub(last).sub(pin === 1 ? new V() : lacks)
     return 0
   }
 
@@ -651,6 +661,11 @@ export class Athlete {
       clamp(t + 2 * Math.PI * Math.round((roll - t) / (2 * Math.PI)), -TURN - 0.1, TURN + 0.1),
       clamp(Math.asin(clamp(bent.y, -1, 1)), -FLEX, FLEX), clamp(Math.atan2(bent.z, -bent.x), -RADIAL, ULNAR)] }
   }
+  // The longest way a joint still has to go.
+  private apart(to: Arm): number {
+    const j = this.joints
+    return j ? Math.max(j.upper.angleTo(to.upper), j.elbow.angleTo(to.elbow), ...j.turns.map((x, i) => Math.abs(x - to.turns[i]))) : 0
+  }
   private blend(a: Arm, b: Arm, w: number) { a.upper.slerp(b.upper, w); a.elbow.slerp(b.elbow, w); a.turns.forEach((x, i) => { a.turns[i] = x + (b.turns[i] - x) * w }) }
 
   // Turns the racket arm towards `to`, no faster than an arm goes. The turns of its
@@ -659,23 +674,24 @@ export class Athlete {
     const old = this.joints ?? to, was = ["upper_armR", "forearmR", "handR"].map(n => this.last.get(n)), most = this.quick * this.dt, limit = Math.min(2.2 * this.quick, 90) * this.dt
     for (let share = 1; ; share *= 0.8) {
       const now = ["upper_armR", "forearmR", "handR"], j = this.joints = { upper: old.upper.clone(), elbow: old.elbow.clone(), turns: [...old.turns] }
-      this.reach(j, to, most * share)
+      chase(j.upper, to.upper, most * share); chase(j.elbow, to.elbow, most * share)
+      j.turns.forEach((x, i) => { j.turns[i] = x + clamp(to.turns[i] - x, -most * share, most * share) })
+      this.now.q.copy(this.setArm(j)); this.now.roll = j.turns[0]
       if (share > 0.1 && now.some((n, i) => was[i] && was[i]!.angleTo(this.g(n).q) > limit)) continue
       for (const n of now) this.last.set(n, this.g(n).q.clone())
       return
     }
   }
-  private reach(j: Arm, to: Arm, most: number) {
-    const fa = this.g("forearmR"), F = new V(-1, 0, 0), fix = new Q()
-    this.put("upper_armR", chase(j.upper, to.upper, most))
-    const carried = j.upper.clone().multiply(chase(j.elbow, to.elbow, most)).multiply(fix.copy(fa.rest).invert())
-    j.turns.forEach((x, i) => { j.turns[i] = x + clamp(to.turns[i] - x, -most, most) })
-    const [roll, flex, side] = j.turns, about = (part: number) => new Q().setFromAxisAngle(F, roll * part)
-    this.now.roll = roll
-    this.now.q.copy(carried).multiply(about(1)).multiply(fix.setFromUnitVectors(new V(-Math.cos(flex) * Math.cos(side), Math.sin(flex), Math.cos(flex) * Math.sin(side)), F))
+  // Puts the racket arm into these joints and returns the turn of the hand.
+  private setArm(j: Arm): Quat {
+    const fa = this.g("forearmR"), F = new V(-1, 0, 0), fix = new Q(), [roll, flex, side] = j.turns, about = (part: number) => new Q().setFromAxisAngle(F, roll * part)
+    this.put("upper_armR", j.upper)
+    const carried = j.upper.clone().multiply(j.elbow).multiply(fix.copy(fa.rest).invert())
+    const q = carried.clone().multiply(about(1)).multiply(fix.setFromUnitVectors(new V(-Math.cos(flex) * Math.cos(side), Math.sin(flex), Math.cos(flex) * Math.sin(side)), F))
     // Part of the wrist's roll belongs to the forearm.
     this.put("forearmR", carried.multiply(about(0.6)).multiply(fa.rest))
-    this.put("handR", new Q().copy(this.now.q).multiply(this.g("handR").rest))
+    this.put("handR", new Q().copy(q).multiply(this.g("handR").rest))
+    return q
   }
 
   // Two-bone IK. Writes the reachable end back into `end` and returns the middle joint.

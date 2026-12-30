@@ -97,7 +97,7 @@ for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
   sim.init({ seed: 5 + n, level: 0.8, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
   const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
   let hits = sim.m.hits
-  for (let i = 0; i < 40 * 120; i += every) {
+  for (let i = 0; i < 130 * 120; i += every) {
     let by = -1
     for (let k = 0; k < every; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
     as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match") })
@@ -126,8 +126,8 @@ for (const id of ids) {
 range(`racket to shuttle in ${miss.length} contacts`, miss, 0, 0.5, "cm")
 range("wrist bend", wrist, 0, 65, "deg"); range("forearm turn", roll, 0, 110, "deg")
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
-// Only a swing begun a tenth of a second before contact, with the shuttle over a metre behind, comes near this.
-range("hips, on top of running", body, 0, 27, "m/s")
+// Before the hips were sent ahead they jumped at contact. The most is for a shuttle a metre from the pose, met in a tenth of a second.
+range("hips, on top of running", body, 0, 18, "m/s")
 range(`finger turn rate over ${changes} grip changes`, fingers, 0, 1500, "deg/s")
 range("racket turn rate between strokes", racket, 0, 3000, "deg/s")
 range(`forehand grip in ${held[0].length} forehands`, held[0], 0, 0.3, "of the backhand grip"); range(`backhand grip in ${held[1].length} backhands`, held[1], 0.7, 1, "of the backhand grip")
