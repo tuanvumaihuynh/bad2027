@@ -50,6 +50,7 @@ export class Room extends DurableObject<Env> {
 
   async open(ends: number) {
     this.ends = ends
+    this.over = false // a code can come up again while its old room is still in memory
     this.ctx.storage.kv.put("ends", ends)
     await this.ctx.storage.setAlarm(ends)
   }
