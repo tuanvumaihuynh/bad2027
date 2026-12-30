@@ -486,6 +486,9 @@ fn flat_shot(p: Player, speed: f64, dist: f64, net: f64, margin: f64) -> shuttle
     if tired > 0.0 { shuttle.flat(p.cy, l.speed * (1.0 - 0.14 * tired), dist, net, margin) } else { l }
 }
 
+// Steeper than this a net shot goes up and down on the spot: no speed carries it to its target.
+const STEEP: f64 = 1.1
+
 // Sends the shuttle from the racket of player i.
 fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let p = get(m, i)
@@ -561,13 +564,13 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else if st == DROP {
         shuttle.lofted(p.cy, 0.04 + rushed * 0.45, dist, net, safe + 0.03)
     } else if st == BLOCK {
-        shuttle.lofted(p.cy, 0.3 + rushed * 0.75 + sit * 0.6, dist, net, safe + 0.06)
+        shuttle.lofted(p.cy, std.f64.min(STEEP, 0.3 + rushed * 0.75 + sit * 0.6), dist, net, safe + 0.06)
     } else if st == SERVE_HIGH {
         shuttle.lofted(p.cy, 1.02, dist, net, 0.5)
     } else if st == SERVE_SHORT {
         shuttle.lofted(p.cy, 0.42, dist, net, 0.10)
     } else {
-        shuttle.lofted(p.cy, 0.62 + rushed * 0.6 + sit * 0.6, dist, net, safe)
+        shuttle.lofted(p.cy, std.f64.min(STEEP, 0.62 + rushed * 0.6 + sit * 0.6), dist, net, safe)
     }
     // From right under the tape only a steep shot gets over. It then lands short of its aim: a net
     // shot is a touch, and no hand swings hard enough to carry that angle further.
