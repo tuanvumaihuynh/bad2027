@@ -1,20 +1,35 @@
 // Asserts the rules through the built wasm: keys, stamina, and the same treatment at both ends.
 import assert from "node:assert/strict"
 import { KEYS } from "../web/src/input.ts"
-import { LONG, STROKES, PHASE, Sim } from "../web/src/sim.ts"
+import { LONG, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
 import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
 import { sim, m, p, o, setP, setM, setS } from "./match.mjs"
 const FLOOR = .45, CLEAR = 3, SMASH = 5, DRIVE = 6, LIFT = 8, KILL = 10
-const init = (seed = 5, level = .5) => sim.init({ seed, level, style: 0, target: 11, need: 1 })
+const init = (seed = 5, level = 1) => sim.init({ seed, level, style: 0, target: 11, need: 1 })
 const near = (a, b, what, eps = 1e-9) => assert(Math.abs(a - b) < eps, `${what}: ${a} against ${b}`)
 const done = name => console.log("ok", name)
+
+// ---- A level of the menu is the same thing in the game and in every check ----
+for (const [i, skill] of SKILL.entries()) { init(5, i); assert.equal(m.level, skill) }
+assert(SKILL.every((v, i) => !i || v > SKILL[i-1]), "each level is harder than the last")
+assert.throws(() => init(5, .5), "only levels of the menu can be played")
+{
+  // The page: its buttons, its names and what it starts a match with.
+  const read = f => readFile(new URL("../web/" + f, import.meta.url), "utf8")
+  const html = await read("index.html"), menu = await read("src/menu.ts")
+  assert.deepEqual([...html.matchAll(/data-level="(\d+)"/g)].map(a => +a[1]), [...SKILL.keys()])
+  assert.equal(menu.match(/LEVELS = \[(.*?)\]/)[1].split(",").length, SKILL.length)
+  assert.match(await read("src/main.ts"), /play\.start\(mode, \[pick\(\), rival\(\)\], menu\.choice\.level, /)
+  assert.match(await read("src/play.ts"), /this\.sim\.init\(\{[^}]*\blevel,/)
+}
+done("one table of levels")
 
 // ---- The same seed and keys give the same match, tick by tick ----
 {
   const twin = await Sim.from(await readFile(new URL("../web/public/sim.wasm", import.meta.url)))
   const run = (salt, s) => {
-    s.init({ seed: 77, level: .5, style: 0, target: 11, need: 1 })
+    s.init({ seed: 77, level: 1, style: 0, target: 11, need: 1 })
     let k = salt, keys = 0
     const trail = []
     for (let i = 0; i < 120*90; i++) {
@@ -75,7 +90,7 @@ done("J K L and Z X C in the back court, at the net, against a smash and on serv
 
 // ---- Stamina ----
 // Player `i` meets the shuttle on the next step. Both ends get the same shot, turned round.
-function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina = 5, level = .5, charge = 1 } = {}) {
+function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina = 5, level = 1, charge = 1 } = {}) {
   init(seed, level)
   const sd = i ? -1 : 1, low = stroke === DRIVE || stroke === LIFT
   const c = { cx: 0, cy: low ? 1.2 : 2.5, cz: sd*(stroke === KILL ? 1 : 4) }
@@ -117,7 +132,7 @@ for (const stroke of [CLEAR, LIFT]) for (const i of [0, 1]) {
   assert(fresh - spent > .15, `player ${i}: a tired ${STROKES[stroke]} must fall short, ${fresh} against ${spent}`)
 }
 // Difficulty changes how well the computer plays, not what tiredness does to it.
-for (const level of [0, .5, 1.1]) near(strike(1, { n: 20, stam: .1, level }).speed, strike(0, { n: 20, stam: .1 }).speed, "level " + level, 1e-6)
+for (const level of [0, 1, 2]) near(strike(1, { n: 20, stam: .1, level }).speed, strike(0, { n: 20, stam: .1 }).speed, "level " + level, 1e-6)
 
 // Top speed: the user runs on keys, the computer to its base, both held at one stamina.
 function run(i, stam) {

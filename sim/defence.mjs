@@ -20,7 +20,7 @@ export function rally(way, key, level, n) {
     const x = (rnd()*2 - 1)*1.8, z = -3.6 - 1.8*rnd()
     setM({ phase: 1, hitter: 0, served: 0, rally: 4, last_stroke: 8, timer: 0 })
     setS({ x, y: 2.55, z, vx: 0, vy: 0, vz: 0 })
-    setP(1, { x: x + .15, z: z - .38, y: 0, cx: x, cy: 2.55, cz: z, stroke: SMASH, lead: .24, t: 0, hit: 0, quality: .75 + .25*rnd(), charge: Math.min(1, .62 + .24*level), aim_x: (rnd()*2 - 1)*(.84 + .32*Math.min(.5, level)), aim_z: rnd()*1.4 - .7 })
+    setP(1, { x: x + .15, z: z - .38, y: 0, cx: x, cy: 2.55, cz: z, stroke: SMASH, lead: .24, t: 0, hit: 0, quality: .75 + .25*rnd(), charge: Math.min(1, .62 + .24*m.level), aim_x: (rnd()*2 - 1)*(.84 + .32*Math.min(.5, m.level)), aim_z: rnd()*1.4 - .7 })
     setP(0, { x: (rnd() - .5)*.8, z: 3.35 + (rnd() - .5)*.5 })
     const w = { react: .2 + .06*rnd(), phase: rnd(), err: (rnd() + rnd() - 1)*.05, key, done: false }
     let t = -1/120

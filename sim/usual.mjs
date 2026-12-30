@@ -1,5 +1,6 @@
 // An ordinary user against each level of the menu: the main yardstick for difficulty.
 // Reactions and timing lie between "low" and "good" in human.mjs; it likes to smash and now and then picks the wrong shot.
+import assert from "node:assert/strict"
 import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
 import { SKILL, STROKES } from "../web/src/sim.ts"
 import { sim, play, m, p, o } from "./match.mjs"
@@ -67,7 +68,10 @@ export function measure(level, count, player = usual) {
   return r
 }
 export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest}`
-if (import.meta.main) for (const [i, level] of (process.env.LEVELS?.split(",").map(Number) ?? SKILL).entries()) {
-  const count = Number(process.argv[2] || 60), r = measure(level, count)
-  console.log(["Rookie", "Pro", "Ace"][i], level, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r))
+if (import.meta.main) for (const [level, skill] of SKILL.entries()) {
+  const count = Number(process.argv[2] || 100), r = measure(level, count)
+  // Wide enough for luck, tight enough that a level cannot quietly become another.
+  const [lo, hi] = [[.7, .92], [.38, .62], [.06, .26]][level]
+  console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r))
+  if (count >= 100) assert(r.wins >= lo*count && r.wins <= hi*count, `an ordinary user wins ${r.wins} of ${count} at level ${level}`)
 }

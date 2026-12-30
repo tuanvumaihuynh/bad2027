@@ -18,8 +18,9 @@ export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash
 export type Stroke = (typeof STROKES)[number]
 export const PHASE = { SERVE: 0, RALLY: 1, DEAD: 2, OVER: 3 } as const
 export const LEAVE = 256
-// How well the computer plays at each level of the menu.
-export const SKILL = [0, 1, 2]
+// How well the computer plays at each level of the menu: Rookie, Pro, Ace. This is the
+// only way from a level to the number the match uses, for the game and for every check.
+export const SKILL = [0, 0.12, 0.3] as const
 export const LONG = 10   // the shot of a rally from which strokes cost more, as in main.blood
 export const STEP = 1 / 120
 
@@ -47,6 +48,7 @@ interface Exports {
   sim_feed(p: number, input: number, kind: number): void
 }
 
+// `level` is the place in SKILL, as the menu gives it.
 export interface Settings { seed: number, level: number, style: number, target: number, need: number }
 
 export class Sim {
@@ -80,7 +82,11 @@ export class Sim {
     if (this.mem.buffer !== this.e.memory.buffer) this.mem = new Float64Array(this.e.memory.buffer, this.ptr, this.size)
     return this.mem
   }
-  init(s: Settings) { this.e.sim_init(this.ptr, s.seed, s.level, s.style, s.target, s.need) }
+  init(s: Settings) {
+    const skill = SKILL[s.level]
+    if (skill === undefined) throw new Error(`No level ${s.level}`)
+    this.e.sim_init(this.ptr, s.seed, skill, s.style, s.target, s.need)
+  }
   player(i: number, info: PlayerInfo) {
     const s = info.stats
     this.e.sim_player(this.ptr, i, s.smash, s.speed, s.net, s.defence, s.backhand, s.guile, s.stamina, info.height, info.weight, Number(info.hand === "left"))

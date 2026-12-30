@@ -127,7 +127,7 @@ function posed(mesh: THREE.SkinnedMesh, sway: THREE.Vector3) {
 const wasm = await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()
 async function wring(pair: PlayerId[], secs: number, seed: number) {
   const sim = await Sim.from(wasm), was = new Map<string, THREE.Quaternion[]>(), wrung = [0, 0], jumps = [0, 0], sleeve = [0, 0]
-  sim.init({ seed, level: 0.8, style: 0, target: 21, need: 9 })
+  sim.init({ seed, level: 1, style: 0, target: 21, need: 9 })
   pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
   const on = pair.map((id, i) => new Athlete(clone(gltf.scene), id, i as 0 | 1)), rigs = on.map(a => { let s!: THREE.Skeleton; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) s = (o as THREE.SkinnedMesh).skeleton }); return s })
   sim.players.forEach((p, i) => on[i].place(p.x, p.z))
