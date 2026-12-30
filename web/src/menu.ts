@@ -3,7 +3,7 @@
 import { PLAYER_IDS, PLAYERS, RACKET_IDS, RACKETS, type PlayerId, type RacketId } from "./roster"
 
 export const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector<T>(q)!
-const $$ = (q: string) => [...document.querySelectorAll<HTMLElement>(q)]
+export const $$ = (q: string) => [...document.querySelectorAll<HTMLElement>(q)]
 const wrap = (n: number, m: number) => ((n % m) + m) % m
 
 export const CODE: Record<string, string> = { Malaysia: "MAS", China: "CHN", Indonesia: "INA", Denmark: "DEN", Japan: "JPN", "Chinese Taipei": "TPE", "South Korea": "KOR", Spain: "ESP" }
@@ -17,9 +17,9 @@ const STATS = [["smash", "Smash"], ["speed", "Speed"], ["net", "Net"], ["defence
 const TRAITS = [["power", "Power"], ["swing", "Swing speed"], ["control", "Control"], ["touch", "Touch"], ["forgive", "Forgiveness"]] as const
 export const LEVELS = ["Rookie", "Pro", "Ace"]
 
-export type Screen = "home" | "howto" | "player" | "racket" | "setup" | "hud" | "pause" | "result"
+export type Screen = "home" | "howto" | "player" | "racket" | "setup" | "hud" | "pause" | "result" | "clips"
 export interface Choice { player: PlayerId, racket: RacketId, rival: PlayerId, level: number, points: number, volume: number }
-export interface Result { won: boolean, you: number, rival: number, fastest: number, longest: number }
+export interface Result { won: boolean, you: number, rival: number, fastest: number, longest: number, clips: number }
 export interface MenuHooks {
   view(screen: Screen): void                 // the screen or a choice on it changed
   start(mode: "match" | "practice"): void
@@ -61,6 +61,7 @@ export class Menu {
     $("#res-context").textContent = this.terms(); $("#res-title").textContent = r.won ? "You win" : `${SHORT[c.rival]} wins`
     set("you", c.player, r.you, r.won); set("opp", c.rival, r.rival, !r.won)
     $("#res-smash").textContent = r.fastest > 0 ? `${Math.round(r.fastest * 3.6)} km/h` : "None"; $("#res-rally").textContent = `${r.longest} shots`
+    $("[data-res-idx='1']").parentElement!.hidden = !r.clips; $("#res-clips").textContent = r.clips === 1 ? "1 point" : `${r.clips} points`
     this.at.result = 0; this.show("result")
   }
   private terms() { return `${LEVELS[this.choice.level]}, first to ${this.choice.points}` }
@@ -153,7 +154,7 @@ export class Menu {
       case "pause":
         if (at.pause === 0) this.hooks.resume(); else if (at.pause === 1) this.hooks.again(); else if (at.pause === 2) this.volume(c.volume === 10 ? 0 : c.volume + 1); else this.show("home")
         break
-      case "result": if (at.result === 0) this.hooks.again(); else this.show(at.result === 1 ? "player" : "home")
+      case "result": if (at.result === 0) this.hooks.again(); else this.show((["clips", "player", "home"] as const)[at.result - 1])
     }
   }
   private back() {
@@ -173,7 +174,8 @@ export class Menu {
     if (this.screen === "player" || this.screen === "racket") return this.step(this.screen, x || y)
     if (y) {
       if (this.screen === "home") at.home = wrap(at.home + y, 4); else if (this.screen === "pause") at.pause = wrap(at.pause + y, 4)
-      else if (this.screen === "setup") at.setup = wrap(at.setup + y, 4); else if (this.screen === "result") at.result = wrap(at.result + y, 3)
+      else if (this.screen === "setup") at.setup = wrap(at.setup + y, 4)
+      else if (this.screen === "result") do at.result = wrap(at.result + y, 4); while ($(`[data-res-idx="${at.result}"]`).parentElement!.hidden)
       this.draw(0); this.hooks.blip()
     } else if (this.screen === "home" && at.home === 2 || this.screen === "pause" && at.pause === 2) this.volume(c.volume + x)
     else if (this.screen === "setup") {

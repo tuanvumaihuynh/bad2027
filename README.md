@@ -34,6 +34,7 @@ the keys in four steps.
 | Space | Jump |
 | Shift | Leave a shuttle that is flying out |
 | Esc | Pause |
+| R | See the last good point again |
 
 Hold a shot, aim, and let go when the closing ring meets the circle. A yellow
 ring means a forehand, a blue one a backhand. The aim mark turns orange when the
@@ -56,6 +57,7 @@ refuses to start when the two differ in size.
 In `web/src`:
 
 - `main.ts` joins the parts, `menu.ts` holds the screens, `play.ts` one session on court, `lesson.ts` the first lesson.
+- `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `roster.ts` lists players and rackets with their stats.
 - `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
 - `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` has everyone ready about a second after the page opens.
