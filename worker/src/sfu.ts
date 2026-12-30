@@ -42,17 +42,19 @@ export class Sfu {
     return this.call("PUT", `${session}/renegotiate`, { sessionDescription: { type: "answer", sdp } })
   }
 
-  /** One channel carries both ways: `from` publishes it and `to` may reply on it. */
-  async join(from: string, to: string): Promise<[number, number]> {
-    const add = async (session: string, channel: object) => {
-      const { dataChannels } = await this.call("POST", `${session}/datachannels/new`, {
-        dataChannels: [{ dataChannelName: CHANNEL, ...DELIVERY, ...channel }],
-      })
-      const id = dataChannels?.[0]?.id
-      if (id === undefined) throw new Error("SFU channel: no id")
-      return id
-    }
-    const mine = await add(from, { location: "local" })
-    return [mine, await add(to, { location: "remote", sessionId: from, canReply: true })]
+  /** One channel carries both ways: whoever publishes it, the other subscribes and may reply. */
+  publish(session: string) { return this.add(session, { location: "local" }) }
+  subscribe(session: string, to: string) { return this.add(session, { location: "remote", sessionId: to, canReply: true }) }
+
+  /** Browsers could keep talking after their room is gone, and that traffic is ours to pay for. */
+  close(session: string, id: number) { return this.call("PUT", `${session}/datachannels/close`, { dataChannels: [{ id }] }) }
+
+  private async add(session: string, channel: object) {
+    const { dataChannels } = await this.call("POST", `${session}/datachannels/new`, {
+      dataChannels: [{ dataChannelName: CHANNEL, ...DELIVERY, ...channel }],
+    })
+    const id = dataChannels?.[0]?.id
+    if (id === undefined) throw new Error("SFU channel: no id")
+    return id
   }
 }

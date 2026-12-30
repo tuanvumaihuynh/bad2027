@@ -11,7 +11,7 @@ const net = $<HTMLInputElement>("net"), code = $<HTMLInputElement>("code"), resu
 
 let link: Link | undefined
 let place = { me: "?", room: "?", peer: null as string | null }
-let run: { n: number; meters: Record<Way, Meter>; hidden: boolean; mine?: Side; theirs?: Side; shown?: boolean } | undefined
+let run: { n: number; meters: Record<Way, Meter>; hidden: boolean; route?: string; counts?: Record<Way, number>; mine?: Side; theirs?: Side; shown?: boolean } | undefined
 let ended = ""
 const log: string[] = []
 
@@ -58,16 +58,29 @@ function hear(msg: ToPlayer) {
   } else if (msg.t === "path") {
     $("path").textContent = msg.sfu ? "" : `No connection through the SFU, so only WebSocket is measured. ${msg.why}`
     again.hidden = false
+    offer(msg.left)
   } else if (msg.t === "run") measure(msg.n, msg.left)
-  else if (msg.t === "report" && run) { run.theirs = readSide(msg.data); show() }
+  else if (msg.t === "report" && run) {
+    const counts = (msg.data as { counts?: Record<Way, number> } | null)?.counts
+    if (counts) { run.counts = { sfu: count(counts.sfu), ws: count(counts.ws) }; finish() }
+    else { run.theirs = readSide(msg.data); show() }
+  }
   else if (msg.t === "over") ended = msg.why
 }
+
+function offer(left: number) {
+  again.disabled = !left
+  again.textContent = left ? `Measure again (${left} left)` : "No measurements left in this room"
+}
+
+/** How many packets the other side says it sent, within what a run can hold. */
+const count = (n: unknown) => typeof n === "number" ? Math.max(0, Math.min(SEND_HZ * RUN_MS / 1000 + 60, Math.floor(n) || 0)) : 0
 
 async function measure(n: number, left: number) {
   const start = performance.now(), end = start + LEAD_MS + RUN_MS
   const me = run = { n, meters: { sfu: new Meter(n, start), ws: new Meter(n, start) }, hidden: document.hidden } as NonNullable<typeof run>
+  offer(left)
   again.disabled = true
-  again.textContent = left ? `Measure again (${left} left)` : "No measurements left in this room"
   for (let next = start + LEAD_MS; next < end; ) {
     await new Promise(done => setTimeout(done, next - performance.now()))
     if (run !== me) return
@@ -80,13 +93,23 @@ async function measure(n: number, left: number) {
   }
   await new Promise(done => setTimeout(done, DRAIN_MS))
   if (run !== me) return
+  me.route = await link!.route()
+  if (run !== me) return
+  link!.say({ t: "report", data: { counts: { sfu: me.meters.sfu.sent, ws: me.meters.ws.sent } } })
+  say("Waiting for the other computer's figures…")
+  again.disabled = !left
+  finish()
+}
+
+/** Works out this side's figures, once the late packets are in and the other side has said how many it sent. */
+function finish() {
+  const me = run!
+  if (me.route === undefined || !me.counts || me.mine) return
   me.mine = {
-    net: net.value.trim(), hidden: me.hidden, route: await link!.route(),
-    paths: { sfu: me.meters.sfu.report(), ws: me.meters.ws.report() },
+    net: net.value.trim(), hidden: me.hidden, route: me.route,
+    paths: { sfu: me.meters.sfu.report(me.counts.sfu), ws: me.meters.ws.report(me.counts.ws) },
   }
   link!.say({ t: "report", data: me.mine })
-  again.disabled = !left
-  say("Waiting for the other computer's figures…")
   show()
 }
 
@@ -115,9 +138,9 @@ function show() {
   run!.shown = true
   const rows: [string, (me: Report, them: Report) => string][] = [
     ["Round trip, typical / 95% / 99% (ms)", me => ms(me.rtt50, me.rtt95, me.rtt99)],
-    ["Their keys reach you, typical / 95% / 99% (ms)", me => ms(me.in50, me.in95, me.in99)],
-    ["Your keys reach them, typical / 95% / 99% (ms)", (_, them) => ms(them.in50, them.in95, them.in99)],
-    ["Keys later than 90 ms, to you / to them", (me, them) => `${pct(me.late)} / ${pct(them.late)}`],
+    ["Their keys reach you*, typical / 95% / 99% (ms)", me => ms(me.in50, me.in95, me.in99)],
+    ["Your keys reach them*, typical / 95% / 99% (ms)", (_, them) => ms(them.in50, them.in95, them.in99)],
+    ["Keys later than 90 ms*, to you / to them", (me, them) => `${pct(me.late)} / ${pct(them.late)}`],
     ["Packets lost, to you / to them", (me, them) => `${pct(1 - me.got / them.sent)} / ${pct(1 - them.got / me.sent)}`],
     ["Longest silence, to you / to them (ms)", (me, them) => ms(me.silence, them.silence)],
   ]
@@ -136,6 +159,7 @@ function show() {
     `Them: ${theirs.net || "unnamed network"}, via ${place.peer ?? "?"}, ${theirs.route}`,
     `Room: ${place.room}`,
   ]
+  facts.push("* Estimated from the round trip, as if both directions were equally fast")
   if (mine.hidden || theirs.hidden) facts.push("A tab was in the background, so these figures are worse than the network. Measure again.")
 
   const box = document.createElement("article"), grid = document.createElement("table")

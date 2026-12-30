@@ -1,6 +1,8 @@
 // Measures one path the way the game will use it: 60 small packets a second each way, where
 // every packet repeats the inputs of the 7 before it, so a lost packet only makes them later.
 
+import { SEND_HZ } from "../src/protocol.ts"
+
 export const REPEAT = 8 // packets that carry the same input: 16 steps at two steps a packet
 const ACKS = 24 // arrivals reported back in each packet
 const TICK = 10 // clock units in a millisecond
@@ -74,31 +76,36 @@ export class Meter {
     }
   }
 
-  /** Null when nothing came back, so a dead path is not reported as a fast one. */
-  report(): Report | null {
+  get sent() { return this.sentAt.length }
+
+  /** `count` is how many packets the other side sent, or losses at either end would go unseen.
+   *  Null when nothing came back, so a dead path is not reported as a fast one. */
+  report(count: number): Report | null {
     const rtt = Object.values(this.rtt).sort((a, b) => a - b)
     const list = [...this.got].sort(([a], [b]) => a - b)
     if (!rtt.length || list.length < 2) return null
 
     // The two clocks differ by an unknown amount. The quickest packet took about half the
-    // quickest round trip, and every other delay is measured against it.
+    // quickest round trip, and every other delay is measured against it. If one direction is
+    // slower than the other, its delays read too low and the other's too high.
     const quickest = list.reduce((low, [, p]) => Math.min(low, p.at - p.stamp), Infinity)
     const shift = rtt[0] / 2 - quickest
     const inputs: number[] = []
     let i = 0
-    for (let seq = list[0][0]; seq <= list[list.length - 1][0]; seq++) {
-      while (list[i][0] < seq) i++
+    for (let seq = 0; seq < count; seq++) {
+      while (i < list.length && list[i][0] < seq) i++
       let at = Infinity
       for (let j = i; j < list.length && list[j][0] < seq + REPEAT; j++) at = Math.min(at, list[j][1].at)
       if (at === Infinity) { inputs.push(Infinity); continue }
-      const [after, b] = list[i], [before, a] = list[Math.max(0, i - 1)]
-      const stamp = after === seq ? b.stamp : a.stamp + (b.stamp - a.stamp) * (seq - before) / (after - before)
+      const [after, b] = list[i], [before, a] = list[i - 1] ?? [after - 1, { stamp: b.stamp - 1000 / SEND_HZ }]
+      const stamp = b.stamp - (b.stamp - a.stamp) * (after - seq) / (after - before)
       inputs.push(at - stamp + shift)
     }
     inputs.sort((a, b) => a - b)
 
     const times = list.map(([, p]) => p.at).sort((a, b) => a - b)
-    const silence = times.reduce((most, t, k) => k ? Math.max(most, t - times[k - 1]) : 0, 0)
+    const missing = Math.max(list[0][0], count - 1 - list[list.length - 1][0]) // at the start or the end
+    const silence = times.reduce((most, t, k) => k ? Math.max(most, t - times[k - 1]) : most, missing * 1000 / SEND_HZ)
     // An input that never came would be sent again by the game. 9999 marks it and survives JSON.
     const at = (sorted: number[], q: number) => Math.min(9999, Math.round(quantile(sorted, q) * 10) / 10)
     return {

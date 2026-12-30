@@ -24,7 +24,7 @@ function simulate(there: Net, back: Net, seconds = 15): [Report | null, Report |
     for (let i = 1; i < events.length; i++) if (events[i].at < events[first].at) first = i
     events.splice(first, 1)[0].run()
   }
-  return [ends[0].report(), ends[1].report()]
+  return [ends[0].report(ends[1].sent), ends[1].report(ends[0].sent)]
 }
 const near = (got: number, want: number, by: number) => assert.ok(Math.abs(got - want) <= by, `${got} is not ${want} ± ${by}`)
 
@@ -55,6 +55,15 @@ test("a gap longer than the repeats is reported as lost inputs", () => {
   const [, b] = simulate({ delay: 40, loss: seq => seq >= 100 && seq < 160 }, { delay: 40 })
   assert.equal(b!.in99, 9999)
   near(b!.silence, 1017, 5)
+})
+
+test("losses at the very start or end count too", () => {
+  for (const lost of [(seq: number) => seq >= 600, (seq: number) => seq < 300]) {
+    const [, b] = simulate({ delay: 40, loss: lost }, { delay: 40 })
+    near(b!.late, 1 / 3, 0.02)
+    near(b!.silence, 5000, 20)
+    assert.equal(b!.in95, 9999)
+  }
 })
 
 test("a slow network counts as late", () => assert.equal(simulate({ delay: 120 }, { delay: 120 })[0]!.late, 1))

@@ -30,7 +30,7 @@ export type ToPlayer =
   | { t: "peer"; colo: string | null }
   | { t: "offer"; e: number; sdp: string }
   | { t: "channel"; e: number; id: number }
-  | { t: "path"; sfu: boolean; why: string }
+  | { t: "path"; sfu: boolean; why: string; left: number } // `left` runs remain
   | { t: "run"; n: number; left: number }
   | { t: "report"; data: unknown }
   | { t: "over"; why: string }

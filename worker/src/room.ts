@@ -5,6 +5,7 @@ import { Sfu } from "./sfu.ts"
 
 const DIALS = 5 // attempts to connect per room, so a page that keeps reloading cannot open sessions for ever
 const RUN_PACKETS = SEND_HZ * (RUN_MS / 1000) + 60
+const STRAYS = 60 // packets one socket may send that no run asked for
 const TEXTS = 200 // JSON messages one socket may send
 
 interface Seat {
@@ -12,10 +13,12 @@ interface Seat {
   colo: string
   greeted: boolean
   session: string
-  answered: boolean
+  answered: boolean // an answer is on its way
+  accepted: boolean // and the SFU took it
   up: boolean
   open: boolean
   packets: number // left in this run
+  strays: number // left on this socket
   texts: number // left on this socket
 }
 
@@ -25,7 +28,10 @@ export class Room extends DurableObject<Env> {
   private ends = 0
   private runs = 0
   private running = 0 // when the current run is over
-  private attempt = 0
+  private dials = 0
+  private attempt = 0 // goes up whenever the pair changes, so nothing from an older one counts
+  private joining = false
+  private channels: { session: string; id: number }[] = []
   private path: boolean | null = null // whether the SFU works, null until known
   private where?: Promise<string>
   private sfu = new Sfu(this.env)
@@ -34,7 +40,7 @@ export class Room extends DurableObject<Env> {
     super(ctx, env)
     this.ends = ctx.storage.kv.get<number>("ends") ?? 0
     this.runs = ctx.storage.kv.get<number>("runs") ?? 0
-    this.attempt = ctx.storage.kv.get<number>("attempt") ?? 0
+    this.dials = ctx.storage.kv.get<number>("dials") ?? 0
   }
 
   async open(ends: number) {
@@ -47,6 +53,8 @@ export class Room extends DurableObject<Env> {
     for (const seat of this.seats) if (seat) this.drop(seat, "This room has closed.")
     this.seats = [null, null]
     this.ends = 0
+    this.attempt++
+    await this.closeChannels()
     await this.ctx.storage.deleteAll()
   }
 
@@ -58,7 +66,8 @@ export class Room extends DurableObject<Env> {
     ws.binaryType = "arraybuffer"
     ws.accept()
     const me: Seat = {
-      ws, colo: String(req.cf?.colo ?? "?"), greeted: false, session: "", answered: false, up: false, open: false, packets: 0, texts: TEXTS,
+      ws, colo: String(req.cf?.colo ?? "?"), greeted: false, session: "", answered: false, accepted: false, up: false, open: false,
+      packets: 0, strays: STRAYS, texts: TEXTS,
     }
     this.seats[seat] = me
     ws.addEventListener("message", ev => this.hear(me, ev.data))
@@ -80,13 +89,14 @@ export class Room extends DurableObject<Env> {
   }
 
   private async dial(a: Seat, b: Seat) {
-    if (this.attempt >= DIALS) return this.settle(this.attempt, false, "Too many reconnects. Make a new room.")
     const e = ++this.attempt
-    this.ctx.storage.kv.put("attempt", e)
     this.path = null
+    this.joining = false
+    if (this.dials >= DIALS) return this.settle(e, false, "Too many reconnects. Make a new room.")
+    this.ctx.storage.kv.put("dials", ++this.dials)
     setTimeout(() => this.settle(e, false, "It took too long to connect."), DIAL_MS)
     await Promise.all([a, b].map(async seat => {
-      Object.assign(seat, { session: "", answered: false, up: false, open: false })
+      Object.assign(seat, { session: "", answered: false, accepted: false, up: false, open: false })
       const { session, sdp } = await this.sfu.dial()
       if (e !== this.attempt) return
       seat.session = session
@@ -99,7 +109,7 @@ export class Room extends DurableObject<Env> {
     if (e !== this.attempt || this.path !== null) return
     this.path = sfu
     if (!sfu) console.warn("no SFU path:", why)
-    this.all({ t: "path", sfu, why })
+    this.all({ t: "path", sfu, why, left: RUNS - this.runs })
     if (this.runs === 0) this.run()
   }
 
@@ -116,10 +126,11 @@ export class Room extends DurableObject<Env> {
     const other = this.seats.find(s => s !== me)
     if (typeof data !== "string") {
       if (!(data instanceof ArrayBuffer) || data.byteLength > MAX_PACKET) return this.expel(me, "That packet is too big.")
-      if (other && me.packets > 0 && Date.now() < this.running) {
-        me.packets--
-        post(other.ws, data)
-      }
+      // Each packet counts against the account even when it goes nowhere.
+      const asked = me.packets > 0 && Date.now() < this.running
+      if (asked) me.packets--
+      else if (--me.strays < 0) return this.expel(me, "Too many packets.")
+      if (asked && other) post(other.ws, data)
       return
     }
     if (data.length > MAX_TEXT || --me.texts < 0) return this.expel(me, "Too many messages.")
@@ -137,24 +148,45 @@ export class Room extends DurableObject<Env> {
     else if (msg.t === "answer" && !me.answered) {
       me.answered = true
       await this.sfu.answer(me.session, String(msg.sdp))
-    } else if (msg.t === "up" && !me.up) {
+      me.accepted = true
+      await this.join(e)
+    } else if (msg.t === "up") {
       me.up = true
-      const [a, b] = this.seats
-      if (!a?.up || !b?.up) return
-      const [from, to] = await this.sfu.join(a.session, b.session)
-      if (e !== this.attempt) return
-      this.send(a, { t: "channel", e, id: from })
-      this.send(b, { t: "channel", e, id: to })
+      await this.join(e)
     } else if (msg.t === "open") {
       me.open = true
       if (this.seats.every(s => s?.open)) this.settle(e, true, "")
     }
   }
 
+  /** Opens the channel once both browsers are connected and the SFU has taken both answers. */
+  private async join(e: number) {
+    const [a, b] = this.seats
+    if (e !== this.attempt || this.joining || !a?.up || !b?.up || !a.accepted || !b.accepted) return
+    this.joining = true
+    const open = async (session: string, asking: Promise<number>) => {
+      const channel = { session, id: await asking }
+      this.channels.push(channel)
+      return channel.id
+    }
+    const from = await open(a.session, this.sfu.publish(a.session))
+    const to = e === this.attempt ? await open(b.session, this.sfu.subscribe(b.session, a.session)) : 0
+    if (e !== this.attempt) return this.closeChannels() // someone left meanwhile
+    this.send(a, { t: "channel", e, id: from })
+    this.send(b, { t: "channel", e, id: to })
+  }
+
+  private async closeChannels() {
+    const gone = this.channels.splice(0)
+    await Promise.all(gone.map(c => this.sfu.close(c.session, c.id).catch(err => console.warn("channel left open:", err.message))))
+  }
+
   private leave(me: Seat) {
     const i = this.seats.indexOf(me)
     if (i < 0) return
     this.seats[i] = null
+    this.attempt++
+    this.ctx.waitUntil(this.closeChannels())
     this.path = null
     this.running = 0
     this.all({ t: "peer", colo: null })
