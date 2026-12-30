@@ -290,11 +290,11 @@ fn spend(mut p: Player, cost: f64) { p.stam = clamp(p.stam - cost / rating(p.sta
 // From the tenth shot of a rally on, every stroke costs more than the one before.
 const LONG: f64 = 10.0
 // Staying power counts for most here: it slows the climb.
-fn strain(p: Player, n: f64) -> f64 { 1.0 + 0.1 * clamp(n - LONG + 1.0, 0.0, 14.0) * (1.0 - 0.12 * (p.stamina - 5.0)) }
+fn strain(p: Player, n: f64) -> f64 { 1.0 + 0.3 * clamp(n - LONG + 1.0, 0.0, 14.0) * (1.0 - 0.12 * (p.stamina - 5.0)) }
 
 // Pays for shot number `n` of the rally. The long ones also lower the ceiling for the rest of the match.
 fn exert(mut p: Player, cost: f64, n: f64) {
-    if n >= LONG { p.cap = std.f64.max(0.45, p.cap - 0.007 * strain(p, n) * (1.0 - 0.12 * (p.stamina - 5.0))) }
+    if n >= LONG { p.cap = std.f64.max(0.45, p.cap - 0.0045 * strain(p, n) * (1.0 - 0.12 * (p.stamina - 5.0))) }
     spend(mut p, cost * strain(p, n))
 }
 
@@ -672,6 +672,13 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
         p.button = if r < 0.68 * (1.0 - 0.8 * fatigue(p)) { B_SMASH } else { B_DROP }
         return p
     }
+    if rapid(m) && cy <= 1.95 {
+        // Under attack: now and then drive it back, more often the better it plays and
+        // while the rival is still close behind the shot. Otherwise block or lift.
+        let bold = 0.08 + 0.45 * std.f64.min(0.6, m.level) + (if abs(o.z) < 3.6 { 0.06 } else { 0.0 })
+        p.button = if cy > 0.85 && r < bold { B_SMASH } else if r < bold + (1.0 - bold) * 0.55 { B_DROP } else { B_CLEAR }
+        return p
+    }
     let deep = abs(o.z) > 3.1
     let hunger = 0.42 - 0.23 * std.f64.max(0.0, 1.0 - 2.0 * m.level) + 0.025 * (p.smash - p.net) + 0.1 * m.level + (if m.style == 1.0 { 0.22 } else if m.style == 3.0 { -0.25 } else { 0.0 })
         + 0.012 * m.rally - std.f64.max(0.0, 0.4 - p.stam) * 1.2
@@ -955,9 +962,11 @@ fn telling(m: Match) -> bool {
         && foe.lead - foe.t < 0.22 - 0.016 * (foe.guile - 5.0)
 }
 
+// Seconds a block's release may be off and still be a timed one. Tapping at random seldom is.
+const TIMED: f64 = 0.045
 fn timed(mut m: Match, mut p: Player) {
     m.guard = -1.0
-    p.quality = std.f64.min(1.0, p.quality + 0.2)
+    p.quality = std.f64.min(1.0, p.quality + 0.28)
 }
 
 fn human(mut m: Match, input: u32) {
@@ -1032,7 +1041,7 @@ fn human(mut m: Match, input: u32) {
     m.p0 = p
     // A block that began with the key down is still timed if the key comes up now.
     if swinging && m.guard == 0.5 && (input & 32) == 0 {
-        if p.t <= window(p, BLOCK, true) { timed(mut m, mut p) } else { m.guard = 0.0 }
+        if p.t <= TIMED { timed(mut m, mut p) } else { m.guard = 0.0 }
         m.p0 = p
     }
     if tell && !swinging {
@@ -1089,17 +1098,17 @@ fn human(mut m: Match, input: u32) {
         // better the closer the feet are. One press let go on time is a timed block,
         // which stays tighter to the net.
         if m.guard > 0.0 && best.ok && m.cue <= 0.0 {
-            m.p0 = p
-            let n = plan(m, 0.0, B_DROP, 0.09, 0.32, lead, 2.2, false)
             let once = m.guard < 1.5
             let held = p.hold > 0.0
             p.hold = 0.0
+            m.p0 = p
+            let n = plan(m, 0.0, B_DROP, 0.09, 0.32, lead, 2.2, false)
             if n.ok && there {
                 p = n.p
                 p.err = clamp((gap - 0.12) / 0.5, 0.0, 1.0)
-                p.quality = clamp(0.8 - 0.6 * p.err, 0.1, 1.0)
+                p.quality = clamp(0.72 - 0.55 * p.err, 0.1, 1.0)
                 m.guard = if once && held { 0.5 } else { 0.0 }
-                if once && !held && p.grade <= 0.0 && 0.0 - p.grade <= window(p, BLOCK, true) { timed(mut m, mut p) }
+                if once && !held && abs(p.grade) <= TIMED { timed(mut m, mut p) }
                 p.grade = 0.0
             } else {
                 m.guard = 0.0
