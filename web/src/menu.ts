@@ -178,7 +178,7 @@ export class Menu {
     } else if (this.screen === "home" && at.home === 2 || this.screen === "pause" && at.pause === 2) this.volume(c.volume + x)
     else if (this.screen === "setup") {
       if (at.setup === 0) this.step("rival", x)
-      else if (at.setup === 1) { c.level = wrap(c.level + x, 3); this.changed() } else if (at.setup === 2) { c.points = c.points === 11 ? 21 : 11; this.changed() }
+      else if (at.setup === 1) { c.level = wrap(c.level + x, LEVELS.length); this.changed() } else if (at.setup === 2) { c.points = c.points === 11 ? 21 : 11; this.changed() }
     }
   }
 

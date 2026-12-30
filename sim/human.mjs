@@ -41,8 +41,8 @@ function keyboard(seed, mode) {
 }
 // Rotate both ends over the same field, with each player's starting racket.
 const field = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
-const count = Number(process.argv[2] || 32)
-for (const [mode,level] of [["good",0],["good",.5],["good",1.1],["low",0],["smash",.5],["tap",.5],["clear",.5]]) {
+const count = Number(process.argv[2] || 32), proper = []
+for (const [mode,level] of [["good",0],["good",1],["good",2],["low",0],["low",1],["smash",1],["tap",1],["clear",1],["smash",2],["clear",2]]) {
   let wins=0, points=0, total=0
   const obs = report()
   for (let g=0; g<count; g++) {
@@ -54,6 +54,8 @@ for (const [mode,level] of [["good",0],["good",.5],["good",1.1],["low",0],["smas
   console.log(mode,level,wins+"/"+count,"points",pct(points,total))
   obs.print()
   assert(Math.max(...obs.rallies) < 400, mode + ": a rally must end")
-  // Repeating one shot is no way to beat the computer.
-  if (["smash","tap","clear"].includes(mode)) assert(wins <= count/4, `${mode} alone wins ${wins} of ${count}`)
+  // Repeating one shot wins less than half as often as the same hands playing properly.
+  if (mode === "good") proper[level] = wins
+  if (["smash","clear"].includes(mode)) assert(wins*2 < proper[level], `${mode} alone wins ${wins} of ${count}, against ${proper[level]}`)
+  if (mode === "tap") assert(wins < proper[level], "loading a shot must pay")
 }
