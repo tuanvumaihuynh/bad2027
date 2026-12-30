@@ -6,6 +6,7 @@ import { Sfu } from "./sfu.ts"
 const DIALS = 5 // attempts to connect per room, so a page that keeps reloading cannot open sessions for ever
 const RUN_PACKETS = SEND_HZ * (RUN_MS / 1000) + 60
 const STRAYS = 60 // packets one socket may send that no run asked for
+const CLEANUP_MS = 60 * 60000 // how long after its end a room keeps trying to close channels
 const TEXTS = 200 // JSON messages one socket may send
 
 interface Channel { session: string; id: number }
@@ -55,10 +56,9 @@ export class Room extends DurableObject<Env> {
   async alarm() {
     for (const seat of this.seats) if (seat) this.drop(seat, "This room has closed.")
     this.seats = [null, null]
-    this.ends = 0
     this.attempt++
     await this.close(this.channels)
-    if (this.channels.length) throw new Error("channels are still open") // the alarm runs again
+    if (this.channels.length && Date.now() < this.ends + CLEANUP_MS) return // close() has set another alarm
     await this.ctx.storage.deleteAll()
   }
 
@@ -187,8 +187,9 @@ export class Room extends DurableObject<Env> {
     this.send(b, { t: "channel", e, id: to })
   }
 
-  /** Closes these channels and forgets only those that did close; the alarm tries the rest again. */
-  private async close(list: Channel[]) {
+  /** Closes these channels, not ones added meanwhile, and forgets only those that did close. */
+  private async close(channels: Channel[]) {
+    let list = [...channels]
     for (const wait of [0, 1000, 4000]) {
       if (wait) await scheduler.wait(wait)
       const closed = await Promise.all(list.map(c => this.sfu.close(c.session, c.id)))
@@ -198,9 +199,18 @@ export class Room extends DurableObject<Env> {
       if (!list.length) return
     }
     console.warn("channels left open:", list.length)
+    // The alarm at the room's end tries again. Past that, set one here: the SFU may even have
+    // answered a request after the end, when everything stored was already cleared.
+    if (Date.now() >= this.ends) {
+      this.ctx.storage.kv.put("ends", this.ends)
+      await this.ctx.storage.setAlarm(Date.now() + 60000)
+    }
   }
 
-  private saveChannels() { this.ctx.storage.kv.put("channels", this.channels) }
+  private saveChannels() {
+    if (this.channels.length) this.ctx.storage.kv.put("channels", this.channels)
+    else this.ctx.storage.kv.delete("channels")
+  }
 
   private leave(me: Seat) {
     const i = this.seats.indexOf(me)

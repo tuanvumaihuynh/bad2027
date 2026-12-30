@@ -51,11 +51,14 @@ export class Sfu {
   subscribe(session: string, to: string) { return this.add(session, { location: "remote", sessionId: to, canReply: true }) }
 
   /** Browsers could keep talking after their room is gone, and that traffic is ours to pay for.
-   *  False means try again. A refusal means the channel or its session is already gone. */
+   *  True only once the channel is surely gone; a refused secret, say, proves nothing. */
   async close(session: string, id: number) {
     try {
-      const { status } = await this.fetch("PUT", `${session}/datachannels/close`, { dataChannels: [{ id }] })
-      return status < 500 && status !== 429
+      const res = await this.fetch("PUT", `${session}/datachannels/close`, { dataChannels: [{ id }] })
+      if (res.status === 410) return true // the whole session has ended
+      const reply = await res.json<Reply>(), channel = reply.dataChannels?.find(c => c.id === id)
+      if (reply.errorCode === "session_error") return res.status !== 425 // 425: still connecting
+      return res.ok && !reply.errorCode && !!channel && (!channel.errorCode || channel.errorCode === "close_track_error")
     } catch { return false }
   }
 

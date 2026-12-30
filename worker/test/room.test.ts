@@ -9,7 +9,7 @@ const calls: { path: string; body: any; auth: string | null }[] = []
 let broken = false
 let made = 0 // numbers sessions and channels
 let hold: { path: string; until: Promise<void> } | undefined // holds back the SFU's reply to such calls
-let stuck = 0 // how many closes fail
+let refuse: Response[] = [] // what the next closes get instead of success
 
 /** Stands in for Cloudflare's SFU and records what the room asks of it. */
 async function outside(req: Request) {
@@ -18,7 +18,7 @@ async function outside(req: Request) {
   const path = pathname.replace("/v1/apps/app/sessions/", ""), text = await req.text()
   calls.push({ path, body: text ? JSON.parse(text) : null, auth: req.headers.get("Authorization") })
   if (hold && path.endsWith(hold.path)) await hold.until
-  if (path.endsWith("/close") && stuck-- > 0) return Response.json({}, { status: 500 })
+  if (path.endsWith("/close")) return refuse.shift() ?? Response.json({ dataChannels: JSON.parse(text).dataChannels })
   if (broken) return Response.json({ errorCode: "down" }, { status: 500 })
   if (path === "new") return Response.json({ sessionId: `s${++made}` })
   if (path.endsWith("/establish")) return Response.json({ sessionDescription: { type: "offer", sdp: "offer" } })
@@ -155,7 +155,7 @@ test("no channel is asked for before the SFU has taken both answers", async () =
 })
 
 test("what an earlier pair still waited for does not touch the next pair", async () => {
-  for (const path of ["/renegotiate", "/datachannels/new"]) {
+  for (const path of ["/renegotiate", "/datachannels/new", "/datachannels/close"]) {
     let go = () => {}
     const old = hold = { path, until: new Promise<void>(done => { go = done }) }
     try {
@@ -164,8 +164,9 @@ test("what an earlier pair still waited for does not touch the next pair", async
         const { e } = await p.next("offer")
         p.say({ t: "answer", e, sdp: "answer" }); p.say({ t: "up", e })
       }
+      if (path.endsWith("close")) { await Promise.all([a.next("channel"), b.next("channel")]); b.ws.close() }
       while (!calls.slice(n).some(c => c.path.endsWith(path))) await new Promise(done => setTimeout(done, 5))
-      b.ws.close()
+      if (!path.endsWith("close")) b.ws.close()
       while ((await a.next("peer")).colo) { /* until b has left */ }
       hold = undefined
       const c = await join(room), ids = await connect(a, c)
@@ -175,7 +176,7 @@ test("what an earlier pair still waited for does not touch the next pair", async
       await new Promise(done => setTimeout(done, 100))
       const closed = calls.slice(n).filter(x => x.path.endsWith("/close")).map(x => x.body.dataChannels[0].id)
       assert.ok(!ids.some(id => closed.includes(id)), "the new pair's channels stay open")
-      assert.equal(closed.length, path === "/renegotiate" ? 0 : 1, "and the late one is closed")
+      assert.equal(closed.length, { "/renegotiate": 0, "/datachannels/new": 1, "/datachannels/close": 2 }[path], "and the old ones are closed")
     } finally { go(); hold = undefined }
   }
 })
@@ -184,10 +185,27 @@ test("a channel that will not close is tried again", async () => {
   const room = await code(), a = await join(room), b = await join(room), ids = await connect(a, b)
   await a.next("path")
   const n = calls.length
-  stuck = 2
+  // Neither a refused secret nor an error inside a good reply means the channel is gone.
+  refuse = [
+    Response.json({ errorCode: "unauthorized" }, { status: 401 }),
+    Response.json({ dataChannels: [{ id: ids[1], errorCode: "internal_error" }] }),
+  ]
   b.ws.close()
   await new Promise(done => setTimeout(done, 1500))
   assert.deepEqual(calls.slice(n).filter(c => c.path.endsWith("/close")).map(c => c.body.dataChannels[0].id), [...ids, ...ids])
+})
+
+test("a channel that is already gone is not closed again", async () => {
+  const room = await code(), a = await join(room), b = await join(room), ids = await connect(a, b)
+  await a.next("path")
+  const n = calls.length
+  refuse = [
+    Response.json({ dataChannels: [{ id: ids[0], errorCode: "close_track_error" }] }),
+    Response.json({ errorCode: "session_error" }, { status: 410 }),
+  ]
+  b.ws.close()
+  await new Promise(done => setTimeout(done, 1500))
+  assert.equal(calls.slice(n).filter(c => c.path.endsWith("/close")).length, 2)
 })
 
 test("after too many reconnects a pair still gets the WebSocket", async () => {
