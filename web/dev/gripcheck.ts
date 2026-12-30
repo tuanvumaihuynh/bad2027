@@ -63,8 +63,8 @@ for (const id of ids) {
     }
   }
 }
-// A slim finger bends round the handle like an arch: its tip bears, its middle part may stand off a little.
-for (const n in near) range(`${n} to the handle`, near[n], -3, n.endsWith("02R") ? 5.5 : 3, "mm")
+// The two slimmest fingers bend round the handle like an arch: the tip bears, the middle part may stand off a little.
+for (const n in near) range(`${n} to the handle`, near[n], -3, /(ring|pinky)02R/.test(n) ? 5.5 : 3, "mm")
 range("no skin deeper than", back, -3, 99, "mm")
 for (const n in between) range(`changing grip: ${n}`, between[n], -5, n === "deepest skin" ? 99 : 9, "mm")   // the thumb lifts as it crosses over
 ;[97, 110, 80].forEach((most, i) => range(`bend of finger joint ${i + 1}`, bends[i], -5, most, "deg")); range("bend of thumb joints", thumbs, -25, 80, "deg"); range("fingers spread sideways", spread, -20, 20, "deg")
