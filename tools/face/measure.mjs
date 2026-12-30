@@ -18,7 +18,8 @@ export function sheet(shot) {
 export const TARGETS = here("targets.json"), WOMEN = ["yin", "yong", "marinn"]
 // Outlines set by eye in data.ts: these pictures are turned, or have a
 // microphone or a raised cheek in the way, or a neck as wide as the jaw, which the
-// detector takes for it.
+// detector takes for it. Three have their brows set by eye too, since the detector
+// pulls them towards an average face.
 const outline = ["w1", "w3", "w4", "chinY"]
 export const UNSEEN = { dang: outline.slice(0, 3), hidaya: outline.slice(0, 3), wey: outline, momoto: outline, yuki: [...outline, "browY"], yin: outline, yong: [...outline, "browY"], gaade: outline, axelson: [...outline, "browY"], marinn: ["mouthY", ...outline] }
 export const FITTED = ["w1", "w3", "w4", "noseY", "mouthY", "chinY", "browY"]

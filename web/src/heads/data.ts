@@ -162,12 +162,12 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
       { n: 90, from: [70, 62], to: [180, 92], both: true, len: [18, 26], wide: 5, lift: 0.3, comb: [0, -1, -0.3], mess: 0.4, bend: [0, -3, 0], dim: 0.45, peak: 0.8 }],
       band: { front: 72, back: 10, tall: 16, color: "#15161a" }, knot: [0, 6, -103] },
   },
-  // Slim long face, pointed nose, pouting lips, light brown fringe over clipped sides.
+  // Slim long face, straight nose, full lips, ash-brown hair swept off the forehead.
   yuki: {
     face: {
       ...MAN, browColor: "#43342a", skin: "#cb977b", lip: "#b4645f", chinY: -78, mouthY: -39, noseY: -18, jawW: 44, cheekW: 60, templeW: 61, skullW: 70, chinP: 1.8, jawUp: 35, jawK: 1, chin: 3, chinW: 12, cheek: 6, hollow: 2.6, muzzle: 5,
       eyeW: 14.4, lidUp: 5.2, lidLo: 3.5, slant: 0.8, hood: 0.8, crease: 2.4, browY: 36.5, browTall: 2.7, browSlant: 0.4, browArch: 2.4,
-      noseW: 15.4, noseH: 21, bridge: 7, bridgeW: 5.5, tipW: 9, ball: 2.8, wing: 5.8, tipUp: 1.5, mouthW: 27.5, upH: 5.6, loH: 8.4, lipZ: 4.6, smile: 0, gape: 0, ear: 0.87, earOut: 30, browIn: 10, browOut: 55, dimple: 0, brow: 3.5, mole: [-24, -1, 0.8],
+      noseW: 15.4, noseH: 21, bridge: 7, bridgeW: 5.5, tipW: 9, ball: 2.8, wing: 5.8, tipUp: 1.5, mouthW: 27.5, upH: 5.6, loH: 8.4, lipZ: 4.6, smile: 0, gape: 0, ear: 0.87, earOut: 30, browIn: 10, browOut: 55, brow: 3.5, mole: [-24, -1, 0.8],
     },
     hair: { color: "#453526", tips: "#7d6444", shine: 0.6, fade: 5, ramp: 12, line: lineM(82, 70, -12), cap: [9, 17, 7, 8], under: [34, 26], clumps: [
       // Soft locks lifted off the forehead and swept over from one side, above sides that hang to the ears.
