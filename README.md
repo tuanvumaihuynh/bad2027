@@ -56,7 +56,8 @@ the dark end of the bar.
 `sim/src/shuttle.blood` flies the shuttle: gravity and quadratic drag, 120 steps
 a second. `sim/src/main.blood` holds the rules, movement, shots, stamina and the
 computer player. The whole match is one flat struct, so a replay is a list of
-copies of it. `web/src/sim.ts` lists its fields in the same order; the game
+copies of it. A match between two people turns the court by half a circle, so one set of
+rules serves both ends. `web/src/sim.ts` lists its fields in the same order; the game
 refuses to start when the two differ in size.
 
 In `web/src`:

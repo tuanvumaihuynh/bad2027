@@ -2,7 +2,8 @@ namespace smash_sim
 
 // The whole match in one flat struct. The host owns the memory, calls
 // `sim_step` 120 times a second and reads the fields back to draw them.
-// Player 0 stands at z > 0 and is the human. Player 1 is the bot.
+// Player 0 stands at z > 0 and is the human. Player 1 is the bot, or in a match
+// between two people a second human, who plays by the same code on a turned court.
 // Every field is an f64, so the host can view the struct as a Float64Array.
 
 const DT: f64 = 1.0 / 120.0
@@ -114,6 +115,23 @@ pub struct Match {
     tell: f64          // 1 while the rival's swing already gives an attack away
     counter: f64       // 1 when the last shot was a drive that sent an attack straight back
     clean: f64         // human: how far off the release of this shot could be and still be clean, 0 for a block that played itself
+    two: f64           // 1 when player 1 is a person too
+    // What the fields above hold for player 0, for that person, seen from their own end.
+    far_cue: f64
+    far_mark_x: f64
+    far_mark_z: f64
+    far_chance: f64
+    far_spot_x: f64
+    far_spot_z: f64
+    far_side: f64
+    far_lock: f64
+    far_stale: f64
+    far_fit: f64
+    far_stray: f64
+    far_guard: f64
+    far_tell: f64
+    far_clean: f64
+    far_fastest: f64
 }
 
 // An attack leaves no time for a full swing: it is met with a short punch.
@@ -237,6 +255,8 @@ fn set_serve(mut m: Match) {
     m.counter = 0.0
     m.guard = 0.0
     m.tell = 0.0
+    m.far_guard = 0.0
+    m.far_tell = 0.0
     m.hitter = sv
     let a = reset_player(get(m, sv), sx, sd * 2.55)
     let b = reset_player(get(m, 1.0 - sv), 0.0 - sx * 1.5, 0.0 - sd * 3.6)
@@ -282,6 +302,8 @@ pub fn sim_init(mut m: Match, seed: f64, level: f64, style: f64, target: f64, ne
         winner: 0.0, fastest: 0.0, longest: 0.0, style: style,
         cue: 9.0, mark_x: 0.0, mark_z: 0.0, chance: 0.0, habit_x: 0.0, habit_s: 0.0, habit_d: 0.3, duel: 0.0,
         spot_x: 0.0, spot_z: 3.4, side: 0.0, lock: 0.0, stale: 0.0, fit: 0.0, stray: 0.0, guard: 0.0, tell: 0.0, counter: 0.0, clean: 0.0,
+        two: 0.0, far_cue: 9.0, far_mark_x: 0.0, far_mark_z: 0.0, far_chance: 0.0, far_spot_x: 0.0, far_spot_z: 3.4, far_side: 0.0,
+        far_lock: 0.0, far_stale: 0.0, far_fit: 0.0, far_stray: 0.0, far_guard: 0.0, far_tell: 0.0, far_clean: 0.0, far_fastest: 0.0,
     }
     set_serve(mut m)
 }
@@ -473,7 +495,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let ax = clamp(p.aim_x, -1.0, 1.0)
     let az = clamp(p.aim_z, -1.0, 1.0)
     // Target in the opponent's half: tx in court metres, depth from the net.
-    let free = i < 0.5 && !auto
+    let free = (i < 0.5 || m.two > 0.5) && !auto
     let depth = depth_for(st, az, free)
     let width: f64 = if free { WIDE } else { 2.32 }
     let weak = p.backhand > 0.5 && p.cy > 1.75   // an overhead backhand
@@ -571,7 +593,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     if i > 0.5 && m.tell < 0.5 { m.guard = 0.0 }
     m.last_speed = l.speed
     m.last_quality = q
-    if i < 0.5 && st == SMASH { m.fastest = std.f64.max(m.fastest, l.speed) }
+    if st == SMASH { if i < 0.5 { m.fastest = std.f64.max(m.fastest, l.speed) } else { m.far_fastest = std.f64.max(m.far_fastest, l.speed) } }
     predict(mut m)
     let told = m.tell > 0.5
     if !told {
@@ -1367,17 +1389,8 @@ fn swing(mut m: Match, i: f64, auto: bool, practice: bool) {
     }
 }
 
-@export("sim_step")
-pub fn sim_step(mut m: Match, input: u32) {
-    m.time += DT
-    m.timer += DT
-    human(mut m, input)
-    if m.phase == OVER { return }
-    bot(mut m, 1.0)
-    move_player(mut m, 1.0, 0.0, 0.0, true)
-    if m.phase == SERVE { hold_shuttle(mut m) }
-    swing(mut m, 0.0, false, false)
-    swing(mut m, 1.0, false, false)
+// Flies the shuttle, scores it when it lands and sets up the next point.
+fn flight(mut m: Match) {
     if m.phase == RALLY {
         fly(mut m)
         if m.s.y <= 0.03 {
@@ -1390,6 +1403,158 @@ pub fn sim_step(mut m: Match, input: u32) {
             award(mut m, if good { m.hitter } else { 1.0 - m.hitter })
         }
     } else if m.phase == DEAD && m.timer > 2.1 { next_point(mut m) }
+}
+
+@export("sim_step")
+pub fn sim_step(mut m: Match, input: u32) {
+    m.time += DT
+    m.timer += DT
+    human(mut m, input)
+    if m.phase == OVER { return }
+    bot(mut m, 1.0)
+    move_player(mut m, 1.0, 0.0, 0.0, true)
+    if m.phase == SERVE { hold_shuttle(mut m) }
+    swing(mut m, 0.0, false, false)
+    swing(mut m, 1.0, false, false)
+    flight(mut m)
+}
+
+// ---- Two people ----
+
+fn turn_player(old: Player) -> Player {
+    let p = old
+    p.x = 0.0 - p.x
+    p.z = 0.0 - p.z
+    p.vx = 0.0 - p.vx
+    p.vz = 0.0 - p.vz
+    p.cx = 0.0 - p.cx
+    p.cz = 0.0 - p.cz
+    p.want_x = 0.0 - p.want_x
+    p.want_z = 0.0 - p.want_z
+    p
+}
+
+// The same match seen from the other end: the court turned by half a circle and the players
+// swapped. Turning twice gives back every bit. The habits belong to the bot and stay.
+fn turned(m: Match) -> Match {
+    let f = m
+    f.s.x = 0.0 - m.s.x
+    f.s.z = 0.0 - m.s.z
+    f.s.vx = 0.0 - m.s.vx
+    f.s.vz = 0.0 - m.s.vz
+    f.p0 = turn_player(m.p1)
+    f.p1 = turn_player(m.p0)
+    f.server = 1.0 - m.server
+    f.hitter = 1.0 - m.hitter
+    f.winner = 1.0 - m.winner
+    f.score0 = m.score1
+    f.score1 = m.score0
+    f.games0 = m.games1
+    f.games1 = m.games0
+    f.land_x = 0.0 - m.land_x
+    f.land_z = 0.0 - m.land_z
+    f.cue = m.far_cue
+    f.far_cue = m.cue
+    f.mark_x = m.far_mark_x
+    f.far_mark_x = m.mark_x
+    f.mark_z = m.far_mark_z
+    f.far_mark_z = m.mark_z
+    f.chance = m.far_chance
+    f.far_chance = m.chance
+    f.spot_x = m.far_spot_x
+    f.far_spot_x = m.spot_x
+    f.spot_z = m.far_spot_z
+    f.far_spot_z = m.spot_z
+    f.side = m.far_side
+    f.far_side = m.side
+    f.lock = m.far_lock
+    f.far_lock = m.lock
+    f.stale = m.far_stale
+    f.far_stale = m.stale
+    f.fit = m.far_fit
+    f.far_fit = m.fit
+    f.stray = m.far_stray
+    f.far_stray = m.stray
+    f.guard = m.far_guard
+    f.far_guard = m.guard
+    f.tell = m.far_tell
+    f.far_tell = m.tell
+    f.clean = m.far_clean
+    f.far_clean = m.clean
+    f.fastest = m.far_fastest
+    f.far_fastest = m.fastest
+    f
+}
+
+// Turns the match for a screen that belongs to player 1.
+@export("sim_turn")
+pub fn sim_turn(mut m: Match) { m = turned(m) }
+
+// Makes a match that `sim_init` has just set up one between two people. The seed says who serves.
+@export("sim_two")
+pub fn sim_two(mut m: Match) {
+    m.two = 1.0
+    if rand(mut m) < 0.5 { m.server = 1.0 }
+    set_serve(mut m)
+}
+
+// Someone who does not serve for this long serves short, so nobody can hold up a match.
+const SERVE_BY: f64 = 12.0
+
+fn person(mut m: Match, input: u32) {
+    if m.phase == SERVE && m.server < 0.5 && m.timer > SERVE_BY && m.p0.stroke == NONE { m.p0.button = B_DROP }
+    human(mut m, input)
+}
+
+// One step between two people. Both act on the same moment, each from their own end, so
+// neither has an edge from being first.
+@export("sim_versus")
+pub fn sim_versus(mut m: Match, near: u32, far: u32) {
+    m.time += DT
+    m.timer += DT
+    let a = m
+    let b = turned(m)
+    person(mut a, near)
+    person(mut b, far)
+    // Each changed only their own player, their own fields and the count of missed swings.
+    let missed = b.whiffs - m.whiffs
+    let c = turned(b)
+    m = a
+    m.whiffs += missed
+    m.p1 = c.p1
+    m.far_cue = c.far_cue
+    m.far_mark_x = c.far_mark_x
+    m.far_mark_z = c.far_mark_z
+    m.far_chance = c.far_chance
+    m.far_spot_x = c.far_spot_x
+    m.far_spot_z = c.far_spot_z
+    m.far_side = c.far_side
+    m.far_lock = c.far_lock
+    m.far_stale = c.far_stale
+    m.far_fit = c.far_fit
+    m.far_stray = c.far_stray
+    m.far_guard = c.far_guard
+    m.far_tell = c.far_tell
+    m.far_clean = c.far_clean
+    m.far_fastest = c.far_fastest
+    if m.phase == OVER { return }
+    if m.phase == SERVE { hold_shuttle(mut m) }
+    hit_by_far(mut m)
+    let f = turned(m)
+    hit_by_far(mut f)
+    m = turned(f)
+    flight(mut m)
+}
+
+// `strike` knows a shot by player 1 as one that player 0 has to read, which is right for both
+// once the court is turned. Only what the striker was lining up is left to clear.
+fn hit_by_far(mut m: Match) {
+    let before = m.hits
+    swing(mut m, 1.0, false, false)
+    if m.hits > before {
+        m.far_side = 0.0
+        m.far_lock = 0.0
+    }
 }
 
 // Bot against bot, for tests and balance checks.
@@ -1405,18 +1570,7 @@ pub fn sim_auto(mut m: Match) {
     if m.phase == SERVE { hold_shuttle(mut m) }
     swing(mut m, 0.0, true, false)
     swing(mut m, 1.0, true, false)
-    if m.phase == RALLY {
-        fly(mut m)
-        if m.s.y <= 0.03 {
-            m.lands += 1.0
-            m.land_x = m.s.x
-            m.land_z = m.s.z
-            let good = is_in(m, m.s.x, m.s.z)
-            m.land_in = if good { 1.0 } else { 0.0 }
-            m.s.y = 0.03
-            award(mut m, if good { m.hitter } else { 1.0 - m.hitter })
-        }
-    } else if m.phase == DEAD && m.timer > 2.1 { next_point(mut m) }
+    flight(mut m)
 }
 
 test "neutral ratings preserve practice" {

@@ -21,7 +21,7 @@ late one changes the past. Presses go through Cloudflare's Realtime SFU, or
 through a WebSocket where UDP is blocked.
 
 1. Measure real networks with the probe page. Go on if one-way delay is usually under 90 ms.
-2. Let both sides of the court play by the same rules in `sim/`.
+2. Done: `sim_versus` steps a match between two people by the same rules at both ends.
 3. Rollback, tested on made-up networks of 50 to 200 ms with jitter and loss.
 4. Rooms by invite link: no accounts or ranking. Both pick a player and a racket and see the
    delay, then the match starts when both are ready. A lost connection has about 10 seconds to
