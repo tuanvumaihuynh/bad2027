@@ -1,41 +1,62 @@
-// Keeps the last seconds of play and shows them again in slow motion.
-import { STEP, type Sim } from "./sim"
+// Remembers the last seconds of play, keeps the best points of a match and
+// shows them again in slow motion, a step at a time if asked.
+import { STEP, STROKES, type Sim, type Stroke } from "./sim"
 
-const LENGTH = 330, SHOWN = 250, RATE = 0.38
+const SHOWN = 250, RATE = 0.38, KEPT = 5
+
+// One point: the match at every step, and what there is to say about it.
+export interface Clip { steps: Float64Array[], side: 1 | -1, stroke: Stroke, kmh: number, shots: number, good: boolean, score: [number, number] }
+// A point won by a fine shot comes before one lost by a mistake.
+const worth = (c: Clip) => c.kmh / 15 + c.shots + (c.good ? 40 : 0)
 
 export class Tape {
-  private frames: Float64Array[]
+  static readonly RATE = RATE
+  readonly clips: Clip[] = []   // the best of the match, in the order played
+  latest: Clip | null = null
+  clip: Clip | null = null      // the one on screen
+  paused = false
+  private ring: Float64Array[]
   private at = 0
   private filled = 0
   private back: Float64Array
-  private from = 0
-  private n = 0
   private i = 0
-  playing = false
-  side = 1
 
   constructor(private sim: Sim) {
-    this.frames = Array.from({ length: LENGTH }, () => new Float64Array(sim.size))
+    this.ring = Array.from({ length: SHOWN }, () => new Float64Array(sim.size))
     this.back = new Float64Array(sim.size)
   }
-  clear() { this.at = this.filled = 0; this.playing = false }
-  record() { this.sim.save(this.frames[this.at]); this.at = (this.at + 1) % LENGTH; this.filled = Math.min(LENGTH, this.filled + 1) }
+  get playing() { return !!this.clip }
   get fresh() { return this.i < 3 }
+  get place() { return Math.floor(this.i) }
+  get last() { return this.clip ? this.clip.steps.length - 1 : 0 }
 
-  play() {
-    this.n = Math.min(this.filled, SHOWN)
-    this.sim.save(this.back)
-    this.from = (this.at - this.n + LENGTH * 2) % LENGTH
-    this.i = 0; this.side = this.sim.m.land_x > 0 ? 1 : -1; this.playing = true
-    this.sim.restore(this.frames[this.from])
+  clear() { this.at = this.filled = 0; this.clips.length = 0; this.latest = this.clip = null }
+  record() { this.sim.save(this.ring[this.at]); this.at = (this.at + 1) % SHOWN; this.filled = Math.min(SHOWN, this.filled + 1) }
+  // A new point starts, so the end of the last one is not part of it.
+  begin() { this.filled = 0 }
+  // Keeps the point that has just been played.
+  cut(good: boolean) {
+    const m = this.sim.m, from = this.at - this.filled + SHOWN
+    this.latest = {
+      steps: Array.from({ length: this.filled }, (_, i) => this.ring[(from + i) % SHOWN].slice()), side: m.land_x > 0 ? 1 : -1,
+      stroke: STROKES[m.last_stroke], kmh: m.last_speed * 3.6, shots: m.rally, good, score: [m.score0, m.score1],
+    }
+    this.clips.push(this.latest)
+    if (this.clips.length > KEPT) this.clips.splice(this.clips.indexOf(this.clips.reduce((a, b) => worth(b) < worth(a) ? b : a)), 1)
   }
-  stop(drop = false) { if (!drop) this.sim.restore(this.back); this.playing = false }
+
+  play(clip: Clip) {
+    if (!this.clip) this.sim.save(this.back)
+    this.clip = clip; this.i = 0; this.paused = false
+    this.show(0)
+  }
+  // Puts the match back as it was, unless it is about to be thrown away.
+  stop(drop = false) { if (this.clip && !drop) this.sim.restore(this.back); this.clip = null }
+  show(i: number) { this.i = Math.max(0, Math.min(this.last, i)); this.sim.restore(this.clip!.steps[this.place]) }
   // Moves on by real time and returns how far the picture lies past the last step, or -1 at the end.
   step(dt: number): number {
-    this.i += dt * RATE / STEP
-    if (this.i >= this.n - 1) return -1
-    this.sim.restore(this.frames[(this.from + Math.floor(this.i)) % LENGTH])
-    return (this.i % 1) * STEP
+    const i = this.i + dt * RATE / STEP
+    this.show(i)
+    return i >= this.last ? -1 : (i % 1) * STEP
   }
-  static readonly RATE = RATE
 }

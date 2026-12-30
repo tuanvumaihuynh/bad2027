@@ -47,6 +47,8 @@ export class Burst {
     }
   }
 
+  clear() { this.age = LIFE; for (const f of this.fly) f.age = 9 }
+
   update(dt: number, cam: THREE.Camera) {
     this.age += dt
     const t = this.age / LIFE
