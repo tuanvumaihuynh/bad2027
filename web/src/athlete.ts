@@ -118,6 +118,7 @@ export class Athlete {
   private meet: Arm | null = null
   private body = new V()   // where the hips must be for that contact
   private give = new V()   // how far the hips have gone there
+  private last = new Map<string, Quat>()   // turns of the racket arm in the last frame
   private joints: Arm | null = null   // the arm as it is
   private foreRest = frame(new Q(), new V(-1, 0, 0), new V(0, 0, -1)).invert()
   private sway: Vec          // how far loose cloth trails the body
@@ -127,6 +128,7 @@ export class Athlete {
   private bends = new Map<string, Vec>()   // last bend direction of each limb
   private ease = 1
   private dt = 0.01
+  private spin = 0         // twirl of the handle in the fingers
   private met = false      // a swing was under way in the last frame
   private quick = 20       // how fast a joint of the racket arm may turn, rad/s
   private pinned = new V()     // how far the hand moved so the racket still met the shuttle
@@ -368,7 +370,8 @@ export class Athlete {
     // ---- Grip ----
     // The thumb goes up the handle for a backhand before the swing needs it.
     const back = swinging ? thumbed : sc.serving && sc.phase === PHASE.SERVE || this.turn * this.loaded > 0.3 || this.prep > 0.15 && this.prepSide < 0
-    this.changed = clamp(back ? 1 : 0, this.changed - 6 * dt, this.changed + 6 * dt)
+    const slip = (swinging ? Math.max(6, 0.85 / p.lead) : 6) * dt
+    this.changed = clamp(back ? 1 : 0, this.changed - slip, this.changed + slip)
     this.take(smooth(0, 1, this.changed))
 
     // ---- Aim the sweet spot at the planned contact ----
@@ -460,7 +463,9 @@ export class Athlete {
     this.hop = up ? 0 : clamp(this.give.y - 0.07, 0, 0.5)
     this.seat()
     const palm = this.racket.position
-    if (act?.spin) this.racket.quaternion.multiply(this.q3.setFromAxisAngle(Y, act.spin * this.weight))
+    const twirl = (act?.spin ?? 0) * this.weight
+    this.spin = clamp(twirl, this.spin - 12 * dt, this.spin + 12 * dt)
+    this.racket.quaternion.multiply(this.q3.setFromAxisAngle(Y, this.spin))
     this.racketHead.copy(dir).multiplyScalar(this.sweet + 0.11 / this.size).add(palm)
     this.root.updateMatrixWorld()
     this.root.localToWorld(this.racketHead)
@@ -648,9 +653,20 @@ export class Athlete {
   }
   private blend(a: Arm, b: Arm, w: number) { a.upper.slerp(b.upper, w); a.elbow.slerp(b.elbow, w); a.turns.forEach((x, i) => { a.turns[i] = x + (b.turns[i] - x) * w }) }
 
-  // Turns the racket arm towards `to`, no faster than an arm goes.
+  // Turns the racket arm towards `to`, no faster than an arm goes. The turns of its
+  // joints add up along the arm, so where the hand would whip round, all of them slow down.
   private move(to: Arm) {
-    const j = this.joints ??= to, most = this.quick * this.dt, fa = this.g("forearmR"), F = new V(-1, 0, 0), fix = new Q()
+    const old = this.joints ?? to, was = ["upper_armR", "forearmR", "handR"].map(n => this.last.get(n)), most = this.quick * this.dt, limit = Math.min(2.2 * this.quick, 90) * this.dt
+    for (let share = 1; ; share *= 0.8) {
+      const now = ["upper_armR", "forearmR", "handR"], j = this.joints = { upper: old.upper.clone(), elbow: old.elbow.clone(), turns: [...old.turns] }
+      this.reach(j, to, most * share)
+      if (share > 0.1 && now.some((n, i) => was[i] && was[i]!.angleTo(this.g(n).q) > limit)) continue
+      for (const n of now) this.last.set(n, this.g(n).q.clone())
+      return
+    }
+  }
+  private reach(j: Arm, to: Arm, most: number) {
+    const fa = this.g("forearmR"), F = new V(-1, 0, 0), fix = new Q()
     this.put("upper_armR", chase(j.upper, to.upper, most))
     const carried = j.upper.clone().multiply(chase(j.elbow, to.elbow, most)).multiply(fix.copy(fa.rest).invert())
     j.turns.forEach((x, i) => { j.turns[i] = x + clamp(to.turns[i] - x, -most, most) })
@@ -674,7 +690,7 @@ export class Athlete {
     side.addScaledVector(d, -side.dot(d))
     const last = this.bends.get(a)
     if (last && !free) steer(side, last, d, this.ease); else side.normalize()
-    if (commit) this.bends.set(a, (last ?? new V()).copy(side))
+    if (commit && !free) this.bends.set(a, (last ?? new V()).copy(side))
     const c = (len[0] ** 2 + l * l - len[1] ** 2) / (2 * len[0] * l), sn = Math.sqrt(Math.max(0, 1 - c * c))
     const mid = ja.p.clone().addScaledVector(d, c * len[0]).addScaledVector(side, sn * len[0])
     if (commit) {

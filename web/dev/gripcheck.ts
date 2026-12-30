@@ -68,7 +68,7 @@ for (const n in between) range(`changing grip: ${n}`, between[n], -5, n === "dee
 ;[90, 110, 80].forEach((most, i) => range(`bend of finger joint ${i + 1}`, bends[i], -5, most, "deg")); range("fingers spread sideways", spread, -20, 20, "deg")
 
 // ---- Rallies: joints within reach, no jumps, racket on the shuttle ----
-const wrist: number[] = [], roll: number[] = [], miss: number[] = [], still: number[] = [], swing: number[] = [], fingers: number[] = [], body: number[] = [], where: { v: number, at: string }[] = []
+const wrist: number[] = [], roll: number[] = [], miss: number[] = [], still: number[] = [], swing: number[] = [], fingers: number[] = [], body: number[] = [], racket: number[] = [], held: number[][] = [[], []], where: { v: number, at: string }[] = []
 let changes = 0
 function watch(id: PlayerId) {
   const prev = new Map<string, THREE.Quaternion>(), fore = new V(), q = new Q()
@@ -82,23 +82,25 @@ function watch(id: PlayerId) {
     ;(moving ? swing : still).push(v); where.push({ v: moving ? v / 2 : v, at: `${id} ${now} ${STROKES[p.stroke]}${p.backhand ? "-bh" : ""} t=${moving ? (p.t - p.lead).toFixed(2) : "-"} lead=${p.lead.toFixed(2)} wrist ${wrist[wrist.length - 1].toFixed(0)}` })
     // The hips' own travel, on top of running.
     const at = a.g("hips").p; if (hips) { body.push(hips.distanceTo(at) / dt); hips.copy(at) } else hips = at.clone()
+    const turn = a.racket.quaternion, old = prev.get("racket"); if (old) { if (!moving) racket.push(angle(old, turn) / dt); old.copy(turn) } else prev.set("racket", turn.clone())
     let w = 0
     for (const n of ["f_index02R", "f_ring03R", "thumb01R"]) { const o = prev.get(n), g = a.g(n).bone.quaternion; if (o) { w = Math.max(w, angle(o, g) / dt); o.copy(g) } else prev.set(n, g.clone()) }
     fingers.push(w)
     const s = a.holding > 0.9 ? 1 : a.holding < 0.1 ? 0 : side; if (hold >= 0 && s !== side) changes++; side = s; hold = a.holding
+    if (struck && !STROKES[p.stroke].startsWith("serve")) held[p.backhand ? 1 : 0].push(a.holding)
     if (struck) { a.root.updateMatrixWorld(true); const gap = a.racketHead.clone().lerp(a.racketNeck, 0.11 / 0.23).distanceTo(new V(p.cx, p.cy, p.cz)) * 100; miss.push(gap); if (gap > 0.5) console.log(`     missed by ${gap.toFixed(1)} cm:`, where[where.length - 1].at, [p.cx - p.x, p.cy, p.cz - p.z].map(x => x.toFixed(2)).join(" ")) }
   }
 }
-// A computer match, at the 60 frames a second of most screens.
-for (let n = 0; n < ids.length; n++) {
+// Computer matches, at 60 and at 120 frames a second.
+for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
   const pair = [ids[n], ids[(n + 1) % ids.length]], sim = await Sim.from(wasm)
   sim.init({ seed: 5 + n, level: 0.8, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
   const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
   let hits = sim.m.hits
-  for (let i = 0; i < 40 * 120; i += 2) {
+  for (let i = 0; i < 40 * 120; i += every) {
     let by = -1
-    for (let k = 0; k < 2; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
-    as.forEach((a, k) => { a.update(STEP * 2, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * 2, by === k, "match") })
+    for (let k = 0; k < every; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
+    as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match") })
   }
 }
 // Practice feeds, which bring out the backhands and the waiting poses.
@@ -127,6 +129,8 @@ range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn
 // Only a swing begun a tenth of a second before contact, with the shuttle over a metre behind, comes near this.
 range("hips, on top of running", body, 0, 27, "m/s")
 range(`finger turn rate over ${changes} grip changes`, fingers, 0, 1500, "deg/s")
+range("racket turn rate between strokes", racket, 0, 3000, "deg/s")
+range(`forehand grip in ${held[0].length} forehands`, held[0], 0, 0.3, "of the backhand grip"); range(`backhand grip in ${held[1].length} backhands`, held[1], 0.7, 1, "of the backhand grip")
 const seen = new Set<string>()
 for (const w of where.sort((a, b) => b.v - a.v)) { const key = w.at.split(" ").slice(0, 3).join(); if (seen.has(key)) continue; seen.add(key); console.log("     fastest:", w.v.toFixed(0), w.at); if (seen.size > 9) break }
 console.log(bad ? `${bad} checks failed` : "all checks passed")

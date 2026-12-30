@@ -57,7 +57,7 @@ function fit(g: (name: string) => Joint, skin: Skin[], hold: Hold, size: number)
   if (side.x < 0) side.negate()
   const mid = new V(hold.palm[0], 0, hold.palm[1]).add(wrist), rel = new V()
   // Height of a point above the skin of the handle.
-  const over = (p: Vec) => { const s = rel.subVectors(p, mid).dot(shaft); return s < BUTT / size - hold.slide ? 1 : rel.addScaledVector(shaft, -s).length() - handleRadius((s - hold.slide) * size) / size }
+  const over = (p: Vec) => { const s = rel.subVectors(p, mid).dot(shaft); return s < BUTT / size + hold.slide ? 1 : rel.addScaledVector(shaft, -s).length() - handleRadius((s - hold.slide) * size) / size }
 
   // Lower the handle from inside the palm until only soft skin touches it.
   const palm = skin.filter(v => v.own === "handR")
