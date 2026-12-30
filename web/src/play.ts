@@ -101,7 +101,7 @@ export class Play {
     this.shuttle.reset(s)
     if (practice && !mine) { this.sound.launch(m.last_speed, s.x); this.machine.fire(); this.marks.landed.visible = false }
     else {
-      this.sound.hit(m.last_speed, s.x, !mine)
+      this.sound.hit(st, m.last_speed, m.last_quality, s.x, !mine)
       // A touch of hit-stop: the harder the hit, the longer it holds.
       this.slow = Math.min(0.06, 0.008 + m.last_speed * 0.0008)
       if (hard && !practice) { this.stage.shake = mine ? 0.55 : 0.35; this.joy = Math.max(this.joy, 0.25) }
@@ -120,7 +120,7 @@ export class Play {
 
   private landed() {
     const m = this.m, s = this.sim.shuttle
-    this.sound.land(s.x)
+    this.sound.land(Math.hypot(s.vx, s.vy, s.vz), s.x)
     if (this.mode === "practice") {
       const { score, seen } = this, t = this.marks.target.position
       score.shots++
@@ -151,7 +151,7 @@ export class Play {
       if (Math.abs(p.vx) + Math.abs(p.vz) > 3 && Math.random() < 0.006) this.sound.squeak(p.x)
     }
     if (m.hits !== seen.hits) { seen.hits = m.hits; this.struck() }
-    if (m.nets !== seen.nets) { seen.nets = m.nets; this.sound.net(sim.shuttle.x); this.stage.arena.shakeNet(sim.shuttle.x, 0.10) }
+    if (m.nets !== seen.nets) { seen.nets = m.nets; this.sound.net(sim.shuttle.vy > 0, sim.shuttle.x); this.stage.arena.shakeNet(sim.shuttle.x, 0.10) }
     if (m.whiffs !== seen.whiffs) { seen.whiffs = m.whiffs; this.sound.swish(0.6, this.me.x); if (this.mode !== "demo" && m.hitter === 1) this.hooks.say("Missed", "bad", true) }
     if (m.lands !== seen.lands) { seen.lands = m.lands; this.landed() }
     const locked = this.mode !== "demo" && m.lock > 0.5 && this.me.hold > 0
