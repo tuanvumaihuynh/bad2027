@@ -58,7 +58,7 @@ export class Room extends DurableObject<Env> {
     this.seats = [null, null]
     this.attempt++
     await this.close(this.channels)
-    if (this.channels.length && Date.now() < this.ends + CLEANUP_MS) return // close() has set another alarm
+    if (this.channels.length && Date.now() < this.ends + CLEANUP_MS) return // saveChannels() has set another alarm
     await this.ctx.storage.deleteAll()
   }
 
@@ -199,17 +199,17 @@ export class Room extends DurableObject<Env> {
       if (!list.length) return
     }
     console.warn("channels left open:", list.length)
-    // The alarm at the room's end tries again. Past that, set one here: the SFU may even have
-    // answered a request after the end, when everything stored was already cleared.
-    if (Date.now() >= this.ends) {
-      this.ctx.storage.kv.put("ends", this.ends)
-      await this.ctx.storage.setAlarm(Date.now() + 60000)
-    }
   }
 
+  /** While a channel is stored an alarm is set, so a restart at any moment still ends with it closed. */
   private saveChannels() {
-    if (this.channels.length) this.ctx.storage.kv.put("channels", this.channels)
-    else this.ctx.storage.kv.delete("channels")
+    if (!this.channels.length) { this.ctx.storage.kv.delete("channels"); return }
+    this.ctx.storage.kv.put("channels", this.channels)
+    // Up to the room's end that is the alarm for the end. The SFU may even answer a request after
+    // it, when everything stored was already cleared.
+    if (Date.now() < this.ends) return
+    this.ctx.storage.kv.put("ends", this.ends)
+    void this.ctx.storage.setAlarm(Date.now() + 60000)
   }
 
   private leave(me: Seat) {

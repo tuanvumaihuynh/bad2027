@@ -13,6 +13,6 @@ export const options = (vars: Record<string, string> = {}, more: Partial<V4Minif
     CREATE_LIMIT: { namespace_id: "1", simple: { limit: 5, period: 60 } },
     JOIN_LIMIT: { namespace_id: "2", simple: { limit: 30, period: 60 } },
   },
-  bindings: { ROOMS_OPEN: "6", ROOMS_PER_DAY: "15", SFU_APP_ID: "app", SFU_APP_SECRET: "secret", ...vars },
+  bindings: { ROOMS_OPEN: "6", ROOMS_PER_DAY: "15", ROOM_MINUTES: "15", SFU_APP_ID: "app", SFU_APP_SECRET: "secret", ...vars },
   ...more,
 } as V4MiniflareOptions)

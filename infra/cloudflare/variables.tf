@@ -24,3 +24,9 @@ variable "rooms_per_day" {
   default     = 15
   description = "Rooms that may be made in a day (UTC). A full room sends about 6,000 WebSocket messages; the free plan allows 100,000 Durable Object requests a day."
 }
+
+variable "room_minutes" {
+  type        = number
+  default     = 15
+  description = "Minutes until a room closes."
+}

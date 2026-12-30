@@ -208,6 +208,25 @@ test("a channel that is already gone is not closed again", async () => {
   assert.equal(calls.slice(n).filter(c => c.path.endsWith("/close")).length, 2)
 })
 
+test("a channel that arrives after the room has closed is closed too", async () => {
+  const brief = start({ ROOM_MINUTES: "0.01" })
+  let go = () => {}
+  hold = { path: "/datachannels/new", until: new Promise(done => { go = done }) }
+  try {
+    const room = await code(brief), [a, b] = [await join(room, brief), await join(room, brief)], n = calls.length
+    for (const p of [a, b]) {
+      const { e } = await p.next("offer")
+      p.say({ t: "answer", e, sdp: "answer" }); p.say({ t: "up", e })
+    }
+    assert.match((await a.next("over")).why, /closed/)
+    assert.equal((await knock(room, {}, brief)).status, 404)
+    go()
+    const closes = () => calls.slice(n).filter(c => c.path.endsWith("/close")).length
+    for (let i = 0; i < 100 && !closes(); i++) await new Promise(done => setTimeout(done, 20))
+    assert.equal(closes(), 1)
+  } finally { go(); hold = undefined; await brief.dispose() }
+})
+
 test("after too many reconnects a pair still gets the WebSocket", async () => {
   const room = await code(), a = await join(room)
   for (let i = 0; i < 6; i++) {

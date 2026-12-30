@@ -6,7 +6,6 @@ export const LEAD_MS = 500 // both sides listen this long before anyone sends
 export const DRAIN_MS = 1500 // and this long after, for late packets
 export const SEND_HZ = 60
 export const RUNS = 3 // measurements per room
-export const ROOM_MS = 15 * 60000
 export const DIAL_MS = 20000 // give up on the SFU after this
 export const MAX_PACKET = 256
 export const MAX_TEXT = 32768

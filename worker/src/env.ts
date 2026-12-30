@@ -8,6 +8,7 @@ export interface Env {
   JOIN_LIMIT: RateLimit
   ROOMS_OPEN: string
   ROOMS_PER_DAY: string
+  ROOM_MINUTES: string
   SFU_APP_ID: string
   SFU_APP_SECRET: string
 }

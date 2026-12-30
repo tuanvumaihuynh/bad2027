@@ -44,6 +44,7 @@ resource "cloudflare_workers_script" "online" {
     { name = "JOIN_LIMIT", type = "ratelimit", namespace_id = "2027002", simple = { limit = 30, period = 60 } },
     { name = "ROOMS_OPEN", type = "plain_text", text = tostring(var.rooms_open) },
     { name = "ROOMS_PER_DAY", type = "plain_text", text = tostring(var.rooms_per_day) },
+    { name = "ROOM_MINUTES", type = "plain_text", text = tostring(var.room_minutes) },
     { name = "SFU_APP_ID", type = "plain_text", text = cloudflare_calls_sfu_app.online.uid },
     { name = "SFU_APP_SECRET", type = "secret_text", text = cloudflare_calls_sfu_app.online.secret },
   ]
