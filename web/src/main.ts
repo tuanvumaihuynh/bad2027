@@ -7,8 +7,8 @@ import { Cast } from "./cast"
 import { Input } from "./input"
 import { Lesson } from "./lesson"
 import { CODE as ROOM } from "./net/protocol"
-import { LATE, Online } from "./online"
-import { $, $$, CODE, Menu, stripes, type Screen } from "./menu"
+import { LATE, nameOf, Online } from "./online"
+import { $, $$, alike, CODE, Menu, named, stripes, type Screen } from "./menu"
 import { FEEDS, Play, SPEEDS, type Pick, type Tone } from "./play"
 import { PLAYER_IDS, PLAYERS, RACKETS, type PlayerId } from "./roster"
 import { Replayer } from "./replayer"
@@ -46,7 +46,7 @@ function board() {
   }
   for (const [who, i] of [["you", 0], ["opp", 1]] as const) {
     const p = PLAYERS[play.picks[i].player]
-    $(`#hud-${who}-code`).textContent = CODE[p.country]; $(`#hud-${who}-name`).textContent = p.name; $(`#hud-${who}-pts`).textContent = String(i ? m.score1 : m.score0)
+    $(`#hud-${who}-code`).textContent = CODE[p.country]; named(`#hud-${who}`, play.picks[i].name, p.name, !i); $(`#hud-${who}-pts`).textContent = String(i ? m.score1 : m.score0)
     $(`#hud-row-${who}`).classList.toggle("is-serving", m.server === i)
   }
 }
@@ -96,6 +96,7 @@ const menu: Menu = new Menu({
   invite: () => copy(),
   points() { const l = online.lobby; if (l.host && online.open) online.tell({ points: l.points === 11 ? 21 : 11, ready: false }) },
   leave() { online.leave(); tip("") },
+  named() { online.tell() },
   resume() { input.clear(); menu.show("hud") },
   volume(v) { sound.setVolume(v) },
   blip() { sound.start(); sound.click() },
@@ -113,12 +114,23 @@ function onCourt() {
   $("#hud-speed").classList.remove("is-visible"); $("#hud-call").className = "hud-call"
   if (practice) lesson.start(); else lesson.stop()
   board(); menu.show("hud")
+  // On court your own name is no news when both have the same one, so yours says so.
+  const [you, friend] = play.picks.map(p => p.name ?? "")
+  $("#tag-you").textContent = alike(you, friend) ? "You" : you; $("#tag-opp").textContent = friend
+}
+// Keeps each name under its player. Only people have one.
+function tags() {
+  for (const [who, i] of [["you", 0], ["opp", 1]] as const) {
+    const t = $(`#tag-${who}`), to = play.picks[i].name ? play.below(i) : null
+    t.hidden = !to
+    if (to) t.style.transform = `translate(${to.x.toFixed(1)}px, ${to.y.toFixed(1)}px) translate(-50%, 8px)`
+  }
 }
 
 // ---- A match against a friend ----
 const known = (id: string): id is PlayerId => Object.hasOwn(PLAYERS, id)
 const friend = (): Pick | null => { const p = online.lobby.peer?.pick; return p && known(p.player) && Object.hasOwn(RACKETS, p.racket) ? p as Pick : null }
-const online: Online = new Online(play, "/sim.wasm", pick, {
+const online: Online = new Online(play, "/sim.wasm", () => ({ ...pick(), name: menu.name }), {
   lobby: () => lobby(),
   start(_, points) { matchTo = points; sound.start(); sound.click(); onCourt(); say(`First to ${points}`, "", false) },
   ended() { input.clear(); tip(""); play.leave(); menu.show("lobby"); lobby() },
@@ -130,17 +142,20 @@ async function copy() {
   if (!online.lobby.code) { if (!online.open) void online.enter(); return }
   try { await navigator.clipboard.writeText(online.invitation); copied = performance.now(); setTimeout(lobby, 2100); lobby() } catch { /* the link stays on screen to be copied by hand */ }
 }
+// A VPN that leaves the network in a far country is the usual reason, and only the one who has it can turn it off.
+const blame = (rtt: number, own: number) => !own ? "If one of you uses a VPN, turn it off." : own > rtt * 0.4 ? "Most of it is on your side: turn off any VPN, or try a cable." : "Most of it is on your friend's side: ask them to turn off any VPN."
 function lobby() {
   const l = online.lobby, c = menu.choice, you = PLAYERS[c.player], f = friend(), them = f && PLAYERS[f.player], set = (q: string, t: string) => { $(q).textContent = t }
   if (f) void cast.ready(f.player)
   if (menu.screen !== "lobby") return
-  set("#l-you-state", l.ready ? "You, ready" : "You"); set("#l-you-name", you.name); set("#l-you-meta", `${you.country}, ${RACKETS[c.racket].name}`)
-  set("#l-opp-state", l.peer?.ready ? "Friend, ready" : "Friend"); set("#l-opp-name", them ? them.name : l.peer ? "Choosing" : "Not here yet"); set("#l-opp-meta", f && them ? `${them.country}, ${RACKETS[f.racket].name}` : "")
+  set("#l-you-state", l.ready ? "You, ready" : "You"); set("#l-you-name", nameOf(menu.name, l.host ? 0 : 1)); set("#l-you-meta", `${you.name}, ${RACKETS[c.racket].name}`)
+  set("#l-opp-state", l.peer?.ready ? "Friend, ready" : "Friend"); set("#l-opp-name", them ? nameOf(l.peer?.pick?.name, l.host ? 1 : 0) : l.peer ? "Choosing" : "Not here yet"); set("#l-opp-meta", f && them ? `${them.name}, ${RACKETS[f.racket].name}` : "")
   stripes(c.player, f ? f.player : c.rival)
   const way = Math.round(l.rtt / 2)
   set("#l-note", l.note || !l.rtt || !l.peer ? l.note || (l.code ? l.peer ? "Connecting…" : "Send the link to a friend and keep this page open." : "Opening a room…")
-    : `${way} ms between you. ${way <= 60 ? "Plays like a match in one hall." : way <= LATE ? "Good enough. A fast smash may jump now and then." : "That is slow: shots will jump. A cable or better Wi-Fi may help."}`)
+    : `${way} ms between you. ${way <= 60 ? "Plays like a match in one hall." : way <= LATE ? "Good enough. A fast smash may jump now and then." : `That is slow: shots will jump. ${blame(l.rtt, l.own)}`}`)
   $("#l-note").classList.toggle("is-bad", !!l.note || way > LATE)
+  $<HTMLInputElement>("#l-name").placeholder = nameOf("", l.host ? 0 : 1)
   set("#l-code", l.code || "…"); set("#l-link", performance.now() - copied < 2000 ? "Copied. Send it to your friend." : l.code ? `${online.invitation.replace(/^https?:\/\//, "")}\nPress Enter to copy` : "Press Enter to make a new room")
   for (const b of $$("[data-far-points]")) { b.classList.toggle("is-selected", Number(b.dataset.farPoints) === l.points); b.toggleAttribute("disabled", !l.host) }
   set("#l-ready", l.ready ? "Not ready" : f ? "Ready" : "Copy the link"); set("#l-ready-note", l.ready ? "Waiting for your friend" : `First to ${l.points}`)
@@ -187,6 +202,7 @@ function tick(real: number) {
     return
   }
   if (screen === "hud" || screen === "clips" || play.mode === "online") play.camera(real)
+  tags()
   replayer.update()
   if (screen === "clips") return
   if (speedFor > 0 && (speedFor -= real) <= 0) $("#hud-speed").classList.remove("is-visible")
@@ -203,7 +219,7 @@ function tick(real: number) {
     }
   }
   if (ending > 0 && m.phase === PHASE.OVER && (ending -= real) <= 0) {
-    const friend = play.mode === "online" ? play.picks[1].player : undefined
+    const friend = play.mode === "online" ? { player: play.picks[1].player, names: play.picks.map(p => p.name) as [string, string] } : undefined
     if (friend) online.finish()
     menu.result({ friend, points: friend ? matchTo : menu.choice.points, won: m.winner === 0, you: m.score0, rival: m.score1, fastest: m.fastest, longest: m.longest, clips: play.tape.clips.length })
   }

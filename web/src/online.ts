@@ -2,7 +2,7 @@
 // sides of the match kept the same. It asks main.ts to show things and plays through Play.
 import { Duel } from "./net/duel"
 import { Link, makeRoom } from "./net/link"
-import { AWAY_MS, CODE, type Peer, type ToPlayer } from "./net/protocol"
+import { AWAY_MS, CODE, cleanName, type Peer, type ToPlayer } from "./net/protocol"
 import type { Pick, Play } from "./play"
 import { PLAYERS, RACKETS } from "./roster"
 import { PHASE, Sim } from "./sim"
@@ -10,7 +10,10 @@ import { PHASE, Sim } from "./sim"
 const QUIET = 700     // ms without a packet before the player is told
 export const LATE = 90   // ms one way: up to here nearly every key is there before it matters
 
-export interface Lobby { code: string, host: boolean, peer: Peer | null, points: number, ready: boolean, rtt: number, direct: boolean, note: string }
+/** What to call the one in this seat. Names come from the other computer, so only ever show them as text. */
+export const nameOf = (name: unknown, seat: number) => cleanName(name) || `Player ${seat + 1}`
+
+export interface Lobby { code: string, host: boolean, peer: Peer | null, points: number, ready: boolean, rtt: number, own: number, direct: boolean, note: string }
 export interface Shows {
   lobby(): void                                       // something in the room changed
   start(picks: [Pick, Pick], points: number): void    // the match is on; Play has it
@@ -19,7 +22,7 @@ export interface Shows {
 }
 
 export class Online {
-  readonly lobby: Lobby = { code: "", host: true, peer: null, points: 11, ready: false, rtt: 0, direct: false, note: "" }
+  readonly lobby: Lobby = { code: "", host: true, peer: null, points: 11, ready: false, rtt: 0, own: 0, direct: false, note: "" }
   private link: Link | null = null
   private duel: Duel | null = null
   private world: Sim | null = null
@@ -37,7 +40,7 @@ export class Online {
   async enter(code = "") {
     this.leave()
     const mine = ++this.entry, l = this.lobby
-    Object.assign(l, { code, host: true, peer: null, ready: false, rtt: 0, direct: false, note: "" })
+    Object.assign(l, { code, host: true, peer: null, ready: false, rtt: 0, own: 0, direct: false, note: "" })
     this.shows.lobby()
     try {
       if (!this.world) {
@@ -81,7 +84,7 @@ export class Online {
       if (!this.duel) this.shows.lobby()
     } else if (msg.t === "stop") { if (this.sure!.m.phase !== PHASE.OVER) this.stop("Your friend left the match. Nobody wins.") }
     else if (msg.t === "start") {
-      const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map(p => ({ player: p.player, racket: p.racket })) as [Pick, Pick]
+      const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map((p, i) => ({ player: p.player, racket: p.racket, name: nameOf(p.name, i) })) as [Pick, Pick]
       if (picks.some(p => !Object.hasOwn(PLAYERS, p.player) || !Object.hasOwn(RACKETS, p.racket))) return this.stop("Your friend's player is not known here. Reload the page on both computers.")
       world.init({ seed: msg.seed, level: 0, style: 0, target: msg.points, need: 1 }); world.two()
       picks.forEach((p, i) => { world.player(i, PLAYERS[p.player]); world.racket(i, RACKETS[p.racket]) })
@@ -108,7 +111,7 @@ export class Online {
     const l = this.lobby, { link, duel } = this
     if (link && !duel) {
       const rtt = Math.ceil(link.rtt)
-      if (rtt !== l.rtt || link.direct !== l.direct) { l.rtt = rtt; l.direct = link.direct; this.shows.lobby() }
+      if (rtt !== l.rtt || link.direct !== l.direct) { l.rtt = rtt; l.own = link.own; l.direct = link.direct; this.shows.lobby() }
     }
     if (!duel) return
     if (duel.split) { link?.say({ t: "done" }); return this.stop("The two computers no longer agree on the match. Reload the page on both.") }

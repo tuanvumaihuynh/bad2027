@@ -1759,3 +1759,96 @@ body[data-screen="clips"] #view {
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+
+/* ---- Names of two friends ---- */
+/* Capitals with two accents, as in NGUYỄN, stand taller than the line and would be cut off. */
+.sb-name,
+.rs-name,
+.name-tag,
+.matchup-info strong {
+  padding-top: 0.3em;
+  margin-top: -0.3em;
+}
+
+.result-title.is-long {
+  line-height: 1.12;
+}
+
+.name-field {
+  width: 210px;
+  padding: 6px 10px;
+  background: rgba(244, 246, 242, 0.07);
+  border: 1px solid transparent;
+  border-radius: var(--cut);
+  outline: none;
+  font: 680 15px/1.3 var(--font);
+  color: var(--ink);
+  text-align: right;
+}
+
+.name-field::placeholder {
+  color: var(--ink-dim);
+}
+
+.name-field:focus {
+  border-color: var(--accent);
+  background: var(--bg-hall);
+}
+
+.sb-id,
+.rs-id {
+  min-width: 0;
+  display: grid;
+}
+
+.rs-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.who {
+  padding-right: 8px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rs-id .who {
+  padding-left: 4px;
+  font-size: 12px;
+}
+
+.sb-row:has(.who:not([hidden])) {
+  height: 42px;
+}
+
+.rs-row:has(.who:not([hidden])) {
+  height: 48px;
+}
+
+.result-title.is-long {
+  font-size: 38px;
+  overflow-wrap: anywhere;
+}
+
+.name-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 720;
+  line-height: 1.35;
+  text-shadow: 0 0 3px #070a10, 0 1px 3px #070a10;
+}
+
+.name-field::selection {
+  background: var(--court);
+}
