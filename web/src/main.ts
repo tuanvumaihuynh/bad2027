@@ -92,7 +92,7 @@ const menu: Menu = new Menu({
   start(mode) { begin(mode) },
   again() { if (menu.mode === "online") back(); else begin(menu.mode) },
   lobby() { if (online.open) online.tell(); else void online.enter(invited); invited = "" },
-  ready() { const { peer, ready } = online.lobby; if (ready || peer?.pick?.player) online.tell({ ready: !ready }); else copy() },
+  ready() { const { peer, ready } = online.lobby; if (ready || peer?.pick?.player) online.tell({ ready: !ready, note: "" }); else copy() },
   invite: () => copy(),
   points() { const l = online.lobby; if (l.host && online.open) online.tell({ points: l.points === 11 ? 21 : 11, ready: false }) },
   leave() { online.leave(); tip("") },
