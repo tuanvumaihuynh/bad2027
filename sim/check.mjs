@@ -1,6 +1,7 @@
 // Plays the practice court with key input only and reports how each feed goes.
 // Usage: node sim/check.mjs
 import { readFile } from "node:fs/promises"
+import { SKILL } from "../web/src/sim.ts"
 const src = await readFile(new URL("src/main.blood", import.meta.url), "utf8"), bytes = await readFile(new URL("../web/public/sim.wasm", import.meta.url))
 const fields = n => [...src.match(new RegExp(`pub struct ${n} \\{([\\s\\S]*?)\\n\\}`))[1].replace(/\/\/.*$/gm, "").matchAll(/(\w+): ([\w.]+)/g)].map(m => [m[1], m[2]])
 const P = fields("Player").map(f => f[0]), names = fields("Match").flatMap(([n, t]) => t === "shuttle.Body" ? ["x", "y", "z", "vx", "vy", "vz"].map(k => "s." + k) : t === "Player" ? P.map(k => n + "." + k) : [n]), at = Object.fromEntries(names.map((n, i) => [n, i]))
@@ -18,7 +19,7 @@ for (const [name, w] of Object.entries(WHO)) for (let kind = 1; kind < 6; kind++
   const { exports: e } = (await WebAssembly.instantiate(bytes, {})).instance; e.__wasm_call_ctors?.()
   if (e.sim_size() !== names.length * 8) throw new Error("layout")
   const ptr = e.blood_alloc(e.sim_size(), 16) >>> 0, v = new Float64Array(e.memory.buffer, ptr, names.length), G = n => v[at[n]]
-  e.sim_init(ptr, 5, 0, 0, 11, 1)
+  e.sim_init(ptr, 5, SKILL[0], 0, 11, 1)
   let hits = 0, lands = 0, fed = 0, back = 0, bh = 0, over = 0, inn = 0, out = 0, net = 0, miss = 0, fit = 0, react = 0, err = 0, aim = 2, spot = null, side = 0, jump = 0, done = false, bad = 0
   const pace = [[], []]
   for (let i = 0; i < 120 * 200; i++) {
