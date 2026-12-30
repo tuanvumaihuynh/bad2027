@@ -17,7 +17,7 @@ import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
 
-export interface Pick { player: PlayerId, racket: RacketId }
+export interface Pick { player: PlayerId, racket: RacketId, name?: string }   // `name` is what a person calls themselves, online only
 export type Tone = "" | "good" | "bad"
 export interface Hooks {
   say(text: string, tone: Tone, small: boolean): void
@@ -300,6 +300,13 @@ export class Play {
       if (rally && h.hit > 0.5 && h.t - h.lead < 0.03 && !(this.mode === "practice" && m.hitter === 1)) this.burst.fire(h.cx, h.cy, h.cz, b.vx, b.vy, b.vz, m.last_speed)
     }
     this.burst.update(dt, this.stage.camera)
+  }
+
+  private tag = new THREE.Vector3()
+  /** Where a player's name goes on the screen, in pixels: under their stamina bar. Null when that is not shown. */
+  below(i: 0 | 1) {
+    const p = this.sim.players[i], v = this.tag.set(p.x, 0, p.z).project(this.stage.camera)
+    return this.m.phase === PHASE.OVER ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight - this.bars.shift(i) }
   }
 
   private eye = new THREE.Vector3()

@@ -107,9 +107,12 @@ export class Bars {
       // Under the floor marks, which must stay readable.
       o.frustumCulled = false; o.renderOrder = 2; o.visible = false; scene.add(o); return o
     }
-    this.stam = [bar(STAM, -30), bar(STAM, -12)]
+    this.stam = [bar(STAM, this.shift(0)), bar(STAM, this.shift(1))]
     this.power = bar(POWER, 0)
   }
+
+  /** Pixels from the feet up to the stamina bar. */
+  shift(i: 0 | 1) { return i ? -12 : -30 }
 
   update(players: readonly PlayerState[], shuttle: THREE.Vector3, count: number, on: boolean) {
     this.view.set(innerWidth, innerHeight); this.shuttle.copy(shuttle)

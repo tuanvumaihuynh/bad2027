@@ -9,13 +9,13 @@ test("a match starts when both are ready, the same for both", async () => {
   pick(a, ME, true, 21)
   assert.equal((await peer(b, m => m.peer?.ready)).points, 21)
   pick(b, YOU, false, 11) // only the host sets the points
-  assert.deepEqual((await peer(a, m => m.peer?.pick)).peer, { pick: YOU, ready: false, here: true })
+  assert.deepEqual((await peer(a, m => m.peer?.pick)).peer, { pick: { ...YOU, name: "" }, ready: false, here: true })
   pick(b, YOU)
   await peer(a, m => m.peer?.ready)
   assert.ok(![...a.heard, ...b.heard].some(m => m.t === "start"), "not before the way between them is settled")
   const ids = await connect(a, b), start = await a.next("start")
   assert.deepEqual(start, await b.next("start"))
-  assert.deepEqual([start.points, start.picks], [21, [ME, YOU]])
+  assert.deepEqual([start.points, start.picks], [21, [{ ...ME, name: "" }, { ...YOU, name: "" }]])
 
   const [pub, sub] = calls.filter(c => c.path.endsWith("/datachannels/new"))
   const lossy = { dataChannelName: "match", ordered: false, maxRetransmits: 0 }
@@ -52,6 +52,17 @@ test("without the SFU the room passes packets on", async () => {
     assert.deepEqual(new Uint8Array(b.packets[0]), new Uint8Array([1, 2, 3]))
     assert.deepEqual(new Uint8Array(a.packets[0]), new Uint8Array([4]))
   } finally { sfu.broken = false }
+})
+
+test("a name reaches the other player short and clean, whatever was sent", async () => {
+  const room = await code(), a = await join(room), b = await join(room)
+  const shown = async (name: unknown) => { pick(a, { ...ME, name }, false); return (await peer(b, m => m.peer?.pick)).peer!.pick!.name }
+  for (const [sent, name] of [
+    ["  Nguyễn  Thuỳ Dương ", "Nguyễn Thuỳ Dươn"], ["Tuấn".normalize("NFD"), "Tuấn"],
+    ["<img src=x onerror=alert(1)>", "<img src=x onerr"], // text, and the page shows it as such
+    ["a\u0000b\u001b\n\u202ec\u200d", "ab c"], ["\u200b\u3164\u2800 ", ""], ["o" + "\u0337".repeat(50), "o\u0337\u0337"],
+    ["🏸".repeat(20), "🏸".repeat(16)], [{ evil: 1 }, ""], [undefined, ""],
+  ] as const) assert.equal(await shown(sent), name)
 })
 
 test("two versions of the game do not play each other", async () => {
@@ -97,7 +108,7 @@ test("strangers are kept out and floods are cut off", async () => {
   e.ws.send("null"); pick(e, { player: "<b>", racket: "x".repeat(99) })
   await e.next("hello")
   const f = await join(room)
-  assert.deepEqual((await peer(f, m => m.peer)).peer!.pick, { player: "", racket: "" })
+  assert.deepEqual((await peer(f, m => m.peer)).peer!.pick, { player: "", racket: "", name: "" })
 })
 
 test("one address cannot make rooms without end", async () => {

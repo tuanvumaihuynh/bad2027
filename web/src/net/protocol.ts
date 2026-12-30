@@ -1,6 +1,15 @@
 // What a browser and its room say to each other as JSON over the WebSocket. Shared with worker/.
 // Binary frames are packets of a match; without a data channel the room passes them on unread.
-export interface Pick { player: string, racket: string }
+export interface Pick { player: string, racket: string, name?: string }
+
+export const NAME = 16            // letters in a name
+/** Makes a name fit to show: one line, with no control marks, invisible letters or stacks of accents. */
+export function cleanName(from: unknown): string {
+  if (typeof from !== "string") return ""
+  const plain = from.slice(0, 200).normalize("NFC").replace(/\s+/g, " ").replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu, "").replace(/(\p{M}{2})\p{M}+/gu, "$1")
+  // Whole letters, so a cut never leaves half of one. Vietnamese letters are one each after NFC.
+  return [...plain.trim()].slice(0, NAME).join("").trim()
+}
 
 export const POINTS = [11, 21]
 export const AWAY_MS = 10000      // how long someone who drops out of a match may take to come back

@@ -52,7 +52,7 @@ too. A long rally also lowers the most you can recover for the rest of the match
 the dark end of the bar.
 
 To play a friend, choose **Play a friend**, pick a player and send the link. The match starts
-when both are ready. Nobody needs an account. It has no pause and no replays, because neither
+when both are ready. Nobody needs an account; a name is asked for and may stay empty. It has no pause and no replays, because neither
 can stop the other's game. Whoever loses the connection has ten seconds to come back.
 
 ## How it fits together

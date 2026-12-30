@@ -303,11 +303,15 @@
       <p class="lobby-note" id="l-note" role="status"></p>
 
       <div class="setup-rows">
-        <button type="button" class="setup-row lobby-link" data-lobby-idx="0">
+        <label class="setup-row setup-row-main" data-lobby-idx="0">
+          <span class="setup-label">Your name</span>
+          <input id="l-name" class="name-field" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" tabindex="-1">
+        </label>
+        <button type="button" class="setup-row lobby-link" data-lobby-idx="1">
           <span class="setup-row-main"><span class="setup-label">Invitation</span><span class="stepper-val" id="l-code"></span></span>
           <span class="setup-detail" id="l-link"></span>
         </button>
-        <div class="setup-row" data-lobby-idx="1" tabindex="-1">
+        <div class="setup-row" data-lobby-idx="2" tabindex="-1">
           <div class="setup-row-main">
             <span class="setup-label">Points</span>
             <div class="seg-group">
@@ -316,7 +320,7 @@
             </div>
           </div>
         </div>
-        <button type="button" class="start-match-btn" data-lobby-idx="2">
+        <button type="button" class="start-match-btn" data-lobby-idx="3">
           <span id="l-ready">Ready</span>
           <span class="start-summary" id="l-ready-note"></span>
         </button>
@@ -335,14 +339,14 @@
         <div class="sb-row is-serving" id="hud-row-you">
           <i class="sb-kit kit-you"></i>
           <span class="sb-code" id="hud-you-code">MAS</span>
-          <span class="sb-name" id="hud-you-name">Le Chong Wey</span>
+          <span class="sb-id"><span class="sb-name" id="hud-you-name">Le Chong Wey</span><span class="who" id="hud-you-who" hidden></span></span>
           <span class="sb-serve" aria-label="Serving"><i></i></span>
           <span class="sb-pts" id="hud-you-pts">14</span>
         </div>
         <div class="sb-row" id="hud-row-opp">
           <i class="sb-kit kit-opp"></i>
           <span class="sb-code" id="hud-opp-code">DEN</span>
-          <span class="sb-name" id="hud-opp-name">Viktor Axelson</span>
+          <span class="sb-id"><span class="sb-name" id="hud-opp-name">Viktor Axelson</span><span class="who" id="hud-opp-who" hidden></span></span>
           <span class="sb-serve"><i></i></span>
           <span class="sb-pts" id="hud-opp-pts">12</span>
         </div>
@@ -366,6 +370,8 @@
     </div>
 
     <div class="hud-call" id="hud-call"></div>
+    <div class="name-tag" id="tag-you" hidden></div>
+    <div class="name-tag" id="tag-opp" hidden></div>
   </section>
 
   <!-- Screen 6: Result Screen -->
@@ -380,13 +386,13 @@
         <div class="rs-row is-winner">
           <i class="sb-kit kit-you"></i>
           <span class="rs-code" id="res-you-code">MAS</span>
-          <span class="rs-name" id="res-you-name">Le Chong Wey</span>
+          <span class="rs-id"><span class="rs-name" id="res-you-name">Le Chong Wey</span><span class="who" id="res-you-who" hidden></span></span>
           <span class="rs-pts" id="res-you-pts">21</span>
         </div>
         <div class="rs-row">
           <i class="sb-kit kit-opp"></i>
           <span class="rs-code" id="res-opp-code">DEN</span>
-          <span class="rs-name" id="res-opp-name">Viktor Axelson</span>
+          <span class="rs-id"><span class="rs-name" id="res-opp-name">Viktor Axelson</span><span class="who" id="res-opp-who" hidden></span></span>
           <span class="rs-pts" id="res-opp-pts">17</span>
         </div>
       </div>

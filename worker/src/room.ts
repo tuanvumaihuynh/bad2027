@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers"
 import {
-  AWAY_MS, MAX_PACKET, MAX_TEXT, POINTS, type Peer, type Pick, type ToPlayer, type ToRoom,
+  AWAY_MS, MAX_PACKET, MAX_TEXT, POINTS, cleanName, type Peer, type Pick, type ToPlayer, type ToRoom,
 } from "../../web/src/net/protocol.ts"
 import type { Env } from "./env.ts"
 import { Sfu } from "./sfu.ts"
@@ -241,7 +241,7 @@ export class Room extends DurableObject<Env> {
   private choose(me: Seat, msg: Extract<ToRoom, { t: "pick" }>) {
     if (this.playing) return
     const name = (v: unknown) => /^\w{1,20}$/.test(String(v)) ? String(v) : ""
-    me.pick = { player: name(msg.pick?.player), racket: name(msg.pick?.racket) }
+    me.pick = { player: name(msg.pick?.player), racket: name(msg.pick?.racket), name: cleanName(msg.pick?.name) }
     me.ready = msg.ready === true
     if (me === this.seats[0] && POINTS.includes(msg.points) && msg.points !== this.points) {
       this.points = msg.points

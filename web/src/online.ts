@@ -2,13 +2,16 @@
 // sides of the match kept the same. It asks main.ts to show things and plays through Play.
 import { Duel } from "./net/duel"
 import { Link, makeRoom } from "./net/link"
-import { AWAY_MS, CODE, type Peer, type ToPlayer } from "./net/protocol"
+import { AWAY_MS, CODE, cleanName, type Peer, type ToPlayer } from "./net/protocol"
 import type { Pick, Play } from "./play"
 import { PLAYERS, RACKETS } from "./roster"
 import { PHASE, Sim } from "./sim"
 
 const QUIET = 700     // ms without a packet before the player is told
 export const LATE = 90   // ms one way: up to here nearly every key is there before it matters
+
+/** What to call the one in this seat. Names come from the other computer, so only ever show them as text. */
+export const nameOf = (name: unknown, seat: number) => cleanName(name) || `Player ${seat + 1}`
 
 export interface Lobby { code: string, host: boolean, peer: Peer | null, points: number, ready: boolean, rtt: number, direct: boolean, note: string }
 export interface Shows {
@@ -81,7 +84,7 @@ export class Online {
       if (!this.duel) this.shows.lobby()
     } else if (msg.t === "stop") { if (this.sure!.m.phase !== PHASE.OVER) this.stop("Your friend left the match. Nobody wins.") }
     else if (msg.t === "start") {
-      const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map(p => ({ player: p.player, racket: p.racket })) as [Pick, Pick]
+      const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map((p, i) => ({ player: p.player, racket: p.racket, name: nameOf(p.name, i) })) as [Pick, Pick]
       if (picks.some(p => !Object.hasOwn(PLAYERS, p.player) || !Object.hasOwn(RACKETS, p.racket))) return this.stop("Your friend's player is not known here. Reload the page on both computers.")
       world.init({ seed: msg.seed, level: 0, style: 0, target: msg.points, need: 1 }); world.two()
       picks.forEach((p, i) => { world.player(i, PLAYERS[p.player]); world.racket(i, RACKETS[p.racket]) })
