@@ -15,7 +15,10 @@ resource "cloudflare_calls_sfu_app" "online" {
   account_id = var.cloudflare_account_id
   name       = var.name
 
-  lifecycle { prevent_destroy = true }
+  lifecycle {
+    prevent_destroy = true
+    ignore_changes  = [app_id] # tofu.sh fills it in; a difference would replace the app
+  }
 }
 
 resource "cloudflare_workers_script" "online" {
