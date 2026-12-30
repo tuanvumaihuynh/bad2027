@@ -203,7 +203,7 @@ export class Play {
     if (this.mode === "practice") this.machine.update(dt, sim.players[1])
     this.shuttle.update(dt, sim.shuttle, rally ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, null)
     if (tape.playing || this.mode === "demo") this.marks.hide(); else this.marks.update(dt, m, me, rally && live)
-    this.bars.update(sim.players, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER)
+    this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER)
     if (m.hits !== this.drawn) {
       this.drawn = m.hits
       const h = sim.players[m.hitter], b = sim.shuttle

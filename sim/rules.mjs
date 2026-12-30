@@ -2,9 +2,10 @@
 import assert from "node:assert/strict"
 import { KEYS } from "../web/src/input.ts"
 import { LONG, STROKES, PHASE, Sim } from "../web/src/sim.ts"
+import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
 import { sim, m, p, o } from "./match.mjs"
-const at = Object.keys(p), FLOOR = .45, CLEAR = 3, SMASH = 5
+const at = Object.keys(p), FLOOR = .45, CLEAR = 3, SMASH = 5, DRIVE = 6, KILL = 10
 const setP = (i, v) => { for (const k in v) { assert(at.includes(k), k); sim.raw()[6 + i*at.length + at.indexOf(k)] = v[k] } }
 const mAt = Object.keys(m), setM = v => { for (const k in v) { assert(mAt.includes(k), k); sim.raw()[6 + 2*at.length + mAt.indexOf(k)] = v[k] } }
 const setS = v => ["x","y","z","vx","vy","vz"].forEach((k, n) => { if (k in v) sim.raw()[n] = v[k] })
@@ -79,8 +80,8 @@ done("J K L and Z X C in the back court, at the net, against a smash and on serv
 // Player `i` meets the shuttle on the next step. Both ends get the same shot, turned round.
 function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina = 5, level = .5 } = {}) {
   init(seed, level)
-  const sd = i ? -1 : 1, low = stroke > SMASH
-  const c = { cx: 0, cy: low ? 1.2 : 2.5, cz: sd*4 }
+  const sd = i ? -1 : 1, low = stroke === DRIVE
+  const c = { cx: 0, cy: low ? 1.2 : 2.5, cz: sd*(stroke === KILL ? 1 : 4) }
   setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: n - 1, last_stroke: CLEAR, timer: 0 })
   setS({ x: c.cx, y: c.cy, z: c.cz, vx: 0, vy: 0, vz: 0 })
   setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge: 1, stam, cap, stamina })
@@ -102,7 +103,7 @@ for (const i of [0, 1]) for (const stamina of [5, 9]) {
 done(`cost climbs from shot ${LONG}, ceiling never below ${FLOOR}`)
 
 const spread = a => Math.sqrt(a.reduce((s, v) => s + v*v, 0)/a.length - (a.reduce((s, v) => s + v, 0)/a.length)**2)
-for (const stroke of [CLEAR, SMASH, 6]) {
+for (const stroke of [CLEAR, SMASH, DRIVE, KILL]) {
   const by = [0, 1].map(i => [1, .3, .05].map(stam => Array.from({ length: 200 }, (_, k) => strike(i, { stroke, stam, seed: 11 + 977*k }))))
   for (const [i, [fresh, tired, spent]] of by.entries()) {
     const speed = a => a.reduce((s, r) => s + r.speed, 0)/a.length, wide = a => spread(a.map(r => r.x))
@@ -160,3 +161,20 @@ for (let g = 0; g < 12; g++) {
   }
 }
 done("rest, ceiling and a new match")
+
+// ---- The first lesson: only a shot struck after the target appears can hit it ----
+{
+  Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null, setItem() {} }, configurable: true })
+  const targets = [], play = { m: { hitter: 1, cue: .3, fit: 1 }, me: { hold: 1 }, score: { shots: 0, on: 0 }, newTarget: d => targets.push(d) }
+  let tip = ""
+  const lesson = new Lesson(play, html => { tip = html }), tick = () => lesson.update(.25), land = on => { play.score.shots++; play.score.on += on; tick() }
+  lesson.start(); tick(); assert(tip.includes("hold <kbd>K</kbd>"))
+  tick(); assert(tip.includes("let go"))
+  lesson.struck(false); land(0); assert(tip.includes("let go"), "a badly timed shot does not count")
+  lesson.struck(true); tick(); assert(tip.includes("let go"), "still in the air")
+  land(1); assert(tip.includes("orange circle"), "that shot must not finish the aiming step")
+  assert.deepEqual(targets, [[5.9]], "a clear can reach the target")
+  tick(); land(0); assert(tip.includes("orange circle"))
+  land(1); assert(tip.includes("<kbd>J</kbd> drops"))
+  done("first lesson")
+}

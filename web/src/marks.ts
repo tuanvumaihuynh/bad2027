@@ -61,17 +61,21 @@ export class Marks {
 // Bars of a fixed size on the screen: stamina at each player's feet, and an upright
 // one beside the near player that fills while a shot is held.
 const PAD = 2, STAM = [74, 8], POWER = [9, 74]   // pixels
-const VERT = `uniform float uNear; uniform vec2 uSize, uShift, uView; varying vec2 vPx;
+const VERT = `uniform vec3 uShuttle; uniform vec2 uSize, uShift, uView; varying vec2 vPx, vGap;
+vec2 screen(vec4 p) { return (p.xy / p.w * .5 + .5) * uView; }
 void main() {
   vPx = uv * uSize;
-  vec4 e = modelViewMatrix * vec4(0., 0., 0., 1.), p = projectionMatrix * e, d = projectionMatrix * vec4(e.xy, e.z + uNear, 1.);
-  vec2 at = (p.xy / p.w * .5 + .5) * uView + uShift;
+  // Drawn as if a little nearer the camera than the feet, clear of the floor.
+  vec4 e = modelViewMatrix * vec4(0., 0., 0., 1.), d = projectionMatrix * vec4(e.xy, e.z + .9, 1.);
+  vec2 at = screen(projectionMatrix * e) + uShift;
   // At the back of the court the feet are at the edge of the picture: stay inside it.
   at = clamp(floor(at), uSize * .5 + 6., uView - uSize * .5 - 6.) + position.xy * uSize;
+  vGap = at - screen(projectionMatrix * viewMatrix * vec4(uShuttle, 1.));
   gl_Position = vec4(at / uView * 2. - 1., d.z / d.w, 1.);
 }`
-const FRAG = `uniform vec2 uSize; uniform float uFill, uCap; uniform vec3 uColor; varying vec2 vPx;
+const FRAG = `uniform vec2 uSize; uniform float uFill, uCap; uniform vec3 uColor; varying vec2 vPx, vGap;
 void main() {
+  if (dot(vGap, vGap) < 144.) discard;   // the shuttle always shows through
   vec2 in0 = vPx - ${PAD}., in1 = uSize - ${PAD}. - vPx, box = uSize - ${2 * PAD}.;
   bool rim = min(min(in0.x, in0.y), min(in1.x, in1.y)) < 0.;
   float k = box.x > box.y ? in0.x / box.x : in0.y / box.y;
@@ -84,25 +88,25 @@ const FRESH = srgb(0x5dff9b), TIRED = srgb(0xffb03a), SPENT = srgb(0xff5a45), LO
 
 export class Bars {
   private view = new THREE.Vector2()
+  private shuttle = new THREE.Vector3()
   private stam: Bar[]
   private power: Bar
 
   constructor(scene: THREE.Object3D) {
-    const bar = ([w, h]: number[], y: number, near: number): Bar => {
+    const bar = ([w, h]: number[], y: number): Bar => {
       const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
         vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
-        uniforms: { uSize: { value: new THREE.Vector2(w, h) }, uShift: { value: new THREE.Vector2(0, y) }, uView: { value: this.view }, uNear: { value: near }, uFill: { value: 1 }, uCap: { value: 1 }, uColor: { value: FRESH } },
+        uniforms: { uSize: { value: new THREE.Vector2(w, h) }, uShift: { value: new THREE.Vector2(0, y) }, uView: { value: this.view }, uShuttle: { value: this.shuttle }, uFill: { value: 1 }, uCap: { value: 1 }, uColor: { value: FRESH } },
       }))
       // Under the floor marks, which must stay readable.
       o.frustumCulled = false; o.renderOrder = 2; o.visible = false; scene.add(o); return o
     }
-    // Depth, in metres towards the camera: stamina clears the floor, and the shuttle always passes in front of power.
-    this.stam = [bar(STAM, -30, 0.9), bar(STAM, -12, 0.9)]
-    this.power = bar(POWER, 0, -0.8)
+    this.stam = [bar(STAM, -30), bar(STAM, -12)]
+    this.power = bar(POWER, 0)
   }
 
-  update(players: readonly PlayerState[], count: number, on: boolean) {
-    this.view.set(innerWidth, innerHeight)
+  update(players: readonly PlayerState[], shuttle: THREE.Vector3, count: number, on: boolean) {
+    this.view.set(innerWidth, innerHeight); this.shuttle.copy(shuttle)
     this.stam.forEach((b, i) => {
       b.visible = on && i < count
       if (!b.visible) return
