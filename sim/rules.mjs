@@ -15,13 +15,18 @@ for (const [i, skill] of SKILL.entries()) { init(5, i); assert.equal(m.level, sk
 assert(SKILL.every((v, i) => !i || v > SKILL[i-1]), "each level is harder than the last")
 assert.throws(() => init(5, .5), "only levels of the menu can be played")
 {
-  // The page: its buttons, its names and what it starts a match with.
+  // The page: its buttons, its names, its default and what it starts a match with.
   const read = f => readFile(new URL("../web/" + f, import.meta.url), "utf8")
   const html = await read("index.html"), menu = await read("src/menu.ts")
   assert.deepEqual([...html.matchAll(/data-level="(\d+)"/g)].map(a => +a[1]), [...SKILL.keys()])
   assert.equal(menu.match(/LEVELS = \[(.*?)\]/)[1].split(",").length, SKILL.length)
-  assert.match(await read("src/main.ts"), /play\.start\(mode, \[pick\(\), rival\(\)\], menu\.choice\.level, /)
-  assert.match(await read("src/play.ts"), /this\.sim\.init\(\{[^}]*\blevel,/)
+  assert(menu.includes('rival: "axelson", level: 0, points'), "Rookie is the default")
+  // The level goes from the menu to Sim.init untouched. These lines need a DOM to run, so they are held to the letter.
+  assert((await read("src/main.ts")).includes("play.start(mode, [pick(), rival()], menu.choice.level, menu.choice.points)"))
+  const start = await read("src/play.ts")
+  assert(start.includes('start(mode: Play["mode"], picks: [Pick, Pick], level = 1, target = 21) {'))
+  assert(start.includes("this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, style: 0, target, "))
+  assert.equal(start.match(/\blevel\b/g).length, 2, "nothing else touches the level")
 }
 done("one table of levels")
 
