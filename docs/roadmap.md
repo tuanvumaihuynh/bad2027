@@ -26,6 +26,7 @@ through a WebSocket where UDP is blocked.
 4. Rooms by invite link: no accounts or ranking. Both pick a player and a racket and see the
    delay, then the match starts when both are ready. A lost connection has about 10 seconds to
    come back, and after that the match ends without a winner. Rematch keeps the room.
+   Replays stop a match against the computer, and two players cannot stop each other: settle a rule first.
 5. Later: find an opponent. One queue pairs people with a low delay first, then whoever has
    waited longest, and they play the computer meanwhile. It uses the same rooms.
 
