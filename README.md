@@ -1,6 +1,6 @@
 # BAD2027
 
-![The eleven players](docs/players.png)
+![The main menu, with a match playing behind it](docs/home.png)
 
 BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
 singles against the computer, or practise against a shuttle machine. There are
