@@ -8,12 +8,14 @@ import { PLAYERS, RACKETS } from "./roster"
 import { PHASE, Sim } from "./sim"
 
 const QUIET = 700     // ms without a packet before the player is told
+const PATIENCE = 120000  // ms one player may be away in a match, all times together
+const READY = 2000       // ms to find the keys again after coming back
 export const LATE = 90   // ms one way: up to here nearly every key is there before it matters
 
 /** What to call the one in this seat. Names come from the other computer, so only ever show them as text. */
 export const nameOf = (name: unknown, seat: number) => cleanName(name) || `Player ${seat + 1}`
 
-export interface Lobby { code: string, host: boolean, peer: Peer | null, points: number, ready: boolean, rtt: number, own: number, direct: boolean, note: string }
+export interface Lobby { code: string, host: boolean, peer: Peer | null, points: number, ready: boolean, rtt: number, own: number, direct: boolean, away: boolean, note: string }
 export interface Shows {
   lobby(): void                                       // something in the room changed
   start(picks: [Pick, Pick], points: number): void    // the match is on; Play has it
@@ -22,16 +24,37 @@ export interface Shows {
 }
 
 export class Online {
-  readonly lobby: Lobby = { code: "", host: true, peer: null, points: 11, ready: false, rtt: 0, own: 0, direct: false, note: "" }
+  readonly lobby: Lobby = { code: "", host: true, peer: null, points: 11, ready: false, rtt: 0, own: 0, direct: false, away: false, note: "" }
   private link: Link | null = null
   private duel: Duel | null = null
   private world: Sim | null = null
   private sure: Sim | null = null
   private build = ""
-  private waiting = false
+  waiting = ""      // what the player is told while the match stands still
+  private gone = { since: 0, spent: 0 }   // the friend's time away: from when, and in this match before that
+  private from = 0          // when this side plays on after it was away, 0 while it plays
   private entry = 0         // goes up with every room entered, so an answer for an older one is ignored
 
-  constructor(private play: Play, private wasm: string, private pick: () => Pick, private shows: Shows) {}
+  constructor(private play: Play, private wasm: string, private pick: () => Pick, private shows: Shows) {
+    document.addEventListener("visibilitychange", () => this.seen())
+  }
+
+  // A page out of sight gets no frames, and its timers hardly run, so it cannot play. The match
+  // stands still meanwhile: this side holds it, and the other cannot get past what it knows.
+  private seen() {
+    const { link, duel } = this, now = performance.now()
+    link?.sayAway(document.hidden)
+    if (!duel) return
+    duel.held = true; this.from = document.hidden ? Infinity : now + READY
+    if (!document.hidden) duel.heardAt.ms = now   // nothing could be counted while nobody looked
+  }
+  private friendAway(away: boolean) {
+    const l = this.lobby, now = performance.now()
+    if (away === l.away) return
+    if (away) this.gone.since = now; else { this.gone.spent += now - this.gone.since; if (this.duel) this.duel.heardAt.ms = now }
+    l.away = this.link!.resting = away
+    if (!this.duel) this.shows.lobby()
+  }
 
   get open() { return !!this.link }
   get playing() { return !!this.duel }
@@ -40,7 +63,7 @@ export class Online {
   async enter(code = "") {
     this.leave()
     const mine = ++this.entry, l = this.lobby
-    Object.assign(l, { code, host: true, peer: null, ready: false, rtt: 0, own: 0, direct: false, note: "" })
+    Object.assign(l, { code, host: true, peer: null, ready: false, rtt: 0, own: 0, direct: false, away: false, note: "" })
     this.shows.lobby()
     try {
       if (!this.world) {
@@ -56,7 +79,7 @@ export class Online {
     // The address leads back into the room after a reload, and is the invitation itself.
     history.replaceState(null, "", `#${code}`)
     this.link = new Link(code, this.build, {
-      room: msg => this.hear(msg), packet: (data, now) => this.duel?.hear(data, now),
+      room: msg => this.hear(msg), packet: (data, now) => this.duel?.hear(data, now), away: away => this.friendAway(away),
       closed: why => { this.link = null; this.stop(why); this.forget() },
     })
     this.shows.lobby()
@@ -77,20 +100,25 @@ export class Online {
     if (msg.t === "hello") {
       l.host = msg.seat === 0
       if (this.duel && !msg.playing) this.stop("The match ended while you were away.")
+      this.link?.sayAway(document.hidden)   // word of a change may have been lost with the connection
       // After a reload the match is still on over there, but its keys are gone here.
       if (!this.duel) { if (msg.playing) this.link?.say({ t: "done" }); this.tell() }
     } else if (msg.t === "peer") {
+      // Someone who comes in does not know yet that nobody is looking here.
+      if (msg.peer?.here && !l.peer?.here && document.hidden) this.link?.sayAway(true)
+      if (!msg.peer) this.friendAway(false)
       l.peer = msg.peer; if (!l.host) l.points = msg.points
       if (!this.duel) this.shows.lobby()
-    } else if (msg.t === "stop") { if (this.sure!.m.phase !== PHASE.OVER) this.stop("Your friend left the match. Nobody wins.") }
+    } else if (msg.t === "stop") { if (this.sure!.m.phase !== PHASE.OVER) this.stop(this.from === Infinity ? "The match ended while you were away. Nobody wins." : "Your friend left the match. Nobody wins.") }
     else if (msg.t === "start") {
       const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map((p, i) => ({ player: p.player, racket: p.racket, name: nameOf(p.name, i) })) as [Pick, Pick]
       if (picks.some(p => !Object.hasOwn(PLAYERS, p.player) || !Object.hasOwn(RACKETS, p.racket))) return this.stop("Your friend's player is not known here. Reload the page on both computers.")
       world.init({ seed: msg.seed, level: 0, style: 0, target: msg.points, need: 1 }); world.two()
       picks.forEach((p, i) => { world.player(i, PLAYERS[p.player]); world.racket(i, RACKETS[p.racket]) })
-      l.ready = false; l.note = ""; this.waiting = false
+      l.ready = false; l.note = ""; this.waiting = ""; this.gone = { since: performance.now(), spent: 0 }
       const duel = this.duel = new Duel(world, seat, msg.round, data => this.link?.send(data), performance.now())
       this.link!.playing = true
+      duel.held = document.hidden; this.from = document.hidden ? Infinity : 0
       if (seat) picks.reverse()
       this.play.online(picks, duel, this.sure!)
       this.shows.start(picks, msg.points)
@@ -115,8 +143,14 @@ export class Online {
     }
     if (!duel) return
     if (duel.split) { link?.say({ t: "done" }); return this.stop("The two computers no longer agree on the match. Reload the page on both.") }
-    const quiet = performance.now() - duel.heardAt.ms
-    if (quiet > AWAY_MS) { link?.say({ t: "done" }); return this.stop("The connection to your friend was lost. Nobody wins.") }
-    if (quiet > QUIET !== this.waiting) { this.waiting = quiet > QUIET; this.shows.wait(this.waiting ? "Waiting for your friend…" : "") }
+    const now = performance.now(), quiet = now - duel.heardAt.ms, name = this.play.picks[1].name!
+    // While they are away their silence is no news, unless the room has lost them too.
+    const away = l.away && l.peer?.here !== false, left = PATIENCE - this.gone.spent - (now - this.gone.since)
+    if (away && left < 0) { link?.say({ t: "done" }); return this.stop(`${name} was away for too long. Nobody wins.`) }
+    if (!away && quiet > AWAY_MS) { link?.say({ t: "done" }); return this.stop("The connection to your friend was lost. Nobody wins.") }
+    if (duel.held && now >= this.from) { duel.held = false; this.from = 0 }
+    const s = Math.ceil(left / 1000), text = away ? `${name} is in another window. Waiting ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+      : duel.held ? "Get ready…" : quiet > QUIET ? "Waiting for your friend…" : this.gone.spent && !duel.back.free ? `${name} is back. Get ready…` : ""
+    if (text !== this.waiting) this.shows.wait(this.waiting = text)
   }
 }

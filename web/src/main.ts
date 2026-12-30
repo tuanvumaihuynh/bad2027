@@ -132,9 +132,10 @@ const known = (id: string): id is PlayerId => Object.hasOwn(PLAYERS, id)
 const friend = (): Pick | null => { const p = online.lobby.peer?.pick; return p && known(p.player) && Object.hasOwn(RACKETS, p.racket) ? p as Pick : null }
 const online: Online = new Online(play, "/sim.wasm", () => ({ ...pick(), name: menu.name }), {
   lobby: () => lobby(),
-  start(_, points) { matchTo = points; sound.start(); sound.click(); onCourt(); say(`First to ${points}`, "", false) },
+  start(_, points) { matchTo = points; if (document.hidden) document.title = "Your match is on | BAD2027"; sound.start(); sound.click(); onCourt(); say(`First to ${points}`, "", false) },
   ended() { input.clear(); tip(""); play.leave(); menu.show("lobby"); lobby() },
-  wait: tip,
+  // Holds a name from the other computer, so it must stay text.
+  wait(text) { tip(""); $("#hud-tip").textContent = text; $("#hud-tip").hidden = !text },
 })
 let invited = ROOM.test(location.hash.slice(1)) ? location.hash.slice(1) : "", matchTo = 11, copied = 0
 function back() { menu.show("lobby"); if (online.open) online.tell({ ready: false, note: "" }); else void online.enter() }
@@ -149,7 +150,7 @@ function lobby() {
   if (f) void cast.ready(f.player)
   if (menu.screen !== "lobby") return
   set("#l-you-state", l.ready ? "You, ready" : "You"); set("#l-you-name", nameOf(menu.name, l.host ? 0 : 1)); set("#l-you-meta", `${you.name}, ${RACKETS[c.racket].name}`)
-  set("#l-opp-state", l.peer?.ready ? "Friend, ready" : "Friend"); set("#l-opp-name", them ? nameOf(l.peer?.pick?.name, l.host ? 1 : 0) : l.peer ? "Choosing" : "Not here yet"); set("#l-opp-meta", f && them ? `${them.name}, ${RACKETS[f.racket].name}` : "")
+  set("#l-opp-state", !l.peer ? "Friend" : l.away ? "Friend, in another window" : l.peer.ready ? "Friend, ready" : "Friend"); set("#l-opp-name", them ? nameOf(l.peer?.pick?.name, l.host ? 1 : 0) : l.peer ? "Choosing" : "Not here yet"); set("#l-opp-meta", f && them ? `${them.name}, ${RACKETS[f.racket].name}` : "")
   stripes(c.player, f ? f.player : c.rival)
   const way = Math.round(l.rtt / 2)
   set("#l-note", l.note || !l.rtt || !l.peer ? l.note || (l.code ? l.peer ? "Connecting…" : "Send the link to a friend and keep this page open." : "Opening a room…")
@@ -176,6 +177,8 @@ addEventListener("keydown", e => {
 })
 // A stopped replay stays in view for whoever leaves to take a picture of it.
 addEventListener("blur", () => { if (play.tape.playing) play.pauseReplay(true); else if (menu.screen === "hud" && play.mode !== "online") menu.pause() })
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { document.title = "BAD2027"; if (play.mode === "online") input.clear() } })
 
 // ---- Frame ----
 const eye = new THREE.Vector3(), at = new THREE.Vector3()
@@ -213,7 +216,7 @@ function tick(real: number) {
       const long = rally >= LONG - 1; $("#hud-rally").classList.toggle("is-long", long); $("#hud-rally-note").hidden = !long
     }
     // A few reminders between the first points. A replay goes through the phases again and counts for none.
-    if (m.phase !== phase && !play.tape.playing) {
+    if (m.phase !== phase && !play.tape.playing && !online.waiting) {
       phase = m.phase
       if (phase !== PHASE.SERVE) tip(""); else if (served < TIPS.length) { tip(TIPS[served]); served++ } else if (m.server === 0) tip(TIPS[0])
     }
