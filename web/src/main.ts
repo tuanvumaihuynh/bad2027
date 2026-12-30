@@ -13,11 +13,9 @@ import { Showcase } from "./showcase"
 import { LONG, NONE, PHASE, Sim, type Stroke } from "./sim"
 import { Stage } from "./stage"
 
-// The first key closes the notice on touch screens, even while loading, and does nothing else.
-addEventListener("keydown", e => {
-  if ($("#no-keys").checkVisibility()) { e.preventDefault(); e.stopImmediatePropagation() }
-  document.body.classList.add("has-keys")
-}, { once: true })
+// On touch screens the notice takes every key while it shows, and goes when the first one is let go.
+addEventListener("keydown", e => { if ($("#no-keys").getClientRects().length) { e.preventDefault(); e.stopImmediatePropagation() } })
+addEventListener("keyup", () => document.body.classList.add("has-keys"), { once: true })
 
 const stage = new Stage($<HTMLCanvasElement>("#view"))
 const [sim, cast] = await Promise.all([Sim.load("/sim.wasm"), Cast.load(stage), document.fonts.load("800 62px 'Archivo Variable'")])
