@@ -573,7 +573,8 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     m.last_quality = q
     if i < 0.5 && st == SMASH { m.fastest = std.f64.max(m.fastest, l.speed) }
     predict(mut m)
-    if m.tell < 0.5 {
+    let told = m.tell > 0.5
+    if !told {
         m.side = 0.0
         m.lock = 0.0
     }
@@ -585,8 +586,9 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     o.think = read + 0.06 * rand(mut m) + 0.006 * (p.guile - 5.0)
     // Taller players need a longer split step before changing direction.
     o.think += 0.09 * (o.height - 1.78)
-    // Delay the visual cue for a disguised shot. Manual movement stays live.
-    if i > 0.5 && !auto { o.think = 0.009 * (p.guile - 5.0) }
+    // Delay the visual cue for a disguised shot, unless the swing has already shown it.
+    // Manual movement stays live.
+    if i > 0.5 && !auto { o.think = if told { 0.0 } else { 0.009 * (p.guile - 5.0) } }
     if i < 0.5 && !auto && m.served < 0.5 {
         // The bot learns where the human likes to hit. Repeating yourself lets it
         // leave early; breaking the habit catches it on the wrong foot.
@@ -1086,7 +1088,8 @@ fn human(mut m: Match, input: u32) {
     } else if m.hitter > 0.5 && !swinging && p.think > 0.0 {
         m.p0.think = p.think - DT
     } else if m.hitter > 0.5 && !swinging {
-        let b = if p.hold > 0.0 { p.hold } else if p.button > 0.0 { p.button } else { B_CLEAR }
+        // A raised racket blocks, also after the key is let go.
+        let b = if p.hold > 0.0 { p.hold } else if m.guard > 0.0 { B_DROP } else if p.button > 0.0 { p.button } else { B_CLEAR }
         let best = plan(m, 0.0, b, 0.0, 2.4, if known { was } else { 0.0 }, if known { if hard { 12.0 } else { 1.2 } } else { 0.05 }, false)
         if best.ok {
             m.cue = best.p.lead - lead

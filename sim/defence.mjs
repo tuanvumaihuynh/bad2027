@@ -22,7 +22,7 @@ const WAYS = {
   none: () => 0,
 }
 function rally(way, key, level, n, anywhere = false) {
-  const r = { n, hit: 0, back: 0, strokes: {}, height: 0, depth: 0, timed: 0, speed: 0, told: 0, shown: 0 }
+  const r = { n, hit: 0, back: 0, strokes: {}, height: 0, depth: 0, timed: 0, speed: 0, told: 0, shown: 0, after: 0, gone: 0, moved: 0 }
   for (let k = 0; k < n; k++) {
     seed = 1000 + 7919*k + 1; rnd(); rnd()
     sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 })
@@ -33,9 +33,13 @@ function rally(way, key, level, n, anywhere = false) {
     setP(0, { x: (rnd() - .5)*.8, z: 3.35 + (rnd() - .5)*.5 })
     if (anywhere) setP(0, { x: (rnd() - .5)*5, z: .8 + 5.5*rnd() })
     const w = { react: .2 + .06*rnd(), phase: rnd(), err: (rnd() + rnd() - 1)*.05, key, held: false, late: 0, done: false }
-    let t = -1/120
+    if (anywhere) setP(1, { guile: 5 + k % 5 })
+    let t = -1/120, spot = null, since = 0
     const base = m.hits
-    while (m.phase === 1 && (m.hits === base || m.hitter === 1) && t < 3) { if (m.tell || m.hitter === 1) t += 1/120; sim.step(t < 0 ? 0 : WAYS[way](t, w)); if (m.tell) { r.told++; r.shown += m.cue < 8 ? 1 : 0 } }
+    while (m.phase === 1 && (m.hits === base || m.hitter === 1) && t < 3) { if (m.tell || m.hitter === 1) t += 1/120; sim.step(t < 0 ? 0 : WAYS[way](t, w)); if (m.tell) { r.told++; r.shown += m.cue < 8 ? 1 : 0; spot = [m.spot_x, m.spot_z] }
+      // The hit itself neither hides nor moves the spot of a player who stands still,
+      // except when the contact lies between overhead and body height.
+      else if (way === "none" && spot && m.hitter === 1 && ++since <= 10) { r.after++; r.gone += m.cue < 8 ? 0 : 1; r.moved += Math.hypot(m.spot_x - spot[0], m.spot_z - spot[1]) > .2 ? 1 : 0 } }
     if (m.phase === 1 && m.hitter === 0) {
       r.hit++; const st = STROKES[m.last_stroke]; r.strokes[st] = (r.strokes[st] || 0) + 1; r.speed += m.last_speed*3.6
       r.timed += m.guard === -1 ? 1 : 0
@@ -75,7 +79,9 @@ for (const level of [0, 1, 2]) {
 }
 // The place to run to shows from the first moment of the swing, wherever the player is.
 const lost = rally("none", J, 1, 300, true)
+console.log("after the hit", lost.after, "moments, spot gone in", lost.gone, "moved in", lost.moved)
 assert(lost.told > 3000 && lost.shown === lost.told, `no spot in ${lost.told - lost.shown} of ${lost.told} moments`)
+assert(lost.after > 2500 && !lost.gone && lost.moved < .005*lost.after, `after the hit ${lost.gone} of ${lost.after} spots vanish and ${lost.moved} jump`)
 
 // ---- One attack, step by step ----
 // A smash on its way to the player, who presses `keys(t)`.
@@ -100,6 +106,10 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
     }
     assert(n > 40 && Math.abs(off/n) < .5, `the mark is ${(off/n).toFixed(2)} m out over ${n} counter-drives`)
   }
+  // A tapped block keeps the mark of a block, up to the hit.
+  let seen = 0
+  attack({}, k => { if (k > 4) { seen++; assert(m.mark_z > -2, `a block is marked at ${m.mark_z.toFixed(2)}`) } return k < 3 ? J | 8 : 0 })
+  assert(!m.hitter && seen > 10)
   // The same stroke against a faster attack flies back faster.
   const pace = speed => { let v = 0, n = 0; for (let seed = 1; seed <= 40; seed++) { attack({ speed, seed }, () => m.cue > 0 || !p.hold ? L : 0); if (!m.hitter && STROKES[m.last_stroke] === "drive") { v += m.last_speed; n++ } } assert(n > 25); return v/n }
   const slow = pace(30), fast = pace(60)
