@@ -5,7 +5,7 @@ import { LONG, STROKES, PHASE, Sim } from "../web/src/sim.ts"
 import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
 import { sim, m, p, o } from "./match.mjs"
-const at = Object.keys(p), FLOOR = .45, CLEAR = 3, SMASH = 5, DRIVE = 6, KILL = 10
+const at = Object.keys(p), FLOOR = .45, CLEAR = 3, SMASH = 5, DRIVE = 6, LIFT = 8, KILL = 10
 const setP = (i, v) => { for (const k in v) { assert(at.includes(k), k); sim.raw()[6 + i*at.length + at.indexOf(k)] = v[k] } }
 const mAt = Object.keys(m), setM = v => { for (const k in v) { assert(mAt.includes(k), k); sim.raw()[6 + 2*at.length + mAt.indexOf(k)] = v[k] } }
 const setS = v => ["x","y","z","vx","vy","vz"].forEach((k, n) => { if (k in v) sim.raw()[n] = v[k] })
@@ -78,13 +78,13 @@ done("J K L and Z X C in the back court, at the net, against a smash and on serv
 
 // ---- Stamina ----
 // Player `i` meets the shuttle on the next step. Both ends get the same shot, turned round.
-function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina = 5, level = .5 } = {}) {
+function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina = 5, level = .5, charge = 1 } = {}) {
   init(seed, level)
-  const sd = i ? -1 : 1, low = stroke === DRIVE
+  const sd = i ? -1 : 1, low = stroke === DRIVE || stroke === LIFT
   const c = { cx: 0, cy: low ? 1.2 : 2.5, cz: sd*(stroke === KILL ? 1 : 4) }
   setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: n - 1, last_stroke: CLEAR, timer: 0 })
   setS({ x: c.cx, y: c.cy, z: c.cz, vx: 0, vy: 0, vz: 0 })
-  setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge: 1, stam, cap, stamina })
+  setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge, stam, cap, stamina })
   sim.step(0)
   const a = sim.players[i]
   assert.equal(m.hitter, i, "the shot was played")
@@ -113,6 +113,11 @@ for (const stroke of [CLEAR, SMASH, DRIVE, KILL]) {
   // A neutral clear is aimed 5 cm shorter by the user than by the computer, tired or not.
   const same = stroke === CLEAR ? { cost: 1e-6, cap: 1e-6, x: .02 } : { cost: 1e-6, cap: 1e-6, speed: 1e-6, x: 1e-6, z: 1e-6 }
   by[0].forEach((a, s) => a.forEach((r, k) => { for (const f in same) near(r[f], by[1][s][k][f], `${STROKES[stroke]} ${f} for the user and the computer`, same[f]) }))
+}
+// A half-loaded clear or lift falls shorter still when tired.
+for (const stroke of [CLEAR, LIFT]) for (const i of [0, 1]) {
+  const [fresh, spent] = [1, .05].map(stam => Array.from({ length: 200 }, (_, k) => -strike(i, { stroke, stam, charge: .55, seed: 11 + 977*k }).z).reduce((s, v) => s + v, 0)/200)
+  assert(fresh - spent > .15, `player ${i}: a tired ${STROKES[stroke]} must fall short, ${fresh} against ${spent}`)
 }
 // Difficulty changes how well the computer plays, not what tiredness does to it.
 for (const level of [0, .5, 1.1]) near(strike(1, { n: 20, stam: .1, level }).speed, strike(0, { n: 20, stam: .1 }).speed, "level " + level, 1e-6)
