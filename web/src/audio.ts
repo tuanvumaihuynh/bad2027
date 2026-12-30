@@ -1,22 +1,67 @@
+import type { Stroke } from "./sim"
+
 // Every sound is synthesised, so the game ships no audio files.
+
+// How one kind of stroke sounds. A layer is [Hz, seconds, amount]; seconds is
+// the fall to silence, of which the ear hears about the first third.
+type Layer = [hz: number, len: number, amount: number]
+interface Voice {
+  level: number   // loudness of a full-blooded one
+  soft: number    // share of it left when barely touched
+  top: number     // shuttle speed, m/s, of a full-blooded one
+  click: number   // the cork meeting the strings: about a millisecond of hiss
+  snap: Layer     // the strings slapping back
+  pop: Layer      // the hollow cork
+  ring: Layer     // the string bed humming on
+  body: number    // weight underneath
+  room: number    // how much the hall answers
+}
+const SMASH: Voice = { level: 0.9, soft: 0.6, top: 76, click: 1.1, snap: [3300, 0.085, 1.5], pop: [640, 0.07, 0.5], ring: [1260, 0.2, 0.16], body: 0.35, room: 0.5 }
+const CLEAR: Voice = { level: 0.72, soft: 0.55, top: 75, click: 0.5, snap: [2100, 0.07, 1], pop: [500, 0.1, 0.8], ring: [1080, 0.24, 0.2], body: 0.2, room: 0.35 }
+const DRIVE: Voice = { level: 0.66, soft: 0.6, top: 30, click: 0.8, snap: [3500, 0.045, 1.1], pop: [840, 0.045, 0.6], ring: [1420, 0.1, 0.16], body: 0, room: 0.2 }
+const DROP: Voice = { level: 0.36, soft: 0.65, top: 25, click: 0.1, snap: [1500, 0.05, 0.8], pop: [600, 0.07, 0.7], ring: [960, 0.18, 0.24], body: 0, room: 0.15 }
+const NET: Voice = { level: 0.33, soft: 0.6, top: 15, click: 0.25, snap: [2500, 0.028, 0.8], pop: [930, 0.04, 0.8], ring: [1560, 0.08, 0.2], body: 0, room: 0.08 }
+const VOICES: Record<Stroke, Voice> = {
+  none: CLEAR, smash: SMASH, kill: SMASH, clear: CLEAR, lift: CLEAR, serveHigh: CLEAR,
+  drive: DRIVE, drop: DROP, net: NET, block: NET, serveShort: NET,
+}
+const clamp = (v: number) => Math.min(1, Math.max(0, v))
+// No two hits are alike: a factor of up to `by` either way.
+const vary = (by: number) => 1 + (Math.random() * 2 - 1) * by
+
 export class Sound {
-  private c: AudioContext | null = null
+  private c: BaseAudioContext | null = null
   private out!: GainNode
   private noise!: AudioBuffer
   private crowd!: GainNode
+  private room!: ConvolverNode
   volume = 0.8
+  murmur = 0.05
 
-  start() {
-    if (this.c) { void this.c.resume(); return }
-    const c = this.c = new AudioContext()
+  // `into` takes an offline context, so /sounds.html can measure what is heard.
+  start(into?: BaseAudioContext) {
+    if (this.c) { if (this.c instanceof AudioContext) void this.c.resume(); return }
+    const c = this.c = into ?? new AudioContext()
     const comp = new DynamicsCompressorNode(c, { threshold: -14, ratio: 5 })
     this.out = new GainNode(c, { gain: this.volume })
-    this.out.connect(comp).connect(c.destination)
+    // The compressor lets the first milliseconds of a crack through, so a soft
+    // limit follows it: straight up to 0.6, then bending towards 0.97. The shaper
+    // only reads -1 to 1, hence the quarter in front of it.
+    const bend = new Float32Array(4097).map((_, i) => { const v = (i / 2048 - 1) * 4, a = Math.abs(v); return a < 0.6 ? v : Math.sign(v) * (0.6 + 0.37 * Math.tanh((a - 0.6) / 0.37)) })
+    this.out.connect(comp).connect(new GainNode(c, { gain: 0.25 })).connect(new WaveShaperNode(c, { curve: bend })).connect(c.destination)
     this.noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate)
     const d = this.noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    // The hall answers: noise that dies away in half a second, a little late.
+    const tail = c.createBuffer(2, c.sampleRate * 0.55, c.sampleRate)
+    for (let ch = 0; ch < 2; ch++) {
+      const b = tail.getChannelData(ch); let dull = 0
+      for (let i = c.sampleRate * 0.012 | 0; i < b.length; i++) { const k = i / b.length; dull += (Math.random() * 2 - 1 - dull) * (0.6 - 0.45 * k); b[i] = dull * (1 - k) * Math.exp(-6 * k) }
+    }
+    this.room = new ConvolverNode(c, { buffer: tail })
+    this.room.connect(this.out)
     // Murmur of the hall.
-    this.crowd = new GainNode(c, { gain: 0.05 })
+    this.crowd = new GainNode(c, { gain: this.murmur })
     for (const [f, q, g] of [[320, 0.7, 1], [780, 0.9, 0.5], [1500, 1.2, 0.18]]) {
       const n = new AudioBufferSourceNode(c, { buffer: this.noise, loop: true, playbackRate: 0.6 + Math.random() * 0.3 })
       const lfo = new OscillatorNode(c, { frequency: 0.13 + Math.random() * 0.2 }), depth = new GainNode(c, { gain: g * 0.3 }), amp = new GainNode(c, { gain: g })
@@ -25,43 +70,97 @@ export class Sound {
     }
     this.crowd.connect(this.out)
   }
+  setMurmur(v: number) { this.murmur = v; if (this.c) this.crowd.gain.setTargetAtTime(v, this.c.currentTime, 0.02) }
   setVolume(v: number) { this.volume = v; if (this.c) this.out.gain.setTargetAtTime(v, this.c.currentTime, 0.02) }
 
-  private burst(freq: number, q: number, gain: number, len: number, type: BiquadFilterType = "bandpass", pan = 0, delay = 0) {
+  private place(n: AudioNode, pan: number, room: number) {
+    const c = this.c!, p = new StereoPannerNode(c, { pan })
+    n.connect(p).connect(this.out)
+    if (room > 0) p.connect(new GainNode(c, { gain: room })).connect(this.room)
+  }
+  private burst(freq: number, q: number, gain: number, len: number, type: BiquadFilterType = "bandpass", pan = 0, delay = 0, room = 0) {
     const c = this.c; if (!c) return
     const t = c.currentTime + delay, n = new AudioBufferSourceNode(c, { buffer: this.noise }), g = new GainNode(c, { gain: 0 })
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len)
-    n.connect(new BiquadFilterNode(c, { type, frequency: freq, Q: q })).connect(g).connect(new StereoPannerNode(c, { pan })).connect(this.out)
+    n.connect(new BiquadFilterNode(c, { type, frequency: freq, Q: q })).connect(g); this.place(g, pan, room)
     n.start(t, Math.random() * 2, len + 0.02)
   }
-  private tone(from: number, to: number, gain: number, len: number, type: OscillatorType = "sine", pan = 0, delay = 0) {
+  private tone(from: number, to: number, gain: number, len: number, type: OscillatorType = "sine", pan = 0, delay = 0, room = 0) {
     const c = this.c; if (!c) return
     const t = c.currentTime + delay, o = new OscillatorNode(c, { type, frequency: from }), g = new GainNode(c, { gain: 0 })
     o.frequency.exponentialRampToValueAtTime(to, t + len)
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len)
-    o.connect(g).connect(new StereoPannerNode(c, { pan })).connect(this.out); o.start(t); o.stop(t + len + 0.02)
+    o.connect(g); this.place(g, pan, room); o.start(t); o.stop(t + len + 0.02)
   }
 
-  // The stringbed: a crack, a hollow pop from the cork, and a ring on hard hits.
-  hit(speed: number, x: number, far: boolean) {
-    const p = Math.min(1, speed / 70), v = (0.25 + 0.95 * p) * (far ? 0.6 : 1), pan = x / 5
-    this.burst(2600 + 1500 * p, 0.8, v, 0.035 + 0.03 * p, "bandpass", pan)
-    this.tone(880 + 500 * p, 240, v * 0.55, 0.05 + 0.03 * p, "triangle", pan)
-    if (p > 0.55) { this.burst(900, 0.7, v * 0.8, 0.10, "lowpass", pan); this.tone(1760, 1500, v * 0.10, 0.16, "sine", pan); this.burst(3200, 0.5, v * 0.10, 0.45, "bandpass", -pan, 0.05) }
+  // Air: noise that swells to `gain` after `rise` seconds and dies by `len`,
+  // its pitch climbing to `freq` and falling back.
+  private air(freq: number, q: number, gain: number, rise: number, len: number, pan: number, room = 0) {
+    const c = this.c; if (!c) return
+    const t = c.currentTime, n = new AudioBufferSourceNode(c, { buffer: this.noise }), f = new BiquadFilterNode(c, { type: "bandpass", frequency: freq * 0.4, Q: q }), g = new GainNode(c, { gain: 0 })
+    f.frequency.setValueAtTime(freq * 0.4, t); f.frequency.exponentialRampToValueAtTime(freq, t + rise); f.frequency.exponentialRampToValueAtTime(freq * 0.5, t + len)
+    g.gain.setValueAtTime(0.0005, t); g.gain.exponentialRampToValueAtTime(gain, t + rise); g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+    n.connect(f).connect(g); this.place(g, pan, room)
+    n.start(t, Math.random() * 2, len + 0.02)
+  }
+
+  // Cork on strings. Poor contact (`quality` well below 1) loses the crack and
+  // knocks on the frame instead.
+  hit(stroke: Stroke, speed: number, quality: number, x: number, far: boolean) {
+    const v = VOICES[stroke], p = clamp(speed / v.top), miss = clamp((0.65 - quality) / 0.35), clean = 1 - 0.8 * miss, pan = x / 5
+    const g = v.level * (v.soft + (1 - v.soft) * p) * (far ? 0.6 : 1) * (1 - 0.2 * miss) * vary(0.1), hz = (0.92 + 0.08 * p) * vary(0.05), room = v.room * (far ? 1.5 : 1)
+    const [snap, pop, ring] = [v.snap, v.pop, v.ring]
+    this.burst(5200, 0.7, g * v.click * clean * (0.4 + 0.6 * p) * (far ? 0.6 : 1), 0.012, "highpass", pan, 0, room)
+    this.burst(snap[0] * hz * vary(0.06), 0.8, g * snap[2] * clean, snap[1] * vary(0.12), "bandpass", pan, 0, room)
+    this.tone(pop[0] * hz * 1.9, pop[0] * hz, g * pop[2] * (1 - 0.5 * miss), pop[1] * vary(0.12), "triangle", pan, 0, room)
+    // A string bed rings like a drum skin: its second note is not an octave.
+    this.tone(ring[0] * hz, ring[0] * hz * 0.98, g * ring[2] * clean * vary(0.25), ring[1] * vary(0.15), "sine", pan)
+    this.tone(ring[0] * hz * 1.59, ring[0] * hz * 1.56, g * ring[2] * 0.5 * clean * vary(0.4), ring[1] * 0.6, "sine", pan)
+    if (v.body) this.tone(210 * hz, 85, g * v.body * clean, 0.11, "sine", pan)
+    if (miss > 0) {
+      const k = g * miss, late = 0.009 + Math.random() * 0.006
+      this.tone(390 * hz, 330 * hz, k * 0.7, 0.09, "triangle", pan, 0, room)
+      this.burst(1050 * hz, 3.5, k * 1.6, 0.06, "bandpass", pan, 0, room)
+      // The cork leaves the strings and touches again.
+      this.tone(870 * hz, 760 * hz, k * 0.4, 0.05, "triangle", pan, late, room)
+      this.burst(1900 * hz, 2, k * 0.7, 0.04, "bandpass", pan, late, room)
+    }
   }
   // The machine: a servo whirr and a puff.
   launch(speed: number, x: number) { const p = Math.min(1, speed / 60); this.burst(520 + 500 * p, 0.9, 0.35 + 0.3 * p, 0.07, "bandpass", x / 5); this.tone(190 + 90 * p, 70, 0.3, 0.09, "triangle", x / 5) }
-  swish(power: number, x: number) { this.burst(1100 + 900 * power, 1.4, 0.06 + 0.12 * power, 0.13, "bandpass", x / 5) }
-  land(x: number) { this.tone(300, 120, 0.22, 0.05, "triangle", x / 5); this.burst(1900, 1, 0.12, 0.03, "bandpass", x / 5) }
-  net(x: number) { this.burst(700, 0.8, 0.32, 0.09, "bandpass", x / 5) }
+  // Called 0.07 s before contact, so the rush of air peaks as the strings meet the cork.
+  swish(power: number, x: number) {
+    const j = vary(0.08), g = (0.09 + 0.2 * power) * vary(0.12)
+    this.air((900 + 900 * power) * j, 1.1, g, 0.07, 0.17 + 0.05 * power, x / 5, 0.1)
+    // The shaft whistles on a full swing.
+    if (power > 0.5) this.air((2300 + 900 * power) * j, 5, g * 0.6, 0.06, 0.13, x / 5)
+  }
+  // Cork first, a small bounce or two, then the feathers settle.
+  land(speed: number, x: number) {
+    const p = clamp(speed / 18), g = 0.24 + 0.2 * p, pan = x / 5
+    let t = 0, k = g
+    for (let i = 0; i < 3; i++) {
+      const hz = vary(0.08)
+      this.tone(520 * hz, 190 * hz, k, 0.055, "triangle", pan, t, 0.3); this.burst(2300 * hz, 1, k * 0.7, 0.022, "bandpass", pan, t, 0.3)
+      t += (0.11 - 0.025 * i) * (0.7 + 0.5 * p) * vary(0.15); k *= 0.34
+    }
+    this.burst(3800, 0.8, 0.05 * vary(0.3), 0.12, "bandpass", pan, 0.02)
+  }
+  // The tape knocks; the mesh catches with a soft slap and shivers.
+  net(tape: boolean, x: number) {
+    const hz = vary(0.08), pan = x / 5
+    if (tape) { this.tone(430 * hz, 210, 0.34, 0.06, "triangle", pan, 0, 0.2); this.burst(1500 * hz, 1.2, 0.36, 0.035, "bandpass", pan, 0, 0.2) }
+    else { this.tone(170 * hz, 80, 0.16, 0.12, "sine", pan); this.burst(680 * hz, 0.7, 0.4, 0.11, "bandpass", pan, 0, 0.2) }
+    for (let i = 1; i < 5; i++) this.burst((1500 + Math.random() * 1300) * hz, 2.5, (tape ? 0.05 : 0.11) * (1 - i * 0.17), 0.05, "bandpass", pan, i * 0.028 * vary(0.3))
+  }
   squeak(x: number) { const f = 1700 + Math.random() * 900; this.tone(f, f * (0.75 + Math.random() * 0.5), 0.022, 0.05 + Math.random() * 0.05, "sawtooth", x / 5) }
   thud(x: number) { this.tone(130, 60, 0.35, 0.09, "sine", x / 5); this.burst(420, 0.7, 0.14, 0.05, "lowpass", x / 5) }
   click() { this.tone(660, 880, 0.08, 0.05, "triangle") }
   cheer(power: number) {
     const c = this.c; if (!c) return
     const t = c.currentTime, g = this.crowd.gain
-    g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.05, g.value), t)
-    g.linearRampToValueAtTime(0.05 + 0.34 * power, t + 0.16); g.setTargetAtTime(0.05, t + 0.5 + power, 0.75)
+    g.cancelScheduledValues(t); g.setValueAtTime(Math.max(this.murmur, g.value), t)
+    g.linearRampToValueAtTime(this.murmur + 0.34 * power, t + 0.16); g.setTargetAtTime(this.murmur, t + 0.5 + power, 0.75)
     for (let i = 0; i < 26 * power; i++) this.burst(1500 + Math.random() * 1500, 1.6, 0.05 + 0.05 * Math.random(), 0.022, "bandpass", Math.random() * 2 - 1, 0.15 + Math.random() * 1.7)
   }
 }

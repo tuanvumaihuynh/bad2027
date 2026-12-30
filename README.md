@@ -65,7 +65,8 @@ bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint sp
 
 On the dev server, `/viewer.html?all=1` lines up all players,
 `/viewer.html?id=dang&stroke=smash&view=side` shows a stroke frame by frame,
-`/heads.html` shows the faces and `/rackets.html` the rackets. To let a script
+`/heads.html` shows the faces, `/rackets.html` the rackets, and `/sounds.html`
+plays and measures the sounds, old against new. To let a script
 play through real key events, run `await import("/dev/bot.js"); bot.on = true`
 in the console during a match.
 
