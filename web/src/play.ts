@@ -19,7 +19,7 @@ export interface Pick { player: PlayerId, racket: RacketId }
 export type Tone = "" | "good" | "bad"
 export interface Hooks {
   say(text: string, tone: Tone, small: boolean): void
-  speed(kmh: number, stroke: Stroke, mine: boolean): void
+  speed(kmh: number, stroke: Stroke, mine: boolean, counter: boolean): void
   board(): void
   over(): void
   replay(on: boolean): void
@@ -49,7 +49,6 @@ export class Play {
   private joy = 0
   private replayed = true
   private drawn = 0
-  private incoming = "none"
   private seen = { hits: 0, nets: 0, lands: 0, whiffs: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }
 
   constructor(private sim: Sim, private stage: Stage, private cast: Cast, private sound: Sound, private input: Input, private hooks: Hooks) {
@@ -106,16 +105,18 @@ export class Play {
       this.slow = Math.min(0.06, 0.008 + m.last_speed * 0.0008)
       if (hard && !practice) { this.stage.shake = mine ? 0.55 : 0.35; this.joy = Math.max(this.joy, 0.25) }
     }
-    if (this.mode !== "demo" && (mine || !practice)) this.hooks.speed(m.last_speed * 3.6, st, mine)
+    if (this.mode !== "demo" && (mine || !practice)) this.hooks.speed(m.last_speed * 3.6, st, mine, m.counter > 0.5)
     if (mine && this.mode !== "demo") {
       if (m.served < 0.5) {
-        const late = me.grade, ok = this.incoming === "smash" || this.incoming === "kill" ? 0.09 : 0.045, stood = me.err > 0.45, hand = me.backhand > 0.5 ? " backhand" : ""
-        const off = Math.abs(late) > ok ? `${late > 0 ? "Late" : "Early"}${hand}${practice ? ` by ${Math.round(Math.abs(late) * 1000)} ms` : ""}` : ""
-        if (off || stood) this.hooks.say(off ? off + (stood ? ", badly placed" : "") : "Badly placed", "bad", true)
+        const late = me.grade, stood = me.err > 0.45, hand = me.backhand > 0.5 ? " backhand" : ""
+        const off = Math.abs(late) > m.clean ? `${late > 0 ? "Late" : "Early"}${hand}${practice ? ` by ${Math.round(Math.abs(late) * 1000)} ms` : ""}` : ""
+        // Nothing to time: a raised racket blocked by itself. Only one let go on time is praised.
+        if (m.clean === 0) this.hooks.say(m.guard < 0 ? "Perfect block" : stood ? "Stretched" : "Block", m.guard < 0 ? "good" : stood ? "bad" : "", true)
+        else if (off || stood) this.hooks.say(off ? off + (stood ? ", badly placed" : "") : "Badly placed", "bad", true)
         else this.hooks.say(`Perfect${hand}`, "good", true)
       }
     }
-    this.incoming = st; this.seen.mine = mine
+    this.seen.mine = mine
   }
 
   private landed() {
@@ -192,7 +193,7 @@ export class Play {
     this.athletes.forEach((a, n) => {
       if (n && this.mode === "practice") return
       const i = n as 0 | 1, sc = sceneFor(sim, i)
-      if (!i && this.mode !== "demo" && rally && m.hitter === 1 && m.cue < 8) {
+      if (!i && this.mode !== "demo" && rally && (m.hitter === 1 || m.tell > 0.5) && m.cue < 8) {
         // Shape up for the stroke that is coming, and raise the racket when it is held.
         sc.back = m.side < 0 && me.cy > 1.75 ? 1 : 0
         if (me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
