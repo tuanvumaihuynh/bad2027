@@ -14,6 +14,21 @@ export function sheet(shot) {
   const png = fs.readFileSync(shot), W = png.readUInt32BE(16) / 6, H = png.readUInt32BE(20) / 2
   return Object.fromEntries(scan(shot).map(r => [IDS[(r.box[1] > H ? 6 : 0) + Math.floor((r.box[0] + r.box[2] / 2) / W)], r]))
 }
+// What the resting pictures say, as numbers only: refs.mjs writes it.
+export const TARGETS = here("targets.json"), WOMEN = ["yin", "yong", "marinn"]
+// Outlines set by eye in data.ts: these pictures are turned, or have a
+// microphone or a raised cheek in the way, or a neck as wide as the jaw, which the
+// detector takes for it.
+const outline = ["w1", "w3", "w4", "chinY"]
+export const UNSEEN = { dang: outline.slice(0, 3), hidaya: outline.slice(0, 3), wey: outline, momoto: outline, yuki: outline, yin: outline, yong: outline, gaade: outline, axelson: outline, marinn: ["mouthY", ...outline] }
+export const FITTED = ["w1", "w3", "w4", "noseY", "mouthY", "chinY", "browY"]
+// How far a rendered face is from its target. Differences from the average man or
+// woman are pushed by `amp`. A measurement nobody can trust comes back as null.
+export function gap(T, M, id, k, amp = 1.1) {
+  if (UNSEEN[id]?.includes(k)) return null
+  const group = IDS.filter(o => WOMEN.includes(o) === WOMEN.includes(id) && T[o].face[k] !== null), avg = group.reduce((s, o) => s + T[o].face[k], 0) / group.length
+  return T[id].face[k] === null ? null : avg + amp * (T[id].face[k] - avg) - M[id][k]
+}
 export function measure(face) {
   const p = face.pts, L = mean(p.eyeL), R = mean(p.eyeR), [a, b] = L[0] < R[0] ? [L, R] : [R, L]
   const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(-t), s = Math.sin(-t), k = 64 / d

@@ -17,20 +17,30 @@ gives wrong numbers everywhere, not only at the lips. `gape` and `smile` in
 `data.ts` describe the face at rest; teeth show only with effort in play.
 
 Reference photos stay out of the repository, in `ref/crops/<player>_rest<n>.png`.
-All of a player's resting pictures are averaged; the first is shown beside the model.
+The first of a player's pictures is shown beside the model.
 
 ## Compare with photos
 
-The tools need macOS (Apple Vision) and ffmpeg.
+The tools need macOS (Apple Vision), Google Chrome, ffmpeg and `pnpm install` in `web/`.
 
 1. `swiftc -O tools/face/scan.swift -o tools/face/scan`
-2. Open `/heads.html?names=0&still=1` at 1168 x 730 and save a screenshot (any pixel ratio).
-3. `node tools/face/side.mjs shot.png side.png` puts each photo beside the model.
-4. `node tools/face/fit.mjs shot.png` moves `fit.json` one step towards the photos
-   and warns about pictures that are not at rest. Repeat until the errors settle.
-   It overwrites corrections made by hand, so commit first.
+2. `node tools/face/refs.mjs` measures the pictures and writes `targets.json`:
+   numbers only, averaged for each player. Run it after changing a picture.
+3. `node tools/face/browser.mjs shot.png` renders all faces at rest.
+4. `node tools/face/side.mjs shot.png side.png` puts each photo beside the model.
+5. `node tools/face/fit.mjs shot.png` moves `fit.json` one step towards the targets.
+   Repeat from step 3 until the errors settle. It overwrites corrections made by
+   hand, so commit first.
 
 The detector pulls eyes, brows, noses and lips towards an average face, and takes
 a neck for a jaw when they are equally wide. So `fit.mjs` only places the features
 and fits the outlines it can see; the rest is judged by eye in `data.ts`.
-Outlines set by hand are listed under `unseen`.
+Outlines set by hand are listed under `UNSEEN` in `measure.mjs`.
+
+## Check
+
+`node tools/face/check.mjs [folder]` takes about 15 seconds and fails when a
+reference has an open or smiling mouth, a rendered feature is more than 3 mm from
+its target, teeth show at rest, two runs differ, or a frame takes 8 ms. It needs
+no photos and leaves its renders in the folder. It cannot tell whether a face
+looks like the player: judge that from the renders, close up and at playing distance.

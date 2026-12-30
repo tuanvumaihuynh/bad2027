@@ -1,8 +1,8 @@
 {
  "wey": {
-  "noseY": -12.12,
-  "mouthY": -15.65,
-  "browY": 1.61,
+  "noseY": -13.24,
+  "mouthY": -15.28,
+  "browY": -3.08,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,
@@ -11,10 +11,10 @@
   "chinY": 0
  },
  "dang": {
-  "noseY": -3.37,
-  "mouthY": -3.69,
-  "chinY": -12.34,
-  "browY": 0.72,
+  "noseY": -3.65,
+  "mouthY": -4.11,
+  "chinY": -11.29,
+  "browY": 0.71,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,
@@ -22,10 +22,10 @@
   "chinP": 0
  },
  "hidaya": {
-  "noseY": -4.63,
-  "mouthY": -9.89,
-  "chinY": -19.2,
-  "browY": 0.87,
+  "noseY": -4.87,
+  "mouthY": -10.29,
+  "chinY": -18.7,
+  "browY": 0.57,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,
@@ -33,9 +33,9 @@
   "chinP": 0
  },
  "axelson": {
-  "noseY": -3.91,
-  "mouthY": 2.04,
-  "browY": 1.74,
+  "noseY": -3.58,
+  "mouthY": 2.36,
+  "browY": 1.67,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,
@@ -44,8 +44,8 @@
   "chinY": 0
  },
  "gaade": {
-  "noseY": 5.91,
-  "mouthY": -1.83,
+  "noseY": 5,
+  "mouthY": -2.15,
   "browY": 7,
   "cheekW": 0,
   "templeW": 0,
@@ -55,9 +55,9 @@
   "chinY": 0
  },
  "momoto": {
-  "noseY": -9.54,
-  "mouthY": -10.08,
-  "browY": 3.78,
+  "noseY": -9.11,
+  "mouthY": -9.71,
+  "browY": 3.87,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,
@@ -67,14 +67,14 @@
  },
  "zia": {
   "cheekW": 2.09,
-  "templeW": 1.59,
-  "skullW": 1.42,
-  "jawW": 6.32,
-  "chinP": -0.06,
-  "noseY": 2.61,
-  "mouthY": -3.58,
-  "chinY": -16.4,
-  "browY": 0.35
+  "templeW": 1.6,
+  "skullW": 1.43,
+  "jawW": 7.4,
+  "chinP": -0.09,
+  "noseY": 2.59,
+  "mouthY": -3.49,
+  "chinY": -19.56,
+  "browY": 0.3
  },
  "yuki": {
   "cheekW": 14,
@@ -82,15 +82,15 @@
   "skullW": 9,
   "jawW": 14.38,
   "chinP": 0.27,
-  "noseY": -3.63,
-  "mouthY": -6.79,
+  "noseY": -2.63,
+  "mouthY": -5.67,
   "chinY": -16.58,
-  "browY": 1.74
+  "browY": 2.31
  },
  "yin": {
-  "noseY": 0.59,
-  "mouthY": 1.99,
-  "browY": 1.33,
+  "noseY": -1.57,
+  "mouthY": 1.21,
+  "browY": -1.92,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,
@@ -101,7 +101,7 @@
  "yong": {
   "noseY": -14,
   "mouthY": -16,
-  "browY": 0.37,
+  "browY": 0.59,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,
@@ -110,7 +110,7 @@
   "chinY": 0
  },
  "marinn": {
-  "noseY": -7,
+  "noseY": -6.37,
   "browY": 7,
   "cheekW": 0,
   "templeW": 0,
