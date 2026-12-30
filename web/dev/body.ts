@@ -1,5 +1,5 @@
 // Checks the bodies without a browser, and fails if one is wrong: whole meshes,
-// bone weights, skin under its cloth through the main strokes, forearms that are not
+// bone weights, skin under its cloth through the main strokes, arms that are not
 // wrung thin in real rallies, and build time.
 // Usage: bun dev/body.ts [player ...]
 import * as THREE from "three"
@@ -118,12 +118,12 @@ function posed(mesh: THREE.SkinnedMesh, sway: THREE.Vector3) {
   return { pos, nor }
 }
 
-// Plays `secs` of a match and returns the most that one part of a forearm is wrung
-// against the next, in degrees, and how often the forearm jumps in a second. Skin
+// Plays `secs` of a match and returns the most that one part of an arm is wrung
+// against the next, in degrees, and how often an arm jumps in a second. Skin
 // thins as it is wrung and closes to a point at 180.
 const wasm = await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()
 async function wring(pair: PlayerId[], secs: number, seed: number) {
-  const sim = await Sim.from(wasm), was = new Map<string, THREE.Quaternion>(), wrung = [0, 0], jumps = [0, 0]
+  const sim = await Sim.from(wasm), was = new Map<string, THREE.Quaternion[]>(), wrung = [0, 0], jumps = [0, 0]
   sim.init({ seed, level: 0.8, style: 0, target: 21, need: 9 })
   pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
   const on = pair.map((id, i) => new Athlete(clone(gltf.scene), id, i as 0 | 1)), rigs = on.map(a => { let s!: THREE.Skeleton; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) s = (o as THREE.SkinnedMesh).skeleton }); return s })
@@ -133,14 +133,14 @@ async function wring(pair: PlayerId[], secs: number, seed: number) {
     on.forEach((a, i) => {
       a.update(STEP, sim.players[i], sceneFor(sim, i as 0 | 1)); a.root.updateMatrixWorld(true); rigs[i].update()
       // Seen from the player's own frame: a left-hander is mirrored, and a mirror has no angle.
-      const own = a.root.matrixWorld.clone().invert(), at = (name: string) => new THREE.Quaternion().setFromRotationMatrix(own.clone().multiply(rigs[i].bones.find(b => b.name === `DEF-${name}`)!.matrixWorld)), off = (x: THREE.Quaternion, y: THREE.Quaternion) => x.angleTo(y) * 180 / Math.PI
-      // The rest places of the real bones differ; the helpers have none, so they compare directly.
-      for (const S of ["L", "R"]) {
-        const chain = ["forearm=", "hand1", "hand2", "hand3", "hand@"].map(h => at(h + S))
+      const own = a.root.matrixWorld.clone().invert(), { bones, boneInverses } = rigs[i], off = (x: THREE.Quaternion, y: THREE.Quaternion) => x.angleTo(y) * 180 / Math.PI
+      const at = (name: string) => { const k = bones.findIndex(b => b.name === `DEF-${name}`); return new THREE.Quaternion().setFromRotationMatrix(own.clone().multiply(bones[k].matrixWorld).multiply(boneInverses[k])) }
+      // Each limb with the bone it hangs on, whose own turns are no jump.
+      for (const S of ["L", "R"]) for (const [holder, ...limb] of [["shoulder", "upper_arm=", "upper_arm1", "upper_arm2", "upper_arm3", "upper_arm"], ["forearm", "forearm=", "hand1", "hand2", "hand3", "hand@"]]) {
+        const chain = limb.map(h => at(h + S)), key = i + S + holder, now = [chain[1], at(holder + S), chain[4]], old = was.get(key)
         for (let k = 1; k < chain.length; k++) wrung[i] = Math.max(wrung[i], off(chain[k - 1], chain[k]))
-        const old = was.get(i + S), arm = at("forearm" + S), oldArm = was.get(i + S + "arm")
-        if (old && oldArm && off(old, chain[1]) > off(oldArm, arm) + 60) jumps[i]++
-        was.set(i + S, chain[1]); was.set(i + S + "arm", arm)
+        if (old && off(old[0], now[0]) > Math.max(off(old[1], now[1]), off(old[2], now[2])) + 60) jumps[i]++
+        was.set(key, now)
       }
     })
   }
@@ -207,9 +207,9 @@ for (const id of who) {
 }
 await Promise.all(who.map(async (id, i) => {
   const { wrung, jumps } = await wring([id, PLAYER_IDS[(PLAYER_IDS.indexOf(id) + 1) % PLAYER_IDS.length]], 30, i + 1)
-  check(wrung[0] < 65, `${id}: the forearm is wrung by ${wrung[0].toFixed(0)} degrees`)
-  check(jumps[0] < 1, `${id}: the forearm jumps ${jumps[0].toFixed(1)} times a second`)
-  if (args.length) console.log(`${id}: forearm wrung by ${wrung[0].toFixed(0)} degrees at most, ${jumps[0].toFixed(2)} jumps a second`)
+  check(wrung[0] < 65, `${id}: an arm is wrung by ${wrung[0].toFixed(0)} degrees`)
+  check(jumps[0] < 1, `${id}: an arm jumps ${jumps[0].toFixed(1)} times a second`)
+  if (args.length) console.log(`${id}: arms wrung by ${wrung[0].toFixed(0)} degrees at most, ${jumps[0].toFixed(2)} jumps a second`)
 }))
 units.sort((a, b) => a - b)
 const middle = units[units.length >> 1]

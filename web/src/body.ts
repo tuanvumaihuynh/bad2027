@@ -27,8 +27,10 @@ export class Warp {
 // forearm wrings it like a cloth. So each joint gets helpers that go part of the way:
 // `~` has half of its bend, `=` all of the bend but none of the turn along the limb,
 // and `@`, at the wrist, all of the turn but none of the bend. `1` to `3` spread the
-// turn of the hand evenly over the forearm, as its two bones do.
-const JOINTS: [string, string, string][] = [["upper_arm", "shoulder", "~="], ["forearm", "upper_arm", "~="], ["hand", "forearm", "~@123"], ["thigh", "hips", "~="], ["shin", "thigh", "~"], ["foot", "shin", "~"]]
+// turn evenly along the limb: that of the hand over the forearm, as its two bones do,
+// and that of the upper arm, which a smash turns by a third of a circle, from the
+// shoulder down.
+const JOINTS: [string, string, string][] = [["upper_arm", "shoulder", "~=123"], ["forearm", "upper_arm", "~="], ["hand", "forearm", "~@123"], ["thigh", "hips", "~="], ["shin", "thigh", "~"], ["foot", "shin", "~"]]
 interface Helper { bone: THREE.Bone, kind: string }
 interface Bend { name: string, child: number, parent: number, at: THREE.Vector3, axis: THREE.Vector3, helpers: Helper[], twist: number }
 
@@ -65,15 +67,18 @@ class Rig extends THREE.Skeleton {
       // keeps the shares of the forearm from jumping when it passes that point.
       const raw = 2 * Math.atan2(dot, q.w), wrapped = joint.twist = raw + 2 * Math.PI * Math.round((joint.twist - raw) / (2 * Math.PI))
       if (name === "forearm") elbow = wrapped
-      // Strokes can turn the hand round and round. Past two thirds of a turn the forearm
-      // lets go of a whole one at once: easing it out would wring some part of the skin
-      // through half a turn, where it closes to a point, while a jump of a round, plain
-      // forearm hardly shows. No share of it is ever wrung by more than 60 degrees.
-      const over = elbow + wrapped
-      if (name === "hand" && Math.abs(over) > Math.PI * 4 / 3) joint.twist -= 2 * Math.PI * Math.round(over / (2 * Math.PI))
+      // Strokes can turn a limb round and round. Past two thirds of a turn it lets go of
+      // a whole one at once: easing it out would wring some part of the skin through half
+      // a turn, where it closes to a point, while a jump of a round, plain limb hardly
+      // shows. No share of it is ever wrung by more than 60 degrees.
+      const before = name === "hand" ? elbow : 0, over = before + wrapped
+      if (helpers.length > 3 && Math.abs(over) > Math.PI * 4 / 3) joint.twist -= 2 * Math.PI * Math.round(over / (2 * Math.PI))
       for (const { bone, kind } of helpers) {
         const h = pose
-        if (kind > "0" && kind < "4") h.setFromAxisAngle(axis, (elbow + joint.twist) * Number(kind) / 4 - elbow)
+        if (kind > "0" && kind < "4") {
+          h.setFromAxisAngle(axis, (before + joint.twist) * Number(kind) / 4 - before)
+          if (name !== "hand") h.premultiply(back.copy(turn).invert()).premultiply(q)
+        }
         else if (kind === "@") h.copy(turn)
         else {
           // Knees and ankles are hinges: there the turn is shared like the bend.
@@ -99,8 +104,8 @@ function along(at: number, names: string[], steps: [number, number][], share: nu
   out.push([names[0] + S, left])
 }
 
-const ARM = ["upper_arm~", "upper_arm=", "upper_arm", "forearm~", "forearm=", "hand1", "hand2", "hand3", "hand@", "hand~", "hand"]
-const ARM_AT: [number, number][] = [[0, 0], [0.24, 0.41], [0.420, 0.466], [0.466, 0.512], [0.500, 0.565], [0.550, 0.615], [0.600, 0.665], [0.650, 0.714], [0.712, 0.740], [0.740, 0.768]]
+const ARM = ["upper_arm~", "upper_arm=", "upper_arm1", "upper_arm2", "upper_arm3", "upper_arm", "forearm~", "forearm=", "hand1", "hand2", "hand3", "hand@", "hand~", "hand"]
+const ARM_AT: [number, number][] = [[0, 0], [0.215, 0.265], [0.260, 0.310], [0.305, 0.355], [0.350, 0.402], [0.408, 0.466], [0.466, 0.524], [0.515, 0.570], [0.550, 0.615], [0.600, 0.665], [0.650, 0.714], [0.712, 0.740], [0.740, 0.768]]
 const LEG = ["thigh~", "thigh=", "thigh", "shin~", "shin", "foot~", "foot"]
 const LEG_AT: [number, number][] = [[-0.93, -0.80], [-0.82, -0.62], [-0.592, -0.532], [-0.532, -0.472], [-0.185, -0.138], [-0.138, -0.092]]
 const FINGER = ["thumb", "f_index", "f_middle", "f_ring", "f_pinky"]
@@ -121,7 +126,7 @@ function handWeights(x: number, y: number, z: number, S: string): Weights {
     rest -= own
     r.push([`${FINGER[i]}03${S}`, own * w3], [`${FINGER[i]}02${S}`, own * w2 * (1 - w3)], [`${FINGER[i]}01${S}`, own * (1 - w2) * (1 - w3)])
   })
-  along(x, ARM.slice(7), ARM_AT.slice(7), rest, S, r)
+  along(x, ARM.slice(10), ARM_AT.slice(10), rest, S, r)
   return r
 }
 
@@ -143,7 +148,7 @@ function weights(x: number, y: number, z: number, part: number, woman: boolean, 
   if (part === PART.SHORTS || part === PART.SKIRT) { r.push(["hips", 1 - hold]); return r }
   // The arm takes over along a slanted line, from the top of the shoulder into the armpit.
   const out = ax - 0.192 + Math.min(0, y - 1.41) * 0.9, arm = smooth(-0.065, 0.030, out), trunk = 1 - arm
-  if (arm) { const swing = arm * smooth(-0.010, 0.060, out), full = swing * smooth(ARM_AT[1][0], ARM_AT[1][1], ax); r.push(["upper_arm~" + S, arm - swing], ["upper_arm=" + S, swing - full], ["upper_arm" + S, full]) }
+  if (arm) { const swing = arm * smooth(-0.010, 0.060, out); r.push(["upper_arm~" + S, arm - swing]); along(ax, ARM.slice(1, 6), ARM_AT.slice(1, 5), swing, S, r) }
   const collar = smooth(0.05, 0.17, ax) * smooth(1.28, 1.44, y) * 0.75 * trunk, core = trunk - collar
   // Cloth stays on the shoulders while the neck turns inside it; a chain goes with the
   // skin, unless a collar holds it.
