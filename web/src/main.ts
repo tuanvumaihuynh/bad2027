@@ -116,8 +116,8 @@ function onCourt() {
 }
 
 // ---- A match against a friend ----
-const known = (id: string): id is PlayerId => id in PLAYERS
-const friend = (): Pick | null => { const p = online.lobby.peer?.pick; return p && known(p.player) && p.racket in RACKETS ? p as Pick : null }
+const known = (id: string): id is PlayerId => Object.hasOwn(PLAYERS, id)
+const friend = (): Pick | null => { const p = online.lobby.peer?.pick; return p && known(p.player) && Object.hasOwn(RACKETS, p.racket) ? p as Pick : null }
 const online: Online = new Online(play, "/sim.wasm", pick, {
   lobby: () => lobby(),
   start(_, points) { matchTo = points; sound.start(); sound.click(); onCourt(); say(`First to ${points}`, "", false) },

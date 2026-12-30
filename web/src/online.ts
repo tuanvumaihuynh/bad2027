@@ -82,7 +82,7 @@ export class Online {
     } else if (msg.t === "stop") { if (this.sure!.m.phase !== PHASE.OVER) this.stop("Your friend left the match. Nobody wins.") }
     else if (msg.t === "start") {
       const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map(p => ({ player: p.player, racket: p.racket })) as [Pick, Pick]
-      if (picks.some(p => !(p.player in PLAYERS) || !(p.racket in RACKETS))) return this.stop("Your friend's player is not known here. Reload the page on both computers.")
+      if (picks.some(p => !Object.hasOwn(PLAYERS, p.player) || !Object.hasOwn(RACKETS, p.racket))) return this.stop("Your friend's player is not known here. Reload the page on both computers.")
       world.init({ seed: msg.seed, level: 0, style: 0, target: msg.points, need: 1 }); world.two()
       picks.forEach((p, i) => { world.player(i, PLAYERS[p.player]); world.racket(i, RACKETS[p.racket]) })
       l.ready = false; l.note = ""; this.waiting = false
