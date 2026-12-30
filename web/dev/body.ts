@@ -52,14 +52,14 @@ const RIMS = (id: PlayerId): [number, string, number][] => {
 }
 
 // Triangles of the posed cloth in a grid of 3 cm boxes, for short rays. Rays are
-// sampled every STEP; boxes reach half of that further, so none is stepped over.
-const CELL = 0.03, STEP = 0.01, box = (v: number) => Math.floor(v / CELL)
+// sampled every PACE; boxes reach half of that further, so none is stepped over.
+const CELL = 0.03, PACE = 0.01, box = (v: number) => Math.floor(v / CELL)
 class Cloth {
   private grid = new Map<number, number[]>()
   constructor(private pos: Float64Array, private tris: number[]) {
     for (let t = 0; t < tris.length; t += 3) {
       const lo = [9, 9, 9], hi = [-9, -9, -9]
-      for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { const v = pos[tris[t + i] * 3 + k]; lo[k] = Math.min(lo[k], v - STEP / 2); hi[k] = Math.max(hi[k], v + STEP / 2) }
+      for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { const v = pos[tris[t + i] * 3 + k]; lo[k] = Math.min(lo[k], v - PACE / 2); hi[k] = Math.max(hi[k], v + PACE / 2) }
       for (let x = box(lo[0]); x <= box(hi[0]); x++) for (let y = box(lo[1]); y <= box(hi[1]); y++) for (let z = box(lo[2]); z <= box(hi[2]); z++) { const k = this.key(x, y, z), l = this.grid.get(k); if (l) l.push(t); else this.grid.set(k, [t]) }
     }
   }
@@ -68,7 +68,7 @@ class Cloth {
   hit(o: number[], d: number[], far: number): number {
     const { pos, tris } = this, seen = new Set<number>()
     let best = Infinity
-    for (let s = 0; s <= far + STEP; s += STEP) for (const t of this.grid.get(this.key(box(o[0] + d[0] * s), box(o[1] + d[1] * s), box(o[2] + d[2] * s))) ?? []) {
+    for (let s = 0; s <= far + PACE; s += PACE) for (const t of this.grid.get(this.key(box(o[0] + d[0] * s), box(o[1] + d[1] * s), box(o[2] + d[2] * s))) ?? []) {
       if (seen.has(t)) continue
       seen.add(t)
       const A = tris[t] * 3, B = tris[t + 1] * 3, C = tris[t + 2] * 3, e = [0, 1, 2].map(k => pos[B + k] - pos[A + k]), f = [0, 1, 2].map(k => pos[C + k] - pos[A + k])
