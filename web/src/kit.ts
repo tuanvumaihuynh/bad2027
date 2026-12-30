@@ -25,6 +25,23 @@ const TOOLS = /* glsl */`
   float noise(vec2 p) { vec2 i = floor(p), u = fract(p); u = u * u * (3. - 2. * u); return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), u.x), u.y); }
   vec2 rot(vec2 p, float a) { float s = sin(a), k = cos(a); return vec2(k * p.x - s * p.y, s * p.x + k * p.y); }
   float star(vec2 p) { float a = atan(p.x, p.y), k = 6.2832 / 5.; a = abs(mod(a + k * .5, k) - k * .5); return .0062 - length(p) * (cos(a) + sin(a) * 1.35); }
+  // Wrinkles: long soft ridges, bent by a slower noise so that no two run alike.
+  float ridges(vec2 p) { p += .9 * vec2(noise(p * .7 + 7.), noise(p * .6 + 31.)); float n = 1. - abs(2. * noise(p) - 1.); return n * n * (3. - 2. * n); }
+  // Height of the folds, in metres, at a point in the rest pose.
+  float drape(vec3 p, float part) {
+    float x = abs(p.x), side = p.x > 0. ? 1. : -1., around = p.x + p.z * .8;
+    if (part > 2.5) { // Shorts and skirts: creases fan out from the crotch and hang towards the hem.
+      vec2 q = vec2(around, p.y);
+      return .0030 * ridges(rot(q, .5) * vec2(26., 9.)) + .0022 * ridges(rot(q, -.9) * vec2(10., 34.) + 9.) * smoothstep(.70, .84, p.y);
+    }
+    // Sleeves: rings that lean, deeper on the inside of the arm.
+    float arm = smoothstep(.18, .25, x) * step(1.2, p.y), turn = (p.z + .064) * .9;
+    float sleeve = .0030 * ridges(vec2(x * 30. + turn * 14., turn * 16. + side * 5.)) * (.5 + .5 * smoothstep(1.46, 1.40, p.y));
+    // The trunk: drag lines from the armpit to the far hip, slack above the hips.
+    float pit = smoothstep(.02, .13, x) * smoothstep(1.02, 1.22, p.y) * smoothstep(1.46, 1.36, p.y), slack = smoothstep(1.22, 1.0, p.y);
+    vec2 q = vec2(around, p.y);
+    return mix(.0034 * ridges(rot(q, side * .62) * vec2(9., 27.) + side * 3.) * pit + .0034 * ridges(rot(q, .25) * vec2(8., 24.) + 17.) * slack + .0022 * ridges(rot(q, -.2) * vec2(20., 6.) + 40.) * (.35 + .65 * slack), sleeve, arm);
+  }
   // Halftone: dots that grow with t until they join. Far away it is a plain blend.
   float dots(vec2 p, float t) {
     vec2 q = p / .0125; float w = max(fwidth(q.x), fwidth(q.y));
@@ -51,8 +68,8 @@ const TOOLS = /* glsl */`
 // The colour of one point: which part it is on, then the outfit's own paint.
 function paint(o: Outfit, flip: boolean): string {
   const s = o.shoe, n = o.neck, vb = 1.487 - n.v
-  // How far a point lies inside the neck opening, and the trim around it.
-  const open = n.v ? `(y - ${f(vb)} - x * ${f(n.v / 0.068)} - max(0., .03 - z) * 8.)` : "-1."
+  // How far a point lies inside the neck opening, for the trim around it.
+  const open = n.v ? `(y - ${f(vb)} - x * ${f(n.v / 0.068)} - max(0., .03 - z) * 2.)` : "-1."
   return /* glsl */`
     vec3 p = vec3(${flip ? "-" : ""}vRest.x, vRest.y, vRest.z), col = uSkin;
     float x = abs(p.x), y = p.y, z = p.z, h = y + (z + .03) * .34;
@@ -60,6 +77,8 @@ function paint(o: Outfit, flip: boolean): string {
     vec4 back = texture2D(uPrint, vec2(.5 - p.x / .32, .5 + (y - 1.255) / .32)), front = texture2D(uPrint, vec2(.5 + p.x / .32, (y - 1.255) / .32));
     if (vPart < .5) { if (y > 1.54) col = headColor(p, col, gCloth); }
     else if (vPart < 1.5) {
+      // The shade of the jaw, as the heads have it.
+      col *= 1. - .30 * smoothstep(1.525, 1.60, y);
       { ${o.ink ?? ""} }
       if (y < 1.) {
         gCloth = on(${f(o.cut.sock)} - y);
@@ -71,13 +90,10 @@ function paint(o: Outfit, flip: boolean): string {
       { ${o.shirt} }
       float hem = min(y - ${f(o.cut.hem)}, ${o.cut.sleeve < 0.2 ? "9." : `${f(o.cut.sleeve)} - x`});
       col *= 1. - .22 * line(hem - .013, .0007);
-      float gap = ${open}, brim = 1.514 - h;
-      col = mix(col, ${v3(n.trim)}, max(on(${f(n.width)} - brim - 1.1 * max(0., length(vec2(x, z + .028)) - .066)) * on(.10 - length(vec2(x, z + .028))), on(gap + ${f(n.width)})));
-      float inside = on(h - 1.5128) * on(.0655 - length(vec2(x, z + .028))), skinned = max(inside, on(gap));
+      float gap = ${open}, brim = 1.504 - h;
+      col = mix(col, ${v3(n.trim)}, max(on(${f(n.width)} - brim - 1.1 * max(0., length(vec2(x, z + .028)) - .076)) * on(.11 - length(vec2(x, z + .028))), on(gap + ${f(n.width)})));
       vec4 ink = z < 0. ? back : front;
       col = mix(col, ink.rgb / max(ink.a, .01), ink.a * step(1.257, y) * step(y, 1.413) * step(x, .158));
-      col = mix(col, uSkin * mix(1., .8, inside), skinned);
-      gCloth *= 1. - skinned;
     }
     else if (vPart < 3.5 || abs(vPart - 6.) < .5) {
       gCloth = 1.;
@@ -106,14 +122,16 @@ ${o.print ? `
     else if (vPart < 7.5) { col = mix(${v3(s.sole)}, ${v3(s.gum)}, on(.0075 - y)); col = mix(col, ${v3(s.panel)}, line(y - .019, .0016) * step(z, .02)); gCloth = .6; }
     else if (vPart < 8.5) { col = ${v3(o.chain ?? "#ffffff")}; gCloth = -.6; }
     ${o.bands.map((b, i) => `else if (vPart < ${PART.BAND + i}.5) { col = ${v3(b.color)}; gCloth = 1.; col *= 1. - .10 * step(.5, fract(${b.on === "arm" ? "x" : "y"} * 260.)); }`).join("\n    ")}
-    diffuseColor.rgb = col;`
+    if (gCloth > .9 && ((vPart > 1.5 && vPart < 3.5) || abs(vPart - 6.) < .5)) col *= .86 + 28. * drape(vRest, vPart);
+    // The inside of cloth, seen through an opening, lies in shade.
+    diffuseColor.rgb = gl_FrontFacing ? col : col * (vPart < 1.5 ? .75 : .4);`
 }
 
 export interface Dressed { sway: THREE.Vector3, head: THREE.Group, skin: THREE.Color }
 
 // The rig of a left-hander is mirrored, so its sides swap.
 export function shapeOf(o: Outfit, flip: boolean): Shape {
-  return { build: o.build, cut: o.cut, bands: o.bands.map(({ color: _, ...b }) => flip ? { ...b, side: b.side === "L" ? "R" as const : "L" as const } : b) }
+  return { build: o.build, cut: o.cut, v: o.neck.v, bands: o.bands.map(({ color: _, ...b }) => flip ? { ...b, side: b.side === "L" ? "R" as const : "L" as const } : b) }
 }
 
 // `head` hangs from the head bone, upright and facing +Z, with its origin at the
@@ -124,7 +142,7 @@ export function dress(model: THREE.Object3D, headBone: THREE.Bone, headRest: THR
   const uniforms = { uSkin: { value: skin }, uHair: { value: new THREE.Color(o.hair) }, uPrint: { value: print(o) }, uSway: { value: sway } }
   mesh.castShadow = mesh.receiveShadow = true
   mesh.frustumCulled = false
-  const mat = new THREE.MeshPhysicalMaterial({ roughness: 0.72 }), code = paint(o, flip)
+  const mat = new THREE.MeshPhysicalMaterial({ roughness: 0.72, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), code = paint(o, flip)
   // Each outfit is its own program; without a key three would share the first.
   mat.customProgramCacheKey = () => code
   mat.onBeforeCompile = sh => {
@@ -139,19 +157,17 @@ export function dress(model: THREE.Object3D, headBone: THREE.Bone, headRest: THR
         // The hem trails the body and ripples as it moves.
         float ripple = sin(paint.x * 34. + paint.y * 21. + paint.z * 40. + uSway.x * 60. + uSway.z * 60.);
         // Where the drag presses cloth against the body, the body holds it.
-        vec3 drag = uSway - objectNormal * min(0., dot(uSway, objectNormal)) * .95;
-        transformed += loose * (drag + objectNormal * ((.5 + .5 * ripple) * .16 * length(uSway) + .003 * ripple));`)
+        // Away from the limb inside: a turned hem has to move with the cloth in front of it.
+        vec3 away = paint.y > 1.2 && abs(paint.x) > .24 ? vec3(0., paint.y - 1.436, paint.z + .064) : vec3(paint.x - (abs(part - 3.) < .5 ? sign(paint.x) * .09 : 0.), 0., paint.z);
+        away = normalize(mat3(skinMatrix) * away + 1e-5);
+        vec3 drag = uSway - away * min(0., dot(uSway, away)) * .95;
+        transformed += loose * (drag + away * (.5 + .5 * ripple) * (.16 * length(uSway) + .004));`)
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPart;\n" + REGIONS + TOOLS)
       .replace("#include <color_fragment>", code)
       .replace("#include <normal_fragment_maps>", /* glsl */`
         #include <normal_fragment_maps>
         if (gCloth > .9 && ((vPart > 1.5 && vPart < 3.5) || abs(vPart - 6.) < .5)) {
-          vec3 r = vRest;
-          float bend = sin(r.x * 9. + r.z * 7.) * 1.7;
-          float waist = smoothstep(1.24, .98, r.y), pit = smoothstep(.09, .2, abs(r.x)) * smoothstep(1.16, 1.32, r.y);
-          float amount = vPart > 2.5 ? .8 : .25 + waist + pit;
-          float fold = sin(r.y * 58. + bend * 3. + abs(r.x) * 46.) * .6 + sin(r.y * 25. - bend * 4. + r.z * 52.) + sin(abs(r.x) * 70. + r.y * 20. + bend) * .5;
-          float h = fold * amount * .00085;
+          float h = drape(vRest, vPart) * 1.5;
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1);
           vec3 push = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) / max(abs(det), 1e-9);
@@ -162,6 +178,8 @@ export function dress(model: THREE.Object3D, headBone: THREE.Bone, headRest: THR
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(.50, .88, gCloth);")
   }
   mesh.material = mat
+  // Cloth is a single layer, so both its sides cast; the offset keeps it out of its own shadow.
+  mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6 })
   const head = new THREE.Group()
   // Undo the bone's rest rotation, so the head is modelled upright, facing +Z.
   head.quaternion.copy(headRest).invert()
