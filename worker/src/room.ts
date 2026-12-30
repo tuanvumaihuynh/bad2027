@@ -29,6 +29,7 @@ interface Seat {
 export class Room extends DurableObject<Env> {
   private seats: (Seat | null)[] = [null, null]
   private ends = 0
+  private over = false // the alarm at the end has gone off
   private runs = 0
   private running = 0 // when the current run is over
   private dials = 0
@@ -56,6 +57,7 @@ export class Room extends DurableObject<Env> {
   async alarm() {
     for (const seat of this.seats) if (seat) this.drop(seat, "This room has closed.")
     this.seats = [null, null]
+    this.over = true
     this.attempt++
     await this.close(this.channels)
     if (this.channels.length && Date.now() < this.ends + CLEANUP_MS) return // saveChannels() has set another alarm
@@ -205,9 +207,9 @@ export class Room extends DurableObject<Env> {
   private saveChannels() {
     if (!this.channels.length) { this.ctx.storage.kv.delete("channels"); return }
     this.ctx.storage.kv.put("channels", this.channels)
-    // Up to the room's end that is the alarm for the end. The SFU may even answer a request after
-    // it, when everything stored was already cleared.
-    if (Date.now() < this.ends) return
+    // Until the room has closed that is the alarm which closes it, and a new one would replace it.
+    // The SFU may even answer a request later, when everything stored was already cleared.
+    if (!this.over) return
     this.ctx.storage.kv.put("ends", this.ends)
     void this.ctx.storage.setAlarm(Date.now() + 60000)
   }
