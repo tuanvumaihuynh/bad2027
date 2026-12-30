@@ -21,13 +21,13 @@ export class Lesson {
   private say() {
     this.tell([
       `Run into the ring with ${key("W", "A", "S", "D")}`,
-      `Stand in the ring and hold ${key("J")}`,
-      `Keep ${key("J")} down, let go when the white ring meets the circle`,
-      `While you hold ${key("J")}, steer the shot onto the orange circle with ${key("W", "A", "S", "D")}`,
-      `That is the game. ${key("K")} drops, ${key("L")} smashes, ${key("Space")} jumps`,
+      `Stand in the ring and hold ${key("K")}`,
+      `Keep ${key("K")} down, let go when the white ring meets the circle`,
+      `While you hold ${key("K")}, steer the shot onto the orange circle with ${key("W", "A", "S", "D")}`,
+      `That is the game. ${key("J")} drops, ${key("L")} smashes, ${key("Space")} jumps`,
     ][this.step])
   }
-  private next() { this.step++; this.rest = 0; this.hits = 0; this.say() }
+  private next() { this.step++; this.rest = 0; this.hits = 0; this.say(); if (this.step === 3) this.play.newTarget([5.9]) }   // where a clear can land
   update(dt: number) {
     if (this.step < 0) return
     const { m, me, score } = this.play

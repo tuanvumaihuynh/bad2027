@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 sh build.sh
 pids=""
-for suite in check balance human roster; do
+for suite in check balance human roster tired; do
     node "$suite.mjs" &
     pids="$pids $!"
 done

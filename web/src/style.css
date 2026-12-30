@@ -1094,59 +1094,38 @@ kbd {
   font-stretch: 104%;
 }
 
-.stamina-dock {
-  height: 24px;
+.rally-dock {
+  height: 28px;
   padding: 0 10px;
   background: var(--bg-plate-soft);
   border-left: 6px solid var(--rule-strong);
-  display: grid;
-  grid-template-columns: 54px 1fr;
-  gap: 10px;
+  display: flex;
+  gap: 8px;
   align-items: center;
-  transition: border-color var(--t-meter) var(--ease-out);
-}
-
-.stamina-label {
   font-size: 12px;
   font-weight: 620;
   color: var(--ink-dim);
 }
 
-.stamina-track {
-  position: relative;
-  height: 7px;
-  background: rgba(244, 246, 242, 0.14);
-  overflow: hidden;
+.rally-dock strong {
+  font-size: 18px;
+  font-weight: 840;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
-.stamina-fill {
-  height: 100%;
-  background: var(--ink);
-  transition: width 140ms linear, background-color var(--t-meter) var(--ease-out);
+.rally-dock em {
+  margin-left: auto;
+  font-style: normal;
 }
 
-.st-tick {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: rgba(11, 16, 23, 0.65);
-}
-
-.stamina-dock[data-state="mid"] {
+.rally-dock.is-long {
   border-left-color: var(--accent);
 }
 
-.stamina-dock[data-state="mid"] .stamina-fill {
-  background: var(--accent);
-}
-
-.stamina-dock[data-state="low"] {
-  border-left-color: var(--neg);
-}
-
-.stamina-dock[data-state="low"] .stamina-fill {
-  background: var(--neg);
+.rally-dock.is-long strong,
+.rally-dock.is-long em {
+  color: var(--accent);
 }
 
 .hud-tip {
@@ -1176,11 +1155,15 @@ kbd {
   right: var(--pad-x);
   padding: 8px 14px 8px 18px;
   background: var(--bg-plate);
-  border-right: 4px solid var(--accent);
+  border-right: 6px solid var(--kit-you);
   text-align: right;
   opacity: 0;
   transform: translateX(10px);
   transition: opacity var(--t-speed-out) var(--ease-out), transform var(--t-speed-out) var(--ease-out);
+}
+
+.hud-speed.is-rival {
+  border-right-color: var(--kit-opp);
 }
 
 .hud-speed.is-visible {
