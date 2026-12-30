@@ -129,7 +129,12 @@ kbd {
   display: none;
 }
 
-@media (hover: none) and (pointer: coarse) {
+/* A trackpad or mouse means a computer, whichever pointer the browser puts first. */
+@media (hover: none) and (pointer: coarse) and (not (any-pointer: fine)) {
+  body:not(.has-keys) .screen {
+    visibility: hidden;
+  }
+
   body:not(.has-keys) #no-keys {
     position: fixed;
     inset: 0;

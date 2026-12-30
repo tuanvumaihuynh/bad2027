@@ -13,6 +13,12 @@ import { Showcase } from "./showcase"
 import { LONG, NONE, PHASE, Sim, type Stroke } from "./sim"
 import { Stage } from "./stage"
 
+// The first key closes the notice on touch screens, even while loading, and does nothing else.
+addEventListener("keydown", e => {
+  if ($("#no-keys").checkVisibility()) { e.preventDefault(); e.stopImmediatePropagation() }
+  document.body.classList.add("has-keys")
+}, { once: true })
+
 const stage = new Stage($<HTMLCanvasElement>("#view"))
 const [sim, cast] = await Promise.all([Sim.load("/sim.wasm"), Cast.load(stage), document.fonts.load("800 62px 'Archivo Variable'")])
 const sound = new Sound(), input = new Input(), showcase = new Showcase(stage, cast)
@@ -92,7 +98,6 @@ function begin(mode: "match" | "practice") {
   board(); menu.show("hud")
 }
 
-addEventListener("keydown", () => document.body.classList.add("has-keys"), { once: true })
 addEventListener("keydown", e => {
   if (menu.screen !== "hud") { menu.key(e); return }
   if (e.code === "Escape") { if (!e.repeat) menu.pause(); return }
