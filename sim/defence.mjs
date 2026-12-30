@@ -17,6 +17,8 @@ const WAYS = {
   },
   mash: (t, w) => (t > w.react ? steer() | (Math.floor((t + w.phase)*16) % 2 ? w.key : 0) : 0),
   still: (t, w) => (t > w.react && Math.floor((t + w.phase)*16) % 2 ? w.key : 0),
+  // One press, let go long before the shuttle comes.
+  once: (t, w) => (t > w.react ? steer() | (t < w.react + .05 ? w.key : 0) : 0),
   none: () => 0,
 }
 function rally(way, key, level, n, anywhere = false) {
@@ -51,7 +53,7 @@ const pc = (a, n) => Math.round(a/n*100)
 for (const level of [0, 1, 2]) {
   const got = {}
   for (const [name, key] of [["J", J], ["K", K], ["L", L]]) for (const way of Object.keys(WAYS)) {
-    if (way === "none" && key !== J) continue
+    if ((way === "none" || way === "once") && key !== J) continue
     const r = got[name + " " + way] = rally(way, key, level, 300)
     console.log(level, name, way.padEnd(6), "met", `${pc(r.hit, r.n)}%`.padStart(4), "returned", `${pc(r.back, r.n)}%`.padStart(4), "| over the net at", (r.height/r.back).toFixed(2), "m, lands", (r.depth/r.back).toFixed(2), "m, timed", `${pc(r.timed, r.n)}%,`, (r.speed/r.hit).toFixed(0), "km/h", JSON.stringify(r.strokes))
   }
@@ -63,6 +65,7 @@ for (const level of [0, 1, 2]) {
   assert.equal(got["J none"].hit, 0, "nothing defends itself")
   assert(back("J timed") >= back("J mash") - .03)
   assert(got["J timed"].timed > .7*got["J timed"].hit && got["J mash"].timed < .1*got["J mash"].hit, "timing is a skill, not luck")
+  assert(back("J once") > .8 && got["J once"].timed < .1*got["J once"].hit, "a press let go early blocks, but is not timed")
   assert(got["J timed"].depth/got["J timed"].back < got["J mash"].depth/got["J mash"].back - .12, "a timed block must land tighter")
   for (const k of ["K", "L"]) assert(back(k + " mash") > back(k + " still") + .3)
   // The counter-drive is fast and flat, and riskier than the block.
