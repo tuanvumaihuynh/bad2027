@@ -242,7 +242,8 @@ export class Room extends DurableObject<Env> {
     if (this.playing) return
     const name = (v: unknown) => /^\w{1,20}$/.test(String(v)) ? String(v) : ""
     me.pick = { player: name(msg.pick?.player), racket: name(msg.pick?.racket), name: cleanName(msg.pick?.name) }
-    me.ready = msg.ready === true
+    // The guest is ready for the points they saw. Those may have changed while this was on its way.
+    me.ready = msg.ready === true && (me === this.seats[0] || msg.points === this.points)
     if (me === this.seats[0] && POINTS.includes(msg.points) && msg.points !== this.points) {
       this.points = msg.points
       const other = this.seats[1]
@@ -267,6 +268,7 @@ export class Room extends DurableObject<Env> {
     if (!this.playing) return
     this.playing = false
     for (const seat of this.seats) if (seat && seat !== by) this.send(seat, { t: "stop" })
+    if (this.seats.some(s => s && !s.ws)) this.cut()
     this.seats = this.seats.map(s => s?.ws ? s : null)
     this.tell()
   }
@@ -283,11 +285,16 @@ export class Room extends DurableObject<Env> {
     }
     this.playing = false
     this.seats = this.seats.map(s => s === me || !s?.ws ? null : s)
+    this.cut()
+    this.tell()
+    if (!this.seats.some(Boolean) && !this.over) void this.ctx.storage.setAlarm(Math.min(this.ends, gone + EMPTY_MS))
+  }
+
+  /** One of the two is gone for good, so the way between them is of no more use. */
+  private cut() {
     this.attempt++
     this.settled = true
     this.ctx.waitUntil(this.close(this.channels))
-    this.tell()
-    if (!this.seats.some(Boolean) && !this.over) void this.ctx.storage.setAlarm(Math.min(this.ends, gone + EMPTY_MS))
   }
 
   private expel(me: Seat, why: string) {

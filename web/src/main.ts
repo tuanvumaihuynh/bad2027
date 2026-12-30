@@ -92,7 +92,7 @@ const menu: Menu = new Menu({
   start(mode) { begin(mode) },
   again() { if (menu.mode === "online") back(); else begin(menu.mode) },
   lobby() { if (online.open) online.tell(); else void online.enter(invited); invited = "" },
-  ready() { const { peer, ready } = online.lobby; if (ready || peer?.pick?.player) online.tell({ ready: !ready }); else copy() },
+  ready() { const { peer, ready } = online.lobby; if (ready || peer?.pick?.player) online.tell({ ready: !ready, note: "" }); else copy() },
   invite: () => copy(),
   points() { const l = online.lobby; if (l.host && online.open) online.tell({ points: l.points === 11 ? 21 : 11, ready: false }) },
   leave() { online.leave(); tip("") },
@@ -218,7 +218,8 @@ function tick(real: number) {
     // A few reminders between the first points. A replay goes through the phases again and counts for none.
     if (m.phase !== phase && !play.tape.playing && !online.waiting) {
       phase = m.phase
-      if (phase !== PHASE.SERVE) tip(""); else if (served < TIPS.length) { tip(TIPS[served]); served++ } else if (m.server === 0) tip(TIPS[0])
+      // The first one is about your own serve, and against a friend theirs may come first.
+      if (phase !== PHASE.SERVE || !served && m.server) tip(""); else if (served < TIPS.length) { tip(TIPS[served]); served++ } else if (m.server === 0) tip(TIPS[0])
     }
   }
   if (ending > 0 && m.phase === PHASE.OVER && (ending -= real) <= 0) {
