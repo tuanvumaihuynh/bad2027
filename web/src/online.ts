@@ -108,6 +108,8 @@ export class Online {
       if (!this.duel) { if (msg.playing) this.link?.say({ t: "done" }); this.tell() }
     } else if (msg.t === "peer") {
       if (!msg.peer) this.friendAway(false)
+      // Their ten seconds to come back start here, however long they were quiet in another tab before.
+      if (this.duel && l.peer?.here && msg.peer && !msg.peer.here) this.duel.heardAt.ms = performance.now()
       l.peer = msg.peer; if (!l.host) l.points = msg.points
       if (!this.duel) this.shows.lobby()
     } else if (msg.t === "stop") { if (this.sure!.m.phase !== PHASE.OVER) this.stop(this.from === Infinity ? "The match ended while you were away. Nobody wins." : "Your friend left the match. Nobody wins.") }
