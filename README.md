@@ -6,7 +6,7 @@ BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
 singles against the computer, or practise against a shuttle machine. There are
 11 players, each with their own look, build and strengths, and 8 rackets.
 
-The match runs in [Blood](https://blood-lang.org), compiled to 52 KB of
+The match runs in [Blood](https://blood-lang.org), compiled to 53 KB of
 WebAssembly. Three.js draws it. There are no animation or audio files: strokes
 are posed in code and solved with inverse kinematics, and sounds are synthesised.
 
@@ -28,8 +28,8 @@ the keys in four steps.
 | Key | Action |
 | --- | --- |
 | WASD or arrows | Run to the ring; while holding a shot, aim it |
-| J or Z | Clear, or lift a low shuttle |
-| K or X | Drop, or net shot at the front |
+| J or Z | Drop, or net shot at the front |
+| K or X | Clear, or lift a low shuttle |
 | L or C | Smash, or drive at body height |
 | Space | Jump |
 | Shift | Leave a shuttle that is flying out |
@@ -38,6 +38,12 @@ the keys in four steps.
 Hold a shot, aim, and let go when the closing ring meets the circle. A yellow
 ring means a forehand, a blue one a backhand. The aim mark turns orange when the
 shot may land out and red when it will.
+
+The bar at each player's feet is stamina, and the upright bar beside you is the
+power of the shot you are holding. From the tenth shot of a rally every stroke
+costs more. Tired players run slower, hit softer and miss more, the computer
+too. A long rally also lowers the most you can recover for the rest of the match:
+the dark end of the bar.
 
 ## How it fits together
 
@@ -58,7 +64,7 @@ In `web/src`:
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, difficulty and balance, about 25 seconds
+sh sim/check.sh               # rules, stamina, difficulty and balance, under a minute
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 ```

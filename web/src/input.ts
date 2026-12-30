@@ -1,7 +1,7 @@
 // The keyboard as the bits the simulation reads.
 export const KEYS: Record<string, number> = {
   ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8,
-  KeyJ: 16, KeyZ: 16, KeyK: 32, KeyX: 32, KeyL: 64, KeyC: 64, Space: 128, ShiftLeft: 256, ShiftRight: 256,
+  KeyJ: 32, KeyZ: 32, KeyK: 16, KeyX: 16, KeyL: 64, KeyC: 64, Space: 128, ShiftLeft: 256, ShiftRight: 256,
 }
 
 export class Input {

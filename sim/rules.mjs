@@ -1,0 +1,185 @@
+// Asserts the rules through the built wasm: keys, stamina, and the same treatment at both ends.
+import assert from "node:assert/strict"
+import { KEYS } from "../web/src/input.ts"
+import { LONG, STROKES, PHASE, Sim } from "../web/src/sim.ts"
+import { Lesson } from "../web/src/lesson.ts"
+import { readFile } from "node:fs/promises"
+import { sim, m, p, o } from "./match.mjs"
+const at = Object.keys(p), FLOOR = .45, CLEAR = 3, SMASH = 5, DRIVE = 6, LIFT = 8, KILL = 10
+const setP = (i, v) => { for (const k in v) { assert(at.includes(k), k); sim.raw()[6 + i*at.length + at.indexOf(k)] = v[k] } }
+const mAt = Object.keys(m), setM = v => { for (const k in v) { assert(mAt.includes(k), k); sim.raw()[6 + 2*at.length + mAt.indexOf(k)] = v[k] } }
+const setS = v => ["x","y","z","vx","vy","vz"].forEach((k, n) => { if (k in v) sim.raw()[n] = v[k] })
+const init = (seed = 5, level = .5) => sim.init({ seed, level, style: 0, target: 11, need: 1 })
+const near = (a, b, what, eps = 1e-9) => assert(Math.abs(a - b) < eps, `${what}: ${a} against ${b}`)
+const done = name => console.log("ok", name)
+
+// ---- The same seed and keys give the same match, tick by tick ----
+{
+  const twin = await Sim.from(await readFile(new URL("../web/public/sim.wasm", import.meta.url)))
+  const run = (salt, s) => {
+    s.init({ seed: 77, level: .5, style: 0, target: 11, need: 1 })
+    let k = salt, keys = 0
+    const trail = []
+    for (let i = 0; i < 120*90; i++) {
+      if (i % 17 === 0) { k = k*16807 % 2147483647; keys = k & 511 & ~256 }
+      s.step(keys)
+      if (i % 30 === 0) trail.push(s.raw().slice())
+    }
+    return trail
+  }
+  const a = run(9, sim)
+  assert.deepEqual(run(9, sim), a)
+  assert.deepEqual(run(9, twin), a, "a second instance")
+  assert.notDeepEqual(run(10, sim), a, "other keys must matter")
+  assert(m.hits > 5)
+  done("deterministic with keys")
+}
+
+// ---- Every shot key gives its stroke ----
+// Feeds a shuttle, walks to the ring, holds the key and lets go on time.
+function shot(code, from) {
+  init()
+  setM({ phase: PHASE.RALLY, hitter: 1, last_stroke: from.last, served: 0, timer: 0 })
+  setS(from.s)
+  setP(0, { x: from.x, z: from.z, think: 0 })
+  let held = false, loaded = 0
+  for (let i = 0; i < 400 && m.phase === PHASE.RALLY; i++) {
+    let bits = 0
+    if (m.cue < 8 && !m.lock) bits |= (m.spot_x < p.x-.1 ? 1 : m.spot_x > p.x+.1 ? 2 : 0) | (m.spot_z < p.z-.1 ? 4 : m.spot_z > p.z+.1 ? 8 : 0)
+    if (!p.stroke && m.cue < .4 && m.cue > .02) { bits |= KEYS[code]; held = true }
+    if (p.hold) loaded = p.hold
+    sim.feed(bits, 1)
+    if (m.hitter === 0) return { stroke: STROKES[m.last_stroke], cy: p.cy, depth: p.cz, loaded }
+  }
+  assert.fail(`${code}: no hit from ${from.name}, held ${held}`)
+}
+const DEEP = { name: "a clear", last: CLEAR, x: 0, z: 4, s: { x: .3, y: 2.4, z: -5, vx: 0, vy: 14, vz: 22 } }
+const TIGHT = { name: "a net shot", last: 7, x: 0, z: 2.3, s: { x: .3, y: 1.5, z: -.8, vx: 0, vy: 2.2, vz: 2.6 } }
+const LOOSE = { name: "a loose net shot", last: 7, x: 0, z: 1.8, s: { x: .3, y: 1.9, z: -.7, vx: 0, vy: 4.2, vz: 2.6 } }
+const HARD = { name: "a smash", last: SMASH, x: 0, z: 3.4, s: { x: .3, y: 2.7, z: -3.4, vx: 0, vy: -9, vz: 60 } }
+const WANT = [
+  [DEEP, c => c.cy > 1.75 && c.depth > 2.3, { J: "drop", K: "clear", L: "smash" }],
+  [TIGHT, c => c.cy < 1.75 && c.depth < 2.3, { J: "net", K: "lift", L: "drive" }],
+  [LOOSE, c => c.cy > 1.6 && c.depth < 1.5, { L: "kill" }],
+  [HARD, c => c.cy < 1.75 && c.depth > 2.3, { J: "block", K: "lift", L: "drive" }],
+]
+const SAME = { J: "Z", K: "X", L: "C" }
+for (const [from, where, keys] of WANT) for (const [k, want] of Object.entries(keys)) for (const code of [k, SAME[k]]) {
+  const r = shot("Key" + code, from)
+  assert(where(r), `${from.name} met in the wrong place: ${JSON.stringify(r)}`)
+  assert.equal(r.stroke, want, `${code} on ${from.name}`)
+}
+for (const [codes, want] of [["JZ", "serveShort"], ["KX", "serveHigh"]]) for (const c of codes) {
+  init()
+  for (let i = 0; i < 600 && !m.hits; i++) sim.step(m.timer > 1 ? KEYS["Key" + c] : 0)
+  assert.equal(STROKES[m.last_stroke], want, c + " serve")
+}
+done("J K L and Z X C in the back court, at the net, against a smash and on serve")
+
+// ---- Stamina ----
+// Player `i` meets the shuttle on the next step. Both ends get the same shot, turned round.
+function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina = 5, level = .5, charge = 1 } = {}) {
+  init(seed, level)
+  const sd = i ? -1 : 1, low = stroke === DRIVE || stroke === LIFT
+  const c = { cx: 0, cy: low ? 1.2 : 2.5, cz: sd*(stroke === KILL ? 1 : 4) }
+  setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: n - 1, last_stroke: CLEAR, timer: 0 })
+  setS({ x: c.cx, y: c.cy, z: c.cz, vx: 0, vy: 0, vz: 0 })
+  setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge, stam, cap, stamina })
+  sim.step(0)
+  const a = sim.players[i]
+  assert.equal(m.hitter, i, "the shot was played")
+  assert.equal(m.rally, n)
+  return { cost: stam - a.stam, cap: a.cap, speed: m.last_speed, x: m.land_x, z: m.land_z*sd }
+}
+for (const i of [0, 1]) for (const stamina of [5, 9]) {
+  const c = Array.from({ length: 31 }, (_, n) => n < 2 ? null : strike(i, { n, stamina }))
+  for (let n = 2; n < LONG; n++) { near(c[n].cost, c[2].cost, `cost of shot ${n}`); assert.equal(c[n].cap, 1, `ceiling at shot ${n}`) }
+  for (let n = LONG; n <= 23; n++) { assert(c[n].cost > c[n-1].cost + 1e-3, `shot ${n} must cost more than ${n-1}`); assert(c[n].cap < c[n-1].cap, `shot ${n} must lower the ceiling more`) }
+  for (let n = 24; n < 31; n++) near(c[n].cost, c[23].cost, "the climb ends")
+  assert(strike(i, { n: 20, stamina: 9 }).cost < strike(i, { n: 20, stamina: 5 }).cost, "staying power helps")
+  assert.equal(strike(i, { n: 30, cap: FLOOR, stam: FLOOR }).cap, FLOOR)
+  assert.equal(strike(i, { n: 30, cap: FLOOR + .001, stam: .4 }).cap, FLOOR)
+}
+done(`cost climbs from shot ${LONG}, ceiling never below ${FLOOR}`)
+
+const spread = a => Math.sqrt(a.reduce((s, v) => s + v*v, 0)/a.length - (a.reduce((s, v) => s + v, 0)/a.length)**2)
+for (const stroke of [CLEAR, SMASH, DRIVE, KILL]) {
+  const by = [0, 1].map(i => [1, .3, .05].map(stam => Array.from({ length: 200 }, (_, k) => strike(i, { stroke, stam, seed: 11 + 977*k }))))
+  for (const [i, [fresh, tired, spent]] of by.entries()) {
+    const speed = a => a.reduce((s, r) => s + r.speed, 0)/a.length, wide = a => spread(a.map(r => r.x))
+    if (stroke !== CLEAR) assert(speed(fresh) > speed(tired)*1.03 && speed(tired) > speed(spent)*1.03, `player ${i}: tired ${STROKES[stroke]} must be softer`)
+    assert(wide(tired) > wide(fresh)*1.2 && wide(spent) > wide(tired)*1.2, `player ${i}: tired ${STROKES[stroke]} must scatter`)
+  }
+  // A neutral clear is aimed 5 cm shorter by the user than by the computer, tired or not.
+  const same = stroke === CLEAR ? { cost: 1e-6, cap: 1e-6, x: .02 } : { cost: 1e-6, cap: 1e-6, speed: 1e-6, x: 1e-6, z: 1e-6 }
+  by[0].forEach((a, s) => a.forEach((r, k) => { for (const f in same) near(r[f], by[1][s][k][f], `${STROKES[stroke]} ${f} for the user and the computer`, same[f]) }))
+}
+// A half-loaded clear or lift falls shorter still when tired.
+for (const stroke of [CLEAR, LIFT]) for (const i of [0, 1]) {
+  const [fresh, spent] = [1, .05].map(stam => Array.from({ length: 200 }, (_, k) => -strike(i, { stroke, stam, charge: .55, seed: 11 + 977*k }).z).reduce((s, v) => s + v, 0)/200)
+  assert(fresh - spent > .15, `player ${i}: a tired ${STROKES[stroke]} must fall short, ${fresh} against ${spent}`)
+}
+// Difficulty changes how well the computer plays, not what tiredness does to it.
+for (const level of [0, .5, 1.1]) near(strike(1, { n: 20, stam: .1, level }).speed, strike(0, { n: 20, stam: .1 }).speed, "level " + level, 1e-6)
+
+// Top speed: the user runs on keys, the computer to its base, both held at one stamina.
+function run(i, stam) {
+  init()
+  setM({ phase: PHASE.DEAD, hitter: 1 - i, timer: 0, land_x: 0 })
+  setP(i, { x: 0, z: i ? -7.8 : 7.8, want_x: 0, want_z: i ? -7.8 : 7.8, slow: 0 })
+  let top = 0
+  for (let k = 0; k < 60; k++) { setP(i, { stam }); sim.step(i ? 0 : KEYS.KeyW); top = Math.max(top, Math.abs(sim.players[i].vz)) }
+  return top
+}
+for (const stam of [1, .5, .3, .1, 0]) near(run(0, stam), run(1, stam), `top speed at ${stam}`, 1e-6)
+near(run(0, .5), run(0, 1), "half full is still fresh")
+assert(run(0, .3) < run(0, .5)*.95 && run(0, 0) < run(0, .3)*.95 && run(0, 0) > run(0, 1)*.7)
+done("tired is slower, softer and wilder, alike for the user and the computer")
+
+// Rest fills up to the ceiling and stops there; the next point keeps it.
+for (const i of [0, 1]) {
+  init()
+  setP(i, { stam: .1, cap: .6 })
+  for (let k = 0; k < 120*30; k++) { sim.step(0); assert(sim.players[i].stam <= .6) }   // the user never serves
+  assert.equal(m.phase, PHASE.SERVE)
+  assert.equal(sim.players[i].stam, .6)
+}
+setM({ phase: PHASE.DEAD, timer: 0 })
+setP(1, { cap: .6, stam: .1 })
+while (m.phase === PHASE.DEAD) sim.step(0)
+assert.equal(o.cap, .6)
+assert(o.stam > .1 && o.stam < .6, "a short rest restores only part")
+init()
+for (const a of [p, o]) { assert.equal(a.cap, 1); assert.equal(a.stam, 1) }
+// Over whole matches the ceiling only falls, only from long rallies, and only for whoever hit.
+for (let g = 0; g < 12; g++) {
+  init(301 + g*17)
+  let caps = [1, 1], hits = 0
+  while (m.phase !== PHASE.OVER) {
+    sim.auto()
+    sim.players.forEach((a, i) => {
+      assert(a.cap <= caps[i] && a.cap >= FLOOR && a.stam >= 0 && a.stam <= a.cap)
+      if (a.cap < caps[i]) assert(m.hits > hits && m.hitter === i && m.rally >= LONG)
+      caps[i] = a.cap
+    })
+    hits = m.hits
+  }
+}
+done("rest, ceiling and a new match")
+
+// ---- The first lesson: only a shot struck after the target appears can hit it ----
+{
+  Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null, setItem() {} }, configurable: true })
+  const targets = [], play = { m: { hitter: 1, cue: .3, fit: 1 }, me: { hold: 1 }, score: { shots: 0, on: 0 }, newTarget: d => targets.push(d) }
+  let tip = ""
+  const lesson = new Lesson(play, html => { tip = html }), tick = () => lesson.update(.25), land = on => { play.score.shots++; play.score.on += on; tick() }
+  lesson.start(); tick(); assert(tip.includes("hold <kbd>K</kbd>"))
+  tick(); assert(tip.includes("let go"))
+  lesson.struck(false); land(0); assert(tip.includes("let go"), "a badly timed shot does not count")
+  lesson.struck(true); tick(); assert(tip.includes("let go"), "still in the air")
+  land(1); assert(tip.includes("orange circle"), "that shot must not finish the aiming step")
+  assert.deepEqual(targets, [[5.9]], "a clear can reach the target")
+  tick(); land(0); assert(tip.includes("orange circle"))
+  land(1); assert(tip.includes("<kbd>J</kbd> drops"))
+  done("first lesson")
+}

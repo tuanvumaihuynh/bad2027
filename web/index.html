@@ -58,15 +58,15 @@
       </header>
       <dl class="controls-list">
         <div class="control-row"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run to the ring on the floor. Yellow is a forehand, blue a backhand, green means you are there.</dd></div>
-        <div class="control-row"><dt><kbd>J</kbd></dt><dd>Hold for a clear. Low shuttles become a lift.</dd></div>
-        <div class="control-row"><dt><kbd>K</kbd></dt><dd>Hold for a drop, or a net shot at the front.</dd></div>
+        <div class="control-row"><dt><kbd>J</kbd></dt><dd>Hold for a drop, or a net shot at the front.</dd></div>
+        <div class="control-row"><dt><kbd>K</kbd></dt><dd>Hold for a clear. Low shuttles become a lift.</dd></div>
         <div class="control-row"><dt><kbd>L</kbd></dt><dd>Hold for a smash, or a flat drive at body height.</dd></div>
         <div class="control-row"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>While you hold a shot, steer where it goes. Orange is risky, red will land out.</dd></div>
         <div class="control-row"><dt>Let go</dt><dd>When the closing ring meets the circle. That is the whole timing.</dd></div>
         <div class="control-row"><dt><kbd>Space</kbd></dt><dd>Jump, for a steeper smash.</dd></div>
         <div class="control-row"><dt><kbd>Shift</kbd></dt><dd>Leave a shuttle that is flying out.</dd></div>
       </dl>
-      <p class="howto-note">Arrow keys work too, with <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> for the shots. <kbd>Esc</kbd> pauses.</p>
+      <p class="howto-note">The bar at your feet is stamina. Long rallies drain it: tired players run slower, hit softer and miss more. Arrow keys work too, with <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> for the shots. <kbd>Esc</kbd> pauses.</p>
       <div class="panel-actions">
         <button type="button" class="action-btn" id="howto-back">Back</button>
       </div>
@@ -271,21 +271,17 @@
         </div>
       </div>
 
-      <div class="stamina-dock" id="hud-stamina" data-state="high">
-        <span class="stamina-label">Stamina</span>
-        <div class="stamina-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="76">
-          <div class="stamina-fill" id="hud-stamina-fill" style="width: 76%"></div>
-          <i class="st-tick" style="left: 25%"></i>
-          <i class="st-tick" style="left: 50%"></i>
-          <i class="st-tick" style="left: 75%"></i>
-        </div>
+      <div class="rally-dock" id="hud-rally">
+        <span>Rally</span>
+        <strong id="hud-rally-val">0</strong>
+        <em id="hud-rally-note" hidden>Shots cost more</em>
       </div>
     </div>
 
     <div class="hud-tip" id="hud-tip" hidden></div>
 
     <div class="hud-speed" id="hud-speed">
-      <span class="speed-label">Smash speed</span>
+      <span class="speed-label" id="hud-speed-label">Smash</span>
       <div class="speed-readout">
         <strong id="hud-speed-val">364</strong>
         <span>km/h</span>

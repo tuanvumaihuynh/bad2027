@@ -7,10 +7,10 @@ import { Burst } from "./burst"
 import type { Cast } from "./cast"
 import type { Input } from "./input"
 import { Machine } from "./machine"
-import { END, Marks, SIDE } from "./marks"
+import { Bars, END, Marks, SIDE } from "./marks"
 import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { Shuttle } from "./shuttle"
-import { PHASE, Sim, STEP, STROKES } from "./sim"
+import { PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape } from "./tape"
@@ -19,7 +19,7 @@ export interface Pick { player: PlayerId, racket: RacketId }
 export type Tone = "" | "good" | "bad"
 export interface Hooks {
   say(text: string, tone: Tone, small: boolean): void
-  speed(kmh: number): void
+  speed(kmh: number, stroke: Stroke, mine: boolean): void
   board(): void
   over(): void
   replay(on: boolean): void
@@ -41,6 +41,7 @@ export class Play {
   private burst: Burst
   private streaks: Streak[]
   private marks: Marks
+  private bars: Bars
   private machine: Machine
   private tape: Tape
   private acc = 0
@@ -55,7 +56,7 @@ export class Play {
     this.m = sim.m; this.me = sim.players[0]
     const s = this.layer; stage.scene.add(s)
     this.shuttle = new Shuttle(s); this.burst = new Burst(s); this.streaks = [new Streak(s), new Streak(s)]
-    this.marks = new Marks(s); this.machine = new Machine(s); this.tape = new Tape(sim)
+    this.marks = new Marks(s); this.bars = new Bars(s); this.machine = new Machine(s); this.tape = new Tape(sim)
   }
 
   start(mode: Play["mode"], picks: [Pick, Pick], level = 1, target = 21) {
@@ -80,10 +81,10 @@ export class Play {
   skipReplay(): boolean { if (!this.tape.playing) return false; this.endReplay(); return true }
   private endReplay() { this.tape.stop(); this.place(); this.hooks.replay(false) }
 
-  private newTarget() {
-    // Short, middle and deep targets suit the drop, the smash and the clear.
+  // Short, middle and deep targets suit the drop, the smash and the clear.
+  newTarget(depths = [1.5, 4.4, 5.9]) {
     const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)]
-    this.marks.target.position.set(pick([-1.75, 0, 1.75]), 0.014, -pick([1.5, 4.4, 5.9])); this.marks.target.visible = true
+    this.marks.target.position.set(pick([-1.75, 0, 1.75]), 0.014, -pick(depths)); this.marks.target.visible = true
   }
 
   // Says which line the shot missed, and by how much.
@@ -105,8 +106,8 @@ export class Play {
       this.slow = Math.min(0.06, 0.008 + m.last_speed * 0.0008)
       if (hard && !practice) { this.stage.shake = mine ? 0.55 : 0.35; this.joy = Math.max(this.joy, 0.25) }
     }
+    if (this.mode !== "demo" && (mine || !practice)) this.hooks.speed(m.last_speed * 3.6, st, mine)
     if (mine && this.mode !== "demo") {
-      if (st === "smash") this.hooks.speed(m.last_speed * 3.6)
       if (m.served < 0.5) {
         const late = me.grade, ok = this.incoming === "smash" || this.incoming === "kill" ? 0.09 : 0.045, stood = me.err > 0.45, hand = me.backhand > 0.5 ? " backhand" : ""
         const off = Math.abs(late) > ok ? `${late > 0 ? "Late" : "Early"}${hand}${practice ? ` by ${Math.round(Math.abs(late) * 1000)} ms` : ""}` : ""
@@ -202,6 +203,7 @@ export class Play {
     if (this.mode === "practice") this.machine.update(dt, sim.players[1])
     this.shuttle.update(dt, sim.shuttle, rally ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, null)
     if (tape.playing || this.mode === "demo") this.marks.hide(); else this.marks.update(dt, m, me, rally && live)
+    this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER)
     if (m.hits !== this.drawn) {
       this.drawn = m.hits
       const h = sim.players[m.hitter], b = sim.shuttle

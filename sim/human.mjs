@@ -1,3 +1,4 @@
+import assert from "node:assert/strict"
 import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
 import { play, report, m, p, o, pct } from "./match.mjs"
 // Eight-way input only. React after 180-250 ms (310-380 ms for beginners).
@@ -52,4 +53,7 @@ for (const [mode,level] of [["good",0],["good",.5],["good",1.1],["low",0],["smas
   }
   console.log(mode,level,wins+"/"+count,"points",pct(points,total))
   obs.print()
+  assert(Math.max(...obs.rallies) < 400, mode + ": a rally must end")
+  // Repeating one shot is no way to beat the computer.
+  if (["smash","tap","clear"].includes(mode)) assert(wins <= count/4, `${mode} alone wins ${wins} of ${count}`)
 }

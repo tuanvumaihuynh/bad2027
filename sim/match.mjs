@@ -44,7 +44,7 @@ export function report() {
   }
   function print() {
     rallies.sort((a,b) => a-b)
-    console.log("points", rallies.length, "median", rallies[rallies.length >> 1], "p90", rallies[Math.floor(.9*rallies.length)], "overhead BH", bh, JSON.stringify(mix), JSON.stringify(ends))
+    console.log("points", rallies.length, "longest", rallies.at(-1), "median", rallies[rallies.length >> 1], "p90", rallies[Math.floor(.9*rallies.length)], "overhead BH", bh, JSON.stringify(mix), JSON.stringify(ends))
   }
-  return { observe, point, print, reset() { hits = 0 } }
+  return { rallies, observe, point, print, reset() { hits = 0 } }
 }

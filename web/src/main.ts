@@ -10,7 +10,7 @@ import { $, CODE, Menu, stripes, type Screen } from "./menu"
 import { FEEDS, Play, SPEEDS, type Pick, type Tone } from "./play"
 import { PLAYER_IDS, PLAYERS, type PlayerId } from "./roster"
 import { Showcase } from "./showcase"
-import { PHASE, Sim } from "./sim"
+import { LONG, NONE, PHASE, Sim, type Stroke } from "./sim"
 import { Stage } from "./stage"
 
 const stage = new Stage($<HTMLCanvasElement>("#view"))
@@ -18,7 +18,7 @@ const [sim, cast] = await Promise.all([Sim.load("/sim.wasm"), Cast.load(stage), 
 const sound = new Sound(), input = new Input(), showcase = new Showcase(stage, cast)
 
 // ---- The display over the court ----
-let speedFor = 0, tired = -1
+let speedFor = 0, rally = -1
 function say(text: string, tone: Tone, small: boolean) {
   const c = $("#hud-call")
   c.textContent = text; c.className = `hud-call${small ? " is-small" : ""}${tone === "good" ? " is-accent" : tone === "bad" ? " is-bad" : ""}`
@@ -39,14 +39,18 @@ function board() {
     $(`#hud-row-${who}`).classList.toggle("is-serving", m.server === i)
   }
 }
+const NAMES: Record<Stroke, string> = { [NONE]: "", serveHigh: "High serve", serveShort: "Short serve", clear: "Clear", drop: "Drop", smash: "Smash", drive: "Drive", net: "Net shot", lift: "Lift", block: "Block", kill: "Net kill" }
 const play: Play = new Play(sim, stage, cast, sound, input, {
   say, board,
-  speed(kmh) { $("#hud-speed-val").textContent = String(Math.round(kmh)); $("#hud-speed").classList.add("is-visible"); speedFor = 1.6 },
+  speed(kmh, stroke, mine) {
+    $("#hud-speed-val").textContent = String(Math.round(kmh)); $("#hud-speed-label").textContent = NAMES[stroke]
+    $("#hud-speed").classList.toggle("is-rival", !mine); $("#hud-speed").classList.add("is-visible"); speedFor = 1.6
+  },
   replay(on) { $("#replay").hidden = !on },
   over() { ending = 2.2 },
 })
 const lesson = new Lesson(play, tip)
-const TIPS = ["Your serve: <kbd>J</kbd> high, <kbd>K</kbd> short", "<kbd>Shift</kbd> leaves a shuttle that is flying out", "<kbd>Space</kbd> jumps for a steeper smash"]
+const TIPS = ["Your serve: <kbd>J</kbd> short, <kbd>K</kbd> high", "<kbd>Shift</kbd> leaves a shuttle that is flying out", "<kbd>Space</kbd> jumps for a steeper smash"]
 let ending = 0, served = 0, phase = -1
 
 // ---- Screens ----
@@ -79,10 +83,10 @@ const menu: Menu = new Menu({
 })
 function begin(mode: "match" | "practice") {
   const practice = mode === "practice"
-  showcase.clear(); ending = speedFor = served = 0; tired = phase = -1; tip("")
+  showcase.clear(); ending = speedFor = served = 0; rally = phase = -1; tip("")
   stripes(menu.choice.player, menu.choice.rival)
   play.start(mode, [pick(), rival()], menu.choice.level, menu.choice.points)
-  $("#hud-drill").hidden = !practice; $("#hud-board").hidden = $("#hud-stamina").hidden = practice
+  $("#hud-drill").hidden = !practice; $("#hud-board").hidden = $("#hud-rally").hidden = practice
   $("#hud-speed").classList.remove("is-visible"); $("#hud-call").className = "hud-call"; $("#replay").hidden = true
   if (practice) lesson.start(); else lesson.stop()
   board(); menu.show("hud")
@@ -126,8 +130,10 @@ function tick(real: number) {
   if (speedFor > 0 && (speedFor -= real) <= 0) $("#hud-speed").classList.remove("is-visible")
   if (play.mode === "practice") lesson.update(real)
   else {
-    const s = Math.round(play.me.stam * 100)
-    if (s !== tired) { tired = s; $("#hud-stamina-fill").style.width = `${s}%`; $("#hud-stamina").dataset.state = s > 50 ? "high" : s >= 25 ? "mid" : "low" }
+    if (m.rally !== rally) {
+      rally = m.rally; $("#hud-rally-val").textContent = String(rally)
+      const long = rally >= LONG - 1; $("#hud-rally").classList.toggle("is-long", long); $("#hud-rally-note").hidden = !long
+    }
     // A few reminders between the first points.
     if (m.phase !== phase) {
       phase = m.phase

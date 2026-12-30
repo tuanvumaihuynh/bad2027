@@ -14,9 +14,9 @@ function step() {
   if (!bot.on || menu.screen !== "hud") { for (const k of [...held]) set(k, false); return }
   const m = play.m, me = play.me
   if (m.hits !== hits) { hits = m.hits; bot.shot = null }
-  if (m.phase === 0) { const mine = m.server === 0; set("KeyJ", mine && m.timer > 0.6 && tick++ % 20 < 10); return }
+  if (m.phase === 0) { const mine = m.server === 0; set("KeyK", mine && m.timer > 0.6 && tick++ % 20 < 10); return }
   if (m.hitter !== 1 || m.cue > 8 || m.phase !== 1) { for (const k of [...held]) set(k, false); return }
-  if (!bot.shot) { bot.shot = me.cy > 2.1 ? (Math.random() < 0.6 ? "KeyL" : "KeyK") : Math.random() < 0.5 ? "KeyJ" : "KeyK"; bot.aim = Math.random() < 0.5 ? 1 : -1 }
+  if (!bot.shot) { bot.shot = me.cy > 2.1 ? (Math.random() < 0.6 ? "KeyL" : "KeyJ") : Math.random() < 0.5 ? "KeyK" : "KeyJ"; bot.aim = Math.random() < 0.5 ? 1 : -1 }
   const hold = m.cue < 0.45 && m.cue > 0.01 + bot.late
   const locked = m.lock > 0.5 && me.hold > 0, dx = m.spot_x - me.x, dz = m.spot_z - me.z
   if (locked) { set("KeyD", bot.aim > 0 && m.mark_x < 1.7); set("KeyA", bot.aim < 0 && m.mark_x > -1.7); set("KeyW", false); set("KeyS", false) }

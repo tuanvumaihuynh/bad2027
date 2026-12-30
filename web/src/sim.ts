@@ -5,8 +5,8 @@ import type { PlayerInfo, RacketInfo } from "./roster"
 const BODY = ["x", "y", "z", "vx", "vy", "vz"] as const
 const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "cy", "cz", "aim_x", "aim_z", "backhand", "quality", "hit",
   "button", "buffer", "slow", "prev", "think", "want_x", "want_z", "err", "leave",
-  // `bh` is the rating, `backhand` the stroke being played. `stam` runs down, `stamina` is the rating.
-  "hold", "charge", "stam", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina", "height", "weight", "left",
+  // `bh` is the rating, `backhand` the stroke being played. `stam` runs down, `cap` is its ceiling, `stamina` the rating.
+  "hold", "charge", "stam", "cap", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina", "height", "weight", "left",
   "power", "swing", "control", "touch", "forgive"] as const
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
@@ -18,6 +18,7 @@ export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash
 export type Stroke = (typeof STROKES)[number]
 export const PHASE = { SERVE: 0, RALLY: 1, DEAD: 2, OVER: 3 } as const
 export const LEAVE = 256
+export const LONG = 10   // the shot of a rally from which strokes cost more, as in main.blood
 export const STEP = 1 / 120
 
 type Rec<T extends readonly string[]> = { [K in T[number]]: number }
