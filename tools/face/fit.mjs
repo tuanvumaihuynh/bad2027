@@ -1,34 +1,35 @@
-// Moves the face settings towards the photos. Usage: node fit.mjs shot.png [exaggeration]
+// Moves the face settings one step towards the photos. Usage: node fit.mjs shot.png [exaggeration]
 import fs from "node:fs"
-import { scan, measure, here, CROPS } from "./measure.mjs"
-const [, , shot, amp = "1.35"] = process.argv, A = Number(amp)
-const photos = { wey: ["wey_1", "wey_2"], dang: ["dang_0"], hidaya: ["hidaya_0"], axelson: ["axelson_5", "axelson_6"], gaade: ["gaade_1"], momoto: ["momoto_4"], zia: ["zia_4"], yuki: ["yuki_0"], yin: ["yin_6", "yin_1"], yong: ["yong_4", "yong_3"], marinn: ["marinn_1", "marinn_3"] }
-const ids = Object.keys(photos), women = ["yin", "yong", "marinn"]
-const cache = CROPS + "photos.json"
-let P = fs.existsSync(cache) ? JSON.parse(fs.readFileSync(cache)) : null
-if (!P) {
-  P = {}
-  for (const id of ids) { const ms = photos[id].map(f => measure(scan(`${CROPS}${f}.png`).sort((a, b) => b.box[2] - a.box[2])[0])); P[id] = Object.fromEntries(Object.keys(ms[0]).map(k => { const v = ms.map(m => m[k]).filter(Number.isFinite); return [k, v.reduce((a, b) => a + b, 0) / v.length] })) }
-  P.yong.gape = 0.8; P.yong.lipH = 16; P.yong.mouthW = 62; P.hidaya.eyeH = 7; P.hidaya.eyeW = 26
-  fs.writeFileSync(cache, JSON.stringify(P))
+import { sheet, largest, measure, photos, here, IDS } from "./measure.mjs"
+const [, , shot, amp = "1.1"] = process.argv, women = ["yin", "yong", "marinn"], P = {}
+for (const id of IDS) {
+  const ms = photos(id).map(f => [f, largest(f)]).filter(([, r]) => r).map(([f, r]) => {
+    const m = measure(r)
+    if (m.gape > 10 || m.smile > 6 || Math.abs(m.off) > 11) console.log(`${f.split("/").at(-1)}: not at rest or not frontal (gape ${m.gape.toFixed(1)}, smile ${m.smile.toFixed(1)}, off ${m.off.toFixed(1)})`)
+    if (Math.abs(m.off) > 6) m.w0 = m.w1 = m.w2 = m.w3 = m.w4 = NaN // a turned head hides one cheek
+    return m
+  })
+  if (!ms.length) throw new Error(`no resting picture of ${id} in ref/crops`)
+  P[id] = Object.fromEntries(Object.keys(ms[0]).map(k => { const v = ms.map(m => m[k]).filter(Number.isFinite); return [k, v.reduce((a, b) => a + b, 0) / v.length] }))
 }
-const keys = Object.keys(P.dang), T = {}
-for (const id of ids) {
-  const group = ids.filter(o => women.includes(o) === women.includes(id)), avg = k => group.reduce((s, o) => s + P[o][k], 0) / group.length
-  T[id] = Object.fromEntries(keys.map(k => [k, avg(k) + (["gape", "mouthW", "lipH"].includes(k) ? Math.min(A, 1.1) * 0.9 : A) * (P[id][k] - avg(k))]))
-}
-const M = {}
-for (const r of scan(shot)) { const col = Math.floor((r.box[0] + r.box[2] / 2) / 194.67), row = r.box[1] > 365 ? 1 : 0; M[ids[row * 6 + col]] = measure(r) }
-const file = here("../../web/src/heads/fit.json"), F = JSON.parse(fs.existsSync(file) ? fs.readFileSync(file) : "{}")
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), show = ["w1", "w3", "noseY", "mouthY", "chinY", "mouthW", "noseW", "gape", "browY"]
+// Outlines set by eye in data.ts: these pictures are turned, or have a
+// microphone or a raised cheek in the way, or a neck as wide as the jaw, which the
+// detector takes for it.
+const outline = ["w1", "w3", "w4", "chinY"], unseen = { dang: outline.slice(0, 3), hidaya: outline.slice(0, 3), wey: outline, momoto: outline, yin: outline, yong: outline, gaade: outline, axelson: outline, marinn: ["mouthY", ...outline] }
+const M = Object.fromEntries(Object.entries(sheet(shot)).map(([id, r]) => [id, measure(r)]))
+const file = here("../../web/src/heads/fit.json"), F = JSON.parse(fs.readFileSync(file)), clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const show = ["w1", "w3", "w4", "noseY", "mouthY", "chinY", "browY"]
 console.log("error".padEnd(9) + show.map(k => k.padStart(8)).join(""))
-for (const id of ids) {
+for (const id of IDS) {
   if (!M[id]) { console.log(id, "face not found"); continue }
-  const t = T[id], m = M[id], e = k => Number.isFinite(t[k] - m[k]) ? t[k] - m[k] : 0, f = F[id] ??= {}, add = (k, v, lim) => { f[k] = +clamp((f[k] ?? 0) + v, -lim, lim).toFixed(2) }
-  add("cheekW", e("w1") * 0.8, 16); add("templeW", e("w1") * 0.7, 13); add("skullW", e("w1") * 0.6, 11); add("jawW", e("w3") * 0.7, 18)
-  add("noseY", e("noseY") * 0.8, 16); add("mouthY", e("mouthY") * 0.8, 18); add("chinY", e("chinY") * 0.8, 24)
-  add("mouthW", e("mouthW") * 0.4, 9); add("noseW", e("noseW") * 0.4, 6); add("tipW", e("noseW") * 0.2, 3); add("wing", e("noseW") * 0.15, 3)
-  add("gape", e("gape") * 0.3, 4); add("browY", e("browY") * 0.7, 7); add("browSlant", e("browSlant") * 0.4, 5); add("slant", e("slant") * 0.4, 2.5); add("eyeW", e("eyeW") * 0.4, 2.5); add("lidUp", e("eyeH") * 0.35, 2)
+  const group = IDS.filter(o => women.includes(o) === women.includes(id)), f = F[id] ??= {}
+  const e = k => { if (unseen[id]?.includes(k)) return 0; const avg = group.reduce((s, o) => s + P[o][k], 0) / group.length, d = avg + amp * (P[id][k] - avg) - M[id][k]; return Number.isFinite(d) ? d : 0 }
+  const add = (k, v, lim) => { f[k] = +clamp((f[k] ?? 0) + v, -lim, lim).toFixed(2) }
+  add("cheekW", e("w1") * 0.6, 14); add("templeW", e("w1") * 0.45, 10); add("skullW", e("w1") * 0.4, 9); add("jawW", e("w3") * 0.6, 16); add("chinP", e("w4") * 0.012, 0.5)
+  add("noseY", e("noseY") * 0.7, 14); add("mouthY", e("mouthY") * 0.7, 16); add("chinY", e("chinY") * 0.7, 20)
+  // The detector pulls the shape of eyes, brows, nose and lips towards an
+  // average face, so those are judged by eye in data.ts; only places and outlines are fitted.
+  add("browY", e("browY") * 0.6, 7)
   console.log(id.padEnd(9) + show.map(k => e(k).toFixed(1).padStart(8)).join(""))
 }
-fs.writeFileSync(file, JSON.stringify(F, null, 1))
+fs.writeFileSync(file, JSON.stringify(F, null, 1) + "\n")

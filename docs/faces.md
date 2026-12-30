@@ -4,17 +4,33 @@ Every face is a set of numbers in `web/src/heads/data.ts`, corrected by the
 measurements in `fit.json`. `sculpt.ts` shapes the head, `hair.ts` grows the hair
 and `paint.ts` colours the skin, brows, lips and eyes.
 
-A player should be recognisable with the name hidden. Push what sets a person
-apart a little past life, and keep the style of a caricature. No photo is ever
-used as a texture.
+A player should be recognisable with the name hidden. Stay close to life and push
+what sets a person apart only slightly past it. No photo is ever used as a texture.
+
+![All faces before and after the resting references](faces.jpg)
+
+## Pick resting pictures
+
+Shape a face from an ordinary picture: mouth shut, relaxed, close to frontal.
+A smile widens the nose and mouth, lifts the cheeks and narrows the eyes, so it
+gives wrong numbers everywhere, not only at the lips. `gape` and `smile` in
+`data.ts` describe the face at rest; teeth show only with effort in play.
+
+Reference photos stay out of the repository, in `ref/crops/<player>_rest<n>.png`.
+All of a player's resting pictures are averaged; the first is shown beside the model.
 
 ## Compare with photos
 
-Reference photos stay out of the repository, in `ref/crops/<player>_<n>.png`.
 The tools need macOS (Apple Vision) and ffmpeg.
 
 1. `swiftc -O tools/face/scan.swift -o tools/face/scan`
-2. Open `/heads.html?names=0&still=1` at 1168 x 730 and save a screenshot.
+2. Open `/heads.html?names=0&still=1` at 1168 x 730 and save a screenshot (any pixel ratio).
 3. `node tools/face/side.mjs shot.png side.png` puts each photo beside the model.
-4. `node tools/face/fit.mjs shot.png` moves `fit.json` one step towards the photos.
+4. `node tools/face/fit.mjs shot.png` moves `fit.json` one step towards the photos
+   and warns about pictures that are not at rest. Repeat until the errors settle.
    It overwrites corrections made by hand, so commit first.
+
+The detector pulls eyes, brows, noses and lips towards an average face, and takes
+a neck for a jaw when they are equally wide. So `fit.mjs` only places the features
+and fits the outlines it can see; the rest is judged by eye in `data.ts`.
+Outlines set by hand are listed under `unseen`.

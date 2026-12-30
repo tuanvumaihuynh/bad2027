@@ -51,14 +51,14 @@ export function loft(f: Face): Loft {
   const P = curve([[-140, 2], [-90, 2], [-72, f.chinP], [-40, mix(f.chinP, 2.25, 0.6)], [4, 2.3], [42, 2.5], [MID, 2.45]])
   const lift = curve([[-140, 0], [-104, 12], [-84, f.jawUp - 3], [-72, f.jawUp], [-50, f.jawUp * 0.74], [-16, f.jawUp * 0.28], [22, 0]])
   const level = curve([[-140, -140], [-100, -101], [-72, f.chinY], [-36, f.mouthY], [-16, f.noseY], [22, f.eyeY], [MID, MID], [138, f.top]])
-  const mouth = (x: number) => { const u = Math.min(1.2, Math.abs(x) / f.mouthW); return f.smile * u * u - 0.5 * bell(x, 7) }
+  const mouth = (x: number) => { const u = Math.min(1.2, Math.abs(x) / f.mouthW); return f.smile * u * u - 0.5 * bell(x, 6) + 0.3 * bell(Math.abs(x) - 10, 6) }
 
   const bend = (x: number, y: number) => mouth(x) * bell(y + 36, 9 + Math.max(0, f.smile) * 1.3) * smooth(f.mouthW * 1.9, f.mouthW * 0.9, Math.abs(x))
 
   const bare = (a: number, y: number, o: V3): V3 => {
     let s = 1, wide = 1, q = y
     if (y > MID) { q = MID; const t = Math.min(1, (y - MID) / (138 - MID)); s = Math.max(0, 1 - t ** 2) ** (1 / 2.05); wide = Math.max(0, 1 - t ** 1.75) ** (1 / 1.9) }
-    const c = Math.cos(a), n = Math.sin(a), p = c > 0 ? Math.max(2, P(q)) : 2.15, r = (Math.abs(n) ** p + Math.abs(c) ** p) ** (-1 / p)
+    const c = Math.cos(a), n = Math.sin(a), p = c > 0 ? Math.max(1.85, P(q)) : 2.15, r = (Math.abs(n) ** p + Math.abs(c) ** p) ** (-1 / p)
     const zc = Z(q)
     o[0] = W(q) * wide * n * r
     o[2] = zc + (c > 0 ? F(q) - zc : zc - B(q)) * s * c * r
@@ -83,7 +83,7 @@ export function loft(f: Face): Loft {
     const Y = y, cheeks = smooth(0.28, 0.8, Math.cos(a))
     dy += bend(X, y)
     // Brow, sockets, cheeks.
-    z += f.brow * bell(Y - f.browY + 3, 8) * bell(soft - 24, 22)
+    z += f.brow * bell(Y - f.browY + 3, 8) * bell(Math.max(0, x - 22), 22) * (1 - 0.3 * bell(X, 9))
     z -= f.socket * bell(soft - f.eyeX + 3, 17) * bell(Y - 24, 12)
     z -= f.socket * 0.15 * bell(soft - 14, 8) * bell(Y - 26, 9)
     const bone = cheeks * f.cheek * bell(x - f.eyeX - 16, 19) * bell(Y - 2, 16)
@@ -102,24 +102,27 @@ export function loft(f: Face): Loft {
     z -= f.fold * bell(x - crease, 4) * smooth(-46, -34, Y) * smooth(-6, -14, Y)
     z += f.fold * 0.8 * bell(x - crease - 8, 8) * smooth(-44, -30, Y) * smooth(4, -10, Y)
     // Nose: a ridge that grows towards the tip, a ball, and two wings.
-    const t = clamp((34 - Y) / 46), under = smooth(-20.5, -11, Y - 0.2 * x)
+    const t = clamp((34 - Y) / 46), under = smooth(-21.5, -8.5, Y - 0.2 * x)
     const ridge = mix(f.bridge, f.noseH, t ** 1.25) + f.hump * bell(t - 0.42, 0.22), w = mix(f.bridgeW, f.tipW, t ** 1.4)
     const top = smooth(44, 30, Y)
-    z += ridge * top * under * (0.62 * Math.exp(-((x / (w * 1.1)) ** 2.1)) + 0.38 * bell(X, w * 2.1))
-    z += f.ball * 1.35 * under * bell(X, f.tipW * 0.8) * bell(Y + 5.5, 8)
-    const wing = bell(x - f.noseW + 4.5, 4.6) * bell(Y + 10.5, 6.4) * smooth(-18.5, -13.5, Y)
+    z += ridge * top * under * (0.3 * Math.exp(-((x / (w * 1.3)) ** 2.2)) + 0.7 * bell(X, w * 2.1))
+    z += f.ball * 1.35 * under * bell(X, f.tipW) * bell(Y + 6, 8.5)
+    const wing = bell(x - f.noseW + 5.5, 5.4) * bell(Y + 11, 6.8) * smooth(-18.5, -13.5, Y)
     z += f.wing * wing
     dx += 1.4 * wing
     z -= 2 * bell(x - f.noseW - 2.4, 2.4) * bell(Y + 11, 7)
     // The tip hangs a little below the wings, and the nostrils cut in.
-    dy += (f.tipUp - 1.2) * bell(X, f.tipW) * bell(Y + 13, 6)
+    dy += (f.tipUp - 2.2) * bell(X, f.tipW * 0.85) * bell(Y + 13, 6)
     z -= 2 * bell(x - f.noseW * 0.45, 3.4) * bell(Y + 16.2, 1.7)
-    z -= 0.9 * bell(X, 2.6) * bell(Y + 25, 6)
+    z += (0.7 * bell(x - 4.6, 2.2) - 1.1 * bell(X, 2.4)) * bell(Y + 25, 6)
     // Lips.
     const u = Math.min(1, x / f.mouthW), open = Math.sqrt(1 - u * u), v = Y + 36
-    z += f.lipZ * open * (0.9 * bell(v - f.upH * 0.55, f.upH * 0.7) + 1.1 * bell(v + f.loH * 0.55, f.loH * 0.72))
-    z -= 2.4 * Math.sqrt(open) * bell(v, 1.7)
+    z += f.lipZ * open * (0.9 * bell(v - f.upH * 0.55, f.upH * 0.7) + 1.1 * bell(v + f.loH * 0.5, f.loH * 0.66) * (0.86 + 0.18 * bell(x - 6, 6)))
+    z -= 1.8 * Math.sqrt(open) * bell(v, 1.9)
     z -= 1.8 * bell(x - f.mouthW - 0.5, 3.5) * bell(v - f.smile, 4)
+    // The edge of the jaw: the neck tucks in under it.
+    const edge = smooth(0.35, 0.8, Math.abs(Math.sin(a)))
+    dx += edge * (0.6 * bell(Y + 68, 12) - 3.2 * bell(Y + 86, 9))
     o[2] += z * front
     // Lids follow the eyeball; the fold above them hangs forward.
     const e = x - f.eyeX
@@ -216,7 +219,7 @@ function ear(b: Build, l: Loft, s: number) {
   l.bare(94 * RAD, 2, at)
   const outline = (q: number) => { // Angle from the top, turning backwards.
     const c = Math.cos(q), k = Math.sin(q)
-    return [k > 0 ? 18 * k * (1 + 0.14 * c) : 12 * k * (1 - 0.1 * c) * (1 + 0.35 * c * c), 28 * c]
+    return [k > 0 ? 19 * k * (1 + 0.2 * c) : 12 * k * (1 - 0.1 * c) * (1 + 0.35 * c * c), 31 * c]
   }
   const yaw = f.earOut * RAD, lean = 0.2
   RINGS.forEach(([r, h], j) => {
@@ -229,7 +232,7 @@ function ear(b: Build, l: Loft, s: number) {
       u *= f.ear; v *= f.ear
       const bu = u * Math.cos(lean) + v * Math.sin(lean), bv = v * Math.cos(lean) - u * Math.sin(lean)
       const out = (bu + 12) * Math.sin(yaw) + k * Math.cos(yaw), back = (bu + 12) * Math.cos(yaw) - k * Math.sin(yaw) - 10
-      const p: V3 = [s * (at[0] + 0.6 + out), l.level(7) + bv, at[2] - back]
+      const p: V3 = [s * (at[0] + 0.6 + out), l.level(10) + bv, at[2] - back]
       b.put(p, [p[0], 200, 0], [0, 0, -99, j < 3 ? 0.12 + j * 0.3 : j === 5 || j === 6 ? 0.78 : 1])
     }
   })
@@ -242,8 +245,9 @@ export function eyeGeometry(l: Loft): THREE.BufferGeometry {
   for (const s of [1, -1]) {
     const first = b.count, from = b.index.length
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-      const x = l.f.eyeX + (i / (n - 1) * 2 - 1) * (l.f.eyeW + 7), y = 22 + (j / (m - 1) * 2 - 1) * 11
-      b.put([s * x, l.level(y), l.eyeZ(x, y)], [s * x, y, 0], [0, 0, 0, 1])
+      // The first column reaches in behind the nose, or the opening shows daylight from the side.
+      const at = l.f.eyeX + (i / (n - 1) * 2 - 1) * (l.f.eyeW + 7), x = i ? at : at - 14, y = 22 + (j / (m - 1) * 2 - 1) * 11
+      b.put([s * x, l.level(y), l.eyeZ(at, y) + (i ? 0 : 3)], [s * x, y, 0], [0, 0, 0, 1])
     }
     b.grid(first, n, m, false, s < 0)
     b.shade(from, first)

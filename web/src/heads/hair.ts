@@ -9,6 +9,7 @@ const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
 const flat = (d: V3, n: V3): V3 => add(d, n, -dot(d, n))
+const FINE = 2
 const random = (seed: number) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 
 // How far a point is over the hairline, in millimetres.
@@ -53,7 +54,7 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
   // Cap.
   const cols = 44, rows = 15
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const a = (i / cols * 2 - 1) * Math.PI, y0 = s.row(a, line(Math.abs(a) / RAD) - 1 + (pull ? 0 : 2 + 4 * Math.abs(Math.sin(i * 12.9) * Math.cos(i * 4.7)))), low = Math.max(0, MID - y0), far = (j / (rows - 1)) ** 0.9 * (low + 115)
+    const a = (i / cols * 2 - 1) * Math.PI, y0 = s.row(a, line(Math.abs(a) / RAD) - 1 + (pull ? 0 : 1 + 2.5 * Math.abs(Math.sin(i * 12.9) * Math.cos(i * 4.7)))), low = Math.max(0, MID - y0), far = (j / (rows - 1)) ** 0.9 * (low + 115)
     const y = far < low ? y0 + far : Math.max(y0, MID + 76 * Math.sin(clamp((far - low) / 115) * Math.PI / 2))
     const { p, n } = s.at(a, y), way = axis ? unit(cross(n, cross(axis, add(p, heart, -1)))) // along the meridians that meet at the tie
        : unit(flat([0, 0.3, 1], n))
@@ -82,17 +83,18 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
     b.index.push(first + 6, first + 9, first + 7, first + 7, first + 9, first + 8)
   }
   const grow = (c: Clumps) => {
-    for (let i = 0; i < c.n; i++) {
+    const n = Math.round(c.n * FINE) // Many thin locks look like hair, a few wide ones like scales.
+    for (let i = 0; i < n; i++) {
       // An even spread over the zone, with a little disorder.
-      const u = (i * 0.7549 + rnd() * 0.12) % 1, v = (i + 0.5) / c.n
+      const u = (i * 0.7549 + rnd() * 0.12) % 1, v = (i + 0.5) / n
       const a = mix(c.from[0], c.to[0], c.both ? Math.abs(u * 2 - 1) : u) * RAD * (c.both && u < 0.5 ? -1 : 1), y = mix(c.from[1], c.to[1], v)
-      const r = s.row(a, y), { p, n } = s.at(a, Math.min(r, 136))
+      const r = s.row(a, y), { p, n: nor } = s.at(a, Math.min(r, 136))
       if (s.over(a, y) < 0) continue
       const mess = (): V3 => [(rnd() - 0.5) * c.mess, (rnd() - 0.5) * c.mess, (rnd() - 0.5) * c.mess]
-      const comb = add([c.comb[0] + (c.part ?? 0) * Math.sign(a), c.comb[1], c.comb[2]], mess()), n2 = unit(add(n, mess(), 0.5))
+      const comb = add([c.comb[0] + (c.part ?? 0) * Math.sign(a), c.comb[1], c.comb[2]], mess()), n2 = unit(add(nor, mess(), 0.5))
       // On the sides clumps lie closer, so the head keeps its round outline.
-      const dir = unit(add(unit(flat(comb, n)), n2, c.lift * mix(0.3, 1, smooth(0.1, 0.75, n[1])))), len = mix(c.len[0], c.len[1], rnd()) * mix(0.62, 1, smooth(0.15, 0.8, n[1] + n[2] * 0.5))
-      clump(add(p, n, -2.5), dir, c.bend, n, len, c.wide * mix(0.75, 1.2, rnd()), c.sway ?? 0.35, c.dim, c.peak)
+      const dir = unit(add(unit(flat(comb, nor)), n2, c.lift * mix(0.3, 1, smooth(0.1, 0.75, nor[1])))), len = mix(c.len[0], c.len[1], rnd()) * mix(0.62, 1, smooth(0.15, 0.8, nor[1] + nor[2] * 0.5))
+      clump(add(p, nor, -2.5), dir, c.bend, nor, len, c.wide * 1.25 / FINE * mix(0.7, 1.25, rnd()), c.sway ?? 0.35, c.dim, c.peak)
     }
   }
   for (const c of h.clumps) grow(c)
@@ -179,7 +181,7 @@ export function clothGeometry(l: Loft, h: Hair): THREE.BufferGeometry | null {
     b.shade(from, first)
   }
   if (h.tie) ring(h.tie.at, h.tie.axis, h.tie.r, h.tie.thick, new THREE.Color(h.tie.color))
-  if (h.studs) for (const k of [1, -1]) { const p: V3 = [0, 0, 0]; l.bare(94 * RAD, 2, p); ring([k * (p[0] + 3.5), l.level(1) - 27 * l.f.ear, p[2] + 9], h.studs === "hoop" ? [1, 0, 0] : [0, 0, 1], h.studs === "hoop" ? 3.6 : 1.2, h.studs === "hoop" ? 0.8 : 1.2, GOLD) }
+  if (h.studs) for (const k of [1, -1]) { const p: V3 = [0, 0, 0]; l.bare(94 * RAD, 2, p); ring([k * (p[0] + 4 + 6 * Math.sin(l.f.earOut * RAD)), l.level(10) - 27 * l.f.ear, p[2] + 7], h.studs === "hoop" ? [1, 0, 0] : [0, 0, 1], h.studs === "hoop" ? 3.6 : 1.2, h.studs === "hoop" ? 0.8 : 1.2, GOLD) }
   if (!b.count) return null
   const g = b.geometry()
   g.setAttribute("color", new THREE.Float32BufferAttribute(paint, 3))

@@ -1,9 +1,19 @@
 // Face proportions in units of the distance between the eyes, times 64 (so roughly mm).
+import fs from "node:fs"
 import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 export const here = p => fileURLToPath(new URL(p, import.meta.url)), CROPS = here("../../ref/crops/")
+export const IDS = ["wey", "dang", "hidaya", "axelson", "gaade", "momoto", "zia", "yuki", "yin", "yong", "marinn"]
+// How many resting pictures each player has: <player>_rest0.png and up.
+export const photos = id => fs.readdirSync(CROPS).filter(f => f.startsWith(id + "_rest")).sort().map(f => CROPS + f)
 const mean = a => a.reduce((s, p) => [s[0] + p[0] / a.length, s[1] + p[1] / a.length], [0, 0])
 export function scan(...f) { return JSON.parse(execFileSync(here("scan"), f, { stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1e8 })) }
+export const largest = f => scan(f).sort((a, b) => b.box[2] - a.box[2])[0]
+// The faces of a heads.html screenshot, by player: two rows of six.
+export function sheet(shot) {
+  const png = fs.readFileSync(shot), W = png.readUInt32BE(16) / 6, H = png.readUInt32BE(20) / 2
+  return Object.fromEntries(scan(shot).map(r => [IDS[(r.box[1] > H ? 6 : 0) + Math.floor((r.box[0] + r.box[2] / 2) / W)], r]))
+}
 export function measure(face) {
   const p = face.pts, L = mean(p.eyeL), R = mean(p.eyeR), [a, b] = L[0] < R[0] ? [L, R] : [R, L]
   const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(-t), s = Math.sin(-t), k = 64 / d
@@ -15,16 +25,9 @@ export function measure(face) {
     return xs.length > 1 ? (Math.max(...xs) - Math.min(...xs)) / 2 : NaN
   }
   const slant = q => { const s = [...q].sort((m, n) => Math.abs(m[0]) - Math.abs(n[0])); return s.at(-1)[1] - s[0][1] }
-  const chin = Math.min(...con.map(v => v[1])), mouthY = mean(lips)[1], noseY = Math.min(...nose.map(v => v[1])), eyeB = mean([...bL, ...bR])[1]
-  return { eyeW: avg(q => ext(q, 0), eL, eR), eyeH: avg(q => ext(q, 1), eL, eR), slant: avg(slant, eL, eR), browY: eyeB, browSlant: avg(slant, bL, bR), browTall: avg(q => ext(q, 1), bL, bR),
-    noseW: ext(nose, 0), noseY, mouthY, mouthW: ext(lips, 0), lipH: ext(lips, 1), gape: ext(inner, 1), chinY: chin, w0: at(-3), w1: at(-22), w2: at(-45), w3: at(mouthY - 14), off: mean(nose)[0] }
-}
-if (process.argv[2] && process.argv[1].endsWith("measure.mjs")) {
-  const best = { wey: "wey_1", wey2: "wey_2", dang: "dang_0", hidaya: "hidaya_0", axelson: "axelson_5", axel2: "axelson_6", gaade: "gaade_1", momoto: "momoto_4", zia: "zia_4", yuki: "yuki_0", yin: "yin_6", yin2: "yin_1", yong: "yong_4", yong2: "yong_3", marinn: "marinn_1", mar2: "marinn_3" }
-  const rows = {}
-  for (const [k, f] of Object.entries(best)) { const r = scan(`${CROPS}${f}.png`).sort((a, b) => b.box[2] - a.box[2])[0]; rows[k] = r ? measure(r) : null }
-  const ids = ["wey", "dang", "hidaya", "axelson", "gaade", "momoto", "zia", "yuki", "yin", "yong", "marinn"]
-  const rs = scan(process.argv[2]); for (const r of rs) { const col = Math.floor((r.box[0] + r.box[2] / 2) / 194.67), row = r.box[1] > 365 ? 1 : 0; rows["r_" + ids[row * 6 + col]] = measure(r) }
-  const keys = Object.keys(rows.dang); console.log("".padEnd(10) + keys.map(k => k.padStart(8)).join(""))
-  for (const [n, r] of Object.entries(rows)) console.log(n.padEnd(10) + (r ? keys.map(k => r[k].toFixed(1).padStart(8)).join("") : " none"))
+  const span = [...lips].sort((m, n) => m[0] - n[0]), smile = (span[0][1] + span.at(-1)[1] - Math.max(...lips.map(v => v[1])) - Math.min(...lips.map(v => v[1]))) / 2
+  // Parted lips lower the chin and round the mouth; the faces are modelled with the mouth shut.
+  const gape = ext(inner, 1), open = Math.max(0, gape - 2), chin = Math.min(...con.map(v => v[1])), mouthY = mean(lips)[1], noseY = Math.min(...nose.map(v => v[1]))
+  return { eyeW: avg(q => ext(q, 0), eL, eR), eyeH: avg(q => ext(q, 1), eL, eR), slant: avg(slant, eL, eR), browY: mean([...bL, ...bR])[1], browSlant: avg(slant, bL, bR),
+    noseW: ext(nose, 0), noseY, mouthY: mouthY + open / 2, mouthW: ext(lips, 0) + open * 0.6, lipH: ext(lips, 1) - open, chinY: chin + open, w0: at(-3), w1: at(-22), w2: at(-45), w3: at(mouthY - 14), w4: at(chin + 8), gape, smile, off: mean(nose)[0] }
 }
