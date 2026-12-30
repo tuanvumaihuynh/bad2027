@@ -85,8 +85,10 @@ class Cloth {
 function player(id: PlayerId, stroke: Stroke, backhand: boolean, hop: number) {
   const a = new Athlete(clone(gltf.scene), id, 1), right = PLAYERS[id].hand === "left" ? 1 : -1, low = stroke === "lift" || stroke === "net", lead = 0.34
   const st = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, stroke: 0, t: 0, lead, cx: right * (low ? backhand ? -0.7 : 0.8 : backhand ? -0.52 : 0.3), cy: (low ? 0.8 : backhand ? 2.4 : 2.5) + hop, cz: low ? 0.9 : 0.42, backhand: +backhand, quality: 1, hit: 0 } as PlayerState
-  const sc: Scene = { phase: 1, serving: false, incoming: true, highFor: low ? 0 : 1, opponentContact: 1, shuttle: new THREE.Vector3(0, 1.5, 4), won: 0, reach: 0, reachIn: 9 }
-  a.place(0, 0)
+  const sc: Scene = { phase: 1, serving: false, incoming: true, highFor: low || stroke === "none" ? 0 : 1, opponentContact: 1, shuttle: new THREE.Vector3(0, 1.5, 4), won: 0, reach: 0, reachIn: 9 }
+  // Lunges arrive at a run and stop just before the stroke, which drags the cloth along.
+  const run = low ? right * (backhand ? -3 : 3) : 0, go = (at: number) => { st.x = run * Math.min(0, at + 0.1); st.vx = at < -0.1 ? run : 0 }
+  go(-lead); a.place(st.x, 0)
   for (let i = 0; i < 90; i++) a.update(1 / 120, st, sc)
   let t = -lead
   const v0 = Math.sqrt(2 * 9.81 * hop)
@@ -94,7 +96,8 @@ function player(id: PlayerId, stroke: Stroke, backhand: boolean, hop: number) {
   return { a, to(at: number) {
     for (; t < at - 1e-6; t += 1 / 120) {
       if (stroke !== "none") { st.stroke = STROKES.indexOf(stroke); st.t = t + 1 / 120 + lead; st.hit = t > 0 ? 1 : 0; sc.shuttle.set(st.cx, st.cy, st.cz + Math.abs(t) * 3) }
-      if (hop) { const T = t + v0 / 9.81; st.y = T > 0 ? Math.max(0, v0 * T - 4.905 * T * T) : 0 }
+      if (hop) { const T = t + v0 / 9.81; st.y = T > 0 ? Math.max(0, v0 * T - 4.905 * T * T) : 0; st.vy = st.y > 0 ? v0 - 9.81 * T : 0 }
+      go(t)
       a.update(1 / 120, st, sc)
     }
   } }
@@ -123,7 +126,7 @@ function posed(mesh: THREE.SkinnedMesh, sway: THREE.Vector3) {
 // thins as it is wrung and closes to a point at 180.
 const wasm = await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()
 async function wring(pair: PlayerId[], secs: number, seed: number) {
-  const sim = await Sim.from(wasm), was = new Map<string, THREE.Quaternion[]>(), wrung = [0, 0], jumps = [0, 0]
+  const sim = await Sim.from(wasm), was = new Map<string, THREE.Quaternion[]>(), wrung = [0, 0], jumps = [0, 0], sleeve = [0, 0]
   sim.init({ seed, level: 0.8, style: 0, target: 21, need: 9 })
   pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
   const on = pair.map((id, i) => new Athlete(clone(gltf.scene), id, i as 0 | 1)), rigs = on.map(a => { let s!: THREE.Skeleton; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) s = (o as THREE.SkinnedMesh).skeleton }); return s })
@@ -142,9 +145,16 @@ async function wring(pair: PlayerId[], secs: number, seed: number) {
         if (old && off(old[0], now[0]) > Math.max(off(old[1], now[1]), off(old[2], now[2])) + 60) jumps[i]++
         was.set(key, now)
       }
+      // A shoulder and its sleeve must not jump: folds and print would show it. In the
+      // fastest swings they sweep some 40 degrees a step past the arm; a jump is above 100.
+      for (const S of ["L", "R"]) {
+        const now = [at("upper_arm~" + S), at("upper_arm=" + S), at("upper_arm^" + S), at("upper_arm" + S)], old = was.get(i + S + "sleeve")
+        if (old) for (const k of [0, 1, 2]) sleeve[i] = Math.max(sleeve[i], off(old[k], now[k]) - off(old[3], now[3]))
+        was.set(i + S + "sleeve", now)
+      }
     })
   }
-  return { wrung, jumps: jumps.map(n => n / secs) }
+  return { wrung, sleeve, jumps: jumps.map(n => n / secs) }
 }
 
 const POSES: [string, Stroke, boolean, number][] = [["ready", "none", false, 0], ["smash", "smash", false, 0], ["jump smash", "smash", false, 0.4], ["lunge", "lift", false, 0], ["backhand lunge", "net", true, 0], ["backhand clear", "clear", true, 0]]
@@ -180,6 +190,9 @@ for (const id of who) {
       let off = 0, bad = 0
       for (let i = 0; i < g.position.count; i++) { let sum = 0; for (let k = 0; k < 4; k++) { const w = g.skinWeight.getComponent(i, k); sum += w; if (!(w >= 0) || !(g.skinIndex.getComponent(i, k) < mesh.skeleton.bones.length)) bad++ } off = Math.max(off, Math.abs(sum - 1)) }
       check(off < 1e-5 && !bad, `bone weights: off by ${off}, ${bad} invalid`)
+      let held = 0
+      for (let i = 0; i < g.position.count; i++) if (cloth(i)) for (let k = 0; k < 4; k++) if (g.skinWeight.getComponent(i, k) > 0 && /[123][LR]$/.test(mesh.skeleton.bones[g.skinIndex.getComponent(i, k)].name) && /arm|hand/.test(mesh.skeleton.bones[g.skinIndex.getComponent(i, k)].name)) held++
+      check(!held, `${held} weights hold cloth to a bone that lets go of whole turns`)
     }
     // Skin with cloth over it at rest, or just behind it, which is wrong already. Near
     // an edge the cloth may slide off it.
@@ -206,10 +219,11 @@ for (const id of who) {
   }
 }
 await Promise.all(who.map(async (id, i) => {
-  const { wrung, jumps } = await wring([id, PLAYER_IDS[(PLAYER_IDS.indexOf(id) + 1) % PLAYER_IDS.length]], 30, i + 1)
+  const { wrung, sleeve, jumps } = await wring([id, PLAYER_IDS[(PLAYER_IDS.indexOf(id) + 1) % PLAYER_IDS.length]], 30, i + 1)
   check(wrung[0] < 65, `${id}: an arm is wrung by ${wrung[0].toFixed(0)} degrees`)
+  check(sleeve[0] < 45, `${id}: a sleeve jumps ${sleeve[0].toFixed(0)} degrees beyond its arm`)
   check(jumps[0] < 1, `${id}: an arm jumps ${jumps[0].toFixed(1)} times a second`)
-  if (args.length) console.log(`${id}: arms wrung by ${wrung[0].toFixed(0)} degrees at most, ${jumps[0].toFixed(2)} jumps a second`)
+  if (args.length) console.log(`${id}: arms wrung by ${wrung[0].toFixed(0)} degrees at most, ${jumps[0].toFixed(2)} jumps a second, sleeves ${sleeve[0].toFixed(0)} degrees beyond the arm`)
 }))
 units.sort((a, b) => a - b)
 const middle = units[units.length >> 1]

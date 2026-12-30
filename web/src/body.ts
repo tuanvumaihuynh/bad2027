@@ -29,8 +29,9 @@ export class Warp {
 // and `@`, at the wrist, all of the turn but none of the bend. `1` to `3` spread the
 // turn evenly along the limb: that of the hand over the forearm, as its two bones do,
 // and that of the upper arm, which a smash turns by a third of a circle, from the
-// shoulder down.
-const JOINTS: [string, string, string][] = [["upper_arm", "shoulder", "~=123"], ["forearm", "upper_arm", "~="], ["hand", "forearm", "~@123"], ["thigh", "hips", "~="], ["shin", "thigh", "~"], ["foot", "shin", "~"]]
+// shoulder down. `^` is for a sleeve, which hangs loosely round the arm: it follows
+// small turns and swings back in large ones, so it never has a turn to let go of.
+const JOINTS: [string, string, string][] = [["upper_arm", "shoulder", "~=^123"], ["forearm", "upper_arm", "~="], ["hand", "forearm", "~@123"], ["thigh", "hips", "~="], ["shin", "thigh", "~"], ["foot", "shin", "~"]]
 interface Helper { bone: THREE.Bone, kind: string }
 interface Bend { name: string, child: number, parent: number, at: THREE.Vector3, axis: THREE.Vector3, helpers: Helper[], twist: number }
 
@@ -60,12 +61,15 @@ class Rig extends THREE.Skeleton {
       a.multiplyMatrices(this.bones[parent].matrixWorld, this.boneInverses[parent])
       b.multiplyMatrices(this.bones[child].matrixWorld, this.boneInverses[child]).premultiply(turnBack.copy(a).invert())
       q.setFromRotationMatrix(b)
-      const dot = q.x * axis.x + q.y * axis.y + q.z * axis.z
-      turn.set(axis.x * dot, axis.y * dot, axis.z * dot, q.w)
+      const free = name === "upper_arm"
+      if (free) turn.copy(point(swing, axis, p.copy(axis).applyQuaternion(q))).invert().multiply(q); else turn.copy(q)
+      const dot = turn.x * axis.x + turn.y * axis.y + turn.z * axis.z, w = turn.w
+      turn.set(axis.x * dot, axis.y * dot, axis.z * dot, w)
       if (turn.lengthSq() < 1e-8) turn.identity(); else turn.normalize()
+      if (!free) swing.copy(q).multiply(back.copy(turn).invert())
       // An angle comes back within half a turn of zero. Counting on from the last frame
       // keeps the shares of the forearm from jumping when it passes that point.
-      const raw = 2 * Math.atan2(dot, q.w), wrapped = joint.twist = raw + 2 * Math.PI * Math.round((joint.twist - raw) / (2 * Math.PI))
+      const raw = 2 * Math.atan2(dot, w), wrapped = joint.twist = raw + 2 * Math.PI * Math.round((joint.twist - raw) / (2 * Math.PI))
       if (name === "forearm") elbow = wrapped
       // Strokes can turn a limb round and round. Past two thirds of a turn it lets go of
       // a whole one at once: easing it out would wring some part of the skin through half
@@ -77,13 +81,17 @@ class Rig extends THREE.Skeleton {
         const h = pose
         if (kind > "0" && kind < "4") {
           h.setFromAxisAngle(axis, (before + joint.twist) * Number(kind) / 4 - before)
-          if (name !== "hand") h.premultiply(back.copy(turn).invert()).premultiply(q)
-        }
+          if (free) h.premultiply(swing)
+        } else if (kind === "^") h.setFromAxisAngle(axis, 0.6 * Math.sin(wrapped)).premultiply(swing)
         else if (kind === "@") h.copy(turn)
-        else {
+        else if (free && kind === "~") {
+          // Halfway from the T-pose, by way of the front.
+          p.copy(axis).applyQuaternion(q)
+          const far = 1 - p.dot(axis)
+          point(h, axis, p.add(axis).addScaledVector(ahead(axis), far * 0.6).normalize())
+        } else {
           // Knees and ankles are hinges: there the turn is shared like the bend.
-          h.copy(q)
-          if (helpers.length > 1) h.multiply(back.copy(turn).invert())
+          h.copy(helpers.length > 1 ? swing : q)
           if (kind === "~") h.slerp(NONE, 0.5)
           if (helpers[1]?.kind === "@") h.multiply(turn)
         }
@@ -94,7 +102,15 @@ class Rig extends THREE.Skeleton {
     super.update()
   }
 }
-const NONE = new THREE.Quaternion(), pose = new THREE.Quaternion(), back = new THREE.Quaternion(), turnBack = new THREE.Matrix4()
+const NONE = new THREE.Quaternion(), pose = new THREE.Quaternion(), back = new THREE.Quaternion(), swing = new THREE.Quaternion(), turnBack = new THREE.Matrix4()
+
+// Turns an upper arm from the T-pose to `to` without a turn along itself. Going by the
+// shortest way would leave that turn undefined, and flip the shoulder, where the arm
+// lies straight across the chest. Going by way of a point in front moves that spot up
+// behind the neck, some 35 degrees from anywhere an arm gets to in play.
+const FRONT = new THREE.Vector3(0.74, -0.45, 0.50).normalize(), front = new THREE.Vector3(), first = new THREE.Quaternion()
+const ahead = (axis: THREE.Vector3) => front.set(FRONT.x * Math.sign(axis.x), FRONT.y, FRONT.z)
+const point = (out: THREE.Quaternion, axis: THREE.Vector3, to: THREE.Vector3) => out.setFromUnitVectors(ahead(axis), to).multiply(first.setFromUnitVectors(axis, front))
 
 type Weights = [string, number][]
 // Shares a chain of bones out: at `steps[i]` along the limb bone i gives way to the next.
@@ -106,6 +122,7 @@ function along(at: number, names: string[], steps: [number, number][], share: nu
 
 const ARM = ["upper_arm~", "upper_arm=", "upper_arm1", "upper_arm2", "upper_arm3", "upper_arm", "forearm~", "forearm=", "hand1", "hand2", "hand3", "hand@", "hand~", "hand"]
 const ARM_AT: [number, number][] = [[0, 0], [0.215, 0.265], [0.260, 0.310], [0.305, 0.355], [0.350, 0.402], [0.408, 0.466], [0.466, 0.524], [0.515, 0.570], [0.550, 0.615], [0.600, 0.665], [0.650, 0.714], [0.712, 0.740], [0.740, 0.768]]
+const SLEEVE = ["upper_arm=", "upper_arm^"], SLEEVE_AT: [number, number][] = [[0.215, 0.38]]
 const LEG = ["thigh~", "thigh=", "thigh", "shin~", "shin", "foot~", "foot"]
 const LEG_AT: [number, number][] = [[-0.93, -0.80], [-0.82, -0.62], [-0.592, -0.532], [-0.532, -0.472], [-0.185, -0.138], [-0.138, -0.092]]
 const FINGER = ["thumb", "f_index", "f_middle", "f_ring", "f_pinky"]
@@ -137,7 +154,7 @@ function weights(x: number, y: number, z: number, part: number, woman: boolean, 
   if (part === PART.SHOE || part === PART.SOLE) { const toe = smooth(0.06, 0.13, z); return [["foot" + S, 1 - toe], ["toe" + S, toe]] }
   if (part !== PART.SHORTS && y > 1.2 && ax > 0.30) {
     if (ax > 0.742) return handWeights(ax, y, z, S)
-    along(ax, ARM, ARM_AT, 1, S, r)
+    if (part === PART.SHIRT) along(ax, SLEEVE, SLEEVE_AT, 1, S, r); else along(ax, ARM, ARM_AT, 1, S, r)
     return r
   }
   if (part >= PART.BAND || part === PART.SKIN && y < 1.1) { along(-y, LEG, LEG_AT, 1, S, r); return r }
@@ -148,7 +165,7 @@ function weights(x: number, y: number, z: number, part: number, woman: boolean, 
   if (part === PART.SHORTS || part === PART.SKIRT) { r.push(["hips", 1 - hold]); return r }
   // The arm takes over along a slanted line, from the top of the shoulder into the armpit.
   const out = ax - 0.192 + Math.min(0, y - 1.41) * 0.9, arm = smooth(-0.065, 0.030, out), trunk = 1 - arm
-  if (arm) { const swing = arm * smooth(-0.010, 0.060, out); r.push(["upper_arm~" + S, arm - swing]); along(ax, ARM.slice(1, 6), ARM_AT.slice(1, 5), swing, S, r) }
+  if (arm) { const swing = arm * smooth(-0.010, 0.060, out); r.push(["upper_arm~" + S, arm - swing]); if (part === PART.SHIRT) along(ax, SLEEVE, SLEEVE_AT, swing, S, r); else along(ax, ARM.slice(1, 6), ARM_AT.slice(1, 5), swing, S, r) }
   const collar = smooth(0.05, 0.17, ax) * smooth(1.28, 1.44, y) * 0.75 * trunk, core = trunk - collar
   // Cloth stays on the shoulders while the neck turns inside it; a chain goes with the
   // skin, unless a collar holds it.
