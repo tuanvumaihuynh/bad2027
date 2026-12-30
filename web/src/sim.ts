@@ -11,7 +11,9 @@ const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "c
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
   "land_in", "winner", "fastest", "longest", "style",
-  "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean"] as const
+  "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean",
+  // 1 in a match between two people, then what the fields above say for the second one.
+  "two", "far_cue", "far_mark_x", "far_mark_z", "far_chance", "far_spot_x", "far_spot_z", "far_side", "far_lock", "far_stale", "far_fit", "far_stray", "far_guard", "far_tell", "far_clean", "far_fastest"] as const
 
 export const NONE = "none"
 export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash", "drive", "net", "lift", "block", "kill"] as const
@@ -46,6 +48,9 @@ interface Exports {
   sim_player(p: number, i: number, smash: number, speed: number, net: number, defence: number, backhand: number, guile: number, stamina: number, height: number, weight: number, left: number): void
   sim_racket(p: number, i: number, power: number, swing: number, control: number, touch: number, forgive: number): void
   sim_feed(p: number, input: number, kind: number): void
+  sim_two(p: number): void
+  sim_versus(p: number, near: number, far: number): void
+  sim_turn(p: number): void
 }
 
 // `level` is the place in SKILL, as the menu gives it.
@@ -96,6 +101,10 @@ export class Sim {
   }
   step(input: number) { this.e.sim_step(this.ptr, input) }
   feed(input: number, kind: number) { this.e.sim_feed(this.ptr, input, kind) }
+  // A match between two people. `two` comes after `init`, before `player` and `racket`.
+  two() { this.e.sim_two(this.ptr) }
+  versus(near: number, far: number) { this.e.sim_versus(this.ptr, near, far) }
+  turn() { this.e.sim_turn(this.ptr) }
   auto() { this.e.sim_auto(this.ptr) }
   save(into: Float64Array) { into.set(this.raw()) }
   restore(from: Float64Array) { this.raw().set(from) }
