@@ -116,8 +116,12 @@ export class Online {
       if (!this.duel) this.shows.lobby()
     } else if (msg.t === "stop") { if (this.duel && this.sure!.m.phase !== PHASE.OVER) this.stop(this.from === Infinity ? "The match ended while you were away. Nobody wins." : "Your friend left the match. Nobody wins.") }
     else if (msg.t === "start") {
-      // The room had not heard yet that this side is no longer ready, or is ready for other points.
-      if (!l.ready || msg.points !== l.points) { this.link?.say({ t: "done" }); return this.stop("The match was about to start as something changed. Press Ready again.") }
+      // It may have begun before word came that this side changed something. The room ignored that word, so it is sent again.
+      const own = this.pick(), agreed = msg.picks[l.host ? 0 : 1]
+      if (!l.ready || msg.points !== l.points || agreed.player !== own.player || agreed.racket !== own.racket) {
+        this.link?.say({ t: "done" }); this.stop("The match was about to start as something changed. Press Ready again.")
+        return this.tell({ ready: false })
+      }
       l.ready = false
       const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map((p, i) => ({ player: p.player, racket: p.racket, name: nameOf(p.name, i) })) as [Pick, Pick]
       if (picks.some(p => !Object.hasOwn(PLAYERS, p.player) || !Object.hasOwn(RACKETS, p.racket))) { this.link?.say({ t: "done" }); return this.stop("Your friend's player is not known here. Reload the page on both computers.") }
