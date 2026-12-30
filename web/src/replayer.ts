@@ -6,6 +6,8 @@ import type { Stroke } from "./sim"
 import type { Stage } from "./stage"
 
 const QUIET = 2000   // the controls leave a stopped picture after this many ms without the mouse
+// What the keys turn, as a drag to the side, a drag up or down, and a wheel.
+const TURNS: Record<string, [number, number, number]> = { ArrowLeft: [16, 0, 0], ArrowRight: [-16, 0, 0], ArrowUp: [0, 16, 0], ArrowDown: [0, -16, 0], Equal: [0, 0, -100], NumpadAdd: [0, 0, -100], Minus: [0, 0, 100], NumpadSubtract: [0, 0, 100] }
 
 export class Replayer {
   private at = 0      // the highlight on screen
@@ -49,17 +51,19 @@ export class Replayer {
     if (on?.matches("#repeat, [data-replay]") && (e.code === "Space" || e.code === "Enter") || on === this.range && /^(Arrow|Page|Home|End)/.test(e.code)) return true
     if (!play.tape.playing) { if (e.code !== "KeyR" || this.screen() !== "hud" || !play.canRepeat) return false; e.preventDefault(); this.repeat(); return true }
     if (this.screen() === "pause") return false
-    // During a match the arrows still belong to the player until the picture is stopped.
-    const step = alone || play.tape.paused, keys: Record<string, string> = { KeyP: "pause", KeyF: "save", Space: alone ? "pause" : "close", ...(alone && { Escape: "close", Enter: "pause", KeyW: "prev", ArrowUp: "prev", KeyS: "next", ArrowDown: "next" }), ...(step && { KeyA: "back", ArrowLeft: "back", KeyD: "on", ArrowRight: "on" }) }
+    // Someone still running when a replay starts by itself does not mean to stop it or turn it.
+    const { paused } = play.tape, step = play.asked || paused || play.tape.place > 40, keys: Record<string, string> = { KeyP: "pause", KeyF: "save", Space: alone ? "pause" : "close", ...(alone && { Escape: "close", Enter: "pause", KeyW: "prev", KeyS: "next" }), ...(step && { KeyA: "back", KeyD: "on" }) }
     if (e.code === "KeyR") { play.seek(0); play.pauseReplay(false); this.draw(); return true }
-    const what = keys[e.code]
+    const turn = step && TURNS[e.code], what = keys[e.code]
+    if (turn) { e.preventDefault(); play.turn(...turn); return true }
     if (!what) return step && e.code !== "Escape"
     e.preventDefault()
-    if (!e.repeat || what === "back" || what === "on") this.act(what)
+    if (!e.repeat || paused && (what === "back" || what === "on")) this.act(what)
     return true
   }
 
   private async save() {
+    this.play.settle()
     const c = this.play.tape.clip!, blob = await this.stage.picture()
     if (!blob) return
     const a = document.createElement("a"), url = URL.createObjectURL(blob)

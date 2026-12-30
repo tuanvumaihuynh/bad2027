@@ -51,6 +51,7 @@ export class Play {
   private good = false        // the last point is worth showing without being asked
   private snap = false        // the camera cuts back to the match instead of travelling
   private held = false        // the replay waits at its end instead of returning to the match
+  asked = false               // the player called for the replay, so every key is meant for it
   private want = -1           // the step of the replay to go to
   private look = { yaw: 0, pitch: 0, zoom: 1 }
   private drawn = 0
@@ -85,8 +86,8 @@ export class Play {
   private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
 
   // ---- Replays ----
-  watch(clip: Clip, hold: boolean) {
-    this.tape.play(clip); this.held = hold; this.want = -1; this.look = { yaw: 0, pitch: 0, zoom: 1 }
+  watch(clip: Clip, hold: boolean, asked = true) {
+    this.tape.play(clip); this.held = hold; this.asked = asked; this.want = 0; this.look = { yaw: 0, pitch: 0, zoom: 1 }
     this.place(); this.drawn = this.m.hits; this.hooks.replay()
   }
   // The last point can be seen again until the next rally starts.
@@ -103,6 +104,8 @@ export class Play {
     const l = this.look
     l.yaw -= dx * 0.006; l.pitch = Math.max(-0.35, Math.min(1.2, l.pitch + dy * 0.005)); l.zoom = Math.max(0.35, Math.min(2.2, l.zoom * Math.exp(wheel * 0.001)))
   }
+  // Draws the step last asked for, if the picture is not there yet.
+  settle(): boolean { if (this.want < 0) return false; this.jump(this.want); this.want = -1; return true }
   // Players carry their movement from step to step, so a jump starts a little earlier and runs up to its step.
   private jump(to: number) {
     const { tape } = this, from = Math.max(0, to - 90)
@@ -205,8 +208,7 @@ export class Play {
     if (this.slow > 0) { this.slow -= real; dt *= 0.12 }
     const { sim, m, tape } = this
     if (tape.playing) {
-      if (this.want >= 0) { this.jump(this.want); this.want = -1; return }
-      if (tape.paused) return
+      if (this.settle() || tape.paused) return
       ahead = tape.step(dt); dt *= Tape.RATE
       if (ahead < 0) { if (this.held) tape.paused = true; else this.endReplay(); ahead = 0 }
     }
@@ -223,7 +225,7 @@ export class Play {
       if (this.mode === "match" && !this.replayed && (m.phase === PHASE.DEAD || m.phase === PHASE.OVER) && m.timer > 0.85) {
         this.replayed = true; tape.cut(this.good)
         // The last point of a match waits on the result screen.
-        if (this.good && m.phase === PHASE.DEAD) this.watch(tape.latest!, false); else this.hooks.replay()
+        if (this.good && m.phase === PHASE.DEAD) this.watch(tape.latest!, false, false); else this.hooks.replay()
       }
       ahead = this.acc
     }
