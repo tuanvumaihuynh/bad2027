@@ -1,0 +1,7 @@
+Package {
+    name: "smash_sim"
+    version: "0.1.0"
+    src: "src"
+    caps: []
+    ffi: Ffi { symbols: ["sim_*"] }
+}

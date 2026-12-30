@@ -1,0 +1,131 @@
+namespace smash_sim.shuttle
+
+// Shuttle flight: gravity plus quadratic drag, integrated with RK4 at 120 Hz.
+// Drag comes from the terminal velocity: k = g / vt^2.
+
+pub const G: f64 = 9.81
+pub const DT: f64 = 1.0 / 120.0
+pub const NET_TOP: f64 = 1.55
+const VT: f64 = 6.8
+
+@repr(C) @derive(Copy)
+pub struct Body { x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64 }
+
+@derive(Copy)
+struct Acc { x: f64, y: f64, z: f64 }
+
+fn acc(vx: f64, vy: f64, vz: f64) -> Acc {
+    let k = G / (VT * VT) * std.f64.sqrt(vx * vx + vy * vy + vz * vz)
+    Acc { x: 0.0 - k * vx, y: 0.0 - G - k * vy, z: 0.0 - k * vz }
+}
+
+pub fn step(s: Body) -> Body {
+    let h = DT / 2.0
+    let a = acc(s.vx, s.vy, s.vz)
+    let b = acc(s.vx + h * a.x, s.vy + h * a.y, s.vz + h * a.z)
+    let c = acc(s.vx + h * b.x, s.vy + h * b.y, s.vz + h * b.z)
+    let d = acc(s.vx + DT * c.x, s.vy + DT * c.y, s.vz + DT * c.z)
+    let p = DT * DT / 6.0
+    let q = DT / 6.0
+    Body {
+        x: s.x + DT * s.vx + p * (a.x + b.x + c.x),
+        y: s.y + DT * s.vy + p * (a.y + b.y + c.y),
+        z: s.z + DT * s.vz + p * (a.z + b.z + c.z),
+        vx: s.vx + q * (a.x + 2.0 * b.x + 2.0 * c.x + d.x),
+        vy: s.vy + q * (a.y + 2.0 * b.y + 2.0 * c.y + d.y),
+        vz: s.vz + q * (a.z + 2.0 * b.z + 2.0 * c.z + d.z),
+    }
+}
+
+// Height of the shuttle after `dist` metres; below zero when it lands short.
+pub fn height_at(from_y: f64, speed: f64, elev: f64, dist: f64) -> f64 {
+    let s = Body { x: 0.0, y: from_y, z: 0.0, vx: speed * std.f64.cos(elev), vy: speed * std.f64.sin(elev), vz: 0.0 }
+    let n: u64 = 0
+    while n < 900 {
+        let next = step(s)
+        if next.x >= dist {
+            let f = (dist - s.x) / (next.x - s.x)
+            return s.y + f * (next.y - s.y)
+        }
+        if next.y < -0.5 { return next.x - dist - 1.0 }
+        s = next
+        n += 1
+    }
+    -1.0
+}
+
+@derive(Copy)
+pub struct Launch { speed: f64, elev: f64 }
+
+fn speed_for(from_y: f64, elev: f64, dist: f64) -> f64 {
+    let lo: f64 = 1.0
+    let hi: f64 = 110.0
+    for i in 0..22 {
+        let mid = (lo + hi) / 2.0
+        if height_at(from_y, mid, elev, dist) > 0.0 { hi = mid } else { lo = mid }
+    }
+    (lo + hi) / 2.0
+}
+
+fn elev_for(from_y: f64, speed: f64, dist: f64) -> f64 {
+    let lo: f64 = -1.2
+    let hi: f64 = 0.7
+    for i in 0..20 {
+        let mid = (lo + hi) / 2.0
+        if height_at(from_y, speed, mid, dist) > 0.0 { hi = mid } else { lo = mid }
+    }
+    (lo + hi) / 2.0
+}
+
+// Fixed launch angle, solved speed: clears, drops, net shots and lifts.
+// Raises the angle until the shuttle passes the net by `margin`.
+pub fn lofted(from_y: f64, elev: f64, dist: f64, net: f64, margin: f64) -> Launch {
+    let e = elev
+    let v = speed_for(from_y, e, dist)
+    let n: u64 = 0
+    while n < 24 && height_at(from_y, v, e, net) < NET_TOP + margin {
+        e = std.f64.min(e + 0.06, 1.45)
+        v = speed_for(from_y, e, dist)
+        n += 1
+    }
+    Launch { speed: v, elev: e }
+}
+
+// Fixed speed, solved angle: smashes, kills and drives.
+pub fn flat(from_y: f64, speed: f64, dist: f64, net: f64, margin: f64) -> Launch {
+    let e = elev_for(from_y, speed, dist)
+    let n: u64 = 0
+    while n < 60 && height_at(from_y, speed, e, net) < NET_TOP + margin {
+        e += 0.02
+        n += 1
+    }
+    // Too low for full pace: keep the angle that clears the net and take speed off.
+    if n > 0 && height_at(from_y, speed, e, dist) > 0.05 { return lofted(from_y, e, dist, net, margin) }
+    Launch { speed: speed, elev: e }
+}
+
+test "a long fall settles at terminal velocity" {
+    let s = Body { x: 0.0, y: 100.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0 }
+    for i in 0..600 { s = step(s) }
+    assert s.vy < -6.79
+    assert s.vy > -6.81
+}
+
+test "a lofted shot lands on its target and clears the net" {
+    let l = lofted(2.5, 0.85, 11.0, 5.0, 0.2)
+    let y = height_at(2.5, l.speed, l.elev, 11.0)
+    assert y < 0.05
+    assert y > -0.05
+    assert height_at(2.5, l.speed, l.elev, 5.0) > 1.7
+}
+
+test "a drive from hip height clears the net and stays in" {
+    let l = flat(1.0, 30.0, 8.0, 3.2, 0.1)
+    assert height_at(1.0, l.speed, l.elev, 3.2) > 1.6
+    assert height_at(1.0, l.speed, l.elev, 8.0) < 0.1
+}
+
+test "a net shot from below the tape still clears it" {
+    let l = lofted(0.9, 0.6, 1.4, 0.7, 0.04)
+    assert height_at(0.9, l.speed, l.elev, 0.7) > 1.55
+}

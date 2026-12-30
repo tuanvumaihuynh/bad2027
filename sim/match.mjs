@@ -1,0 +1,50 @@
+import { readFile } from "node:fs/promises"
+import { Sim, STROKES } from "../web/src/sim.ts"
+import { PLAYERS, RACKETS } from "../web/src/roster.ts"
+export const sim = await Sim.from(await readFile(new URL("../web/public/sim.wasm", import.meta.url)))
+export const { m, players: [p, o] } = sim
+export function play(seed, level, keys, pair = [], stats) {
+  stats?.reset()
+  sim.init({ seed, level, style: 0, target: 11, need: 1 })
+  pair.forEach((id, i) => {
+    sim.player(i, PLAYERS[id])
+    sim.racket(i, RACKETS[PLAYERS[id].racket])
+  })
+  let ticks = 0
+  while (m.phase !== 3) {
+    if (++ticks > 500000) throw Error("stuck " + seed + " "+JSON.stringify(m))
+    if (keys) sim.step(keys())
+    else sim.auto()
+    stats?.observe()
+    if (m.phase === 2 && m.timer === 0) {
+      if (sim.raw().some(x => !Number.isFinite(x))) throw Error("nonfinite " + seed)
+      stats?.point()
+    }
+  }
+  return m.games0
+}
+export const pct = (n, d) => (100 * n / d).toFixed(1) + "%"
+export function report() {
+  const rallies = [], mix = {}, ends = {}
+  let hits = 0, nets = 0, bh = 0, whiffs = 0
+  function observe() {
+    if (m.hits && m.hits !== hits) {
+      hits = m.hits
+      nets = m.nets
+      whiffs = m.whiffs
+      const st = STROKES[m.last_stroke], a = sim.players[m.hitter]
+      mix[st] = (mix[st] || 0) + 1
+      if (a.cy > 1.75 && a.backhand) bh++
+    }
+  }
+  function point() {
+    rallies.push(m.rally)
+    const end = !m.land_in ? m.nets > nets ? "net" : "out" : m.whiffs > whiffs ? "forced" : "winner"
+    ends[end] = (ends[end] || 0) + 1
+  }
+  function print() {
+    rallies.sort((a,b) => a-b)
+    console.log("points", rallies.length, "median", rallies[rallies.length >> 1], "p90", rallies[Math.floor(.9*rallies.length)], "overhead BH", bh, JSON.stringify(mix), JSON.stringify(ends))
+  }
+  return { observe, point, print, reset() { hits = 0 } }
+}

@@ -1,0 +1,279 @@
+// Stroke poses. A key says where the body, the grip and the racket are at a
+// moment measured from contact. Lengths are metres in the player's own frame:
+// [right, up, forward]. Angles are degrees; positive yaw turns to the right.
+import type { PlayerId } from "./roster"
+import { NONE, type Stroke } from "./sim"
+
+export type V3 = [number, number, number]
+export interface Key {
+  t: number
+  hip: number      // hip yaw
+  chest: number    // chest yaw
+  lean: number     // chest pitch, positive forward
+  roll: number     // chest roll, positive to the right
+  sink: number     // how far the hips drop
+  grip: V3         // racket hand
+  dir: V3          // from the grip to the racket head
+  face: V3         // racket face normal
+  elbow: V3        // direction the racket elbow points to
+  off: V3          // free hand
+}
+
+const k = (t: number, hip: number, chest: number, lean: number, roll: number, sink: number,
+  grip: V3, dir: V3, face: V3, elbow: V3, off: V3): Key => ({ t, hip, chest, lean, roll, sink, grip, dir, face, elbow, off })
+
+export const READY: Key = k(0, 0, 4, 24, 0, 0.13, [0.24, 1.08, 0.42], [-0.22, 0.62, 0.75], [0.3, -0.7, 0.65], [0.45, -0.85, -0.3], [-0.26, 1.10, 0.40])
+
+// Side-on with the racket up: the player waits like this under a high shuttle.
+export const LOADED: Key = k(0, 58, 74, -7, 4, 0.09, [0.36, 1.50, -0.12], [-0.12, 0.93, 0.34], [0.9, 0.1, 0.4], [0.75, -0.35, -0.55], [-0.12, 1.86, 0.42])
+
+const overhead = (power: number, end: V3, through: number): Key[] => [
+  { ...LOADED, t: -0.32 },
+  k(-0.19, 50, 72, -13 * power, 8, 0.11, [0.44, 1.57, -0.25], [0.05, 0.62, -0.78], [0.9, 0.2, 0.2], [0.8, 0.1, -0.6], [-0.16, 1.90, 0.46]),
+  k(-0.10, 26, 46, -12 * power, 6, 0.06, [0.42, 1.70, -0.22], [-0.10, -0.55, -0.83], [0.9, -0.2, 0.1], [0.75, 0.55, 0.2], [-0.26, 1.62, 0.46]),
+  k(-0.045, 8, 16, -3, -4, 0.02, [0.36, 1.92, 0.02], [0.08, -0.05, -1.0], [0.5, 0.8, 0.1], [0.6, 0.55, 0.6], [-0.32, 1.34, 0.36]),
+  k(0, -4, -8, 8 * power, -9, 0, [0.28, 2.01, 0.32], end, [0, -0.25, 0.97], [0.7, -0.1, 0.5], [-0.28, 1.18, 0.20]),
+  k(0.05, -14, -30, 19 * power, -8, 0.03, [0.20, 1.80, 0.60], [-0.12, 0.20 - 0.25 * through, 0.95], [0, -0.95, 0.2], [0.8, 0.2, 0.3], [-0.30, 1.08, 0.08]),
+  k(0.13, -24, -44 * through, 27 * power, -4, 0.10, [-0.02, 1.32, 0.64], [-0.42, -0.70, 0.55], [0.2, -0.5, -0.8], [0.8, 0.1, 0.4], [-0.36, 1.12, 0.02]),
+  k(0.27, -20, -36 * through, 22 * power, 0, 0.13, [-0.20, 1.02, 0.46], [-0.70, -0.42, 0.45], [0.3, -0.6, -0.6], [0.7, -0.3, 0.5], [-0.38, 1.14, 0.14]),
+  { ...READY, t: 0.5 },
+]
+
+// Waiting for a high shuttle on the backhand: turned away, elbow leading.
+export const BACK_LOADED: Key = k(0, -62, -88, 4, -4, 0.10, [-0.16, 1.34, 0.26], [-0.62, 0.62, -0.38], [-0.5, 0.1, 0.8], [0.25, 0.35, 0.9], [-0.42, 1.12, -0.16])
+
+// The overhead backhand: the back faces the net, the elbow goes up first and the
+// forearm whips the racket over it. It stops short instead of swinging through.
+const overBack = (end: V3, through: number): Key[] => [
+  { ...BACK_LOADED, t: -0.32 },
+  k(-0.19, -78, -108, 6, -4, 0.12, [-0.24, 1.40, 0.16], [-0.60, -0.10, -0.75], [-0.6, 0.2, 0.6], [0.10, 0.75, 0.65], [-0.40, 1.10, -0.20]),
+  k(-0.10, -80, -112, 0, -3, 0.07, [-0.32, 1.62, 0.12], [-0.45, -0.62, -0.62], [-0.6, 0.3, 0.6], [0.05, 0.95, 0.40], [-0.36, 1.06, -0.24]),
+  k(-0.045, -78, -108, -4, -2, 0.03, [-0.34, 1.82, 0.12], [-0.55, 0.25, -0.75], [-0.4, 0.7, 0.5], [0.15, 0.75, 0.50], [-0.32, 1.02, -0.26]),
+  k(0, -72, -100, -6, 0, 0, [-0.32, 1.94, 0.18], end, [0, -0.2, 0.97], [0.30, 0.35, 0.65], [-0.30, 1.00, -0.26]),
+  k(0.05, -66, -90, -3, 0, 0.02, [-0.25, 1.88, 0.32], [0.02, 0.80 - 0.35 * through, 0.60], [0, -0.75, 0.6], [0.45, 0.10, 0.65], [-0.32, 1.02, -0.24]),
+  k(0.13, -50, -66, 5, 0, 0.07, [-0.10, 1.66, 0.44], [0.20, 0.55 - 0.6 * through, 0.85], [0.1, -0.8, 0.4], [0.65, -0.20, 0.55], [-0.38, 1.08, -0.12]),
+  k(0.27, -24, -32, 15, 0, 0.12, [0.10, 1.30, 0.46], [0.05, 0.45, 0.85], [0.2, -0.7, 0.6], [0.60, -0.60, 0.20], [-0.38, 1.12, 0.12]),
+  { ...READY, t: 0.5 },
+]
+
+const fore = (low: number, swing: number): Key[] => [
+  k(-0.26, 14, 34, 16, 4, 0.14 + 0.1 * low, [0.50, 1.14 - 0.12 * low, 0.12], [0.55, 0.45 - 0.5 * low, -0.45], [0.4, 0.2, 0.8], [0.6, -0.5, -0.6], [-0.36, 1.18, 0.20]),
+  k(-0.10, 10, 30, 22, 8, 0.2 + 0.14 * low, [0.58, 1.08 - 0.34 * low, 0.28], [0.72, 0.10 - 0.55 * low, -0.35 * swing + 0.3 * (1 - swing)], [0.5, 0.2, 0.8], [0.6, -0.6, -0.4], [-0.44, 1.26, 0.06]),
+  k(0, 4, 14, 26, 10, 0.2 + 0.16 * low, [0.44, 1.06 - 0.34 * low, 0.50], [0.52, 0.12 - 0.62 * low, 0.72], [-0.2, 0.35 + 0.3 * low, 0.85], [0.7, -0.6, -0.2], [-0.50, 1.30, -0.06]),
+  k(0.09, -4, -4 * swing, 22, 4, 0.18 + 0.1 * low, [0.30 - 0.18 * swing, 1.12 + 0.12 * swing, 0.60], [0.25 - 0.4 * swing, 0.25 + 0.65 * low * swing, 0.85 - 0.25 * swing], [-0.3, 0.5, 0.7], [0.8, -0.5, 0], [-0.48, 1.24, 0]),
+  k(0.24, -6, -16 * swing, 18, 0, 0.16, [0.24 - 0.30 * swing, 1.14 + 0.26 * low * swing, 0.50], [0.0 - 0.5 * swing, 0.55, 0.7 - 0.5 * swing], [0.1, 0.2, 0.6], [0.8, -0.5, 0.1], [-0.38, 1.16, 0.18]),
+  { ...READY, t: 0.5 },
+]
+
+const back = (low: number, swing: number): Key[] => [
+  k(-0.26, -18, -44, 18, -4, 0.14 + 0.1 * low, [-0.06, 1.20 - 0.08 * low, 0.32], [-0.70, 0.45 - 0.4 * low, -0.25], [-0.5, 0.1, 0.8], [0.55, 0.0, 0.8], [-0.10, 1.12, 0.10]),
+  k(-0.10, -20, -52, 24, -8, 0.2 + 0.14 * low, [-0.20, 1.14 - 0.30 * low, 0.34], [-0.78, 0.0 - 0.55 * low, -0.35 * swing + 0.3 * (1 - swing)], [-0.5, 0.1, 0.8], [0.5, 0.25, 0.85], [-0.02, 1.04, -0.02]),
+  k(0, -14, -34, 26, -8, 0.2 + 0.16 * low, [-0.24, 1.08 - 0.32 * low, 0.52], [-0.58, 0.10 - 0.60 * low, 0.68], [0.2, 0.35 + 0.3 * low, 0.85], [0.7, 0.05, 0.6], [-0.20, 1.02, -0.20]),
+  k(0.09, -6, -16, 21, -2, 0.18 + 0.1 * low, [-0.06 + 0.14 * swing, 1.18 + 0.1 * swing, 0.60], [-0.25 + 0.5 * swing, 0.35 + 0.5 * low * swing, 0.8], [0.3, 0.5, 0.7], [0.75, -0.3, 0.3], [-0.34, 1.04, -0.16]),
+  k(0.24, 0, 2, 18, 0, 0.16, [0.12 + 0.20 * swing, 1.16 + 0.2 * low * swing, 0.50], [0.0 + 0.4 * swing, 0.65, 0.6], [0.2, 0.1, 0.7], [0.8, -0.5, 0.1], [-0.36, 1.10, 0.10]),
+  { ...READY, t: 0.5 },
+]
+
+const SERVE_WAIT: Key = k(0, 18, 26, 6, 2, 0.04, [0.44, 1.12, 0.02], [0.45, 0.55, -0.55], [0.5, 0.2, 0.7], [0.7, -0.5, -0.5], [-0.12, 1.00, 0.40])
+const SERVE_BACK: Key = k(0, 0, -10, 12, 0, 0.05, [0.02, 1.20, 0.30], [-0.42, -0.62, 0.45], [0.1, 0.3, 0.9], [0.85, 0.35, 0.2], [-0.12, 1.00, 0.40])
+
+const serveHigh: Key[] = [
+  { ...SERVE_WAIT, t: -0.42 },
+  k(-0.20, 26, 40, 4, 6, 0.07, [0.54, 1.02, -0.26], [0.55, 0.05, -0.8], [0.5, 0.2, 0.7], [0.6, -0.3, -0.8], [-0.12, 1.02, 0.42]),
+  k(-0.08, 14, 22, 10, 6, 0.09, [0.46, 0.84, 0.02], [0.35, -0.85, -0.4], [0.2, 0, 1], [0.6, -0.3, -0.7], [-0.10, 1.16, 0.40]),
+  k(0, 0, 0, 14, 2, 0.07, [0.26, 0.98, 0.32], [-0.10, -0.62, 0.75], [0, 0.6, 0.8], [0.8, -0.4, -0.3], [-0.24, 1.24, 0.30]),
+  k(0.12, -12, -26, 6, -4, 0.03, [-0.04, 1.44, 0.52], [-0.40, 0.85, 0.30], [-0.3, 0.1, 0.8], [0.8, -0.2, 0.4], [-0.36, 1.22, 0.10]),
+  k(0.28, -10, -24, 8, -2, 0.05, [-0.20, 1.60, 0.34], [-0.60, 0.50, -0.50], [-0.3, 0.1, 0.8], [0.8, 0, 0.5], [-0.38, 1.14, 0.14]),
+  { ...READY, t: 0.5 },
+]
+const serveShort: Key[] = [
+  { ...SERVE_BACK, t: -0.3 },
+  k(-0.12, 0, -14, 13, 0, 0.06, [0.00, 1.19, 0.22], [-0.40, -0.72, 0.30], [0.1, 0.2, 0.95], [0.85, 0.35, 0.2], [-0.12, 1.00, 0.40]),
+  k(0, 0, -6, 14, 0, 0.06, [0.06, 1.20, 0.34], [-0.30, -0.58, 0.72], [0.1, 0.5, 0.85], [0.85, 0.3, 0.2], [-0.14, 1.02, 0.36]),
+  k(0.12, 0, -2, 14, 0, 0.07, [0.12, 1.22, 0.46], [-0.18, -0.10, 0.95], [0.1, 0.8, 0.4], [0.85, 0.1, 0.1], [-0.18, 1.08, 0.28]),
+  { ...READY, t: 0.42 },
+]
+
+const smash = overhead(1, [0.02, 0.95, 0.30], 1), clear = overhead(0.8, [0.02, 0.99, 0.08], 0.75)
+const drop = overhead(0.55, [0.02, 0.92, 0.38], 0.45), kill = overhead(0.5, [0.02, 0.86, 0.50], 0.5)
+const backs: Partial<Record<Stroke, Key[]>> = {
+  smash: overBack([-0.14, 0.92, 0.32], 1), clear: overBack([-0.14, 0.98, 0.08], 0.7), drop: overBack([-0.14, 0.92, 0.34], 0.3), kill: overBack([-0.14, 0.86, 0.48], 0.5),
+}
+// Underarm strokes adapt to the height of the shuttle: the lower it is, the
+// more the racket hangs. The second number is how far the racket swings through.
+const SWING: Partial<Record<Stroke, number>> = { drive: 1, net: 0.1, lift: 1, block: 0.15 }
+const made = new Map<string, Key[]>()
+function underarm(stroke: Stroke, backhand: boolean, height: number): Key[] {
+  const low = Math.round(Math.max(-0.2, Math.min(1.1, (1.3 - height) / 0.8)) * 20) / 20, id = stroke + backhand + low
+  let keys = made.get(id)
+  if (!keys) made.set(id, keys = (backhand ? back : fore)(low, SWING[stroke]!))
+  return keys
+}
+
+export function keysFor(stroke: Stroke, backhand: boolean, height: number): Key[] {
+  if (backhand && backs[stroke]) return backs[stroke]
+  switch (stroke) {
+    case "smash": return smash
+    case "clear": return clear
+    case "drop": return drop
+    case "kill": return kill
+    case "drive": case "net": case "lift": case "block": return underarm(stroke, backhand, height)
+    case "serveHigh": return serveHigh
+    case "serveShort": return serveShort
+    case NONE: return [READY]
+  }
+}
+export const serveStance = (backhand: boolean) => backhand ? SERVE_BACK : SERVE_WAIT
+
+const NUM = ["hip", "chest", "lean", "roll", "sink"] as const
+const VEC = ["grip", "dir", "face", "elbow", "off"] as const
+
+export const clone = (a: Key): Key => ({ ...a, grip: [...a.grip], dir: [...a.dir], face: [...a.face], elbow: [...a.elbow], off: [...a.off] })
+
+export function mix(out: Key, a: Key, b: Key, w: number): Key {
+  for (const n of NUM) out[n] = a[n] + (b[n] - a[n]) * w
+  for (const n of VEC) for (let i = 0; i < 3; i++) out[n][i] = a[n][i] + (b[n][i] - a[n][i]) * w
+  return out
+}
+
+// Hermite spline through uneven keys, with tangents limited so it never overshoots.
+function curve(p0: number, p1: number, p2: number, p3: number, t0: number, t1: number, t2: number, t3: number, u: number): number {
+  const h = t2 - t1, d = (p2 - p1) / h
+  const da = t1 > t0 ? (p1 - p0) / (t1 - t0) : d, db = t3 > t2 ? (p3 - p2) / (t3 - t2) : d
+  const lim = (m: number, a: number, b: number) => a * b <= 0 ? 0 : Math.sign(m) * Math.min(Math.abs(m), 3 * Math.min(Math.abs(a), Math.abs(b)))
+  const m1 = lim((da + d) / 2, da, d) * h, m2 = lim((d + db) / 2, d, db) * h
+  const uu = u * u, uuu = uu * u
+  return (2 * uuu - 3 * uu + 1) * p1 + (uuu - 2 * uu + u) * m1 + (3 * uu - 2 * uuu) * p2 + (uuu - uu) * m2
+}
+
+// `squeeze` shortens the wind-up when the player had little time to prepare, and
+// `wind` below 1 shrinks it towards the contact pose: a late swing is a punch.
+export function sample(out: Key, keys: Key[], t: number, squeeze: number, wind = 1): Key {
+  if (t < 0 && wind < 1) return mix(out, keys.find(k => k.t === 0)!, sample(out, keys, t, squeeze), wind)
+  const at = (i: number) => keys[i].t < 0 ? keys[i].t * squeeze : keys[i].t
+  const n = keys.length - 1
+  if (t <= at(0) || n === 0) return mix(out, keys[0], keys[0], 0)
+  if (t >= at(n)) return mix(out, keys[n], keys[n], 0)
+  let i = 0
+  while (at(i + 1) < t) i++
+  const a = keys[Math.max(0, i - 1)], b = keys[i], c = keys[i + 1], d = keys[Math.min(n, i + 2)]
+  const ta = at(Math.max(0, i - 1)), tb = at(i), tc = at(i + 1), td = at(Math.min(n, i + 2)), u = (t - tb) / (tc - tb)
+  for (const m of NUM) out[m] = curve(a[m], b[m], c[m], d[m], ta, tb, tc, td, u)
+  for (const m of VEC) for (let j = 0; j < 3; j++) out[m][j] = curve(a[m][j], b[m][j], c[m][j], d[m][j], ta, tb, tc, td, u)
+  return out
+}
+
+// out -= b, or out += b * w when a weight is given.
+export function blendOut(out: Key, b: Key, w?: number): Key {
+  const f = w ?? -1
+  for (const n of NUM) out[n] += b[n] * f
+  for (const n of VEC) for (let i = 0; i < 3; i++) out[n][i] += b[n][i] * f
+  return out
+}
+
+// How to wait for a low shuttle on the forehand (1) or the backhand (-1).
+const prep = clone(READY)
+const FORE_PREP: Key = { ...fore(0, 1)[0], hip: 8, chest: 22, grip: [0.44, 1.10, 0.30], dir: [0.42, 0.55, 0.45] }
+const BACK_PREP: Key = { ...back(0, 1)[0], hip: -10, chest: -26, grip: [0.04, 1.16, 0.40], dir: [-0.62, 0.55, 0.25] }
+export const prepFor = (side: number) => mix(prep, BACK_PREP, FORE_PREP, (side + 1) / 2)
+
+// ---- Manner: how each player stands ready, waits and celebrates ----
+// `t` is the time since the point ended. `eye` is where they look, in their own
+// frame; `fist` closes the free hand.
+export interface Act { key: Key, eye?: V3, fist?: number, effort?: number }
+export interface Manner { ready: Key, wide: number, bounce: number, pace: number, wait(t: number): Act, cheer(t: number): Act }
+
+const act = (key: Key, eye?: V3, fist = 0, effort = 0): Act => ({ key, eye, fist, effort })
+const { sin, max, min, exp, PI } = Math
+const rise = (a: number, b: number, t: number) => { const x = max(0, min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
+// Two sharp pumps, half a second apart, that fade out.
+const pumps = (t: number, gap = 0.5, n = 3) => { const i = Math.floor(max(0, t - 0.3) / gap); return t < 0.3 || i >= n ? 0 : sin(PI * min(1, ((t - 0.3) % gap) / (gap * 0.7))) ** 2 * (1 - i * 0.22) }
+const ready = (o: Partial<Key>): Key => ({ ...clone(READY), ...o })
+// The racket hangs from a loose arm.
+const HANG: Pick<Key, "grip" | "dir" | "face" | "elbow"> = { grip: [0.31, 0.86, 0.10], dir: [0.12, -0.72, 0.62], face: [0.9, 0.1, 0.2], elbow: [0.6, -0.2, -0.8] }
+const stand = (o: Partial<Key>): Key => ({ t: 0, hip: 0, chest: 0, lean: 4, roll: 0, sink: 0.02, ...HANG, off: [-0.28, 0.90, 0.08], ...o })
+
+// The plain player of the first version.
+export const PLAIN: Manner = {
+  ready: READY, wide: 0, bounce: 0.006, pace: 2.1,
+  wait: t => act(stand({ hip: -4, chest: -6, lean: 13, sink: 0.03, grip: [0.31, 0.86, 0.12], off: [-0.28, 0.94 + 0.01 * sin(t * 1.7), 0.10] })),
+  cheer: t => act(stand({ hip: 6, chest: 8, lean: -4, sink: 0.06, grip: [0.38, 1.02, 0.18], dir: [0.35, 0.72, 0.55], face: [0.8, 0, 0.5], elbow: [0.8, -0.4, -0.5], off: [-0.22, 1.42 + 0.05 * sin(t * 1.7), 0.36] })),
+}
+
+export const MANNERS: Record<PlayerId, Manner> = {
+  // Low and coiled, racket upright in front; straightens the strings; short fist pumps.
+  wey: {
+    ready: ready({ lean: 28, sink: 0.175, grip: [0.17, 1.10, 0.44], dir: [-0.20, 0.80, 0.52], off: [-0.27, 1.06, 0.42] }), wide: 0.03, bounce: 0.011, pace: 7,
+    wait: t => act(stand({ lean: 9, grip: [0.20, 1.08, 0.30], dir: [-0.80, 0.38, 0.36], face: [0.2, 0.55, -0.8], elbow: [0.7, -0.7, -0.2], off: [-0.20 + 0.012 * sin(t * 9), 1.27 + 0.02 * sin(t * 5), 0.47] }), [-0.2, 1.0, 0.8]),
+    cheer: t => { const p = pumps(t); return act(stand({ hip: 8, chest: 18 - 10 * p, lean: 4 + 13 * p, sink: 0.04 + 0.09 * p, off: [-0.19, 1.42 - 0.20 * p, 0.32], grip: [0.34, 0.92, 0.06] }), [0, 1.5, 3], 1, 0.35 + 0.65 * p) },
+  },
+  // Upright and calm, racket high; hand on the hip; the military salute.
+  dang: {
+    ready: ready({ lean: 18, sink: 0.105, grip: [0.27, 1.13, 0.40], dir: [-0.10, 0.78, 0.60], off: [-0.33, 1.06, 0.30], hip: 6, chest: 12 }), wide: 0.05, bounce: 0.004, pace: 2,
+    wait: () => act(stand({ hip: 5, chest: 4, lean: -2, roll: 2, off: [-0.205, 1.00, 0.02], grip: [0.33, 0.85, 0.10] }), [0.4, 1.55, 3], 0.5),
+    cheer: t => {
+      const up = rise(0.15, 0.4, t), snap = rise(1.9, 2.05, t)
+      return act(stand({ lean: -5, sink: -0.01, chest: -4, grip: [0.29, 0.84, 0.00], dir: [0.10, -0.95, 0.15], off: [-0.26 + 0.135 * up - 0.16 * snap, 0.95 + 0.735 * up + 0.10 * snap, 0.12 + 0.045 * up + 0.20 * snap] }), [0, 1.62, 3], -0.35)
+    },
+  },
+  // Loose and almost lazy, weight on one leg; opens his arms to the crowd.
+  hidaya: {
+    ready: ready({ lean: 17, sink: 0.085, grip: [0.29, 0.99, 0.36], dir: [-0.30, 0.50, 0.80], off: [-0.30, 0.98, 0.26], roll: 2 }), wide: -0.01, bounce: 0.004, pace: 1.7,
+    wait: t => act(stand({ hip: 10, chest: 2, lean: 3, roll: 5, sink: 0.035, grip: [0.33, 0.87, -0.02], dir: [0.25 + 0.2 * sin(t * 1.6), -0.80, 0.35], off: [-0.27, 0.88, 0.02] }), [1.2, 1.4, 3]),
+    cheer: t => { const o = rise(0.1, 0.7, t); return act(stand({ lean: -7, chest: 8 * sin(t * 1.5), grip: [0.34 + 0.10 * o, 0.9 + 0.86 * o, 0.10 + 0.08 * o], dir: [0.12, 0.95, -0.12], face: [0, 0.1, 1], elbow: [0.9, -0.5, 0], off: [-0.30 - 0.18 * o, 0.92 + 0.34 * o, 0.12 + 0.14 * o] }), [0.5, 2.2, 3], 0, 0.15) },
+  },
+  // Wide and deep for his height; hands on hips; a roar with both arms braced.
+  axelson: {
+    ready: ready({ lean: 32, sink: 0.205, grip: [0.27, 1.02, 0.47], dir: [-0.28, 0.52, 0.80], off: [-0.34, 1.03, 0.42] }), wide: 0.07, bounce: 0.006, pace: 4,
+    wait: () => act(stand({ lean: 1, hip: -4, off: [-0.205, 1.00, 0.02], grip: [0.31, 0.87, 0.08] }), [-0.5, 1.3, 3], 0.4),
+    cheer: t => {
+      const p = rise(0.1, 0.35, t), s = 0.012 * sin(t * 38) * exp(-t), b = rise(1.5, 2.2, t)
+      return act(stand({ lean: 19 * p - 25 * b, sink: 0.13 * p - 0.11 * b, grip: [0.38 + 0.12 * b, 1.04 + 0.46 * b + s, 0.26 - 0.05 * b], dir: [0.15, 0.80, 0.55 - 0.4 * b], face: [0.9, 0, 0.3], elbow: [0.95, 0.1, -0.5], off: [-0.38 - 0.10 * b, 1.06 + 0.46 * b + s, 0.28 - 0.05 * b] }), [0, 1.6 + 0.5 * b, 3], 1.1, p)
+    },
+  },
+  // Forward and springy with the racket held high in front; a turn and a raised racket.
+  gaade: {
+    ready: ready({ lean: 25, sink: 0.14, grip: [0.25, 1.17, 0.45], dir: [-0.12, 0.72, 0.68], off: [-0.28, 1.18, 0.40] }), wide: 0.01, bounce: 0.009, pace: 5.5,
+    wait: t => act(stand({ lean: 8, chest: -6, grip: [0.22, 1.16, 0.26], dir: [-0.62, 0.70, 0.30], face: [0.3, 0.2, -0.9], elbow: [0.8, -0.6, -0.1], off: [-0.17, 1.44 + 0.012 * sin(t * 6), 0.40] }), [-0.1, 1.25, 0.8]),
+    cheer: t => { const p = pumps(t, 0.6, 2), o = rise(0.05, 0.35, t); return act(stand({ hip: 12, chest: 22, lean: 5 + 6 * p, sink: 0.05 + 0.06 * p, grip: [0.33, 1.0 + 0.62 * o - 0.12 * p, 0.16], dir: [0.10, 0.96, 0.10], face: [0.2, 0, 1], elbow: [0.9, -0.3, 0.2], off: [-0.22, 1.22 - 0.1 * p, 0.30] }), [0.6, 1.7, 3], 1, 0.3 + 0.5 * p) },
+  },
+  // Low, racket out over the net; wipes his palm on his shorts; one small fist.
+  momoto: {
+    ready: ready({ lean: 30, sink: 0.19, grip: [0.23, 0.98, 0.48], dir: [-0.24, 0.44, 0.86], off: [-0.22, 1.02, 0.42] }), wide: 0.02, bounce: 0.005, pace: 3.2,
+    wait: t => act(stand({ lean: 14, chest: 4, off: [-0.215, 0.84 + 0.045 * sin(t * 4.5), 0.09], grip: [0.30, 0.88, 0.16] }), [0.1, 0.5, 1.6]),
+    cheer: t => { const p = pumps(t, 0.55, 2); return act(stand({ lean: 10 + 6 * p, sink: 0.04 + 0.03 * p, off: [-0.20, 1.20 - 0.13 * p, 0.30], grip: [0.30, 0.88, 0.14] }), [0, 1.35, 3], 1, 0.25 + 0.3 * p) },
+  },
+  // Tall, chest open, racket cocked to hit; tugs his shirt; thumps his chest, then claps to the stands.
+  zia: {
+    ready: ready({ lean: 20, sink: 0.14, grip: [0.30, 1.19, 0.36], dir: [-0.06, 0.86, 0.44], off: [-0.34, 1.16, 0.36], chest: 10, hip: 6 }), wide: 0.06, bounce: 0.008, pace: 4.6,
+    wait: t => act(stand({ lean: 3, chest: 4, off: [-0.10, 1.34 + 0.02 * sin(t * 7) * exp(-(t % 2.4)), 0.17], grip: [0.33, 0.86, 0.08] }), [0.7, 1.2, 3], 0.8),
+    cheer: t => {
+      const p = pumps(t, 0.42, 3), up = rise(1.5, 1.95, t), clap = up * 0.055 * (1 + sin(t * 17))
+      return act(stand({ lean: -4 + 4 * p, chest: 6 * (1 - up), grip: [0.40 - 0.29 * up + clap, 0.98 + 0.66 * up, 0.10 + 0.28 * up], dir: [0.35 - 0.2 * up, -0.30 + 1.2 * up, 0.85 - 0.75 * up], elbow: [0.8, -0.4, -0.3], off: [-0.03 - 0.05 * (1 - p) - clap, 1.30 + 0.36 * up, 0.165 + 0.13 * (1 - p) * (1 - up) + 0.20 * up] }), [0, 1.9, 3], 1.1 * (1 - up), (0.5 + 0.4 * p) * (1 - up))
+    },
+  },
+  // Relaxed and narrow; rests the racket on his shoulder; arms spread, palms up.
+  yuki: {
+    ready: ready({ lean: 21, sink: 0.12, grip: [0.22, 1.04, 0.42], dir: [-0.34, 0.60, 0.72], off: [-0.32, 1.12, 0.32] }), wide: -0.015, bounce: 0.007, pace: 3.6,
+    wait: t => act(stand({ lean: 0, hip: -8, chest: -4, roll: -3, sink: 0.03, grip: [0.27, 1.20, 0.17], dir: [0.10, 0.72, -0.62], face: [0.9, 0.2, 0.2], elbow: [0.6, -0.9, 0.1], off: [-0.27, 0.89 + 0.01 * sin(t * 2), 0.06] }), [-0.8, 1.5, 3]),
+    cheer: t => { const o = rise(0.1, 0.55, t); return act(stand({ lean: -6, grip: [0.31 + 0.17 * o, 0.88 + 0.34 * o, 0.10 + 0.12 * o], dir: [0.75, 0.42, 0.40], face: [0, 0.9, 0.2], elbow: [0.4, -0.8, -0.5], off: [-0.28 - 0.20 * o, 0.90 + 0.32 * o, 0.10 + 0.13 * o] }), [0.9 * sin(t * 1.4), 1.8, 3], -0.2, 0.2) },
+  },
+  // Light on her feet, racket low and loose; twirls it; a bow over joined hands.
+  yin: {
+    ready: ready({ lean: 19, sink: 0.10, grip: [0.26, 0.98, 0.38], dir: [-0.36, 0.42, 0.82], off: [-0.30, 1.08, 0.26] }), wide: -0.02, bounce: 0.012, pace: 6,
+    wait: t => act(stand({ lean: 4, roll: 3, hip: 6, grip: [0.27, 1.02, 0.24], dir: [0.10 + 0.30 * sin(t * 5), 0.88, 0.30 + 0.30 * sin(t * 5 + 1.57)], face: [sin(t * 5), 0, 0.3 + 0.7 * Math.abs(sin(t * 5 + 1.57))], elbow: [0.6, -0.9, -0.2], off: [-0.26, 0.90, 0.08] }), [0.3, 1.3, 2]),
+    cheer: t => { const j = rise(0.15, 0.5, t), b = rise(0.6, 0.95, t) * (1 - rise(1.6, 2.0, t)); return act(stand({ lean: 2 + 26 * b, sink: 0.02 + 0.03 * b, grip: [0.30 - 0.265 * j, 0.90 + 0.42 * j - 0.05 * b, 0.12 + 0.19 * j + 0.07 * b], dir: [0.35, 0.86, 0.10], face: [0.8, 0, 0.5], elbow: [0.9, -0.6, 0], off: [-0.28 + 0.24 * j, 0.92 + 0.45 * j - 0.05 * b, 0.10 + 0.21 * j + 0.07 * b] }), [0, 1.5 - 0.8 * b, 2.4], -0.3) },
+  },
+  // Solid and patient, elbows in; leans on her knee for breath; both arms thrown up.
+  yong: {
+    ready: ready({ lean: 27, sink: 0.17, grip: [0.21, 1.03, 0.44], dir: [-0.26, 0.56, 0.78], off: [-0.21, 1.08, 0.40] }), wide: 0.03, bounce: 0.006, pace: 3,
+    wait: t => act(stand({ lean: 30, sink: 0.09, off: [-0.17, 0.74 + 0.008 * sin(t * 3), 0.27], grip: [0.27, 0.82, 0.30], dir: [0.05, -0.55, 0.80] }), [0, 0.9, 2]),
+    cheer: t => { const o = rise(0.1, 0.4, t), p = pumps(t, 0.5, 3); return act(stand({ lean: -9 * o, sink: 0.02 + 0.04 * p, grip: [0.32, 0.9 + 0.88 * o - 0.05 * p, 0.10], dir: [0.18, 0.95, 0.10], face: [0, 0, 1], elbow: [1, 0, 0], off: [-0.33, 0.92 + 0.88 * o - 0.05 * p, 0.10] }), [0, 2.1, 3], 1.1, 0.8 * o) },
+  },
+  // On her toes, free hand high; fixes her hair; the shout, bent over two fists.
+  marinn: {
+    ready: ready({ lean: 25, sink: 0.145, grip: [0.24, 1.12, 0.43], dir: [-0.16, 0.70, 0.68], off: [-0.33, 1.26, 0.38] }), wide: 0.03, bounce: 0.014, pace: 8,
+    wait: t => { const u = rise(0.3, 0.8, t % 4) * (1 - rise(2.2, 2.7, t % 4)); return act(stand({ lean: 5, chest: 6 * sin(t * 1.3), off: [-0.27 + 0.14 * u, 0.92 + 0.80 * u, 0.10 - 0.02 * u] }), [0.6 * sin(t * 0.9), 1.4, 3], 0.3) },
+    cheer: t => { const o = rise(0.05, 0.3, t), s = 0.012 * sin(t * 40) * exp(-t * 0.8), p = pumps(t, 0.6, 3); return act(stand({ lean: 22 * o - 8 * p, sink: 0.10 * o + 0.03 * p, chest: 14, hip: 8, grip: [0.31, 1.02 + s, 0.25], dir: [0.20, 0.72, 0.62], face: [0.9, 0, 0.3], elbow: [0.9, 0, -0.6], off: [-0.24, 1.24 + 0.14 * p + s, 0.34] }), [0, 1.75, 3], 1.2, o) },
+  },
+}

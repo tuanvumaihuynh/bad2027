@@ -1,0 +1,93 @@
+import type { PlayerInfo, RacketInfo } from "./roster"
+
+// Loads the Blood match and gives its fields names. The order must match
+// `Match` in sim/src/main.blood; `load` checks the size.
+const BODY = ["x", "y", "z", "vx", "vy", "vz"] as const
+const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "cy", "cz", "aim_x", "aim_z", "backhand", "quality", "hit",
+  "button", "buffer", "slow", "prev", "think", "want_x", "want_z", "err", "leave",
+  // `bh` is the rating, `backhand` the stroke being played. `stam` runs down, `stamina` is the rating.
+  "hold", "charge", "stam", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina", "height", "weight", "left",
+  "power", "swing", "control", "touch", "forgive"] as const
+const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
+  "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
+  "land_in", "winner", "fastest", "longest", "style",
+  "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray"] as const
+
+export const NONE = "none"
+export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash", "drive", "net", "lift", "block", "kill"] as const
+export type Stroke = (typeof STROKES)[number]
+export const PHASE = { SERVE: 0, RALLY: 1, DEAD: 2, OVER: 3 } as const
+export const LEAVE = 256
+export const STEP = 1 / 120
+
+type Rec<T extends readonly string[]> = { [K in T[number]]: number }
+export type Body = Rec<typeof BODY>
+export type PlayerState = Rec<typeof PLAYER>
+export type MatchState = Rec<typeof MATCH>
+
+function view<T extends readonly string[]>(names: T, mem: () => Float64Array, base: number): Rec<T> {
+  const o = {} as Rec<T>
+  names.forEach((n, i) => Object.defineProperty(o, n, { get: () => mem()[base + i], enumerable: true }))
+  return o
+}
+
+interface Exports {
+  memory: WebAssembly.Memory
+  __wasm_call_ctors?(): void
+  blood_alloc(n: number, align: number): number
+  sim_size(): number
+  sim_init(p: number, seed: number, level: number, style: number, target: number, need: number): void
+  sim_step(p: number, input: number): void
+  sim_auto(p: number): void
+  sim_player(p: number, i: number, smash: number, speed: number, net: number, defence: number, backhand: number, guile: number, stamina: number, height: number, weight: number, left: number): void
+  sim_racket(p: number, i: number, power: number, swing: number, control: number, touch: number, forgive: number): void
+  sim_feed(p: number, input: number, kind: number): void
+}
+
+export interface Settings { seed: number, level: number, style: number, target: number, need: number }
+
+export class Sim {
+  readonly shuttle: Body
+  readonly players: [PlayerState, PlayerState]
+  readonly m: MatchState
+  private mem: Float64Array
+  private readonly e: Exports
+  private readonly ptr: number
+  readonly size: number
+  private constructor(e: Exports, ptr: number, size: number) {
+    this.e = e
+    this.ptr = ptr
+    this.size = size
+    this.mem = new Float64Array(e.memory.buffer, ptr, size)
+    const get = () => this.raw()
+    this.shuttle = view(BODY, get, 0)
+    this.players = [view(PLAYER, get, 6), view(PLAYER, get, 6 + PLAYER.length)]
+    this.m = view(MATCH, get, 6 + 2 * PLAYER.length)
+  }
+  static async load(url: string): Promise<Sim> { return Sim.from(await (await fetch(url)).arrayBuffer()) }
+  static async from(bytes: ArrayBuffer): Promise<Sim> {
+    const { instance } = await WebAssembly.instantiate(bytes, {})
+    const e = instance.exports as unknown as Exports
+    e.__wasm_call_ctors?.()
+    const size = 6 + 2 * PLAYER.length + MATCH.length
+    if (e.sim_size() !== size * 8) throw new Error(`Match layout changed: ${e.sim_size() / 8} fields in wasm, ${size} in sim.ts`)
+    return new Sim(e, e.blood_alloc(size * 8, 16) >>> 0, size)
+  }
+  raw(): Float64Array {
+    if (this.mem.buffer !== this.e.memory.buffer) this.mem = new Float64Array(this.e.memory.buffer, this.ptr, this.size)
+    return this.mem
+  }
+  init(s: Settings) { this.e.sim_init(this.ptr, s.seed, s.level, s.style, s.target, s.need) }
+  player(i: number, info: PlayerInfo) {
+    const s = info.stats
+    this.e.sim_player(this.ptr, i, s.smash, s.speed, s.net, s.defence, s.backhand, s.guile, s.stamina, info.height, info.weight, Number(info.hand === "left"))
+  }
+  racket(i: number, info: RacketInfo) {
+    this.e.sim_racket(this.ptr, i, info.power, info.swing, info.control, info.touch, info.forgive)
+  }
+  step(input: number) { this.e.sim_step(this.ptr, input) }
+  feed(input: number, kind: number) { this.e.sim_feed(this.ptr, input, kind) }
+  auto() { this.e.sim_auto(this.ptr) }
+  save(into: Float64Array) { into.set(this.raw()) }
+  restore(from: Float64Array) { this.raw().set(from) }
+}

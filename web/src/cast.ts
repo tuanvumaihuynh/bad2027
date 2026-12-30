@@ -1,0 +1,58 @@
+// Builds the players and keeps them. The slow part, meshing a body, happens in
+// workers, and the graphics card compiles each player's paint before they appear.
+import * as THREE from "three"
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { clone } from "three/addons/utils/SkeletonUtils.js"
+import { Athlete } from "./athlete"
+import { shapeOf } from "./kit"
+import { stock, type Made } from "./mesh"
+import { OUTFITS } from "./outfits"
+import { PLAYER_IDS, PLAYERS, type PlayerId, type RacketId } from "./roster"
+import type { Stage } from "./stage"
+
+export class Cast {
+  private made = new Map<string, Athlete>()
+  private meshed = new Map<PlayerId, Promise<void>>()
+  private painted = new Map<PlayerId, Promise<void>>()
+  private free = [0, 1].map(() => new Worker(new URL("./mesher.ts", import.meta.url), { type: "module" }))
+  private waiting: ((w: Worker) => void)[] = []
+  private constructor(private model: THREE.Object3D, private stage: Stage) {}
+  static async load(stage: Stage): Promise<Cast> { return new Cast((await new GLTFLoader().loadAsync("/models/athlete.glb")).scene, stage) }
+
+  private mesh(id: PlayerId): Promise<void> {
+    let p = this.meshed.get(id)
+    if (!p) this.meshed.set(id, p = (async () => {
+      const worker = this.free.pop() ?? await new Promise<Worker>(ok => this.waiting.push(ok)), of = shapeOf(OUTFITS[id], PLAYERS[id].hand === "left")
+      try {
+        stock(of, await new Promise<Made>((ok, no) => { worker.onmessage = e => ok(e.data as Made); worker.onerror = no; worker.postMessage(of) }))
+      } catch { /* the page meshes this body itself when it is needed */ }
+      const next = this.waiting.shift()
+      if (next) next(worker); else this.free.push(worker)
+    })())
+    return p
+  }
+  // Resolves when the player can appear without a stutter.
+  ready(id: PlayerId): Promise<void> {
+    let p = this.painted.get(id)
+    if (!p) this.painted.set(id, p = this.mesh(id).then(async () => {
+      const a = this.get(id, 1, PLAYERS[id].racket), shown = a.root.visible
+      a.root.visible = true
+      const done = this.stage.renderer.compileAsync(a.root, this.stage.camera, this.stage.scene)
+      a.root.visible = shown
+      await done
+    }))
+    return p
+  }
+  // Prepares everyone, one after the other.
+  async warm() { for (const id of PLAYER_IDS) void this.mesh(id); for (const id of PLAYER_IDS) { await this.ready(id); await new Promise(ok => setTimeout(ok, 60)) } }
+
+  // `facing` 0 is the near side of the court, 1 the far side.
+  get(id: PlayerId, facing: 0 | 1, racket: RacketId): Athlete {
+    const key = id + facing + racket
+    let a = this.made.get(key)
+    if (!a) { this.made.set(key, a = new Athlete(clone(this.model), id, facing, racket)); a.root.visible = false; this.stage.scene.add(a.root) }
+    return a
+  }
+  // Shows only the given players.
+  show(...on: Athlete[]) { for (const a of this.made.values()) a.root.visible = on.includes(a) }
+}

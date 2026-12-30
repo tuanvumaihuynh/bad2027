@@ -1,0 +1,88 @@
+# BAD2027
+
+![The eleven players](docs/players.png)
+
+BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
+singles against the computer, or practise against a shuttle machine. There are
+11 players, each with their own look, build and strengths, and 8 rackets.
+
+The match runs in [Blood](https://blood-lang.org), compiled to 52 KB of
+WebAssembly. Three.js draws it. There are no animation or audio files: strokes
+are posed in code and solved with inverse kinematics, and sounds are synthesised.
+
+## Play it
+
+You need Node 26 and pnpm.
+
+```sh
+cd web
+pnpm install
+pnpm dev
+```
+
+Open <http://127.0.0.1:5188>. The match is already compiled to `web/public/sim.wasm`. To rebuild it
+after a change, install Blood 0.0.26 and `wasm-ld` (`brew install lld`), then run
+`sh sim/build.sh`. On a first visit, start with Practice: it teaches
+the keys in four steps.
+
+| Key | Action |
+| --- | --- |
+| WASD or arrows | Run to the ring; while holding a shot, aim it |
+| J or Z | Clear, or lift a low shuttle |
+| K or X | Drop, or net shot at the front |
+| L or C | Smash, or drive at body height |
+| Space | Jump |
+| Shift | Leave a shuttle that is flying out |
+| Esc | Pause |
+
+Hold a shot, aim, and let go when the closing ring meets the circle. A yellow
+ring means a forehand, a blue one a backhand. The aim mark turns orange when the
+shot may land out and red when it will.
+
+## How it fits together
+
+`sim/src/shuttle.blood` flies the shuttle: gravity and quadratic drag, 120 steps
+a second. `sim/src/main.blood` holds the rules, movement, shots, stamina and the
+computer player. The whole match is one flat struct, so a replay is a list of
+copies of it. `web/src/sim.ts` lists its fields in the same order; the game
+refuses to start when the two differ in size.
+
+In `web/src`:
+
+- `main.ts` joins the parts, `menu.ts` holds the screens, `play.ts` one session on court, `lesson.ts` the first lesson.
+- `roster.ts` lists players and rackets with their stats.
+- `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`.
+- `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` has everyone ready about a second after the page opens.
+- `outfits.ts` paints the clothes, `heads/` sculpts the faces, `racket.ts` builds the rackets.
+
+## Check it
+
+```sh
+sh sim/check.sh               # rules, difficulty and balance, about 25 seconds
+cd web && pnpm check          # types
+bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
+```
+
+On the dev server, `/viewer.html?all=1` lines up all players,
+`/viewer.html?id=dang&stroke=smash&view=side` shows a stroke frame by frame,
+`/heads.html` shows the faces and `/rackets.html` the rackets. To let a script
+play through real key events, run `await import("/dev/bot.js"); bot.on = true`
+in the console during a match.
+
+To compare faces, open the player screen and run `(await import("/dev/sheet.js")).sheet()`; it pictures all eleven side by side.
+
+`tools/face` compares the faces with reference photos on a Mac: see [docs/faces.md](docs/faces.md).
+Open work is in [docs/roadmap.md](docs/roadmap.md).
+
+## Limits
+
+Blood is pre-alpha and changes without backward compatibility. The project is
+written for 0.0.26. Players do not change ends, and there is no online play or
+doubles.
+
+This is a fan-made game. Players and rackets are caricatures under altered names.
+It has no connection with, or approval from, any athlete, brand or federation.
+
+## Credits
+
+The skeleton and hands come from Quaternius's Universal Animation Library (CC0).

@@ -1,0 +1,224 @@
+// One session on court: a match against the computer, or practice against the
+// shuttle machine. It steps the simulation, draws it and reports what happened.
+import * as THREE from "three"
+import { sceneFor, type Athlete } from "./athlete"
+import type { Sound } from "./audio"
+import { Burst } from "./burst"
+import type { Cast } from "./cast"
+import type { Input } from "./input"
+import { Machine } from "./machine"
+import { END, Marks, SIDE } from "./marks"
+import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
+import { Shuttle } from "./shuttle"
+import { PHASE, Sim, STEP, STROKES } from "./sim"
+import type { Stage } from "./stage"
+import { Streak } from "./streak"
+import { Tape } from "./tape"
+
+export interface Pick { player: PlayerId, racket: RacketId }
+export type Tone = "" | "good" | "bad"
+export interface Hooks {
+  say(text: string, tone: Tone, small: boolean): void
+  speed(kmh: number): void
+  board(): void
+  over(): void
+  replay(on: boolean): void
+}
+export const FEEDS = ["Mixed", "High", "Short", "Flat", "Smash", "Backhand"], SPEEDS = [1, 0.75, 0.5]
+const BIG = ["smash", "clear", "kill"]
+
+export class Play {
+  readonly m: Sim["m"]
+  readonly me: Sim["players"][0]
+  mode: "demo" | "match" | "practice" = "demo"
+  picks: [Pick, Pick] = [{ player: "wey", racket: "voltrix" }, { player: "dang", racket: "ninety" }]
+  feed = 0
+  pace = 0
+  readonly score = { shots: 0, on: 0, streak: 0, best: 0 }
+  athletes!: [Athlete, Athlete]
+  private layer = new THREE.Group()   // everything but the players and the hall
+  private shuttle: Shuttle
+  private burst: Burst
+  private streaks: Streak[]
+  private marks: Marks
+  private machine: Machine
+  private tape: Tape
+  private acc = 0
+  private slow = 0
+  private joy = 0
+  private replayed = true
+  private drawn = 0
+  private incoming = "none"
+  private seen = { hits: 0, nets: 0, lands: 0, whiffs: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }
+
+  constructor(private sim: Sim, private stage: Stage, private cast: Cast, private sound: Sound, private input: Input, private hooks: Hooks) {
+    this.m = sim.m; this.me = sim.players[0]
+    const s = this.layer; stage.scene.add(s)
+    this.shuttle = new Shuttle(s); this.burst = new Burst(s); this.streaks = [new Streak(s), new Streak(s)]
+    this.marks = new Marks(s); this.machine = new Machine(s); this.tape = new Tape(sim)
+  }
+
+  start(mode: Play["mode"], picks: [Pick, Pick], level = 1, target = 21) {
+    this.mode = mode; this.picks = picks; this.layer.visible = true
+    this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, style: 0, target, need: mode === "demo" ? 9 : 1 })
+    picks.forEach((p, i) => { this.sim.player(i as 0 | 1, PLAYERS[p.player]); this.sim.racket(i as 0 | 1, RACKETS[p.racket]) })
+    this.athletes = [this.cast.get(picks[0].player, 0, picks[0].racket), this.cast.get(picks[1].player, 1, picks[1].racket)]
+    this.cast.show(...(mode === "practice" ? [this.athletes[0]] : this.athletes))
+    this.machine.root.visible = mode === "practice"
+    this.seen = { hits: 0, nets: 0, lands: 0, whiffs: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }
+    this.acc = this.slow = this.drawn = 0; this.replayed = true
+    Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 })
+    this.tape.clear(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
+    if (mode === "practice") this.newTarget()
+    this.place(); this.input.clear()
+  }
+  // Clears the court for a menu that shows players of its own.
+  leave() { this.layer.visible = false; this.tape.stop(true); this.cast.show() }
+  // Brings it back after such a menu.
+  resume() { if (!this.layer.visible) { this.layer.visible = true; this.cast.show(...this.athletes); this.place() } }
+  private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle) }
+  skipReplay(): boolean { if (!this.tape.playing) return false; this.endReplay(); return true }
+  private endReplay() { this.tape.stop(); this.place(); this.hooks.replay(false) }
+
+  private newTarget() {
+    // Short, middle and deep targets suit the drop, the smash and the clear.
+    const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)]
+    this.marks.target.position.set(pick([-1.75, 0, 1.75]), 0.014, -pick([1.5, 4.4, 5.9])); this.marks.target.visible = true
+  }
+
+  // Says which line the shot missed, and by how much.
+  private verdict(): string {
+    const m = this.m, near = m.hitter === 0 ? -m.land_z : m.land_z
+    if (near < 0.3) return "Into the net"
+    if (m.served > 0.5) return "Service fault"
+    const wide = Math.abs(m.land_x) - SIDE, long = near - END, cm = (v: number) => `${Math.max(1, Math.round(v * 100))} cm`
+    return wide > long ? `Out, ${cm(wide)} wide` : `Out, ${cm(long)} long`
+  }
+
+  private struck() {
+    const m = this.m, me = this.me, s = this.sim.shuttle, st = STROKES[m.last_stroke], mine = m.hitter === 0, hard = st === "smash" || st === "kill", practice = this.mode === "practice"
+    this.shuttle.reset(s)
+    if (practice && !mine) { this.sound.launch(m.last_speed, s.x); this.machine.fire(); this.marks.landed.visible = false }
+    else {
+      this.sound.hit(m.last_speed, s.x, !mine)
+      // A touch of hit-stop: the harder the hit, the longer it holds.
+      this.slow = Math.min(0.06, 0.008 + m.last_speed * 0.0008)
+      if (hard && !practice) { this.stage.shake = mine ? 0.55 : 0.35; this.joy = Math.max(this.joy, 0.25) }
+    }
+    if (mine && this.mode !== "demo") {
+      if (st === "smash") this.hooks.speed(m.last_speed * 3.6)
+      if (m.served < 0.5) {
+        const late = me.grade, ok = this.incoming === "smash" || this.incoming === "kill" ? 0.09 : 0.045, stood = me.err > 0.45, hand = me.backhand > 0.5 ? " backhand" : ""
+        const off = Math.abs(late) > ok ? `${late > 0 ? "Late" : "Early"}${hand}${practice ? ` by ${Math.round(Math.abs(late) * 1000)} ms` : ""}` : ""
+        if (off || stood) this.hooks.say(off ? off + (stood ? ", badly placed" : "") : "Badly placed", "bad", true)
+        else this.hooks.say(`Perfect${hand}`, "good", true)
+      }
+    }
+    this.incoming = st; this.seen.mine = mine
+  }
+
+  private landed() {
+    const m = this.m, s = this.sim.shuttle
+    this.sound.land(s.x)
+    if (this.mode === "practice") {
+      const { score, seen } = this, t = this.marks.target.position
+      score.shots++
+      const on = seen.mine && Math.hypot(m.land_x - t.x, m.land_z - t.z) < 0.95
+      score.streak = on ? score.streak + 1 : 0
+      if (on) { score.on++; score.best = Math.max(score.best, score.streak); this.hooks.say("On target", "good", true); this.newTarget() }
+      else if (seen.mine && !m.land_in) this.hooks.say(this.verdict(), "bad", true)
+      if (seen.mine) { this.marks.landed.position.set(m.land_x, 0.016, m.land_z); this.marks.landed.visible = true }
+      seen.mine = false
+      this.hooks.board()
+      return
+    }
+    const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14), big = worth || m.rally > 10
+    this.sound.cheer(big ? 1 : 0.4); this.joy = big ? 1 : 0.35
+    this.replayed = this.mode === "demo" || !worth
+    if (this.mode === "match") { this.hooks.board(); this.hooks.say(m.land_in ? "In" : this.verdict(), m.winner === 0 ? "good" : "bad", false) }
+  }
+
+  private events() {
+    const m = this.m, seen = this.seen, sim = this.sim, active = this.mode === "practice" ? 1 : 2
+    for (let i = 0; i < active; i++) {
+      const p = sim.players[i], air = p.y > 0
+      if (seen.up[i] && !air) this.sound.thud(p.x)
+      seen.up[i] = air
+      const free = p.stroke === 0 || p.hit === 1
+      if (!free && !seen.swing[i] && p.lead - p.t < 0.07) { seen.swing[i] = 1; this.sound.swish(BIG.includes(STROKES[p.stroke]) ? 1 : 0.3, p.x) }
+      if (free) seen.swing[i] = 0
+      if (Math.abs(p.vx) + Math.abs(p.vz) > 3 && Math.random() < 0.006) this.sound.squeak(p.x)
+    }
+    if (m.hits !== seen.hits) { seen.hits = m.hits; this.struck() }
+    if (m.nets !== seen.nets) { seen.nets = m.nets; this.sound.net(sim.shuttle.x); this.stage.arena.shakeNet(sim.shuttle.x, 0.10) }
+    if (m.whiffs !== seen.whiffs) { seen.whiffs = m.whiffs; this.sound.swish(0.6, this.me.x); if (this.mode !== "demo" && m.hitter === 1) this.hooks.say("Missed", "bad", true) }
+    if (m.lands !== seen.lands) { seen.lands = m.lands; this.landed() }
+    const locked = this.mode !== "demo" && m.lock > 0.5 && this.me.hold > 0
+    if (locked && !seen.locked) this.sound.click()
+    seen.locked = locked
+    if (m.phase !== seen.phase && this.mode !== "practice") {
+      if (seen.phase === PHASE.DEAD && m.phase === PHASE.SERVE && this.mode === "match") {
+        this.hooks.board()
+        const lead = Math.max(m.score0, m.score1), cap = m.target > 15 ? 30 : m.target + 4
+        if (lead >= m.target - 1 && m.score0 !== m.score1 || lead === cap - 1) this.hooks.say("Match point", "", true)
+      }
+      if (m.phase === PHASE.OVER) { this.sound.cheer(1); this.joy = 1; if (this.mode === "demo") this.start("demo", this.picks); else this.hooks.over() }
+      seen.phase = m.phase
+    }
+  }
+
+  // Draws one frame. `live` is false while a menu covers the match.
+  frame(real: number, live: boolean) {
+    let dt = this.mode === "practice" ? real * SPEEDS[this.pace] : real, ahead = 0
+    if (this.slow > 0) { this.slow -= real; dt *= 0.12 }
+    const { sim, m, tape } = this
+    if (tape.playing) { ahead = tape.step(dt); dt *= Tape.RATE; if (ahead < 0) { this.endReplay(); ahead = 0 } }
+    else {
+      this.acc += dt
+      while (this.acc >= STEP) {
+        this.acc -= STEP
+        const keys = live ? this.input.take() : 0
+        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") sim.feed(keys, this.feed); else sim.step(keys)
+        if (this.mode === "match") tape.record()
+        this.events()
+        if (this.slow > 0) { this.acc = 0; break }
+      }
+      if (this.mode === "match" && !this.replayed && m.phase === PHASE.DEAD && m.timer > 0.85) { this.replayed = true; tape.play(); this.place(); this.hooks.replay(true) }
+      ahead = this.acc
+    }
+    if (dt <= 0) return
+    const rally = m.phase === PHASE.RALLY, me = this.me
+    this.athletes.forEach((a, n) => {
+      if (n && this.mode === "practice") return
+      const i = n as 0 | 1, sc = sceneFor(sim, i)
+      if (!i && this.mode !== "demo" && rally && m.hitter === 1 && m.cue < 8) {
+        // Shape up for the stroke that is coming, and raise the racket when it is held.
+        sc.back = m.side < 0 && me.cy > 1.75 ? 1 : 0
+        if (me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
+      }
+      a.update(dt, sim.players[i], sc, ahead)
+      this.streaks[i].update(dt, a, sim.players[i])
+    })
+    if (this.mode === "practice") this.machine.update(dt, sim.players[1])
+    this.shuttle.update(dt, sim.shuttle, rally ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, null)
+    if (tape.playing || this.mode === "demo") this.marks.hide(); else this.marks.update(dt, m, me, rally && live)
+    if (m.hits !== this.drawn) {
+      this.drawn = m.hits
+      const h = sim.players[m.hitter], b = sim.shuttle
+      if (rally && h.hit > 0.5 && h.t - h.lead < 0.03 && !(this.mode === "practice" && m.hitter === 1)) this.burst.fire(h.cx, h.cy, h.cz, b.vx, b.vy, b.vz, m.last_speed)
+    }
+    this.burst.update(dt, this.stage.camera)
+    this.joy = Math.max(0, this.joy - dt * 0.45)
+    this.stage.arena.update(dt, this.joy)
+  }
+
+  private eye = new THREE.Vector3()
+  private at = new THREE.Vector3()
+  // The match camera, and the low side view of a replay.
+  camera(real: number) {
+    const s = this.sim.shuttle, me = this.me, st = this.stage, t = this.tape
+    st.arena.chair.visible = !(t.playing && t.side > 0)
+    if (t.playing) st.frame(real, this.eye.set(t.side * 5.6, 1.3, 1.6 + s.z * 0.35), this.at.set(0, 1 + s.y * 0.3, s.z * 0.86), 46, t.fresh ? 1e3 : 7)
+    else st.frame(real, this.eye.set(me.x * 0.2, 5.1, 13.2 + st.back), this.at.set(me.x * 0.15 + s.x * 0.03, 0.35 + Math.max(0, s.y - 3.2) * 0.09, 0.4), 38, 5)
+  }
+}

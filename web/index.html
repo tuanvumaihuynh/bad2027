@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BAD2027 is a 3D badminton game for the keyboard. It runs in the browser.">
+  <title>BAD2027</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f6b4f'/><path d='M9 6h14l-5 14h-4z' fill='white'/><circle cx='16' cy='23' r='4' fill='%23ffe14d'/></svg>">
+</head>
+<body data-screen="home">
+  <canvas id="view"></canvas>
+  <!-- Screen 1: Home -->
+  <section id="screen-home" class="screen" aria-label="Main menu">
+    <div class="home-column">
+      <header class="home-head">
+        <h1 class="wordmark">BAD2027</h1>
+        <div class="court-rule"></div>
+      </header>
+      <nav class="home-nav" aria-label="Game modes">
+        <ul class="menu-primary" role="list">
+          <li>
+            <button type="button" class="mode-btn" data-home-idx="0" data-action="match">
+              <span class="mode-title">Match</span>
+              <span class="mode-note">1v1 against computer</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="mode-btn" data-home-idx="1" data-action="practice">
+              <span class="mode-title">Practice</span>
+              <span class="mode-note">Shuttle machine and targets</span>
+            </button>
+          </li>
+        </ul>
+        <ul class="menu-secondary" role="list">
+          <li>
+            <button type="button" class="quiet-btn" data-home-idx="2" data-action="sound">
+              <span>Sound</span>
+              <span id="home-sound-val" class="quiet-val">8 / 10</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="quiet-btn" data-home-idx="3" data-action="howto">
+              <span>How to play</span>
+              <span class="quiet-val">Controls</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+      <p class="key-hint"><kbd>W</kbd><kbd>S</kbd> move <span class="hint-gap"></span> <kbd>Enter</kbd> or <kbd>J</kbd> confirm</p>
+    </div>
+  </section>
+
+  <!-- Secondary sheet: How to play -->
+  <section id="screen-howto" class="screen" hidden aria-label="How to play">
+    <div class="slate-panel howto-panel">
+      <header class="panel-head">
+        <h2>How to play</h2>
+      </header>
+      <dl class="controls-list">
+        <div class="control-row"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run to the ring on the floor. Yellow is a forehand, blue a backhand, green means you are there.</dd></div>
+        <div class="control-row"><dt><kbd>J</kbd></dt><dd>Hold for a clear. Low shuttles become a lift.</dd></div>
+        <div class="control-row"><dt><kbd>K</kbd></dt><dd>Hold for a drop, or a net shot at the front.</dd></div>
+        <div class="control-row"><dt><kbd>L</kbd></dt><dd>Hold for a smash, or a flat drive at body height.</dd></div>
+        <div class="control-row"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>While you hold a shot, steer where it goes. Orange is risky, red will land out.</dd></div>
+        <div class="control-row"><dt>Let go</dt><dd>When the closing ring meets the circle. That is the whole timing.</dd></div>
+        <div class="control-row"><dt><kbd>Space</kbd></dt><dd>Jump, for a steeper smash.</dd></div>
+        <div class="control-row"><dt><kbd>Shift</kbd></dt><dd>Leave a shuttle that is flying out.</dd></div>
+      </dl>
+      <p class="howto-note">Arrow keys work too, with <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> for the shots. <kbd>Esc</kbd> pauses.</p>
+      <div class="panel-actions">
+        <button type="button" class="action-btn" id="howto-back">Back</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 2: Player Select -->
+  <section id="screen-player" class="screen select-screen" hidden aria-label="Player select">
+    <header class="topbar">
+      <ol class="crumbs" id="player-crumbs"></ol>
+      <div class="topbar-hints">
+        <span><kbd>A</kbd><kbd>D</kbd> switch</span>
+        <span><kbd>Enter</kbd> or <kbd>J</kbd> confirm</span>
+        <span><kbd>Esc</kbd> back</span>
+      </div>
+    </header>
+
+    <aside class="dossier" id="player-dossier" aria-live="polite">
+      <div class="dossier-top">
+        <span id="p-country" class="meta-text">Malaysia</span>
+        <span id="p-index" class="meta-count">1 / 11</span>
+      </div>
+      <h2 id="p-name" class="dossier-name">Le Chong Wey</h2>
+      <p id="p-line" class="dossier-line">Fastest feet in the game, and a jump smash to match</p>
+
+      <dl class="bio-grid">
+        <div>
+          <dt>Height</dt>
+          <dd id="p-height">1.72 m</dd>
+        </div>
+        <div>
+          <dt>Weight</dt>
+          <dd id="p-weight">68 kg</dd>
+        </div>
+        <div>
+          <dt>Hand</dt>
+          <dd id="p-hand">Right</dd>
+        </div>
+      </dl>
+
+      <div id="p-stats" class="stat-list"></div>
+
+      <div class="dossier-foot">
+        <span id="p-racket-note" class="foot-note">Starts with Voltrix Z</span>
+        <button type="button" class="confirm-chip" id="player-confirm">Choose player</button>
+      </div>
+    </aside>
+
+    <div class="strip-wrap">
+      <div id="player-strip" class="roster-strip" role="listbox" aria-label="Players"></div>
+    </div>
+  </section>
+
+  <!-- Screen 3: Racket Select -->
+  <section id="screen-racket" class="screen select-screen" hidden aria-label="Racket select">
+    <header class="topbar">
+      <ol class="crumbs" id="racket-crumbs"></ol>
+      <div class="topbar-hints">
+        <span><kbd>A</kbd><kbd>D</kbd> switch</span>
+        <span><kbd>Enter</kbd> or <kbd>J</kbd> confirm</span>
+        <span><kbd>Esc</kbd> back</span>
+      </div>
+    </header>
+
+    <aside class="dossier" id="racket-dossier" aria-live="polite">
+      <div class="dossier-top">
+        <span id="r-default-tag" class="default-tag">Player's default</span>
+        <span id="r-index" class="meta-count">1 / 8</span>
+      </div>
+      <h2 id="r-name" class="dossier-name">Voltrix Z</h2>
+      <p id="r-line" class="dossier-line">Fast, heavy smashes. Slow in defence</p>
+
+      <dl class="bio-grid bio-grid-2">
+        <div>
+          <dt>Weight</dt>
+          <dd id="r-grams">88 g</dd>
+        </div>
+        <div>
+          <dt>Balance</dt>
+          <dd id="r-balance">307 mm, head-heavy</dd>
+        </div>
+      </dl>
+
+      <div class="bipolar-scale" aria-hidden="true">
+        <span></span>
+        <div class="scale-marks">
+          <span>-1</span>
+          <span>0</span>
+          <span>+1</span>
+        </div>
+        <span></span>
+      </div>
+      <div id="r-traits" class="trait-list"></div>
+
+      <div class="dossier-foot">
+        <span id="r-player-note" class="foot-note">For Le Chong Wey</span>
+        <button type="button" class="confirm-chip" id="racket-confirm">Choose racket</button>
+      </div>
+    </aside>
+
+    <div class="strip-wrap">
+      <div id="racket-strip" class="racket-strip" role="listbox" aria-label="Rackets"></div>
+    </div>
+  </section>
+
+  <!-- Screen 4: Opponent and Match Setup -->
+  <section id="screen-setup" class="screen setup-screen" hidden aria-label="Match setup">
+    <header class="topbar">
+      <ol class="crumbs" id="setup-crumbs"></ol>
+      <div class="topbar-hints">
+        <span><kbd>W</kbd><kbd>S</kbd> row</span>
+        <span><kbd>A</kbd><kbd>D</kbd> adjust</span>
+        <span><kbd>Enter</kbd> or <kbd>J</kbd> confirm</span>
+        <span><kbd>Esc</kbd> back</span>
+      </div>
+    </header>
+
+    <div class="setup-slate">
+      <div class="matchup-card">
+        <div class="matchup-side">
+          <i class="kit-bar kit-you"></i>
+          <div class="matchup-info">
+            <span class="matchup-role">You</span>
+            <strong id="s-you-name">Le Chong Wey</strong>
+            <span id="s-you-meta" class="matchup-sub">Malaysia, Voltrix Z</span>
+          </div>
+        </div>
+        <div class="matchup-vs">vs</div>
+        <div class="matchup-side">
+          <i class="kit-bar kit-opp"></i>
+          <div class="matchup-info">
+            <span class="matchup-role">Opponent</span>
+            <strong id="s-opp-name">Viktor Axelson</strong>
+            <span id="s-opp-meta" class="matchup-sub">Denmark, Astrax 100</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="setup-rows">
+        <div class="setup-row" data-setup-idx="0" tabindex="-1">
+          <div class="setup-row-main">
+            <span class="setup-label">Opponent</span>
+            <div class="stepper">
+              <button type="button" class="step-arrow" data-step="-1" aria-label="Previous opponent">&lsaquo;</button>
+              <span id="s-opp-val" class="stepper-val">Viktor Axelson</span>
+              <button type="button" class="step-arrow" data-step="1" aria-label="Next opponent">&rsaquo;</button>
+            </div>
+          </div>
+          <p id="s-opp-line" class="setup-detail">1.94 m, right-handed. Hits down from a height nobody else reaches</p>
+        </div>
+
+        <div class="setup-row" data-setup-idx="1" tabindex="-1">
+          <div class="setup-row-main">
+            <span class="setup-label">Level</span>
+            <div class="seg-group" id="s-level-group">
+              <button type="button" class="seg-opt" data-level="0">Rookie</button>
+              <button type="button" class="seg-opt" data-level="1">Pro</button>
+              <button type="button" class="seg-opt" data-level="2">Ace</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setup-row" data-setup-idx="2" tabindex="-1">
+          <div class="setup-row-main">
+            <span class="setup-label">Points</span>
+            <div class="seg-group" id="s-points-group">
+              <button type="button" class="seg-opt" data-points="11">First to 11</button>
+              <button type="button" class="seg-opt" data-points="21">First to 21</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="start-match-btn" data-setup-idx="3" id="setup-start">
+          <span>Start match</span>
+          <span class="start-summary" id="s-start-summary">Pro, first to 21</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 5: In-Match HUD (entire player half stays completely unobstructed) -->
+  <section id="screen-hud" class="screen hud-screen" hidden aria-label="In-match HUD">
+    <div class="hud-left">
+      <div class="drill" id="hud-drill" hidden>
+        <div class="drill-score"><strong id="drill-on">0</strong><span id="drill-note">on target</span></div>
+        <ol class="drill-feeds" id="drill-feeds"></ol>
+      </div>
+      <div class="scoreboard" id="hud-board" aria-live="polite">
+        <div class="sb-row is-serving" id="hud-row-you">
+          <i class="sb-kit kit-you"></i>
+          <span class="sb-code" id="hud-you-code">MAS</span>
+          <span class="sb-name" id="hud-you-name">Le Chong Wey</span>
+          <span class="sb-serve" aria-label="Serving"><i></i></span>
+          <span class="sb-pts" id="hud-you-pts">14</span>
+        </div>
+        <div class="sb-row" id="hud-row-opp">
+          <i class="sb-kit kit-opp"></i>
+          <span class="sb-code" id="hud-opp-code">DEN</span>
+          <span class="sb-name" id="hud-opp-name">Viktor Axelson</span>
+          <span class="sb-serve"><i></i></span>
+          <span class="sb-pts" id="hud-opp-pts">12</span>
+        </div>
+      </div>
+
+      <div class="stamina-dock" id="hud-stamina" data-state="high">
+        <span class="stamina-label">Stamina</span>
+        <div class="stamina-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="76">
+          <div class="stamina-fill" id="hud-stamina-fill" style="width: 76%"></div>
+          <i class="st-tick" style="left: 25%"></i>
+          <i class="st-tick" style="left: 50%"></i>
+          <i class="st-tick" style="left: 75%"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-tip" id="hud-tip" hidden></div>
+
+    <div class="hud-speed" id="hud-speed">
+      <span class="speed-label">Smash speed</span>
+      <div class="speed-readout">
+        <strong id="hud-speed-val">364</strong>
+        <span>km/h</span>
+      </div>
+    </div>
+
+    <div class="hud-call" id="hud-call"></div>
+  </section>
+
+  <!-- Screen 6: Result Screen -->
+  <section id="screen-result" class="screen" hidden aria-label="Match result">
+    <div class="slate-panel result-panel">
+      <header class="result-head">
+        <p class="result-context" id="res-context">Pro, first to 21</p>
+        <h2 class="result-title" id="res-title">You win</h2>
+      </header>
+
+      <div class="result-score" id="res-score">
+        <div class="rs-row is-winner">
+          <i class="sb-kit kit-you"></i>
+          <span class="rs-code" id="res-you-code">MAS</span>
+          <span class="rs-name" id="res-you-name">Le Chong Wey</span>
+          <span class="rs-pts" id="res-you-pts">21</span>
+        </div>
+        <div class="rs-row">
+          <i class="sb-kit kit-opp"></i>
+          <span class="rs-code" id="res-opp-code">DEN</span>
+          <span class="rs-name" id="res-opp-name">Viktor Axelson</span>
+          <span class="rs-pts" id="res-opp-pts">17</span>
+        </div>
+      </div>
+
+      <dl class="result-stats">
+        <div>
+          <dt>Fastest smash</dt>
+          <dd id="res-smash">368 km/h</dd>
+        </div>
+        <div>
+          <dt>Longest rally</dt>
+          <dd id="res-rally">24 shots</dd>
+        </div>
+      </dl>
+
+      <ul class="result-actions" role="list">
+        <li><button type="button" class="action-btn" data-res-idx="0" data-res-action="again">Play again</button></li>
+        <li><button type="button" class="action-btn" data-res-idx="1" data-res-action="player">Change player</button></li>
+        <li><button type="button" class="action-btn" data-res-idx="2" data-res-action="home">Main menu</button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="screen-pause" class="screen" hidden aria-label="Paused">
+    <div class="slate-panel">
+      <header class="panel-head"><h2>Paused</h2></header>
+      <ul class="result-actions" role="list">
+        <li><button type="button" class="action-btn" data-pause-idx="0">Resume</button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="1">Start again</button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="2"><span>Sound</span><span class="quiet-val" id="pause-sound">8 / 10</span></button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="3">Main menu</button></li>
+      </ul>
+    </div>
+  </section>
+  <div id="replay" hidden>Replay <kbd>Space</kbd> skip</div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
