@@ -30,18 +30,16 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const vary = (by: number) => 1 + (Math.random() * 2 - 1) * by
 
 export class Sound {
-  private c: BaseAudioContext | null = null
+  private c: AudioContext | null = null
   private out!: GainNode
   private noise!: AudioBuffer
   private crowd!: GainNode
   private room!: ConvolverNode
   volume = 0.8
-  murmur = 0.05
 
-  // `into` takes an offline context, so /sounds.html can measure what is heard.
-  start(into?: BaseAudioContext) {
-    if (this.c) { if (this.c instanceof AudioContext) void this.c.resume(); return }
-    const c = this.c = into ?? new AudioContext()
+  start() {
+    if (this.c) { void this.c.resume(); return }
+    const c = this.c = new AudioContext()
     const comp = new DynamicsCompressorNode(c, { threshold: -14, ratio: 5 })
     this.out = new GainNode(c, { gain: this.volume })
     // The compressor lets the first milliseconds of a crack through, so a soft
@@ -61,7 +59,7 @@ export class Sound {
     this.room = new ConvolverNode(c, { buffer: tail })
     this.room.connect(this.out)
     // Murmur of the hall.
-    this.crowd = new GainNode(c, { gain: this.murmur })
+    this.crowd = new GainNode(c, { gain: 0.05 })
     for (const [f, q, g] of [[320, 0.7, 1], [780, 0.9, 0.5], [1500, 1.2, 0.18]]) {
       const n = new AudioBufferSourceNode(c, { buffer: this.noise, loop: true, playbackRate: 0.6 + Math.random() * 0.3 })
       const lfo = new OscillatorNode(c, { frequency: 0.13 + Math.random() * 0.2 }), depth = new GainNode(c, { gain: g * 0.3 }), amp = new GainNode(c, { gain: g })
@@ -70,7 +68,6 @@ export class Sound {
     }
     this.crowd.connect(this.out)
   }
-  setMurmur(v: number) { this.murmur = v; if (this.c) this.crowd.gain.setTargetAtTime(v, this.c.currentTime, 0.02) }
   setVolume(v: number) { this.volume = v; if (this.c) this.out.gain.setTargetAtTime(v, this.c.currentTime, 0.02) }
 
   private place(n: AudioNode, pan: number, room: number) {
@@ -159,8 +156,8 @@ export class Sound {
   cheer(power: number) {
     const c = this.c; if (!c) return
     const t = c.currentTime, g = this.crowd.gain
-    g.cancelScheduledValues(t); g.setValueAtTime(Math.max(this.murmur, g.value), t)
-    g.linearRampToValueAtTime(this.murmur + 0.34 * power, t + 0.16); g.setTargetAtTime(this.murmur, t + 0.5 + power, 0.75)
+    g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.05, g.value), t)
+    g.linearRampToValueAtTime(0.05 + 0.34 * power, t + 0.16); g.setTargetAtTime(0.05, t + 0.5 + power, 0.75)
     for (let i = 0; i < 26 * power; i++) this.burst(1500 + Math.random() * 1500, 1.6, 0.05 + 0.05 * Math.random(), 0.022, "bandpass", Math.random() * 2 - 1, 0.15 + Math.random() * 1.7)
   }
 }
