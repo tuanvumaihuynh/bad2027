@@ -210,7 +210,7 @@ export class Athlete {
     this.sway = dressed.sway
     let body!: THREE.SkinnedMesh
     model.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh })
-    this.grips = gripsFor(n => this.g(n), body, this.size)
+    this.grips = gripsFor(n => this.g(n), body, this.size, info?.sex === "w")
     this.take(0)
     if (this.id) {
       this.bust = buildHead(this.id)

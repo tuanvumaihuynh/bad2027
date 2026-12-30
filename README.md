@@ -68,6 +68,7 @@ sh sim/check.sh               # rules, stamina, difficulty and balance, under a 
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
+bun dev/body.ts               # fails on holes, bad bone weights, skin through cloth or slow builds
 ```
 
 On the dev server, `/viewer.html?all=1` lines up all players,
@@ -75,6 +76,9 @@ On the dev server, `/viewer.html?all=1` lines up all players,
 `/heads.html` shows the faces and `/rackets.html` the rackets. To let a script
 play through real key events, run `await import("/dev/bot.js"); bot.on = true`
 in the console during a match.
+
+To time a frame, run `await (await import("/dev/frame.js")).frame()` on the home page; it throws when
+frames are too slow.
 
 To compare faces, open the player screen and run `(await import("/dev/sheet.js")).sheet()`; it pictures all eleven side by side.
 
@@ -92,4 +96,4 @@ It has no connection with, or approval from, any athlete, brand or federation.
 
 ## Credits
 
-The skeleton and hands come from Quaternius's Universal Animation Library (CC0).
+The skeleton comes from Quaternius's Universal Animation Library (CC0).

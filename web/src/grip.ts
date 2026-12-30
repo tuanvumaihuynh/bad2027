@@ -26,9 +26,11 @@ interface Hold {
   thumb: { along: number, around: number, flat: number }   // where the thumb's pad rests, and how far it points up the shaft
 }
 // Forehand: like shaking hands with the handle, the first finger a little ahead.
-const FORE: Hold = { across: 50, palm: [-0.089, -0.003], slide: 0.019, face: 0, spread: [13, 6, 2, -3], thumb: { along: 0.040, around: 62, flat: 0.55 } }
+const FORE: Hold = { across: 64, palm: [-0.0783, -0.0043], slide: 0.019, face: 0, spread: [11.3, 4.4, -2.6, -7.9], thumb: { along: 0.050, around: 45, flat: 0.55 } }
 // Backhand: the handle turns in the fingers and the thumb lies along its wide side.
-const BACK: Hold = { across: 56, palm: [-0.093, -0.003], slide: 0.019, face: 60, spread: [5, 3, 1, -3], thumb: { along: 0.074, around: 72, flat: 1 } }
+const BACK: Hold = { across: 64, palm: [-0.0805, -0.0001], slide: 0.019, face: 60, spread: [5.9, -0.4, -2.8, -9.6], thumb: { along: 0.074, around: 72, flat: 1 } }
+// Slimmer hands take the handle nearer the wrist, or the first finger could not bend round it.
+const SLIM: [Hold, Hold] = [{ ...FORE, across: 66, palm: [-0.0743, -0.0074], spread: [11.3, 5.6, -1, -7] }, { ...BACK, across: 66, palm: [-0.0723, -0.0093], spread: [8.4, 1.9, -3.7, -8.9] }]
 const PRESS = 0.0012         // how far soft skin gives way
 
 interface Skin { p: Vec, own: string, by: [string, number][] }
@@ -87,7 +89,7 @@ function fit(g: (name: string) => Joint, skin: Skin[], hold: Hold, size: number)
     const local = () => names.map((b, i) => g(b).local.clone().multiply(i ? new Q() : new Q().setFromAxisAngle(Z, -hold.spread[n] * rad)).multiply(new Q().setFromAxisAngle(X, bend[i] * rad)))
     const hits = (i: number) => { chain(ls, local()); return mine[i].some(s => over(place(s, ls)) < -PRESS) }
     const close = (i: number) => {
-      const most = [88, 108, 80][i]
+      const most = [96, 108, 80][i]
       // A joint that starts inside the handle asks the one before it to open.
       while (i && bend[i - 1] > 0 && hits(i)) bend[i - 1] -= 2
       while (bend[i] < most && !hits(i)) bend[i] += 4
@@ -119,9 +121,9 @@ function fit(g: (name: string) => Joint, skin: Skin[], hold: Hold, size: number)
     tip.copy(ls[2].p).addScaledVector(along, 0.022)
     c += near * near * 60 + Math.max(0, tip.distanceTo(goal) - 0.0095) ** 2 * 6
     c += (along.dot(shaft) - hold.thumb.flat) ** 2 * 0.004
-    // Stay near the relaxed thumb, and never bend a joint far back.
+    // Stay near the relaxed thumb, and never bend a joint too far either way.
     for (let i = 0; i < 5; i++) c += (pose[i] / 60) ** 2 * 0.00008
-    c += Math.max(0, -pose[3] - 5) ** 2 * 1e-5 + Math.max(0, -pose[4] - 18) ** 2 * 1e-5 + Math.max(0, Math.abs(pose[1]) - 35) ** 2 * 1e-5
+    c += Math.max(0, -pose[3] - 5) ** 2 * 1e-5 + Math.max(0, -pose[4] - 18) ** 2 * 1e-5 + Math.max(0, Math.abs(pose[1]) - 35) ** 2 * 1e-5 + Math.max(0, pose[3] - 60) ** 2 * 1e-5 + Math.max(0, pose[4] - 75) ** 2 * 1e-5
     return c
   }
   let best = cost()
@@ -139,11 +141,11 @@ function fit(g: (name: string) => Joint, skin: Skin[], hold: Hold, size: number)
 }
 
 const cache = new Map<string, [Grip, Grip]>()
-// The forehand and the backhand grip for a player of this size.
-export function gripsFor(g: (name: string) => Joint, mesh: THREE.SkinnedMesh, size: number): [Grip, Grip] {
-  const key = size.toFixed(3), old = cache.get(key)
+// The forehand and the backhand grip for a player of this size, with a man's or a woman's slimmer hand.
+export function gripsFor(g: (name: string) => Joint, mesh: THREE.SkinnedMesh, size: number, slim: boolean): [Grip, Grip] {
+  const key = `${size.toFixed(3)} ${slim}`, old = cache.get(key)
   if (old) return old
-  const skin = skinOf(mesh), made: [Grip, Grip] = [fit(g, skin, FORE, size), fit(g, skin, BACK, size)]
+  const skin = skinOf(mesh), [fore, back] = slim ? SLIM : [FORE, BACK], made: [Grip, Grip] = [fit(g, skin, fore, size), fit(g, skin, back, size)]
   cache.set(key, made)
   return made
 }

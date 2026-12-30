@@ -33,7 +33,7 @@ for (const id of RACKET_IDS) {
 }
 
 // ---- Skin on the handle, and the bend of each finger joint ----
-const near: Record<string, number[]> = {}, between: Record<string, number[]> = {}, bends: number[][] = [[], [], []], spread: number[] = [], back: number[] = []
+const near: Record<string, number[]> = {}, between: Record<string, number[]> = {}, bends: number[][] = [[], [], []], spread: number[] = [], thumbs: number[] = [], back: number[] = []
 const athlete = (id: PlayerId, facing: 0 | 1 = 1) => new Athlete(clone(gltf.scene), id, facing)
 for (const id of ids) {
   const a = athlete(id), h = a.g("handR")
@@ -53,19 +53,21 @@ for (const id of ids) {
       if (v.y > BUTT && v.y < 0.11) min[n] = Math.min(min[n] ?? 99, (Math.hypot(v.x, v.z) - handleRadius(v.y)) * 1000)
     }
     const into = w === 0 || w === 1 ? near : between, grip = w < 0.5 ? "forehand" : "backhand"
-    // The pad of the thumb, and the outer two parts of every finger, bear on the handle.
+    // The palm, the pad of the thumb and the outer two parts of every finger lie on the handle.
     for (const n of ["handR", "thumb03R", ...["index", "middle", "ring", "pinky"].flatMap(f => [`f_${f}02R`, `f_${f}03R`])]) (into[into === near ? `${grip}: ${n}` : n] ??= []).push(min[n])
     for (const n in min) (into === near ? back : (between["deepest skin"] ??= [])).push(min[n])
+    if (into === near) for (const i of [2, 3]) { const j = a.g(`thumb0${i}R`); thumbs.push(new THREE.Euler().setFromQuaternion(j.local.clone().invert().multiply(j.bone.quaternion), "ZYX").x * deg) }
     if (into === near) for (const f of ["index", "middle", "ring", "pinky"]) for (const i of [1, 2, 3]) {
-      const j = a.g(`f_${f}0${i}R`), q = j.local.clone().invert().multiply(j.bone.quaternion), e = new THREE.Euler().setFromQuaternion(q, "ZXY")
+      const j = a.g(`f_${f}0${i}R`), q = j.local.clone().invert().multiply(j.bone.quaternion), e = new THREE.Euler().setFromQuaternion(q, "ZYX")
       bends[i - 1].push(e.x * deg); if (i === 1) spread.push(e.z * deg)
     }
   }
 }
-for (const n in near) range(`${n} to the handle`, near[n], -3, 3, "mm")
+// A slim finger bends round the handle like an arch: its tip bears, its middle part may stand off a little.
+for (const n in near) range(`${n} to the handle`, near[n], -3, n.endsWith("02R") ? 5.5 : 3, "mm")
 range("no skin deeper than", back, -3, 99, "mm")
 for (const n in between) range(`changing grip: ${n}`, between[n], -5, n === "deepest skin" ? 99 : 9, "mm")   // the thumb lifts as it crosses over
-;[90, 110, 80].forEach((most, i) => range(`bend of finger joint ${i + 1}`, bends[i], -5, most, "deg")); range("fingers spread sideways", spread, -20, 20, "deg")
+;[97, 110, 80].forEach((most, i) => range(`bend of finger joint ${i + 1}`, bends[i], -5, most, "deg")); range("bend of thumb joints", thumbs, -25, 80, "deg"); range("fingers spread sideways", spread, -20, 20, "deg")
 
 // ---- Rallies: joints within reach, no jumps, racket on the shuttle ----
 const wrist: number[] = [], roll: number[] = [], miss: number[] = [], still: number[] = [], swing: number[] = [], fingers: number[] = [], body: number[] = [], racket: number[] = [], held: number[][] = [[], []], where: { v: number, at: string }[] = []
