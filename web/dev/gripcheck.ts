@@ -1,0 +1,133 @@
+// Checks the hold on the racket and fails when it breaks: skin against the
+// handle, finger, wrist and forearm angles, jumps of the arm, and contact.
+// Usage: bun dev/gripcheck.ts [player ...]
+import * as THREE from "three"
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { clone } from "three/addons/utils/SkeletonUtils.js"
+import { Athlete, sceneFor } from "../src/athlete"
+import { BUTT, handleRadius, makeRacket } from "../src/racket"
+import { PLAYER_IDS, PLAYERS, RACKET_IDS, type PlayerId } from "../src/roster"
+import { Sim, STEP, STROKES } from "../src/sim"
+;(globalThis as any).self = globalThis
+let dice = 1; Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
+const V = THREE.Vector3, Q = THREE.Quaternion, deg = 180 / Math.PI
+const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
+const gltf = await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), ""), wasm = await buf("../public/sim.wasm")
+const ids = (process.argv.length > 2 ? process.argv.slice(2) : [...PLAYER_IDS]) as PlayerId[]
+let bad = 0
+const range = (what: string, all: number[], lo: number, hi: number, unit: string) => {
+  let a = Infinity, b = -Infinity
+  for (const x of all) { a = Math.min(a, x); b = Math.max(b, x) }
+  const ok = all.length > 0 && a >= lo && b <= hi
+  if (!ok) bad++
+  console.log(`${ok ? "ok  " : "FAIL"} ${what.padEnd(46)} ${a.toFixed(1)} to ${b.toFixed(1)} ${unit}, allowed ${lo} to ${hi}`)
+}
+const angle = (a: THREE.Quaternion, b: THREE.Quaternion) => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * deg
+
+// ---- All rackets have the handle that the fingers were fitted to ----
+for (const id of RACKET_IDS) {
+  const g = (makeRacket(id).getObjectByName("grip") as THREE.Mesh).geometry.attributes.position, off: number[] = []
+  // The grip is slightly oval, with sunken seams. Leave out the flare at the end, the ring under the cone and the grommets.
+  for (let i = 0; i < g.count; i++) { const y = g.getY(i); if (y > BUTT + 0.03 && y < 0.06) off.push((Math.hypot(g.getX(i), g.getZ(i)) - handleRadius(y)) * 1000) }
+  range(`${id}: handle against its model`, off, -2.2, 1.5, "mm")
+}
+
+// ---- Skin on the handle, and the bend of each finger joint ----
+const near: Record<string, number[]> = {}, between: Record<string, number[]> = {}, bends: number[][] = [[], [], []], spread: number[] = [], back: number[] = []
+const athlete = (id: PlayerId, facing: 0 | 1 = 1) => new Athlete(clone(gltf.scene), id, facing)
+for (const id of ids) {
+  const a = athlete(id), h = a.g("handR")
+  a.update(1 / 60, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, stroke: 0, t: 0, lead: 0, cx: 0, cy: 0, cz: 0, hit: 0 } as any, { phase: 1, serving: false, incoming: false, highFor: 0, opponentContact: 1, shuttle: new V(0, 2, 4), won: 0, reach: 0, reachIn: 9 })
+  let body!: THREE.SkinnedMesh
+  a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh })
+  const A = body.geometry.attributes, v = new V()
+  for (const w of [0, 0.25, 0.5, 0.75, 1]) {
+    a.take(w); a.seat(); a.root.updateMatrixWorld(true); body.skeleton.update()
+    const inv = a.racket.matrixWorld.clone().invert(), min: Record<string, number> = {}
+    for (let i = 0; i < A.position.count; i++) {
+      let k = 0
+      for (let j = 1; j < 4; j++) if (A.skinWeight.getComponent(i, j) > A.skinWeight.getComponent(i, k)) k = j
+      const n = body.skeleton.bones[A.skinIndex.getComponent(i, k)].name.replace("DEF-", "")
+      if (!/^(hand|thumb|f_).*R$/.test(n)) continue
+      body.applyBoneTransform(i, v.fromBufferAttribute(A.position, i)); v.applyMatrix4(body.matrixWorld).applyMatrix4(inv)
+      if (v.y > BUTT && v.y < 0.11) min[n] = Math.min(min[n] ?? 99, (Math.hypot(v.x, v.z) - handleRadius(v.y)) * 1000)
+    }
+    const into = w === 0 || w === 1 ? near : between, grip = w < 0.5 ? "forehand" : "backhand"
+    // The pad of the thumb, and the outer two parts of every finger, bear on the handle.
+    for (const n of ["handR", "thumb03R", ...["index", "middle", "ring", "pinky"].flatMap(f => [`f_${f}02R`, `f_${f}03R`])]) (into[into === near ? `${grip}: ${n}` : n] ??= []).push(min[n])
+    for (const n in min) (into === near ? back : (between["deepest skin"] ??= [])).push(min[n])
+    if (into === near) for (const f of ["index", "middle", "ring", "pinky"]) for (const i of [1, 2, 3]) {
+      const j = a.g(`f_${f}0${i}R`), q = j.local.clone().invert().multiply(j.bone.quaternion), e = new THREE.Euler().setFromQuaternion(q, "ZXY")
+      bends[i - 1].push(e.x * deg); if (i === 1) spread.push(e.z * deg)
+    }
+  }
+}
+for (const n in near) range(`${n} to the handle`, near[n], -3, 3, "mm")
+range("no skin deeper than", back, -3, 99, "mm")
+for (const n in between) range(`changing grip: ${n}`, between[n], -5, n === "deepest skin" ? 99 : 9, "mm")   // the thumb lifts as it crosses over
+;[90, 110, 80].forEach((most, i) => range(`bend of finger joint ${i + 1}`, bends[i], -5, most, "deg")); range("fingers spread sideways", spread, -20, 20, "deg")
+
+// ---- Rallies: joints within reach, no jumps, racket on the shuttle ----
+const wrist: number[] = [], roll: number[] = [], miss: number[] = [], still: number[] = [], swing: number[] = [], fingers: number[] = [], body: number[] = [], where: { v: number, at: string }[] = []
+let changes = 0
+function watch(id: PlayerId) {
+  const prev = new Map<string, THREE.Quaternion>(), fore = new V(), q = new Q()
+  let hold = -1, side = 0, hips: THREE.Vector3 | null = null
+  return (a: Athlete, p: Sim["players"][number], dt: number, struck: boolean, now: string) => {
+    const h = a.g("handR"), f = a.g("forearmR"), moving = p.stroke > 0
+    fore.subVectors(h.p, f.p).normalize().applyQuaternion(q.copy(h.q).multiply(h.rest.clone().invert()).invert())
+    wrist.push(Math.acos(Math.max(-1, Math.min(1, -fore.x))) * deg); roll.push(Math.abs(a.twist) * deg)
+    let v = 0
+    for (const n of ["upper_armR", "forearmR", "handR"]) { const o = prev.get(n), g = a.g(n).q; if (o) { v = Math.max(v, angle(o, g) / dt); o.copy(g) } else prev.set(n, g.clone()) }
+    ;(moving ? swing : still).push(v); where.push({ v: moving ? v / 2 : v, at: `${id} ${now} ${STROKES[p.stroke]}${p.backhand ? "-bh" : ""} t=${moving ? (p.t - p.lead).toFixed(2) : "-"} lead=${p.lead.toFixed(2)} wrist ${wrist[wrist.length - 1].toFixed(0)}` })
+    // The hips' own travel, on top of running.
+    const at = a.g("hips").p; if (hips) { body.push(hips.distanceTo(at) / dt); hips.copy(at) } else hips = at.clone()
+    let w = 0
+    for (const n of ["f_index02R", "f_ring03R", "thumb01R"]) { const o = prev.get(n), g = a.g(n).bone.quaternion; if (o) { w = Math.max(w, angle(o, g) / dt); o.copy(g) } else prev.set(n, g.clone()) }
+    fingers.push(w)
+    const s = a.holding > 0.9 ? 1 : a.holding < 0.1 ? 0 : side; if (hold >= 0 && s !== side) changes++; side = s; hold = a.holding
+    if (struck) { a.root.updateMatrixWorld(true); const gap = a.racketHead.clone().lerp(a.racketNeck, 0.11 / 0.23).distanceTo(new V(p.cx, p.cy, p.cz)) * 100; miss.push(gap); if (gap > 0.5) console.log(`     missed by ${gap.toFixed(1)} cm:`, where[where.length - 1].at, [p.cx - p.x, p.cy, p.cz - p.z].map(x => x.toFixed(2)).join(" ")) }
+  }
+}
+// A computer match, at the 60 frames a second of most screens.
+for (let n = 0; n < ids.length; n++) {
+  const pair = [ids[n], ids[(n + 1) % ids.length]], sim = await Sim.from(wasm)
+  sim.init({ seed: 5 + n, level: 0.8, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
+  const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
+  let hits = sim.m.hits
+  for (let i = 0; i < 40 * 120; i += 2) {
+    let by = -1
+    for (let k = 0; k < 2; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
+    as.forEach((a, k) => { a.update(STEP * 2, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * 2, by === k, "match") })
+  }
+}
+// Practice feeds, which bring out the backhands and the waiting poses.
+for (const id of ids) {
+  const sim = await Sim.from(wasm), m = sim.m, me = sim.players[0], a = athlete(id, 0), eye = watch(id)
+  sim.init({ seed: 5, level: 0, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); a.place(me.x, me.z)
+  let hits = 0, wait = 0
+  for (let i = 0; i < 120 * 100; i++) {
+    const kind = [1, 5, 2, 3, 4][Math.floor(i / (120 * 20))]
+    let key = 0; wait -= STEP
+    if (m.phase === 1 && m.hitter === 1 && m.cue < 8 && wait < 0) {
+      if (m.lock < 0.5) { if (m.spot_x < me.x - .12) key |= 1; if (m.spot_x > me.x + .12) key |= 2; if (m.spot_z < me.z - .12) key |= 4; if (m.spot_z > me.z + .12) key |= 8 }
+      if (m.cue > 0.01) key |= me.cy > 1.75 ? [64, 16, 32][m.lands % 3] : kind === 2 ? 32 : 16
+    } else if (m.hitter === 0) { if (me.x > .15) key |= 1; if (me.x < -.15) key |= 2; if (me.z > 3.5) key |= 4; if (me.z < 3.3) key |= 8 }
+    sim.feed(key, kind)
+    const struck = m.hits !== hits; if (struck) { hits = m.hits; if (m.hitter === 1) wait = 0.22 }
+    const coming = m.phase === 1 && m.hitter === 1 && m.cue < 8, sc = sceneFor(sim, 0)
+    sc.back = coming && m.side < 0 && me.cy > 1.75 ? 1 : 0
+    if (me.hold > 0 && coming) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
+    a.update(STEP, me, sc); if (i > 60) eye(a, me, STEP, struck && m.hitter === 0, "practice")
+  }
+}
+range(`racket to shuttle in ${miss.length} contacts`, miss, 0, 0.5, "cm")
+range("wrist bend", wrist, 0, 65, "deg"); range("forearm turn", roll, 0, 110, "deg")
+range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
+// Only a swing begun a tenth of a second before contact, with the shuttle over a metre behind, comes near this.
+range("hips, on top of running", body, 0, 27, "m/s")
+range(`finger turn rate over ${changes} grip changes`, fingers, 0, 1500, "deg/s")
+const seen = new Set<string>()
+for (const w of where.sort((a, b) => b.v - a.v)) { const key = w.at.split(" ").slice(0, 3).join(); if (seen.has(key)) continue; seen.add(key); console.log("     fastest:", w.v.toFixed(0), w.at); if (seen.size > 9) break }
+console.log(bad ? `${bad} checks failed` : "all checks passed")
+process.exit(bad ? 1 : 0)

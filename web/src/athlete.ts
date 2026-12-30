@@ -2,10 +2,11 @@
 // The stroke poses say where the hands, racket and trunk go; two-bone IK
 // solves the limbs, and a step planner keeps the feet planted on the floor.
 import * as THREE from "three"
-import { blendOut, clone, keysFor, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, READY, sample, serveStance, type Key, type Manner, type V3 } from "./poses"
+import { blendOut, clone, keysFor, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, READY, sample, SERVE, type Key, type Manner, type V3 } from "./poses"
 import { PHASE, STROKES, type PlayerState, type Sim } from "./sim"
 import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
+import { gripsFor, type Grip } from "./grip"
 import { dress } from "./kit"
 import { OUTFITS, plain, type Kit } from "./outfits"
 import { makeRacket, SWEET } from "./racket"
@@ -44,7 +45,31 @@ function steer(want: Vec, last: Vec, axis: Vec, ease: number) {
   want.copy(old).applyAxisAngle(axis, clamp(angle * say, -0.35, 0.35))
 }
 
+// How far a forearm turns, and how far a wrist bends: palm or back, towards the little finger, towards the thumb.
+const TURN = 95 * rad, FLEX = 57 * rad, ULNAR = 36 * rad, RADIAL = 22 * rad
+// How much a joint minds a turn: a little anywhere, a lot near its limit.
+const past = (x: number, limit: number) => x * 0.12 + Math.sign(x) * Math.max(0, Math.abs(x) - limit * 0.7) * 3
+
+// Moves `now` towards `want`, by `most` radians at the most.
+const chase = (now: Quat, want: Quat, most: number) => { const far = now.angleTo(want); return far > most ? now.slerp(want, most / far) : now.copy(want) }
+
+// Solves the linear equations in the rows of `A`, whose last column is the right side.
+function solve(A: number[][]): number[] {
+  const N = A.length, x: number[] = []
+  for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const w = A[j][i] / A[i][i]; for (let m = i; m <= N; m++) A[j][m] -= w * A[i][m] }
+  for (let i = N - 1; i >= 0; i--) { x[i] = A[i][N]; for (let j = i + 1; j < N; j++) x[i] -= A[i][j] * x[j]; x[i] /= A[i][i] }
+  return x
+}
+
+// The part of a turn that is about the forearm, which rests along -X.
+const twist = (q: Quat) => { const a = 2 * Math.atan2(-q.x, q.w); return a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a }
+
 export interface Joint { bone: THREE.Bone, parent: Joint | null, len: Vec, rest: Quat, restPos: Vec, q: Quat, p: Vec, local: Quat }
+
+// How the racket arm is held: turn of the hand from the T-pose, swing of the elbow, turn of the forearm.
+interface Hold { q: Quat, swing: number, roll: number }
+// The joints of that arm: upper arm in the body's frame, elbow, then forearm turn and the wrist both ways.
+interface Arm { upper: Quat, elbow: Quat, turns: number[] }
 
 export interface Foot { pos: Vec, yaw: number, t: number, dur: number, goal: Vec, lift: number, side: number, air: Vec, pitch: number, drag: boolean }
 
@@ -88,14 +113,23 @@ export class Athlete {
   private stroke = clone(READY)
   private pelvis = new V(0, 0.8, 0)
   private look = new V(0, 1.5, 4)
-  private secondary = new V(0, 1, 0)
+  private now: Hold = { q: new Q().setFromAxisAngle(new V(0, 1, 0), -Math.PI / 2), swing: 0, roll: 0 }
+  private ahead: Hold = { q: new Q(), swing: 0, roll: 0 }   // the same at the coming contact
+  private meet: Arm | null = null
+  private body = new V()   // where the hips must be for that contact
+  private give = new V()   // how far the hips have gone there
+  private joints: Arm | null = null   // the arm as it is
+  private foreRest = frame(new Q(), new V(-1, 0, 0), new V(0, 0, -1)).invert()
   private sway: Vec          // how far loose cloth trails the body
   private swayV = new V()
   private lastV = new V()
   private free = fromAuthor(new V(), READY.off)
   private bends = new Map<string, Vec>()   // last bend direction of each limb
   private ease = 1
-  private roll = 0
+  private dt = 0.01
+  private met = false      // a swing was under way in the last frame
+  private quick = 20       // how fast a joint of the racket arm may turn, rad/s
+  private pinned = new V()     // how far the hand moved so the racket still met the shuttle
   private gaze = { yaw: 0, pitch: 0 }
   private source = 0       // which swing drives the pose; 0 when none
   private swingT = 0
@@ -129,7 +163,10 @@ export class Athlete {
   private lastHead = new V(); private lastHeadV = new V(); private pushHead = new V()
   private calmT = 0
   private fist = 0
-  private toWrist = new V()  // from the grip to the wrist, as last solved
+  private grips: [Grip, Grip]
+  private grip = { at: new V(), q: new Q() }   // the grip in use, between the two
+  private changed = 0
+  private hold = -1        // 0 is the forehand grip, 1 the backhand grip
   private hop = 0          // how far a short player leaves the floor to reach
 
   constructor(model: THREE.Object3D, look: PlayerId | Kit, private facing: 0 | 1, racket?: RacketId) {
@@ -165,10 +202,13 @@ export class Athlete {
     this.leg = [d("thighR", "shinR"), d("shinR", "footR")]
     this.footBase = this.g("footR").restPos.y
     this.feet = [1, -1].map(side => ({ pos: new V(), yaw: 0, t: -1, dur: 0.2, goal: new V(), lift: 0, side, air: new V(side * 0.14, 0.1, 0), pitch: 0, drag: false }))
-    this.curl("L", 0.42)
-    this.curl("R", 1.18)
+    this.curl(0.42)
     const hj = this.g("head"), dressed = dress(model, hj.bone, hj.rest, hj.restPos, outfit, warp, rests, this.hand < 0, !this.id)
     this.sway = dressed.sway
+    let body!: THREE.SkinnedMesh
+    model.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh })
+    this.grips = gripsFor(n => this.g(n), body, this.size)
+    this.take(0)
     if (this.id) {
       this.bust = buildHead(this.id)
       dressed.skin.set(this.bust.skin)
@@ -192,30 +232,32 @@ export class Athlete {
     return j
   }
 
-  private curl(side: "L" | "R", amount: number) {
-    const axis = new V(0, 0, side === "R" ? 1 : -1)
+  // Closes the free hand.
+  private curl(amount: number) {
     for (const f of ["index", "middle", "ring", "pinky"]) for (const n of [1, 2, 3]) {
-      const j = this.g(`f_${f}0${n}${side}`)
-      const spread = side === "R" ? (f === "index" ? 0.86 : 1) : 0.8 + (f === "pinky" ? 0.3 : 0)
-      j.bone.quaternion.copy(j.local).multiply(new Q().setFromAxisAngle(axis.clone().applyQuaternion(j.rest.clone().invert()), amount * spread * (n === 1 ? 0.85 : 1)))
+      const j = this.g(`f_${f}0${n}L`), spread = f === "pinky" ? 1.1 : 0.8
+      j.bone.quaternion.copy(j.local).multiply(new Q().setFromAxisAngle(new V(0, 0, -1).applyQuaternion(j.rest.clone().invert()), amount * spread * (n === 1 ? 0.85 : 1)))
     }
-    if (side === "R") this.wrapThumb()
   }
 
-  // Bends the thumb until its tip lies on the handle, next to the first finger.
-  private wrapThumb() {
-    const js = [1, 2, 3].map(n => this.g(`thumb0${n}R`)), p = js.map(j => j.restPos.clone()), q = js.map(j => j.rest.clone())
-    p.push(new V(0, 0.026, 0).applyQuaternion(js[2].rest).add(js[2].restPos))
-    const along = new V(-0.62, 0, 0.785).normalize()
-    const goal = new V(-0.085, -0.028, 0.012).add(this.g("handR").restPos).addScaledVector(along, 0.048).add(new V(-0.006, -0.023, -0.004))
-    for (let pass = 0; pass < 12; pass++) for (const i of [2, 1, 0]) {
-      const turn = new Q().setFromUnitVectors(p[3].clone().sub(p[i]).normalize(), goal.clone().sub(p[i]).normalize())
-      turn.slerp(new Q(), i === 0 ? 0.6 : 0.3)
-      for (let k = i; k < 3; k++) q[k].premultiply(turn)
-      for (let k = i + 1; k < 4; k++) p[k].sub(p[i]).applyQuaternion(turn).add(p[i])
-    }
-    js.forEach((j, i) => j.bone.quaternion.copy(i ? q[i - 1] : j.parent!.rest).invert().multiply(q[i]))
+  // Sets the racket hand between the forehand grip (0) and the backhand grip (1).
+  // Halfway, the fingers open a little to let the handle turn.
+  take(w: number) {
+    if (Math.abs(w - this.hold) < 1e-4) return
+    this.hold = w
+    const [a, b] = this.grips, open = 0.16 * w * (1 - w)
+    this.grip.at.lerpVectors(a.at, b.at, w); this.grip.q.slerpQuaternions(a.q, b.q, w)
+    for (const [n, q] of a.bones) { const j = this.g(n); j.bone.quaternion.slerpQuaternions(q, b.bones.get(n)!, w).slerp(j.local, open) }
   }
+
+  // Puts the racket into the hand, wherever the hand is.
+  seat() {
+    const h = this.g("handR"), q = this.q3.copy(h.rest).invert().premultiply(h.q)
+    this.racket.position.copy(this.grip.at).applyQuaternion(q).add(h.p)
+    this.racket.quaternion.copy(q).multiply(this.grip.q)
+  }
+  get twist() { return this.now.roll }      // turn of the racket forearm
+  get holding() { return this.hold }    // 0 forehand grip, 1 backhand grip
 
   // Places a joint from its parent and gives it a model-space rotation.
   private put(name: string, q: Quat): Joint {
@@ -242,7 +284,7 @@ export class Athlete {
   }
 
   private t1 = new V(); private t2 = new V(); private t3 = new V(); private t4 = new V(); private t5 = new V()
-  private q1 = new Q(); private q2 = new Q(); private q3 = new Q(); private q4 = new Q()
+  private q3 = new Q(); private q4 = new Q()
 
   // `ahead` is how far the frame lies past the last simulated step.
   update(dt: number, now0: PlayerState, sc: Scene, ahead = 0) {
@@ -260,11 +302,14 @@ export class Athlete {
     this.root.position.set(p.x, Math.max(0, p.y), p.z)
     const vx = p.vx * s * this.hand, vz = p.vz * s, tall = (p.cy - Math.max(0, p.y)) / this.size, speed = Math.hypot(vx, vz), up = p.y > 0.001
     const name = STROKES[p.stroke], swinging = p.stroke > 0
+    // Every serve is played with the thumb behind the handle.
+    const thumbed = p.backhand > 0.5 || name === "serveHigh"
     // The frame in which contact happens shows the contact itself.
     const now = swinging && p.hit > 0.5 && !this.wasHit
     const t = now ? 0 : p.t - p.lead
     this.wasHit = swinging && p.hit > 0.5
     this.ease = 1 - Math.exp(-24 * dt)
+    this.dt = dt
 
     // Cloth is a soft spring pushed by the body's speed and changes of speed.
     const pushX = clamp(-vx * 0.007 - (vx - this.lastV.x) / dt * 0.0006, -0.05, 0.05), pushZ = clamp(-vz * 0.007 - (vz - this.lastV.z) / dt * 0.0006, -0.05, 0.05)
@@ -281,7 +326,7 @@ export class Athlete {
     this.turn = damp(this.turn, sc.back ?? 0, 13, dt)
     if (this.turn > 0.01) mix(pose, stance, mix(this.away, LOADED, BACK_LOADED, this.turn), this.loaded)
     else mix(pose, stance, LOADED, this.loaded)
-    if (sc.phase === PHASE.SERVE && sc.serving && !swinging) mix(pose, serveStance(true), serveStance(true), 0)
+    if (sc.phase === PHASE.SERVE && sc.serving && !swinging) mix(pose, SERVE, SERVE, 0)
     // Loose arms and a taller trunk while running, and between points.
     const run = smooth(1.2, 4.5, speed) * (1 - this.loaded)
     pose.lean += run * clamp(vz * 2.6, -7, 10)
@@ -294,7 +339,7 @@ export class Athlete {
     if (act) mix(this.idle, act.key, act.key, 0)
     if (this.weight > 0.01) mix(pose, pose, this.idle, this.weight)
     const fist = damp(this.fist, act?.fist ?? 0, 12, dt)
-    if (Math.abs(fist - this.fist) > 1e-3) { this.fist = fist; this.curl("L", 0.42 + fist * 0.95) }
+    if (Math.abs(fist - this.fist) > 1e-3) { this.fist = fist; this.curl(0.42 + fist * 0.95) }
     // Shape up early for a low shuttle: the racket goes out to the side it will pass.
     const near = !swinging && sc.reachIn < 0.5 ? smooth(0.5, 0.2, sc.reachIn) * 0.7 : 0
     this.prep = damp(this.prep, near, 14, dt)
@@ -320,9 +365,16 @@ export class Athlete {
     if (keep > 0) blendOut(pose, this.offset, keep)
     mix(this.stroke, pose, pose, 0)
 
+    // ---- Grip ----
+    // The thumb goes up the handle for a backhand before the swing needs it.
+    const back = swinging ? thumbed : sc.serving && sc.phase === PHASE.SERVE || this.turn * this.loaded > 0.3 || this.prep > 0.15 && this.prepSide < 0
+    this.changed = clamp(back ? 1 : 0, this.changed - 6 * dt, this.changed + 6 * dt)
+    this.take(smooth(0, 1, this.changed))
+
     // ---- Aim the sweet spot at the planned contact ----
     const grip = fromAuthor(this.t1, pose.grip), dir = fromAuthor(this.t2, pose.dir).normalize()
     const pull = swinging ? smooth(-Math.min(0.17, p.lead), -0.008, t) * (1 - smooth(0.02, 0.15, t)) : 0
+    this.quick = swinging ? 30 + 30 * pull : 16
     const shift = this.t3.set(0, 0, 0)
     if (swinging && t < 0.15) {
       const key0 = keysFor(name, p.backhand > 0.5, tall).find(k => k.t === 0)!
@@ -352,65 +404,63 @@ export class Athlete {
     this.pelvis.z = damp(this.pelvis.z, target.z, 18, dt)
     this.pelvis.y = damp(this.pelvis.y, target.y, 34, dt)
 
-    const lean = (pose.lean + low * 26) * rad, bank = clamp(-vx * 1.6, -9, 9) * rad
-    const chestQ = this.q1.setFromAxisAngle(X, lean).multiply(this.q3.setFromAxisAngle(Z, pose.roll * rad + bank)).multiply(this.q4.setFromAxisAngle(Y, -pose.chest * rad))
-    const hipQ = this.q2.setFromAxisAngle(X, lean * 0.42).multiply(this.q3.setFromAxisAngle(Z, bank * 0.6)).multiply(this.q4.setFromAxisAngle(Y, -pose.hip * rad))
-
-    this.hop = 0
-    // Three passes: the body gives way when the arm is too short for the shuttle.
-    for (let pass = 0; pass < 3; pass++) {
-      const hips = this.g("hips")
-      hips.p.copy(this.pelvis)
-      hips.q.copy(hipQ).multiply(hips.rest)
-      if (hips.parent) {
-        const r = hips.parent
-        hips.bone.quaternion.copy(r.rest).invert().multiply(hips.q)
-        hips.bone.position.copy(hips.p).sub(r.restPos).applyQuaternion(this.q3.copy(r.rest).invert())
-      }
-      const q = new Q()
+    const bank = clamp(-vx * 1.6, -9, 9) * rad, chestQ = new Q(), hipQ = new Q()
+    const trunk = (k: Key, low: number, at: Vec, grip: Vec) => {
+      const lean = (k.lean + low * 26) * rad, q = new Q()
+      chestQ.setFromAxisAngle(X, lean).multiply(q.setFromAxisAngle(Z, k.roll * rad + bank)).multiply(q.setFromAxisAngle(Y, -k.chest * rad))
+      hipQ.setFromAxisAngle(X, lean * 0.42).multiply(q.setFromAxisAngle(Z, bank * 0.6)).multiply(q.setFromAxisAngle(Y, -k.hip * rad))
+      this.g("hips").q.copy(hipQ).multiply(this.g("hips").rest)
+      this.stand(at)
       ;["spine001", "spine002", "spine003"].forEach((n, i) => this.put(n, q.slerpQuaternions(hipQ, chestQ, (i + 1) / 3).multiply(this.g(n).rest)))
       const raise = clamp((grip.y - 1.45) * 0.55, -0.1, 0.42), hug = clamp((grip.z - this.g("spine003").p.z) * 0.4, -0.25, 0.3)
-      q.copy(chestQ).multiply(this.q3.setFromAxisAngle(Z, -raise)).multiply(this.q4.setFromAxisAngle(Y, hug))
-      this.put("shoulderR", q.multiply(this.g("shoulderR").rest))
-      this.put("shoulderL", q.copy(chestQ).multiply(this.q3.setFromAxisAngle(Z, clamp((pose.off[1] - 1.45) * 0.5, 0, 0.35))).multiply(this.g("shoulderL").rest))
-      const ua = this.g("upper_armR"); ua.p.copy(ua.len).applyQuaternion(ua.parent!.q).add(ua.parent!.p)
-      if (pass < 2) {
-        const reach = this.arm[0] + this.arm[1] + 0.03
-        const gap = new V().subVectors(grip, ua.p), over = gap.length() - reach
-        if (over > 0 && pull > 0.02) {
-          gap.setLength(Math.min(over, 0.5) * pull)
-          // Past tiptoe, a short player leaves the floor for what is missing.
-          if (!up) { this.hop = clamp(this.hop + Math.max(0, gap.y - 0.07), 0, 0.5); gap.y = Math.max(gap.y, -0.45) }
-          this.pelvis.add(gap)
-        }
-        // And it backs off when the shuttle is too close for the arm to fold.
-        const fold = new V().subVectors(ua.p, grip).sub(this.toWrist), cramped = 0.15 - fold.length()
-        if (cramped > 0 && pull > 0.02) this.pelvis.add(fold.setY(0).addScaledVector(Z, -0.03).setLength(cramped * 1.6 * pull))
-      }
+      this.put("shoulderR", q.setFromAxisAngle(Z, -raise).premultiply(chestQ).multiply(this.q4.setFromAxisAngle(Y, hug)).multiply(this.g("shoulderR").rest))
+      this.put("shoulderL", q.setFromAxisAngle(Z, clamp((k.off[1] - 1.45) * 0.5, 0, 0.35)).premultiply(chestQ).multiply(this.g("shoulderL").rest))
     }
+    // Around contact the strings must face the shot; otherwise the wrist stays easy.
+    const faceOf = (k: Key) => fromAuthor(new V(), k.face).multiplyScalar(thumbed ? -1 : 1), square = swinging ? smooth(-Math.min(0.16, p.lead), -0.02, t) * (1 - smooth(0.05, 0.2, t)) : 0
+    // The contact is worked out ahead, body and all, so that the hips can be on
+    // their way there instead of being dragged along when the arm falls short.
+    if (swinging && t <= 0) {
+      const key = keysFor(name, p.backhand > 0.5, tall).find(k => k.t === 0)!, run = new V(vx, up ? (p.vy + 4.9 * t) / this.size : 0, vz).multiplyScalar(-t), lack = shift.clone().sub(run), meet = fromAuthor(new V(), key.grip).add(lack), down = clamp(-lack.y, 0, 0.8)
+      const from = new V(lack.x * 0.18, this.hips - key.sink - down * 0.32, lack.z * 0.15), to = fromAuthor(new V(), key.dir).normalize(), face = faceOf(key), body = this.body, arm = this.ahead
+      const search = (rounds: number) => {
+        let cost = 0
+        for (; rounds > 0; rounds--) {
+          trunk(key, down, new V().addVectors(from, body), meet)
+          cost = this.hit(arm, meet.clone(), to.clone(), key, face, 1, 1, 0, body)
+        }
+        return cost
+      }
+      if (fresh || !this.met) {
+        // A new stroke: try the arm as it is and the perfect racket with the elbow low, level and high, and keep the best.
+        const now = this.now, ideal = frame(new Q(), to, face).multiply(new Q().copy(this.grip.q).invert())
+        let best = Infinity, won = { q: now.q, swing: 0, roll: 0, body: new V(), meet: this.meet }
+        for (const [q, swing] of [[now.q, now.swing], [ideal, 0], [ideal, 0.8], [ideal, -0.8]] as [Quat, number][]) {
+          arm.q.copy(q); arm.swing = swing; arm.roll = now.roll; body.set(0, 0, 0)
+          const cost = search(3)
+          if (cost < best) { best = cost; won = { q: arm.q.clone(), swing: arm.swing, roll: arm.roll, body: body.clone(), meet: this.meet } }
+        }
+        arm.q.copy(won.q); arm.swing = won.swing; arm.roll = won.roll; body.copy(won.body); this.meet = won.meet
+      } else search(1)
+      this.give.add(from.add(this.body).sub(this.pelvis).multiplyScalar(pull).sub(this.give).clampLength(0, 12 * dt))
+    } else this.give.multiplyScalar(Math.exp(-14 * dt))
+    this.met = swinging
+    // At contact the sweet spot is on the shuttle; then the hand drifts back.
+    const pin = !swinging || t < 0 ? 0 : t === 0 ? 1 : -t
 
     // ---- Racket arm ----
-    const ua = this.g("upper_armR"), hand = this.g("handR")
-    const fore = new V().subVectors(grip, ua.p).normalize()
-    const handQ = new Q(), wrist = new V()
-    for (let i = 0; i < 3; i++) {
-      this.gripHand(handQ, dir, fore, i === 2)
-      wrist.set(-0.085, -0.028, 0.012).applyQuaternion(handQ).negate().add(grip)
-      const mid2 = this.limb("upper_armR", "forearmR", wrist, fromAuthor(new V(), pose.elbow), new V(0, 0, -1), this.arm, i === 2)
-      fore.subVectors(wrist, mid2).normalize()
-    }
-    this.toWrist.set(-0.085, -0.028, 0.012).applyQuaternion(handQ).negate()
-    // Part of the wrist's roll belongs to the forearm.
-    const fa = this.g("forearmR"), carried = new Q().copy(fa.q).multiply(fa.rest.clone().invert()), rel = carried.invert().multiply(handQ)
-    const axis = new V(-1, 0, 0), dot = rel.x * axis.x + rel.y * axis.y + rel.z * axis.z
-    let roll = 2 * Math.atan2(dot, rel.w)
-    roll = this.roll += clamp(clamp(roll, -2.6, 2.6) - this.roll, -24 * dt, 24 * dt)
-    this.put("forearmR", new Q().setFromAxisAngle(fore, roll * 0.6).multiply(fa.q))
-    this.put("handR", new Q().copy(handQ).multiply(hand.rest))
-    // The wrist may fall short of the grip; the racket stays in the hand.
-    const palm = new V(-0.085, -0.028, 0.012).applyQuaternion(handQ).add(hand.p)
-    this.racket.position.copy(palm)
-    frame(this.racket.quaternion, dir, fromAuthor(new V(), pose.face))
+    trunk(pose, low, new V().addVectors(this.pelvis, this.give), grip)
+    const left = new V()
+    this.hit(this.now, grip, dir, pose, faceOf(pose), square, pin, swinging && t <= 0 ? pull * pull : 0, left)
+    // Whatever the arm could not do in time, the whole body makes up for.
+    this.give.add(left)
+    for (const n of ["spine001", "spine002", "spine003", "shoulderR", "shoulderL", "upper_armR", "forearmR", "handR"]) this.g(n).p.add(left)
+    this.stand(new V().addVectors(this.pelvis, this.give))
+    // Past tiptoe, a short player leaves the floor for what is missing.
+    this.hop = up ? 0 : clamp(this.give.y - 0.07, 0, 0.5)
+    this.seat()
+    const palm = this.racket.position
+    if (act?.spin) this.racket.quaternion.multiply(this.q3.setFromAxisAngle(Y, act.spin * this.weight))
     this.racketHead.copy(dir).multiplyScalar(this.sweet + 0.11 / this.size).add(palm)
     this.root.updateMatrixWorld()
     this.root.localToWorld(this.racketHead)
@@ -420,7 +470,7 @@ export class Athlete {
     const off = this.free, reachOut = fromAuthor(new V(), pose.off).sub(off)
     off.addScaledVector(reachOut.clampLength(0, 8 * dt), 1)
     // It travels with the body, and never folds into the shoulder.
-    const hold = new V(this.pelvis.x, clamp(this.pelvis.y - this.hips + 0.09, -0.4, 0.1), this.pelvis.z).multiplyScalar(0.9).add(off)
+    const hold = new V().addVectors(this.pelvis, this.give).setY(clamp(this.pelvis.y + this.give.y - this.hips + 0.09, -0.4, 0.1)).multiplyScalar(0.9).add(off)
     const la = this.g("upper_armL"); la.p.copy(la.len).applyQuaternion(la.parent!.q).add(la.parent!.p)
     const gapL = new V().subVectors(hold, la.p), room = 0.26 - gapL.length()
     if (room > 0) hold.add(new V(0.3, -0.5, 0.8).multiplyScalar(room * 1.3))
@@ -482,6 +532,15 @@ export class Athlete {
     }
   }
 
+  // Puts the hips where the body stands.
+  private stand(at: Vec) {
+    const hips = this.g("hips"), r = hips.parent
+    hips.p.copy(at)
+    if (!r) return
+    hips.bone.quaternion.copy(r.rest).invert().multiply(hips.q)
+    hips.bone.position.copy(hips.p).sub(r.restPos).applyQuaternion(this.q3.copy(r.rest).invert())
+  }
+
   // The free elbow hangs out and down, and turns with the arm so it never flips.
   private elbowL(hand: Vec): Vec {
     const j = this.g("upper_armL"), from = new V().copy(j.len).applyQuaternion(j.parent!.q).add(j.parent!.p)
@@ -489,19 +548,122 @@ export class Athlete {
     return new V(0.5, -0.78, -0.4).applyQuaternion(q)
   }
 
-  // Racket hand: the handle runs diagonally across the palm, and the wrist
-  // turns about it until the hand follows the forearm.
-  private gripHand(out: Quat, dir: Vec, fore: Vec, commit: boolean) {
-    const G = new V(-0.62, 0, 0.785).normalize(), F = new V(-1, 0, 0)
-    const want = fore.clone().addScaledVector(dir, -fore.dot(dir))
-    steer(want, this.secondary, dir, this.ease)
-    if (commit) this.secondary.copy(want)
-    const a = frame(new Q(), dir, want), b = frame(new Q(), G, F)
-    out.copy(a).multiply(b.invert())
+  // Solves the racket arm: how the hand turns and how far the elbow swings round,
+  // so that the racket follows the pose, the strings face the shot (`square`) and no
+  // joint goes past its reach. What cannot be had together is shared out, least
+  // squares, starting from the last frame, so the arm never jumps between answers.
+  // Towards contact (`pin`) the sweet spot stays on the shuttle, and the arm goes
+  // over (`near`) to the one worked out ahead. For that one the body gives way too:
+  // `moved` gets its move, and otherwise what is still missing at contact. Returns how
+  // much is wrong with the answer. Changes `grip` and `dir`.
+  private hit(arm: Hold, grip: Vec, dir: Vec, pose: Key, face: Vec, square: number, pin: number, near: number, moved: Vec): number {
+    const early = arm === this.ahead, ua = this.g("upper_armR"), elbow = fromAuthor(new V(), pose.elbow), pole = new V(), fix = new Q(), bent = new V(), wrist = new V(), mid = new V(), line = new V(), fore = new V(), at = new V(), short = new V(), body = new V(), had = moved.clone()
+    ua.p.copy(ua.len).applyQuaternion(ua.parent!.q).add(ua.parent!.p)
+    // A hand against its own shoulder leaves the elbow nowhere to go.
+    const out = new V().subVectors(grip, ua.p), room = 0.30 - out.length()
+    if (room > 0) grip.addScaledVector(out.normalize(), room * (1 - Math.max(0, pin)))
+    const asked = dir.clone(), last = grip.clone(), sweet = grip.clone().addScaledVector(dir, this.sweet), shift = this.pinned.clone().multiplyScalar(pin < 0 ? Math.exp(pin * 18) : 1)
+    const G = new V(0, 1, 0).applyQuaternion(this.grip.q), N = new V(0, 0, 1).applyQuaternion(this.grip.q)
+    const aim = face.clone().addScaledVector(asked, -face.dot(asked)).normalize(), n = new V()
+    // What is wrong with a hand turned to `q`, an elbow swung by `swing` and a moved body.
+    const wrong = (q: Quat, swing: number, e: number[], final = false) => {
+      at.copy(G).applyQuaternion(q)
+      if (pin >= 0) shift.copy(sweet).addScaledVector(at, -this.sweet).sub(last).multiplyScalar(pin)
+      grip.copy(last).add(shift)
+      wrist.copy(this.grip.at).applyQuaternion(q).negate().add(grip).sub(body)
+      line.subVectors(wrist, ua.p).normalize()
+      short.copy(wrist)
+      mid.copy(this.limb("upper_armR", "forearmR", wrist, pole.copy(elbow).applyAxisAngle(line, swing), new V(0, 0, -1), this.arm, final, early))
+      short.sub(wrist)
+      fore.subVectors(wrist, mid).normalize()
+      mid.sub(ua.p).addScaledVector(line, -mid.dot(line))
+      const t = twist(frame(fix, fore, mid).multiply(this.foreRest).invert().multiply(q)), turned = t + 2 * Math.PI * Math.round((arm.roll - t) / (2 * Math.PI))
+      // The forearm as the hand sees it: straight on is -X.
+      bent.copy(fore).applyQuaternion(fix.copy(q).invert())
+      const flex = Math.asin(clamp(bent.y, -1, 1)), side = Math.atan2(bent.z, -bent.x)
+      n.copy(N).applyQuaternion(q)
+      e[0] = at.x - asked.x; e[1] = at.y - asked.y; e[2] = at.z - asked.z
+      e[3] = (n.x - aim.x) * square; e[4] = (n.y - aim.y) * square; e[5] = (n.z - aim.z) * square
+      e[6] = past(flex, FLEX); e[7] = past(side, side > 0 ? ULNAR : RADIAL); e[8] = past(turned, TURN); e[9] = swing * 0.3
+      if (early) { e[10] = short.x * 20; e[11] = short.y * 20; e[12] = short.z * 20; e[13] = (had.x + body.x) * 2; e[14] = (had.y + body.y) * 2; e[15] = (had.z + body.z) * 2 }
+      return turned
+    }
+    // Start from the last hand, carried along with the racket.
+    const q = arm.q.clone(), trial = new Q(), axis = [X, Y, Z]
+    let swing = arm.swing
+    if (!early) q.premultiply(fix.setFromUnitVectors(at.copy(G).applyQuaternion(q), asked).slerp(new Q(), 0.5))
+    const count = early ? 7 : 4, e: number[] = [], f: number[] = [], J: number[][] = Array.from({ length: count }, () => []), H = 1e-3, hold = early ? 0.02 : 0.002 / this.dt, gone = J.map(() => 0)
+    const sum = (a: number[], b: number[]) => { let x = 0; for (let i = 0; i < a.length; i++) x += a[i] * b[i]; return x }
+    // One step along `x`: hand, elbow, body.
+    const go = (q: Quat, x: number[]) => {
+      n.set(x[0], x[1], x[2]); const by = n.length()
+      if (by > 1e-9) q.premultiply(trial.setFromAxisAngle(n.divideScalar(by), by)).normalize()
+      if (early) body.add(n.set(x[4], x[5], x[6]))
+      return clamp(swing + x[3], -1.4, 1.4)
+    }
+    const next = new Q(), was = new V()
+    wrong(q, swing, e)
+    let stiff = 1e-3
+    for (let round = 0; round < 6; round++) {
+      for (let k = 0; k < count; k++) {
+        if (k < 3) wrong(trial.setFromAxisAngle(axis[k], H).multiply(q), swing, f)
+        else if (k === 3) wrong(q, swing + H, f)
+        else { const c = body.getComponent(k - 4); body.setComponent(k - 4, c + H); wrong(q, swing, f); body.setComponent(k - 4, c) }
+        for (let i = 0; i < e.length; i++) J[k][i] = (f[i] - e[i]) / H
+      }
+      // `hold` keeps the answer near the last frame; a step that makes things worse is tried again, shorter.
+      const cost = sum(e, e) + hold * hold * sum(gone, gone)
+      let better = false
+      for (let i = 0; i < 4 && !better; i++, stiff *= 8) {
+        const x = solve(J.map((a, i) => [...J.map((b, j) => sum(a, b) + (i === j ? hold * hold + stiff : 0)), -sum(a, e) - hold * hold * gone[i]]))
+        const to = go(next.copy(q), x), then = gone.map((m, i) => m + x[i])
+        wrong(next, to, f)
+        better = sum(f, f) + hold * hold * sum(then, then) < cost
+        if (better) { q.copy(next); swing = to; then.forEach((m, i) => { gone[i] = m }); for (let i = 0; i < f.length; i++) e[i] = f[i]; was.copy(body); stiff *= 0.02 } else body.copy(was)
+      }
+      if (!better || cost - sum(e, e) - hold * hold * sum(gone, gone) < 1e-4) break
+    }
+    arm.roll = wrong(q, swing, e, true)
+    arm.swing = swing
+    const to = this.armOf(q, arm.roll)
+    if (early) { arm.q.copy(q); this.meet = to; moved.add(body); return sum(e, e) }
+    if (this.meet) this.blend(to, this.meet, near)
+    this.move(to)
+    // Where that puts the racket.
+    const held = this.g("handR").p.clone().add(new V().copy(this.grip.at).applyQuaternion(arm.q))
+    dir.copy(G).applyQuaternion(arm.q)
+    if (pin === 1) moved.copy(sweet).addScaledVector(dir, -this.sweet).sub(held)
+    if (pin >= 0) this.pinned.copy(held).add(moved).sub(last)
+    return 0
+  }
+
+  // The joints of the arm that was just placed, holding a hand turned to `q`.
+  private armOf(q: Quat, roll: number): Arm {
+    const ua = this.g("upper_armR"), fa = this.g("forearmR"), rel = fa.q.clone().multiply(new Q().copy(fa.rest).invert()).invert().multiply(q)
+    // The hand as the forearm sees it: a turn about the forearm, then the bend of the wrist.
+    const t = twist(rel), bent = new V(-1, 0, 0).applyQuaternion(rel.invert())
+    return { upper: ua.q.clone(), elbow: ua.q.clone().invert().multiply(fa.q), turns: [
+      clamp(t + 2 * Math.PI * Math.round((roll - t) / (2 * Math.PI)), -TURN - 0.1, TURN + 0.1),
+      clamp(Math.asin(clamp(bent.y, -1, 1)), -FLEX, FLEX), clamp(Math.atan2(bent.z, -bent.x), -RADIAL, ULNAR)] }
+  }
+  private blend(a: Arm, b: Arm, w: number) { a.upper.slerp(b.upper, w); a.elbow.slerp(b.elbow, w); a.turns.forEach((x, i) => { a.turns[i] = x + (b.turns[i] - x) * w }) }
+
+  // Turns the racket arm towards `to`, no faster than an arm goes.
+  private move(to: Arm) {
+    const j = this.joints ??= to, most = this.quick * this.dt, fa = this.g("forearmR"), F = new V(-1, 0, 0), fix = new Q()
+    this.put("upper_armR", chase(j.upper, to.upper, most))
+    const carried = j.upper.clone().multiply(chase(j.elbow, to.elbow, most)).multiply(fix.copy(fa.rest).invert())
+    j.turns.forEach((x, i) => { j.turns[i] = x + clamp(to.turns[i] - x, -most, most) })
+    const [roll, flex, side] = j.turns, about = (part: number) => new Q().setFromAxisAngle(F, roll * part)
+    this.now.roll = roll
+    this.now.q.copy(carried).multiply(about(1)).multiply(fix.setFromUnitVectors(new V(-Math.cos(flex) * Math.cos(side), Math.sin(flex), Math.cos(flex) * Math.sin(side)), F))
+    // Part of the wrist's roll belongs to the forearm.
+    this.put("forearmR", carried.multiply(about(0.6)).multiply(fa.rest))
+    this.put("handR", new Q().copy(this.now.q).multiply(this.g("handR").rest))
   }
 
   // Two-bone IK. Writes the reachable end back into `end` and returns the middle joint.
-  private limb(a: string, b: string, end: Vec, pole: Vec, restPole: Vec, len: [number, number], commit: boolean): Vec {
+  private limb(a: string, b: string, end: Vec, pole: Vec, restPole: Vec, len: [number, number], commit: boolean, free = false): Vec {
     const ja = this.g(a), jb = this.g(b)
     ja.p.copy(ja.len).applyQuaternion(ja.parent!.q).add(ja.parent!.p)
     const d = new V().subVectors(end, ja.p), full = len[0] + len[1]
@@ -511,7 +673,7 @@ export class Athlete {
     const side = pole.clone().normalize()
     side.addScaledVector(d, -side.dot(d))
     const last = this.bends.get(a)
-    if (last) steer(side, last, d, this.ease); else side.normalize()
+    if (last && !free) steer(side, last, d, this.ease); else side.normalize()
     if (commit) this.bends.set(a, (last ?? new V()).copy(side))
     const c = (len[0] ** 2 + l * l - len[1] ** 2) / (2 * len[0] * l), sn = Math.sqrt(Math.max(0, 1 - c * c))
     const mid = ja.p.clone().addScaledVector(d, c * len[0]).addScaledVector(side, sn * len[0])

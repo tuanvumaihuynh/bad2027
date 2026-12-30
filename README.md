@@ -57,7 +57,7 @@ In `web/src`:
 
 - `main.ts` joins the parts, `menu.ts` holds the screens, `play.ts` one session on court, `lesson.ts` the first lesson.
 - `roster.ts` lists players and rackets with their stats.
-- `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`.
+- `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
 - `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` has everyone ready about a second after the page opens.
 - `outfits.ts` paints the clothes, `heads/` sculpts the faces, `racket.ts` builds the rackets.
 
@@ -67,6 +67,7 @@ In `web/src`:
 sh sim/check.sh               # rules, stamina, difficulty and balance, under a minute
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
+bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 ```
 
 On the dev server, `/viewer.html?all=1` lines up all players,
