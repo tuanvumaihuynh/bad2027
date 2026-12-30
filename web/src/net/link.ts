@@ -81,8 +81,8 @@ export class Link {
 
   say(msg: ToRoom) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)) }
 
-  /** Tells the friend that this page is out of sight or back. Over the WebSocket, because it must arrive. */
-  sayAway(away: boolean) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(new Uint8Array([AWAY, Number(away)])) }
+  /** Tells the friend that this page is out of sight or back, and may ask the same of theirs. Over the WebSocket, because it must arrive. */
+  sayAway(away: boolean, ask = false) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(new Uint8Array([AWAY, Number(away) | Number(ask) << 1])) }
 
   send(data: ArrayBuffer) {
     const now = performance.now()
@@ -107,7 +107,10 @@ export class Link {
   private hear(data: ArrayBuffer) {
     const now = performance.now(), p = new DataView(data), kind = p.byteLength ? p.getUint8(0) : 0
     if (kind === MATCH) this.on.packet(data, now)
-    else if (kind === AWAY && p.byteLength === 2) this.on.away(p.getUint8(1) === 1)
+    else if (kind === AWAY && p.byteLength === 2) {
+      if (p.getUint8(1) & 2) this.sayAway(document.hidden)
+      this.on.away((p.getUint8(1) & 1) === 1)
+    }
     else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.spare = 0; this.send(data) }
     else if (kind === PONG && p.byteLength === 3) {
       const rtt = (Math.round(now) - p.getUint16(1)) & 0xffff

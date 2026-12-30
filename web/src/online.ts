@@ -32,28 +32,31 @@ export class Online {
   private build = ""
   waiting = ""      // what the player is told while the match stands still
   private gone = { since: 0, spent: 0 }   // the friend's time away: from when, and in this match before that
-  private from = 0          // when this side plays on after it was away, 0 while it plays
+  private from = 0          // when this side plays on after one of the two was away
+  private back = false      // it was the friend who came back last
   private entry = 0         // goes up with every room entered, so an answer for an older one is ignored
 
   constructor(private play: Play, private wasm: string, private pick: () => Pick, private shows: Shows) {
     document.addEventListener("visibilitychange", () => this.seen())
   }
 
-  // A page out of sight gets no frames, and its timers hardly run, so it cannot play. The match
-  // stands still meanwhile: this side holds it, and the other cannot get past what it knows.
+  // A page out of sight gets no frames, and its timers hardly run, so it cannot play. Both
+  // sides stand still meanwhile, and start again together a moment after it is back.
   private seen() {
     const { link, duel } = this, now = performance.now()
     link?.sayAway(document.hidden)
     if (!duel) return
-    duel.held = true; this.from = document.hidden ? Infinity : now + READY
+    duel.held = true; this.from = document.hidden ? Infinity : now + READY; this.back = false
     if (!document.hidden) duel.heardAt.ms = now   // nothing could be counted while nobody looked
   }
   private friendAway(away: boolean) {
     const l = this.lobby, now = performance.now()
     if (away === l.away) return
-    if (away) this.gone.since = now; else { this.gone.spent += now - this.gone.since; if (this.duel) this.duel.heardAt.ms = now }
+    if (away) this.gone.since = now; else this.gone.spent += now - this.gone.since
     l.away = this.link!.resting = away
-    if (!this.duel) this.shows.lobby()
+    if (!this.duel) return this.shows.lobby()
+    this.duel.held = true
+    if (!away) { this.duel.heardAt.ms = now; this.back = true; if (!document.hidden) this.from = now + READY }
   }
 
   get open() { return !!this.link }
@@ -85,7 +88,7 @@ export class Online {
     this.shows.lobby()
   }
   /** Leaves the room for good. */
-  leave() { this.entry++; this.link?.close(); this.link = null; this.duel = null; this.forget() }
+  leave() { this.entry++; this.link?.close(); this.link = null; this.duel = null; this.waiting = ""; this.forget() }
   private forget() { Object.assign(this.lobby, { code: "", peer: null, ready: false }); if (CODE.test(location.hash.slice(1))) history.replaceState(null, "", location.pathname) }
 
   get invitation() { return `${location.origin}/#${this.lobby.code}` }
@@ -100,12 +103,10 @@ export class Online {
     if (msg.t === "hello") {
       l.host = msg.seat === 0
       if (this.duel && !msg.playing) this.stop("The match ended while you were away.")
-      this.link?.sayAway(document.hidden)   // word of a change may have been lost with the connection
+      this.link?.sayAway(document.hidden, true)   // word of a change on either side may have been lost with the connection
       // After a reload the match is still on over there, but its keys are gone here.
       if (!this.duel) { if (msg.playing) this.link?.say({ t: "done" }); this.tell() }
     } else if (msg.t === "peer") {
-      // Someone who comes in does not know yet that nobody is looking here.
-      if (msg.peer?.here && !l.peer?.here && document.hidden) this.link?.sayAway(true)
       if (!msg.peer) this.friendAway(false)
       l.peer = msg.peer; if (!l.host) l.points = msg.points
       if (!this.duel) this.shows.lobby()
@@ -118,7 +119,7 @@ export class Online {
       l.ready = false; l.note = ""; this.waiting = ""; this.gone = { since: performance.now(), spent: 0 }
       const duel = this.duel = new Duel(world, seat, msg.round, data => this.link?.send(data), performance.now())
       this.link!.playing = true
-      duel.held = document.hidden; this.from = document.hidden ? Infinity : 0
+      duel.held = document.hidden || l.away; this.from = document.hidden ? Infinity : 0; this.back = false
       if (seat) picks.reverse()
       this.play.online(picks, duel, this.sure!)
       this.shows.start(picks, msg.points)
@@ -127,12 +128,12 @@ export class Online {
 
   private stop(why: string) {
     const was = this.duel
-    this.duel = null; if (this.link) this.link.playing = false
+    this.duel = null; this.waiting = ""; if (this.link) this.link.playing = false
     this.lobby.note = why
     if (was) this.shows.ended(); else this.shows.lobby()
   }
   /** The match has been played to its end. */
-  finish() { this.duel = null; if (this.link) { this.link.playing = false; this.link.say({ t: "done" }) } }
+  finish() { this.duel = null; this.waiting = ""; if (this.link) { this.link.playing = false; this.link.say({ t: "done" }) } }
 
   /** Once a frame. */
   update() {
@@ -145,12 +146,13 @@ export class Online {
     if (duel.split) { link?.say({ t: "done" }); return this.stop("The two computers no longer agree on the match. Reload the page on both.") }
     const now = performance.now(), quiet = now - duel.heardAt.ms, name = this.play.picks[1].name!
     // While they are away their silence is no news, unless the room has lost them too.
-    const away = l.away && l.peer?.here !== false, left = PATIENCE - this.gone.spent - (now - this.gone.since)
-    if (away && left < 0) { link?.say({ t: "done" }); return this.stop(`${name} was away for too long. Nobody wins.`) }
+    const away = l.away && l.peer?.here !== false, left = PATIENCE - this.gone.spent - (l.away ? now - this.gone.since : 0)
+    // Counted even when they are back already: this page may have been out of sight as well.
+    if (left < 0 && this.sure!.m.phase !== PHASE.OVER) { link?.say({ t: "done" }); return this.stop(`${name} was away for too long. Nobody wins.`) }
     if (!away && quiet > AWAY_MS) { link?.say({ t: "done" }); return this.stop("The connection to your friend was lost. Nobody wins.") }
-    if (duel.held && now >= this.from) { duel.held = false; this.from = 0 }
+    if (duel.held && !l.away && now >= this.from) duel.held = false
     const s = Math.ceil(left / 1000), text = away ? `${name} is in another window. Waiting ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
-      : duel.held ? "Get ready…" : quiet > QUIET ? "Waiting for your friend…" : this.gone.spent && !duel.back.free ? `${name} is back. Get ready…` : ""
+      : duel.held ? this.back ? `${name} is back. Get ready…` : "Get ready…" : quiet > QUIET ? "Waiting for your friend…" : ""
     if (text !== this.waiting) this.shows.wait(this.waiting = text)
   }
 }
