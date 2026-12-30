@@ -13,6 +13,14 @@ import { Showcase } from "./showcase"
 import { LONG, NONE, PHASE, Sim, type Stroke } from "./sim"
 import { Stage } from "./stage"
 
+// On touch screens the notice goes when a key is let go. Keys pressed while it shows, and their repeats, stay out of the game.
+const kept = new Set<string>()
+addEventListener("keydown", e => {
+  if ($("#no-keys").getClientRects().length) kept.add(e.code); else if (!e.repeat) kept.delete(e.code)
+  if (kept.has(e.code)) { e.preventDefault(); e.stopImmediatePropagation() }
+})
+addEventListener("keyup", () => document.body.classList.add("has-keys"), { once: true })
+
 const stage = new Stage($<HTMLCanvasElement>("#view"))
 const [sim, cast] = await Promise.all([Sim.load("/sim.wasm"), Cast.load(stage), document.fonts.load("800 62px 'Archivo Variable'")])
 const sound = new Sound(), input = new Input(), showcase = new Showcase(stage, cast)
