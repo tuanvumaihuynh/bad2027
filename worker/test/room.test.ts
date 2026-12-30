@@ -8,9 +8,9 @@ test("a match starts when both are ready, the same for both", async () => {
   assert.equal((await a.next("hello")).seat, 0); assert.equal((await b.next("hello")).seat, 1)
   pick(a, ME, true, 21)
   assert.equal((await peer(b, m => m.peer?.ready)).points, 21)
-  pick(b, YOU, false, 11) // only the host sets the points
+  pick(b, YOU, true, 11) // only the host sets the points, and nobody is ready for others than these
   assert.deepEqual((await peer(a, m => m.peer?.pick)).peer, { pick: { ...YOU, name: "" }, ready: false, here: true })
-  pick(b, YOU)
+  pick(b, YOU, true, 21)
   await peer(a, m => m.peer?.ready)
   assert.ok(![...a.heard, ...b.heard].some(m => m.t === "start"), "not before the way between them is settled")
   const ids = await connect(a, b), start = await a.next("start")
@@ -26,7 +26,7 @@ test("a match starts when both are ready, the same for both", async () => {
 
   // Played to the end: back in the room, and once more.
   a.say({ t: "done" }); await b.next("stop"); b.say({ t: "done" })
-  pick(a, ME); pick(b, YOU)
+  pick(a, ME, true, 21); pick(b, YOU, true, 21)
   const again = await a.next("start")
   assert.equal(again.round, start.round + 1); assert.notEqual(again.seed, start.seed)
 })
@@ -37,7 +37,8 @@ test("another number of points asks the other player again", async () => {
   pick(b, YOU); await peer(a, m => m.peer?.ready)
   pick(a, ME, true, 21)
   assert.equal((await peer(a, m => m.points === 21)).peer!.ready, false)
-  pick(b, YOU)
+  pick(b, YOU) // sent before they saw the change
+  pick(b, YOU, true, 21)
   assert.equal((await b.next("start")).points, 21)
 })
 

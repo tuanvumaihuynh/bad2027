@@ -5,7 +5,7 @@ import { AWAY_MS, CHANNEL, CODE, DELIVERY, type ToPlayer, type ToRoom } from "./
 
 const SERVER = import.meta.env.VITE_ROOMS ?? "https://bad2027-online.vumht.workers.dev"
 const SILENT = 400          // ms without a packet before the WebSocket carries them as well
-const MATCH = 1, PING = 2, PONG = 3, AWAY = 4   // the first byte of a packet
+const MATCH = 1, PING = 2, PONG = 3, AWAY = 4, DEAF = 5   // the first byte of a packet
 const REST = 500            // ms between packets to someone who is away
 
 export interface Ears {
@@ -34,6 +34,7 @@ export class Link {
   private channel?: RTCDataChannel
   private heard = -1e9      // when the channel last brought something
   private spare = 0
+  private deaf = -1e9       // when the friend last said that the channel brings them nothing
   private lost = 0          // when the WebSocket broke, 0 while it works
   private known = false     // the room has let us in
   private done = false
@@ -88,9 +89,14 @@ export class Link {
     const now = performance.now()
     if (this.resting && now - this.sent < REST) return
     this.sent = now
-    if (this.direct) { this.channel!.send(data); if (now - this.heard < SILENT) return }
+    const silent = now - this.heard >= SILENT
+    // The channel may fail one way only, and whoever is not heard cannot know that by themselves.
+    if (this.direct) { this.channel!.send(data); if (!silent && now - this.deaf >= SILENT * 3) return }
+    if (this.ws.readyState !== WebSocket.OPEN) return
     // The server counts these, so only every other one goes this way. Each repeats what is missing.
-    if (this.ws.readyState === WebSocket.OPEN && this.spare++ % 2 === 0) this.ws.send(data)
+    if (this.spare % 2 === 0) this.ws.send(data)
+    if (this.playing && this.direct && silent && this.spare % 16 === 0) this.ws.send(new Uint8Array([DEAF]))
+    this.spare++
   }
 
   close() { this.done = true; clearInterval(this.timer); removeEventListener("pagehide", this.hide); this.hangUp(); this.ws.close() }
@@ -111,6 +117,7 @@ export class Link {
       if (p.getUint8(1) & 2) this.sayAway(document.hidden)
       this.on.away((p.getUint8(1) & 1) === 1)
     }
+    else if (kind === DEAF) this.deaf = now
     else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.spare = 0; this.send(data) }
     else if (kind === PONG && p.byteLength === 3) {
       const rtt = (Math.round(now) - p.getUint16(1)) & 0xffff

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import { join, match, pause, peer } from "./players.ts"
+import { calls, code, connect, join, match, ME, pause, peer, pick, YOU } from "./players.ts"
 
 // Both wait out the time someone may stay away, so they do it together.
 describe("away", { concurrency: true }, () => {
@@ -35,5 +35,17 @@ describe("away", { concurrency: true }, () => {
     await pause(9000)
     assert.ok(!a.heard.some(m => m.t === "stop"))
     assert.equal((await (await join(room, { key: keys[1] })).next("hello")).playing, true)
+  })
+
+  test("who stays away leaves no channel behind, and the next pair gets a new one", async () => {
+    const room = await code(), a = await join(room), b = await join(room), n = calls.length
+    pick(a, ME); pick(b, YOU)
+    const ids = await connect(a, b)
+    await a.next("start"); b.ws.close()
+    const closed = () => ids.filter(id => calls.slice(n).some(c => c.path.endsWith("/close") && c.body.dataChannels[0].id === id)).length
+    await pause(9000); assert.equal(closed(), 0, "they may still come back")
+    await pause(2000); assert.equal(closed(), 2)
+    const c = await join(room)
+    assert.equal((await connect(a, c)).length, 2)
   })
 })
