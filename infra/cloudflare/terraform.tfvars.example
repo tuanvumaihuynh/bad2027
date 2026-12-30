@@ -1,0 +1,5 @@
+# cp infra/cloudflare/terraform.tfvars.example infra/cloudflare/terraform.tfvars   (in the main checkout; Git ignores it)
+
+cloudflare_account_id = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+# rooms_open    = 6
+# rooms_per_day = 15

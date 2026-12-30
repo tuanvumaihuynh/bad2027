@@ -95,6 +95,29 @@ changing `sim/`.
 
 `web/public/share.jpg` is the picture shown with a shared link, taken from the game.
 
+### Cloudflare
+
+`worker/` will carry online play. For now it serves one page, `/probe`, that measures the network
+between two computers. `infra/cloudflare` sets up the Worker, its two Durable Object classes, the
+Realtime SFU app and the `workers.dev` address with OpenTofu. You need `tofu`, `task` and pnpm.
+
+```sh
+task test                       # Worker tests against a stand-in SFU, tofu validation
+task worker:dev                 # http://127.0.0.1:8791/probe, WebSocket only
+cp .env.example .env            # add a token
+cp infra/cloudflare/terraform.tfvars.example infra/cloudflare/terraform.tfvars   # add the account ID
+task infra:account infra:plan   # whose account, and what would change
+task infra:deploy
+task infra:url
+```
+
+`.env`, `terraform.tfvars` and the state always sit in the main checkout, also when you run this from
+a worktree. The state holds the SFU secret and is the only copy: keep it, and never commit it.
+
+Two things are outside OpenTofu. An account needs a `workers.dev` subdomain, chosen once under
+Workers & Pages in the dashboard. And Durable Objects pick their region when the Worker first calls
+them: `worker/src/index.ts` hints at Southeast Asia.
+
 ## Limits
 
 Blood is pre-alpha and changes without backward compatibility. The project is

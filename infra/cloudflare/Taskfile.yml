@@ -1,0 +1,43 @@
+version: "3"
+
+tasks:
+  validate:
+    desc: tofu fmt check + validate
+    deps: [":worker:build"] # main.tf reads worker/dist/index.js
+    cmds:
+      - tofu fmt -check -diff
+      - tofu init -backend=false -input=false
+      - tofu validate
+
+  account:
+    desc: Show the name of the account the next apply would change
+    silent: true
+    cmds:
+      - |
+        . ./env.sh
+        curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT" \
+          | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["name"])'
+
+  plan:
+    desc: Build the Worker and show what would change
+    cmds:
+      - task: :worker:build
+      - sh tofu.sh plan -input=false
+
+  deploy:
+    desc: Build the Worker, show what would change, and apply it once you agree
+    interactive: true
+    cmds:
+      - task: :worker:build
+      - task: account
+      - sh tofu.sh apply
+
+  url:
+    desc: Print the address of the deployed Worker
+    silent: true
+    cmds:
+      - |
+        . ./env.sh
+        SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/subdomain" \
+          | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["subdomain"])')
+        echo "https://$(sh tofu.sh output -raw worker_name).$SUB.workers.dev/probe"

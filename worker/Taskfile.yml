@@ -1,0 +1,39 @@
+version: "3"
+
+tasks:
+  install:
+    internal: true
+    run: once
+    sources: [package.json, pnpm-lock.yaml]
+    generates: [node_modules/.modules.yaml]
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  build:
+    desc: Bundle the Worker and its page into dist/index.js
+    run: once
+    deps: [install]
+    cmds:
+      - pnpm build
+
+  test:
+    desc: Types, the meter on made-up networks, and rooms on a local Worker
+    deps: [types, unit]
+
+  types:
+    internal: true
+    deps: [install]
+    cmds:
+      - pnpm check
+
+  unit:
+    internal: true
+    deps: [build]
+    cmds:
+      - pnpm test
+
+  dev:
+    desc: Run the Worker on this machine
+    deps: [install]
+    cmds:
+      - pnpm dev
