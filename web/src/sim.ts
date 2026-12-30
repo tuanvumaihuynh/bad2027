@@ -18,6 +18,8 @@ export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash
 export type Stroke = (typeof STROKES)[number]
 export const PHASE = { SERVE: 0, RALLY: 1, DEAD: 2, OVER: 3 } as const
 export const LEAVE = 256
+// How well the computer plays at each level of the menu.
+export const SKILL = [0, 1, 2]
 export const LONG = 10   // the shot of a rally from which strokes cost more, as in main.blood
 export const STEP = 1 / 120
 
