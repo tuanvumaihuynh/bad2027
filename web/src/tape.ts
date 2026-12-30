@@ -5,7 +5,7 @@ import { STEP, STROKES, type Sim, type Stroke } from "./sim"
 const SHOWN = 250, RATE = 0.38, KEPT = 5
 
 // One point: the match at every step, and what there is to say about it.
-export interface Clip { steps: Float64Array[], side: 1 | -1, stroke: Stroke, kmh: number, shots: number, mine: boolean, score: [number, number] }
+export interface Clip { steps: Float64Array[], side: 1 | -1, stroke: Stroke, kmh: number, shots: number, score: [number, number] }
 const worth = (c: Clip) => c.kmh / 15 + c.shots
 
 export class Tape {
@@ -36,7 +36,7 @@ export class Tape {
     const m = this.sim.m, from = this.at - this.filled + SHOWN
     this.latest = {
       steps: Array.from({ length: this.filled }, (_, i) => this.ring[(from + i) % SHOWN].slice()), side: m.land_x > 0 ? 1 : -1,
-      stroke: STROKES[m.last_stroke], kmh: m.last_speed * 3.6, shots: m.rally, mine: m.hitter === 0, score: [m.score0, m.score1],
+      stroke: STROKES[m.last_stroke], kmh: m.last_speed * 3.6, shots: m.rally, score: [m.score0, m.score1],
     }
     this.clips.push(this.latest)
     if (this.clips.length > KEPT) this.clips.splice(this.clips.indexOf(this.clips.reduce((a, b) => worth(b) < worth(a) ? b : a)), 1)
