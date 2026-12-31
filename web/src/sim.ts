@@ -55,7 +55,7 @@ export const atMatchPoint = (m: MatchState) => {
 }
 /** How dark the picture is, 0 to 1, round the cut from a point to the next serve. None before the first serve, nor after the last point. */
 export const dip = (m: MatchState) => {
-  const lead = Math.max(m.score0, m.score1), won = lead >= m.target && Math.abs(m.score0 - m.score1) > 1 || lead >= cap(m)
+  const lead = Math.max(m.score0, m.score1), won = (lead >= m.target && Math.abs(m.score0 - m.score1) > 1 || lead >= cap(m)) && (m.winner ? m.games1 : m.games0) + 1 >= m.need
   return m.phase === PHASE.SERVE && m.hits > 0 ? Math.max(0, 1 - m.timer / 0.2) : m.phase === PHASE.DEAD && !won ? Math.max(0, 1 - (BREAK - m.timer) / 0.14) : 0
 }
 /** Whether the shuttle came down on a target of the practice court. The deep ones reach past the line, and out is out. */

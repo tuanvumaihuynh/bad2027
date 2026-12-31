@@ -64,7 +64,7 @@ if (!isMainThread) parentPort.postMessage(games(workerData.level, workerData.n, 
 else {
   const run = (user, level, n) => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { user, level, n } }).on("message", ok).on("error", no))
   // Whole matches take the longest: they run on their own threads beside the rest.
-  const matches = Promise.all([run("liner", 1, 120), run("liner", 2, 120), run("jumper", 1, 120), run("jumper", 2, 120), run("clearer", 1, 30)])
+  const matches = Promise.all([run("liner", 1, 120), run("liner", 2, 120), run("jumper", 1, 120), run("jumper", 2, 240), run("clearer", 1, 30)])
   const back = LEVELS.map((name, level) => {
     const [middle, line, same] = [smashes(level, .6), smashes(level, 2.3), smashes(level, 2.3, .8)]
     console.log(name.padEnd(6), `returns a smash in the middle ${pc(middle.back)}, at the line ${pc(line.back)} (${line.wide.toFixed(2)} m wide), always the same line ${pc(same.back)}`, JSON.stringify(line.strokes))

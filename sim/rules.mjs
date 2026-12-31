@@ -266,7 +266,7 @@ done("match points and clean hits")
   for (const [way, [step, soonest]] of Object.entries(ways)) {
     let serves = 0
     for (let g = 0; g < 12; g++) {
-      sim.init({ seed: 40 + g*31, level: 1, style: 0, target: 11, need: 1 }); if (way === "friends") sim.two()
+      sim.init({ seed: 40 + g*31, level: 1, style: 0, target: 11, need: g % 3 ? 1 : 2 }); if (way === "friends") sim.two()
       for (let was = m.phase, swung = 0; m.phase !== PHASE.OVER; was = m.phase) {
         const over = m.timer, dark = dip(m), server = sim.players[m.server]
         if (was === PHASE.SERVE) {
