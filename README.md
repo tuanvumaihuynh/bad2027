@@ -49,6 +49,13 @@ When the rival smashes, a small spot flashes as the racket comes down. Run to it
 and hold or tap J: the racket blocks by itself, better the closer you stand, and
 not at all from far away. One press let go as the rings meet is a perfect block,
 tighter to the net. L sends the smash straight back: faster, and riskier.
+K lifts it to the back line if you load it and let go on time; tapped, it falls short and is smashed again.
+
+A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
+hangs. Aim a clear long and it flies low and fast: worth most when the rival is near the net. The
+computer plays by the same rules. It reads your smash from the swing, more of it the better the level, so
+at Ace a smash at the side line comes back almost half the time, often weakly. A jump makes the smash
+faster and steeper, but gives it away sooner.
 
 The bar at each player's feet is stamina. From the tenth shot of a rally every stroke
 costs more. Tired players run slower, hit softer and miss more, the computer
