@@ -36,6 +36,7 @@ export class Sound {
   private noise!: AudioBuffer
   private crowd!: GainNode
   private room!: ConvolverNode
+  private quiet = 0   // no shoe squeaks before this time
   volume = 0.8
 
   start() {
@@ -160,8 +161,24 @@ export class Sound {
     else { this.tone(170 * hz, 80, 0.16, 0.12, "sine", pan); this.burst(680 * hz, 0.7, 0.4, 0.11, "bandpass", pan, 0, 0.2) }
     for (let i = 1; i < 5; i++) this.burst((1500 + Math.random() * 1300) * hz, 2.5, (tape ? 0.05 : 0.11) * (1 - i * 0.17), 0.05, "bandpass", pan, i * 0.028 * vary(0.3))
   }
-  squeak(x: number) { const f = 1700 + Math.random() * 900; this.tone(f, f * (0.75 + Math.random() * 0.5), 0.022, 0.05 + Math.random() * 0.05, "sawtooth", x / 5) }
-  thud(x: number) { this.tone(130, 60, 0.35, 0.09, "sine", x / 5); this.burst(420, 0.7, 0.14, 0.05, "lowpass", x / 5) }
+  // A shoe comes down, `force` from a light step to a landing. Under `grip` the sole sometimes squeaks.
+  step(x: number, force: number, grip: number, far: boolean) {
+    const g = (0.04 + 0.26 * force ** 3) * (far ? 0.6 : 1) * vary(0.25), hz = vary(0.12), pan = x / 5
+    this.tone(135 * hz, 58, g, 0.05 + 0.04 * force, "sine", pan)
+    this.burst(620 * hz, 0.8, g * 1.1, 0.05, "bandpass", pan, 0, 0.1)   // what a small speaker still plays of it
+    const c = this.c
+    if (c && c.currentTime > this.quiet && Math.random() < grip * 0.7) { this.quiet = c.currentTime + 0.3 + Math.random() * 0.5; this.squeak(pan, (0.014 + 0.021 * grip) * (far ? 0.6 : 1)) }
+  }
+  // Rubber that catches and slips: a chirp whose pitch trembles, and rises or falls as the foot turns.
+  private squeak(pan: number, gain: number) {
+    const c = this.c!, t = c.currentTime + 0.01, len = 0.06 + Math.random() * 0.07, f = 1250 + Math.random() * 900, to = f * (0.8 + Math.random() * 0.5)
+    const o = new OscillatorNode(c, { type: "sawtooth", frequency: f }), slip = new OscillatorNode(c, { type: "triangle", frequency: 85 + Math.random() * 60 }), g = new GainNode(c, { gain: 0 })
+    o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(to, t + len)
+    slip.connect(new GainNode(c, { gain: f * 0.13 })).connect(o.frequency)
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.012); g.gain.setValueAtTime(gain, t + len * 0.6); g.gain.linearRampToValueAtTime(0, t + len)
+    o.connect(new BiquadFilterNode(c, { type: "bandpass", frequency: f * 1.9, Q: 1.6 })).connect(g); this.place(g, pan, 0.25)
+    for (const n of [o, slip]) { n.start(t); n.stop(t + len + 0.01) }
+  }
   click() { this.tone(660, 880, 0.08, 0.05, "triangle") }
   // Raises the voices to `to` within `rise` seconds, and lets them die away from `hold` on.
   private swell(to: number, rise: number, hold: number, fall: number) {
