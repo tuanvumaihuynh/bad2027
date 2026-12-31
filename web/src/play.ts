@@ -102,12 +102,14 @@ export class Play {
     this.seen = { lands: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
     this.acc = this.slow = this.drawn = this.row = this.stage.punch = 0; this.run = new Run(); this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 })
-    this.tape.clear(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
+    this.tape.clear(); this.seat(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
     if (mode === "practice") this.newTarget([1.5, 4.4, 5.9])
     this.place(); this.input.clear(); this.hooks.replay()
   }
   // Clears the court for a menu that shows players of its own.
-  leave() { this.layer.visible = false; this.tape.stop(true); this.cast.show(); this.hooks.replay() }
+  leave() { this.layer.visible = false; this.tape.stop(true); this.seat(); this.cast.show(); this.hooks.replay() }
+  // Nobody sits between the camera of a replay and the play. Everyone is back when it ends.
+  private seat(umpire = true, judge = true) { this.stage.arena.umpire.visible = umpire; this.stage.arena.judge.visible = judge }
   // Brings it back after such a menu.
   resume() { if (!this.layer.visible) { this.layer.visible = true; this.cast.show(...this.athletes); this.place() } }
   private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle); this.shuttle.shine(this.golden); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
@@ -119,7 +121,7 @@ export class Play {
   }
   // The last point can be seen again until the next rally starts.
   get canRepeat() { return this.mode === "match" && !this.tape.playing && !!this.tape.latest && this.replayed && (this.m.phase === PHASE.DEAD || this.m.phase === PHASE.SERVE) }
-  endReplay() { this.tape.stop(); this.snap = true; this.place(); this.drawn = this.m.hits; this.input.clear(); this.hooks.replay() }
+  endReplay() { this.tape.stop(); this.seat(); this.snap = true; this.place(); this.drawn = this.m.hits; this.input.clear(); this.hooks.replay() }
   // Someone who stops the picture wants to look at it, so it no longer runs off by itself.
   pauseReplay(on = !this.tape.paused) {
     if (!on && this.tape.place >= this.tape.last) this.seek(0)
@@ -369,12 +371,10 @@ export class Play {
       this.ball.setFromVector3(this.eye.set(t.clip.side * 5.6, 1.3, 1.6 + s.z * 0.35).sub(this.at))
       this.ball.theta += yaw; this.ball.phi = Math.max(0.12, this.ball.phi - pitch); this.ball.radius *= zoom
       this.eye.setFromSpherical(this.ball).add(this.at); this.eye.y = Math.max(0.2, this.eye.y)
-      // Nobody sits between the camera and the play.
-      st.arena.umpire.visible = !own && t.clip.side < 0; st.arena.judge.visible = !own && t.clip.side > 0
+      this.seat(!own && t.clip.side < 0, !own && t.clip.side > 0)
       st.frame(real, this.eye, this.at, 46, t.fresh ? 1e3 : own ? 16 : 7)
       return
     }
-    st.arena.umpire.visible = st.arena.judge.visible = true
     st.frame(real, this.eye.set(me.x * 0.15, 8.6, 15.3 + me.z * 0.1 + st.back), this.at.set(me.x * 0.12 + s.x * 0.03, Math.max(0, s.y - 3.2) * 0.09, 0.5 + me.z * 0.12), 36, this.snap ? 1e3 : 5, this.tense && s.y < 3.2 ? 2 : 0)
     this.snap = false
   }

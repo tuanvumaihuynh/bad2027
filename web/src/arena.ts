@@ -89,7 +89,7 @@ export function buildArena(scene: THREE.Scene): Arena {
     falloff(c, 512, 1024, 760, 1.95, [[0, 0], [0.3, 0.02], [0.65, 0.2], [1, 0.52]])
   })
   flat(MW, ML, new THREE.MeshStandardMaterial({ map: green, roughness: 0.9, envMapIntensity: 0.35, bumpMap: grain, bumpScale: 0.45 }), 0, 0, 0)
-  // Printed behind both baselines, each to be read from its own end of the hall.
+  // Printed behind both baselines, both to be read from the camera.
   const print = canvas(2048, 160, c => {
     c.fillStyle = "#fff"; c.textBaseline = "middle"; c.textAlign = "center"
     c.font = `italic 900 150px ${FONT}`; c.fillText("BAD2027", 1024, 88)

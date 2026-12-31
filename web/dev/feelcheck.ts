@@ -1,4 +1,4 @@
-// Checks what makes a hit felt: the row of clean hits, the hush before a match point and the
+// Checks what makes a hit felt: the row of clean hits, the applause that is over before the serve and the
 // view that closes in. Usage: bun dev/feelcheck.ts
 import assert from "node:assert/strict"
 import * as THREE from "three"
@@ -37,7 +37,7 @@ class Gain {
   cancelScheduledValues(at: number) { this.events = this.events.filter(e => e.at < at) }
   get value() { return this.at(now) }
   at(t: number) {
-    let v = 0.05
+    let v = 0
     this.events.forEach((e, i) => {
       const before = this.events[i - 1]?.at ?? 0
       if (!e.fall) { v = t >= e.at ? e.to : t > before ? v + (e.to - v) * (t - before) / (e.at - before) : v; return }
