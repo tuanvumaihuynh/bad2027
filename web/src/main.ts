@@ -32,7 +32,7 @@ addEventListener("keydown", e => {
 addEventListener("keyup", () => document.body.classList.add("has-keys"), { once: true })
 
 const stage = new Stage($<HTMLCanvasElement>("#view"))
-const [sim, cast] = await Promise.all([part(Sim.load("/sim.wasm")), part(Cast.load(stage)), part(document.fonts.load("800 62px 'Archivo Variable'", "aế"))])
+const [sim, cast] = await Promise.all([part(Sim.load("/sim.wasm")), part(Cast.load(stage)), part(document.fonts.load("800 62px 'Archivo Variable'", "aế").catch(() => { /* the system's own face will do */ }))])
 const sound = new Sound(), input = new Input(), showcase = new Showcase(stage, cast)
 
 // ---- The display over the court ----

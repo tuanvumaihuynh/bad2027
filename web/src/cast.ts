@@ -24,7 +24,7 @@ export class Cast {
     if (!p) this.meshed.set(id, p = (async () => {
       const worker = this.free.pop() ?? await new Promise<Worker>(ok => this.waiting.push(ok)), of = shapeOf(OUTFITS[id], PLAYERS[id].hand === "left")
       try {
-        stock(of, await new Promise<Made>((ok, no) => { worker.onmessage = e => ok(e.data as Made); worker.onerror = no; worker.postMessage(of) }))
+        stock(of, await new Promise<Made>((ok, no) => { worker.onmessage = e => ok(e.data as Made); worker.onerror = e => { e.preventDefault(); no(e) }; worker.postMessage(of) }))
       } catch { /* the page meshes this body itself when it is needed */ }
       const next = this.waiting.shift()
       if (next) next(worker); else this.free.push(worker)
