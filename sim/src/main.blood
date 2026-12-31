@@ -107,6 +107,7 @@ pub struct Match {
     fastest: f64
     longest: f64
     style: f64         // bot: 0 all-round, 1 attacker, 2 net player, 3 wall
+    plain: f64         // 1 plays without saves, so that a test can see what they take the place of
     cue: f64           // human: seconds until the best moment to release, 9 when none
     mark_x: f64, mark_z: f64    // human: where the loaded shot is aimed
     chance: f64        // 1 when the incoming shuttle sits up to be attacked
@@ -316,7 +317,7 @@ pub fn sim_init(mut m: Match, seed: f64, level: f64, style: f64, target: f64, ne
         hits: 0.0, nets: 0.0, lands: 0.0, whiffs: 0.0,
         last_stroke: NONE, last_speed: 0.0, last_quality: 0.0,
         land_x: 0.0, land_z: 0.0, land_t: 0.0, land_in: 0.0,
-        winner: 0.0, fastest: 0.0, longest: 0.0, style: style,
+        winner: 0.0, fastest: 0.0, longest: 0.0, style: style, plain: 0.0,
         cue: 9.0, mark_x: 0.0, mark_z: 0.0, chance: 0.0, habit_x: 0.0, habit_s: 0.0, habit_d: 0.3, duel: 0.0,
         spot_x: 0.0, spot_z: 3.4, side: 0.0, lock: 0.0, stale: 0.0, fit: 0.0, stray: 0.0, guard: 0.0, tell: 0.0, counter: 0.0, clean: 0.0, shot: NONE,
         two: 0.0, far_cue: 9.0, far_mark_x: 0.0, far_mark_z: 0.0, far_chance: 0.0, far_spot_x: 0.0, far_spot_z: 3.4, far_side: 0.0,
@@ -589,17 +590,11 @@ fn after_run(m: Match, i: f64, dx: f64, dz: f64, t: f64) -> f64 {
     gap - v * up - 0.5 * a * up * up - vmax * (t - up)
 }
 
-// Whether some ordinary stroke still gets there, for whoever runs flat out from now on.
+// Whether some ordinary stroke still gets to a shuttle that is no attack, for whoever runs flat out from now on.
 fn in_reach(m: Match, i: f64) -> bool {
     let p = get(m, i)
     let sd = side(i)
     let vmax = top_speed(m, i)
-    if rapid(m) {
-        // The rule of a block, as it will stand when the rings meet.
-        let t = std.f64.max(0.0, m.cue)
-        let v = std.f64.min(vmax, std.f64.sqrt(p.vx * p.vx + p.vz * p.vz) + PUSH * nimble(p) * t)
-        return m.cue < 8.0 && after_run(m, i, m.spot_x - p.x, m.spot_z - p.z, t) < (0.35 + 0.22 * v) * reach(p)
-    }
     let s = m.s
     let t: f64 = 0.0
     while t < 2.4 {
@@ -617,25 +612,6 @@ fn in_reach(m: Match, i: f64) -> bool {
     false
 }
 
-// Whether a fresh press, on either hand, would still block an attack whose ring has closed.
-fn blocks(m: Match, i: f64) -> bool {
-    let p = get(m, i)
-    let vmax = top_speed(m, i)
-    let far = lunge(p) * reach(p)
-    let s = m.s
-    let t: f64 = 0.0
-    while t < 0.6 && s.y > 0.1 {
-        s = shuttle.step(s)
-        t += DT
-        if t < 0.09 || s.z * side(i) < 0.04 { continue }
-        for j in 0..2 {
-            let st = stance(i, p, p.x + p.vx * t * 0.4, s.x, s.y, s.z, 1.0 - 2.0 * j.to_f64())
-            if after_run(m, i, st.x - p.x, st.z - p.z, std.f64.max(0.0, t - 0.09)) < far { return true }
-        }
-    }
-    false
-}
-
 // The save that meets the shuttle from here, under way at once, or none if there is none yet.
 fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     let p = get(m, i)
@@ -644,7 +620,7 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     let vmax = top_speed(m, i)
     let none = Swing { ok: false, p: p }
     // Smashes are worth little enough against the computer: it never saves one like this.
-    if cpu && rapid(m) || p.y > 0.0 || p.vy > 0.0 || p.down > 0.0 || p.stam < 0.1 { return none }
+    if m.plain > 0.5 || cpu && rapid(m) || p.y > 0.0 || p.vy > 0.0 || p.down > 0.0 || p.stam < 0.1 { return none }
     let pace = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz)
     let span = SPAN + 0.6 * (p.height - 1.78)
     let s = m.s
@@ -703,7 +679,7 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     }
     // Not yet: a little later it is lower, or an ordinary stroke will do after all.
     if best > 999.0 || out.lead > (if out.save == THROUGH { 0.5 } else { LEAP }) { return none }
-    if !cpu && (if p.save < 0.0 { blocks(m, i) } else { in_reach(m, i) }) { return none }
+    if !cpu && p.save >= 0.0 && in_reach(m, i) { return none }
     out.backhand = if out.save == DIVE && (out.cx - p.x) * cross < 0.0 { 1.0 } else { 0.0 }
     out.stroke = pick(button, out.cy, out.cz * sd, swift_in(m))
     if out.stroke == DRIVE && rapid(m) { out.stroke = BLOCK }   // nobody counter-attacks from there
@@ -1724,11 +1700,12 @@ fn human(mut m: Match, input: u32) {
             let from = m
             preview(mut m, from, mut p, best.p.stroke)
         }
-        // Out of reach, with a shot held or just let go: whatever can still be thrown at it.
+        // Out of reach, with a shot held or just let go: whatever can still be thrown at it. Against an attack only
+        // once a block has failed with its key still down: the other shots may get there after the ring has closed.
         let beaten = p.save < 0.0
-        if p.hold > 0.0 || m.guard > 0.0 || p.buffer > 0.0 && p.button > 0.0 || beaten && (input & 112) != 0 {
+        if (if hard { beaten && (input & 32) != 0 } else { p.hold > 0.0 || p.buffer > 0.0 && p.button > 0.0 }) {
             m.p0 = p
-            let last = rescue(m, 0.0, if beaten { if (input & 32) != 0 { B_DROP } else { B_CLEAR } } else { b }, false)
+            let last = rescue(m, 0.0, if beaten { B_DROP } else { b }, false)
             if last.ok {
                 p = last.p
                 m.shot = p.stroke
@@ -1742,7 +1719,7 @@ fn human(mut m: Match, input: u32) {
             m.lock = 0.0
             // A key that comes up on the floor plays nothing.
             if beaten || p.hold > 0.0 && !bit(input, key_of(p.hold)) { p.hold = 0.0; p.charge = 0.0 }
-            if p.save < 0.0 && (m.s.y < 0.16 || (input & 112) == 0) {
+            if p.save < 0.0 && (m.s.y < 0.16 || (input & 32) == 0) {
                 p.save = 0.0
                 p.slow = 0.3
                 m.whiffs += 1.0
@@ -1798,7 +1775,7 @@ fn human(mut m: Match, input: u32) {
             } else {
                 m.guard = 0.0
                 // Whoever is still running for it, key down, may yet throw themselves at it.
-                if held && (input & 15) != 0 { p.save = 0.0 - 1.0 } else {
+                if held && (input & 15) != 0 && m.plain < 0.5 { p.save = 0.0 - 1.0 } else {
                     p.slow = 0.3
                     m.whiffs += 1.0
                 }
@@ -1817,15 +1794,12 @@ fn human(mut m: Match, input: u32) {
                 p = q
             } else {
                 p.buffer -= DT
-                let chase = hard && m.cue < 0.0 && (input & 15) != 0 && (input & 112) != 0   // as for a block
-                if p.buffer <= 0.0 || chase {
+                if p.buffer <= 0.0 {
                     honest(mut p)
                     p.button = 0.0
                     p.charge = 0.0
-                    if chase { p.buffer = 0.0; p.save = 0.0 - 1.0 } else {
-                        p.slow = 0.3
-                        m.whiffs += 1.0
-                    }
+                    p.slow = 0.3
+                    m.whiffs += 1.0
                 }
             }
         }

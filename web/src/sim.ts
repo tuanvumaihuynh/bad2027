@@ -14,7 +14,7 @@ const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "c
   "power", "swing", "control", "touch", "forgive"] as const
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
-  "land_in", "winner", "fastest", "longest", "style",
+  "land_in", "winner", "fastest", "longest", "style", "plain",
   "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean", "shot",
   // 1 in a match between two people, then what the fields above say for the second one.
   "two", "far_cue", "far_mark_x", "far_mark_z", "far_chance", "far_spot_x", "far_spot_z", "far_side", "far_lock", "far_stale", "far_fit", "far_stray", "far_guard", "far_tell", "far_clean", "far_shot", "far_fastest"] as const

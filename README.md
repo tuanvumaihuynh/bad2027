@@ -77,7 +77,8 @@ shot it goes up a moment early and waits. Against a friend nobody is made to stu
 
 Nothing else needs a key: run at a shuttle that is just out of reach with a shot held, and the player may still save it.
 They throw themselves at a low one ahead or to the side, play one that has gone over them between the legs, and one at
-the wrong hip behind the back. That only happens when no ordinary stroke gets there any more. The reply is weak, a dive
+the wrong hip behind the back. That only happens when no ordinary stroke gets there any more. Against a smash only J does it: keep it down
+and keep running after the block has failed. The reply is weak, a dive
 costs stamina and about 1.2 seconds on the floor, and nobody dives from a standstill. The computer does it seldom, more
 the better it is, and never against a smash or a kill.
 
