@@ -5,7 +5,8 @@ import { AWAY_MS, CHANNEL, CODE, DELIVERY, type ToPlayer, type ToRoom } from "./
 import { t, told } from "../words"
 
 const SERVER = import.meta.env.VITE_ROOMS ?? "https://bad2027-online.vumht.workers.dev"
-const MATCH = 1, PING = 2, PONG = 3, AWAY = 4   // the first byte of a packet
+const MATCH = 1, PING = 2, PONG = 3, AWAY = 4, STUCK = 5   // the first byte of a packet
+const SILENT = 1000         // ms without a packet through the room before the friend is told
 const REST = 500            // ms between packets to someone who is away
 
 export interface Ears {
@@ -33,8 +34,11 @@ export class Link {
   private pc?: RTCPeerConnection
   private channel?: RTCDataChannel
   private count = 0
-  private pinged = -1       // the last ping answered, and the last answer taken: each comes both ways
-  private ponged = -1
+  private roomSent = 0      // when the room last took a packet of ours, and brought one of theirs
+  private roomHeard = 0
+  private stuck = -1e9      // when the friend last said that the room brings them nothing
+  private pings: number[] = []   // when each was sent
+  private ponged = -1       // the last one answered: answers come both ways, and late
   private lost = 0          // when the WebSocket broke, 0 while it works
   private known = false     // the room has let us in
   private done = false
@@ -60,7 +64,7 @@ export class Link {
     ws.binaryType = "arraybuffer"
     ws.onmessage = ev => {
       if (this.ws !== ws || this.done) return
-      if (typeof ev.data !== "string") return this.hear(ev.data)
+      if (typeof ev.data !== "string") { this.roomHeard = performance.now(); return this.hear(ev.data) }
       const msg = JSON.parse(ev.data) as ToPlayer
       if (msg.t === "hello") { known = this.known = true; this.lost = 0; this.key = msg.key }
       if (msg.t === "offer") this.answer(msg.e, msg.sdp).catch(() => this.say({ t: "fail", e: msg.e }))
@@ -89,9 +93,15 @@ export class Link {
     const now = performance.now()
     if (this.resting && now - this.sent < REST) return
     this.sent = now
-    if (this.direct) this.channel!.send(data)
+    if (this.direct) {
+      this.channel!.send(data)
+      if (this.playing && now - this.roomHeard > SILENT && this.count % 16 === 0) this.channel!.send(new Uint8Array([STUCK]))
+    }
     // The server counts these, so only every other one goes this way. Each repeats what is missing.
-    if (this.count++ % 2 === 0 && this.ws.readyState === WebSocket.OPEN) this.ws.send(data)
+    // A stalled WebSocket keeps all it is given and delivers it at once, which the server would take for a flood.
+    if (this.count++ % 2 || this.ws.readyState !== WebSocket.OPEN || this.direct && now - this.stuck < SILENT * 2 && now - this.roomSent < REST) return
+    this.roomSent = now
+    this.ws.send(data)
   }
 
   close() { this.done = true; clearInterval(this.timer); removeEventListener("pagehide", this.hide); this.hangUp(); this.ws.close() }
@@ -101,7 +111,7 @@ export class Link {
   private ping() {
     if (this.playing) return
     const p = new DataView(new ArrayBuffer(3))
-    p.setUint8(0, PING); p.setUint16(1, Math.round(performance.now()) & 0xffff)
+    p.setUint8(0, PING); p.setUint16(1, this.pings.push(performance.now()) - 1)
     this.count = 0; this.send(p.buffer)
     void this.pc?.getStats().then(all => all.forEach(s => { if (s.type === "candidate-pair" && s.nominated && s.currentRoundTripTime) this.own = s.currentRoundTripTime * 1000 }))
   }
@@ -112,10 +122,10 @@ export class Link {
       if (p.getUint8(1) & 2) this.sayAway(document.hidden)
       this.on.away((p.getUint8(1) & 1) === 1)
     }
-    else if (kind === PING && p.byteLength === 3 && p.getUint16(1) !== this.pinged) { this.pinged = p.getUint16(1); p.setUint8(0, PONG); this.count = 0; this.send(data) }
-    else if (kind === PONG && p.byteLength === 3 && p.getUint16(1) !== this.ponged) {
-      this.ponged = p.getUint16(1)
-      const rtt = (Math.round(now) - p.getUint16(1)) & 0xffff
+    else if (kind === STUCK) this.stuck = now
+    else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.count = 0; this.send(data) }
+    else if (kind === PONG && p.byteLength === 3 && p.getUint16(1) > this.ponged && p.getUint16(1) < this.pings.length) {
+      const rtt = now - this.pings[this.ponged = p.getUint16(1)]
       if (rtt < 5000) this.rtt = this.rtt ? this.rtt + (rtt - this.rtt) * 0.3 : Math.max(1, rtt)
     }
   }

@@ -2,7 +2,7 @@
 // sides of the match kept the same. It asks main.ts to show things and plays through Play.
 import { Duel } from "./net/duel"
 import { Link, makeRoom } from "./net/link"
-import { AWAY_MS, CODE, cleanName, type Peer, type ToPlayer } from "./net/protocol"
+import { AWAY_MS, CODE, WIRE, cleanName, type Peer, type ToPlayer } from "./net/protocol"
 import type { Pick, Play } from "./play"
 import { PLAYERS, RACKETS } from "./roster"
 import { PHASE, Sim } from "./sim"
@@ -74,7 +74,7 @@ export class Online {
         const bytes = await (await fetch(this.wasm)).arrayBuffer(), hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
         ;[this.world, this.sure] = [await Sim.from(bytes), await Sim.from(bytes)]
         // Both sides must run the same match, to the last bit.
-        this.build = [...hash.slice(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("")
+        this.build = [...hash.slice(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("") + `-${WIRE}`
       }
       if (!code) code = await makeRoom()
     } catch (err) { if (mine === this.entry) { l.note = (err as Error).message; this.shows.lobby() } return }

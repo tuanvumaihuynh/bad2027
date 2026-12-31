@@ -46,7 +46,8 @@ export class Duel {
     if (ack > this.acked && ack <= this.back.step + DELAY) this.acked = ack
     this.back.hear(p.getUint32(12), Array.from({ length: count }, (_, i) => p.getUint16(HEAD + i * 2)))
     // Packets may come twice or overtake each other: only the first of the newest tells the time.
-    const newer = this.echo.at < 0 || stamp !== this.echo.stamp && ((stamp - this.echo.stamp) & 0xffff) < 0x8000
+    // After a pause the stamps may have gone round.
+    const newer = this.echo.at < 0 || now - this.echo.at > 1000 || stamp !== this.echo.stamp && ((stamp - this.echo.stamp) & 0xffff) < 0x8000
     if (newer) this.echo = { stamp, at: now }
     if (newer && hold !== 0xffff) {
       const rtt = ((Math.round(now) - echo) & 0xffff) - hold

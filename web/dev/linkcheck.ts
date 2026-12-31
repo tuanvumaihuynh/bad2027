@@ -1,0 +1,63 @@
+// Checks how packets travel between two pages, over made-up sockets: both ways at once, a way that
+// stalls or fails, and late copies. Usage: bun dev/linkcheck.ts
+import assert from "node:assert/strict"
+
+let now = 0
+const later: { at: number, run: () => void }[] = [], timers: (() => void)[] = []
+const after = (ms: number, run: () => void) => { later.push({ at: now + ms, run }) }
+class Socket {
+  static OPEN = 1
+  readyState = 1
+  onmessage?: (ev: { data: unknown }) => void
+  out: (data: ArrayBuffer) => void = () => {}
+  constructor() { made.push(this) }
+  send(data: string | ArrayBuffer | Uint8Array) { if (typeof data !== "string") this.out(new Uint8Array(data as ArrayBuffer).slice().buffer) }
+  close() {}
+}
+const made: Socket[] = []
+performance.now = () => now
+Object.assign(globalThis, { WebSocket: Socket, addEventListener() {}, removeEventListener() {}, document: { hidden: false }, sessionStorage: { getItem: () => null, setItem() {} }, setInterval: (f: () => void) => timers.push(f) })
+const { Link } = await import("../src/net/link")
+
+interface Way { delay: number, dead?: boolean, stalled?: boolean }
+/** Two pages with a room and a channel between them. `ways[i]` is how what page i sends travels. */
+function pair(ways: { room: Way, channel: Way }[]) {
+  made.length = timers.length = later.length = 0
+  const got: number[][] = [[], []], links = [0, 1].map(i => new Link("ABCDEF", "x", { room() {}, away() {}, closed() {}, packet: () => { got[i].push(now) } }) as any)
+  const queue: ArrayBuffer[][] = [[], []], room = [0, 0], server = [0, 1].map(() => ({ left: 400, at: 0 }))
+  const flood = (i: number) => { const s = server[i]; s.left = Math.min(400, s.left + (now - s.at) * 0.08) - 1; s.at = now; assert(s.left >= 0, "the server must not take a page for a flood") }
+  const pass = (i: number, data: ArrayBuffer) => after(ways[i].room.delay, () => { flood(i); room[i]++; made[1 - i].onmessage!({ data }) })
+  links.forEach((l, i) => {
+    made[i].out = data => { if (ways[i].room.stalled) queue[i].push(data); else if (!ways[i].room.dead) pass(i, data) }
+    l.channel = { readyState: "open", send: (data: ArrayBuffer | Uint8Array) => { const copy = new Uint8Array(data as ArrayBuffer).slice().buffer; if (!ways[i].channel.dead) after(ways[i].channel.delay, () => links[1 - i].hear(copy)) } }
+  })
+  const run = (ms: number, frame = 1000 / 60) => {
+    let next = now, ping = now
+    for (const end = now + ms; now < end; now++) {
+      for (let k = later.length - 1; k >= 0; k--) if (later[k].at <= now) later.splice(k, 1)[0].run()
+      if (now >= ping) { ping += 500; timers.forEach(f => f()) }
+      if (links[0].playing && now >= next) { next += frame; for (const l of links) l.send(new Uint8Array([1, 0, 0, 0]).buffer) }
+    }
+  }
+  return { links, got, room, ways, run, play() { links.forEach(l => { l.playing = true }) }, release(i: number) { ways[i].room.stalled = false; queue[i].splice(0).forEach(d => pass(i, d)) } }
+}
+const most = (at: number[], from: number) => at.filter(t => t > from).reduce((m, t, i, a) => i ? Math.max(m, t - a[i - 1]) : m, 0)
+
+for (const [room, channel] of [[40, 55], [60, 35]]) {
+  const p = pair([0, 1].map(() => ({ room: { delay: room }, channel: { delay: channel } })))
+  p.run(6000)
+  for (const l of p.links) assert(Math.abs(l.rtt - 2 * Math.min(room, channel)) < 6, `the quicker way counts, and late copies do not: ${l.rtt}`)
+}
+for (const dead of ["room", "channel"] as const) {
+  const p = pair([0, 1].map(i => ({ room: { delay: 40, dead: dead === "room" && !i }, channel: { delay: 50, dead: dead === "channel" && !i } })))
+  p.play(); p.run(8000)
+  for (const at of p.got) assert(most(at, now - 6000) < 60, `with the ${dead} dead one way, packets go on`)
+}
+{
+  const p = pair([0, 1].map(() => ({ room: { delay: 40 }, channel: { delay: 50 } })))
+  p.play(); p.run(3000); p.ways[0].room.stalled = true; p.run(60000); p.release(0); p.run(3000)
+  const before = p.room[0]; p.run(1000)
+  assert(p.room[0] - before > 25, "the room is used in full again once it works")
+}
+console.log("all checks passed")
+process.exit(0)
