@@ -462,8 +462,8 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
         let hop = hop_at(p, t)
         if s.y > 2.72 + hop + (p.height - 1.78) { continue }
         if hand < 0.0 && s.y > 2.5 + (p.height - 1.78) { continue }
-        // Too far forward for an overhead backhand: let it come down, or get there earlier.
-        if hand < 0.0 && s.y > 1.75 && s.z * sd < DEEP - 0.2 { continue }
+        // Too far forward for an overhead backhand, or off the floor: let it come down, or get there earlier.
+        if hand < 0.0 && s.y > 1.75 && (s.z * sd < DEEP - 0.2 || hop > 0.0) { continue }
         let st = stance(i, p, p.x + p.vx * t * 0.4, s.x, s.y, s.z, hand)
         let dx = st.x - p.x
         let dz = st.z - p.z
@@ -834,6 +834,8 @@ fn bot(mut m: Match, i: f64) {
             let miss = spread(mut m) * (0.35 - 0.13 * m.level)
             let far = std.f64.max(abs(m.land_x) - HALF_W, abs(m.land_z) - HALF_L)
             p.leave = if m.land_in < 0.5 && far + miss > 0.06 { 1.0 } else { 0.0 }
+            // The hand of the last stroke says nothing about this one.
+            if p.stroke == NONE { p.backhand = 0.0 }
         }
         put(mut m, i, p)
         return
@@ -859,6 +861,7 @@ fn bot(mut m: Match, i: f64) {
     let vmax = top_speed(m, i)
     let hard = rapid(m)
     let candidate = p
+    let turned_back = p.backhand > 0.5 && p.stroke == NONE
     while t < 3.0 {
         s = shuttle.step(s)
         t += DT
@@ -868,6 +871,8 @@ fn bot(mut m: Match, i: f64) {
         candidate.cy = s.y
         candidate.cz = s.z
         let hand = hand_for(m, i, candidate, t, hard, 0.0)
+        // Nobody gets their back to the net from one moment to the next.
+        if hand < 0.0 && s.y > 1.75 && t < 0.35 && !turned_back { continue }
         if hand < 0.0 && s.y > 2.5 + (p.height - 1.78) { continue }
         let st = stance(i, p, p.x, s.x, s.y, s.z, hand)
         let dx = st.x - p.x
@@ -1179,7 +1184,10 @@ fn human(mut m: Match, input: u32) {
         air.side = 1.0
         let round = plan(air, 0.0, if p.hold > 0.0 { p.hold } else { B_SMASH }, lead, 2.4, was, 1.2, false)
         let st = stance(0.0, p, p.x, round.p.cx, round.p.cy, round.p.cz, 1.0)
-        let far = std.f64.sqrt((st.x - p.x) * (st.x - p.x) + (st.z - p.z) * (st.z - p.z))
+        // In the air a player carries on for a while the way they ran.
+        let dx = st.x - p.x - 0.15 * p.vx
+        let dz = st.z - p.z - 0.15 * p.vz
+        let far = std.f64.sqrt(dx * dx + dz * dz)
         if !turned_back || !swinging && was > 0.25 && round.ok && round.p.lead < air_time(air.p0) - 0.1 && far < FLOAT * round.p.lead {
             if turned_back {
                 // There is no time to lose: the feet go at once, as if settled in the ring.
