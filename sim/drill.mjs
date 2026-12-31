@@ -51,6 +51,8 @@ for (const who of ["wey", "hidaya", "axelson"]) for (let place = 1; place < PLAC
   assert(j.x.every(right), PLACES[place] + " goes elsewhere")
   if (PLACES[place] === "Lines") assert(j.x.some(x => x < 0) && j.x.some(x => x > 0))
 }
+// Everyone else reaches them too.
+for (const who of Object.keys(PLAYERS)) for (let place = 1; place < PLACES.length; place++) { const r = drill(who, place, pace(0), 20); assert.equal(r.met, r.n, `${who} cannot reach every smash: ${PLACES[place]}`) }
 {
   // The rules of a match: a tapped lift falls short.
   const full = drill("wey", 3, pace(0), 40, K), tapped = drill("wey", 3, pace(0), 40, K, .25, true), deep = r => r.depth/r.saved
@@ -78,7 +80,7 @@ for (const who of ["wey", "hidaya", "axelson"]) for (let place = 1; place < PLAC
   while (m.lands < 250) {
     const raw = m.tell || m.hitter === 1 && m.phase === 1
     // Some hold a side for too long and hit it out.
-    sim.feed(!raw ? 0 : m.lock ? side | (Math.round(m.time*120) % 60 < 50 ? key : 0) : steer() | key, SMASHES, d.place, d.speed)
+    sim.feed(!raw ? 0 : m.lock ? side | (Math.round(m.time*120) % 60 < 50 ? key : 0) : steer() | key, SMASHES, d.place, d.speed(SMASHES))
     heard += fresh.of(sim).filter(k => k.startsWith("hit")).length
     if (m.hits !== hits) {
       hits = m.hits
@@ -90,7 +92,7 @@ for (const who of ["wey", "hidaya", "axelson"]) for (let place = 1; place < PLAC
       lands = m.lands; const w = want[place], ok = m.land_z < 0 && m.land_z > -6.73 && Math.abs(m.land_x) < 2.62 && m.hitter === 0
       w.shots++; w.streak = ok ? w.streak + 1 : 0; w.on += ok; w.best = Math.max(w.best, w.streak)
       if (!ok) { if (m.hitter) untouched++; else out++ }
-      const said = d.landed(m, o); assert.equal(said.ok, ok); if (ok) assert.equal(said.run, w.streak)
+      const said = d.landed(m, o); assert.equal(said.ok, ok); if (ok) assert.deepEqual([said.run, said.faster, d.speed(0)], [w.streak, pace(w.streak) > pace(w.streak - 1), pace(0)])
       key = rnd() < .12 ? 0 : rnd() < .6 ? J : rnd() < .5 ? L : K; side = rnd() < .3 ? 2 : 0
     }
   }
@@ -99,7 +101,19 @@ for (const who of ["wey", "hidaya", "axelson"]) for (let place = 1; place < PLAC
   console.log(`counted ${got.reduce((n, s) => n + s.on, 0)} saves of 250, best run ${Math.max(...got.map(s => s.best))}, fastest ${Math.round(fastest*3.6)} km/h; ${untouched} not touched, ${out} out or in the net, ${late} changes of place in the air`)
   assert(out > 3 && untouched > 10 && late > 3 && fastest > pace(0))
   assert.equal(heard, m.hits, "the machine getting ready is not a hit")
+  // Another feed chosen at any moment: a smash asked for as one still counts, once.
+  let asked = false, due = 0, counted = 0, kind = SMASHES
+  for (let i = 0, was = m.hits, down = m.lands; i < 120*200; i++) {
+    if (rnd() < .01) kind = rnd() < .5 ? SMASHES : Math.floor(rnd()*6)
+    const idle = !o.stroke; sim.feed(m.cue < 8 ? steer() | J : 0, kind, d.place, d.speed(kind))
+    if (idle && o.stroke) asked = kind === SMASHES
+    if (m.hits !== was) { was = m.hits; if (m.hitter) due += asked }
+    if (m.lands !== down) { down = m.lands; counted += d.landed(m, o) !== null }
+  }
+  assert(counted > 20 && Math.abs(counted - due) <= 1, `${due} smashes asked for, ${counted} counted`)
+  lands = m.lands
   // Other shuttles leave the saves alone, a smash in the mixed feed too.
   for (let kind = 0, n = 0; kind < 4; kind++) for (const to = m.lands + 12; m.lands < to;) { sim.feed(0, kind); if (m.lands !== n) { n = m.lands; if (m.lands > lands + 1) assert.equal(d.landed(m, o), null) } }
 }
+{ const d = new Drill(0, true); d.score.streak = 9; assert(d.speed(SMASHES) === pace(0) && !d.risen, "the lesson keeps its pace") }
 assert.deepEqual([0, 2, 3, 21, 99].map(n => Math.round(pace(n)*3.6)), [209, 209, 216, 259, 259])

@@ -61,7 +61,7 @@ const VI = {
   // On court
   "on target": "trúng đích", "on target, best run {0}": "trúng đích, liên tiếp {0}", "Speed {0}%": "Tốc độ {0}%", "Mixed": "Trộn", "High": "Cầu cao", "Short": "Cầu ngắn", "Flat": "Cầu tạt",
   "Middle": "Giữa", "Body": "Vào người", "Lines": "Sát biên", "[5] again: next place": "Bấm [5] nữa để đổi chỗ", "Faster after every {0} in a row": "Cứ {0} quả liền là nhanh hơn", "saved": "đỡ được", "in a row": "liên tiếp", "best run": "kỷ lục", "next km/h": "km/h tới",
-  "Saved": "Đỡ được", "faster": "nhanh hơn", "after {0} in a row": "sau {0} quả liên tiếp",
+  "Saved": "Đỡ được", "Not saved": "Không đỡ được", "faster": "nhanh hơn", "after {0} in a row": "sau {0} quả liên tiếp",
   "Rally": "Đường cầu", "Shots cost more": "Tốn sức hơn", "You, {0}": "Bạn, {0}",
   "High serve": "Giao cao", "Short serve": "Giao ngắn", "Clear": "Phông cầu", "Drop": "Bỏ nhỏ", "Drive": "Tạt cầu", "Net shot": "Gài lưới", "Lift": "Hất cầu", "Block": "Đỡ cầu", "Net kill": "Chụp lưới", "Counter-drive": "Phản tạt",
   "Into the net": "Vướng lưới", "Service fault": "Lỗi giao cầu", "Out, {0} cm wide": "Ra biên dọc {0} cm", "Out, {0} cm long": "Ra biên ngang {0} cm", "In": "Trong sân",

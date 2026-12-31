@@ -4,6 +4,7 @@ import "./style.css"
 import * as THREE from "three"
 import { Sound } from "./audio"
 import { Cast } from "./cast"
+import { Drill } from "./drill"
 import { Input, KEYS } from "./input"
 import { Lesson, type Card } from "./lesson"
 import { CODE as ROOM } from "./net/protocol"
@@ -47,11 +48,11 @@ function tip(html: string) { const t = $("#hud-tip"); t.hidden = !html; t.innerH
 function board() {
   const { told: m, score } = play
   if (play.mode === "practice") {
-    const { drill } = play, saves = play.feed === SMASHES, { on, shots, best, streak } = saves ? drill.score : score, kmh = String(Math.round(drill.speed * 3.6)), rate = $("#drill-pace")
+    const { drill } = play, saves = play.feed === SMASHES, { on, shots, best, streak } = saves ? drill.score : score, kmh = String(Math.round(drill.speed(SMASHES) * 3.6)), rate = $("#drill-pace")
     $("#drill-on").textContent = `${on} / ${shots}`; $("#drill-note").textContent = saves ? t("saved") : best > 1 ? t("on target, best run {0}", best) : t("on target")
     $("#drill-run").hidden = !saves; $("#drill-streak").textContent = String(streak); $("#drill-best").textContent = String(best)
-    // It lights up as the smashes get faster.
-    rate.classList.toggle("is-up", saves && streak > 0 && Number(kmh) > Number(rate.textContent)); rate.textContent = kmh
+    // It is lit when the last save made the smashes faster.
+    rate.classList.toggle("is-up", drill.risen); rate.textContent = kmh
     const places = `<ul class="drill-places">${PLACES.map((p, i) => `<li class="${i === drill.place ? "on" : ""}">${t(p)}</li>`).join("")}</ul><small>${caps(t("[5] again: next place"))}<br>${t("Faster after every {0} in a row", RISE)}</small>`
     $("#drill-feeds").innerHTML = FEEDS.map((f, i) => `<li class="${i === play.feed ? "on" : ""}"><kbd>${i + 1}</kbd> ${t(f)}${saves && i === SMASHES ? places : ""}</li>`).join("") + `<li class="rate"><kbd>T</kbd> ${t("Speed {0}%", SPEEDS[play.pace] * 100)}</li>`
     return
@@ -147,8 +148,8 @@ function learned() {
   if (invited) menu.invited(); else if (taught) { menu.mode = "match"; menu.show("player") } else menu.show("home")
 }
 function begin(mode: Mode) {
-  if (mode === "lesson") play.drill.place = 0
   play.start(mode === "match" ? mode : "practice", [pick(), rival()], menu.choice.level, menu.choice.points)
+  if (mode === "lesson") play.drill = new Drill(0, true)
   onCourt()
   if (mode === "match" && walkOn.wanted(play.picks.map(p => p.player))) { $("#screen-hud").classList.add("is-waiting"); walkOn.start(play.athletes) }
 }

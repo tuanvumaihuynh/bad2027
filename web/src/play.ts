@@ -14,7 +14,7 @@ import { Fresh } from "./net/fresh"
 import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { Run } from "./run"
 import { Shuttle } from "./shuttle"
-import { atMatchPoint, isClean, keyOf, onTarget, pace, PHASE, Sim, SMASHES, STEP, STROKES, type Stroke } from "./sim"
+import { atMatchPoint, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
@@ -212,10 +212,10 @@ export class Play {
   }
 
   // What to say about a smash of the machine: how long the run is, or what ended it.
-  private saved({ ok, run }: Saved): [string, Tone, boolean] {
-    if (!ok) { const why = this.told.hitter === 0 ? this.verdict() : t("Missed"); return [run > 1 ? `${why}, ${t("after {0} in a row", run)}` : why, "bad", true] }
+  private saved({ ok, run, faster }: Saved): [string, Tone, boolean] {
+    if (!ok) { const why = this.told.hitter === 0 ? this.verdict() : t("Not saved"); return [run > 1 ? `${why}, ${t("after {0} in a row", run)}` : why, "bad", true] }
     const said = run > 1 ? `${t("Saved")} ×${run}` : t("Saved")
-    return [pace(run) > pace(run - 1) ? `${said}, ${t("faster")}` : said, "good", true]
+    return [faster ? `${said}, ${t("faster")}` : said, "good", true]
   }
 
   private landed() {
@@ -224,10 +224,10 @@ export class Play {
     if (this.mode === "practice") {
       const { score, seen } = this, { position: at, visible } = this.marks.target, saved = this.drill.landed(m, this.sim.players[1])
       if (saved) this.hooks.say(...this.saved(saved))
-      else if (visible) {
-        score.shots++
-        const on = seen.mine && onTarget(m, at.x, at.z)
-        score.streak = on ? score.streak + 1 : 0
+      else {
+        const on = visible && seen.mine && onTarget(m, at.x, at.z)
+        // Without a target there is nothing to score, but the user still hears why a shot failed.
+        if (visible) { score.shots++; score.streak = on ? score.streak + 1 : 0 }
         if (on) { score.on++; score.best = Math.max(score.best, score.streak); this.hooks.say(t("On target"), "good", true); this.newTarget() }
         else if (seen.mine && !m.land_in) this.hooks.say(this.verdict(), "bad", true)
       }
@@ -304,7 +304,7 @@ export class Play {
       while (this.acc >= STEP) {
         this.acc -= STEP
         const keys = live ? this.input.take() : 0
-        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed, this.drill.place, this.drill.speed); this.key = keyOf(this.me, this.key) } else sim.step(keys)
+        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed, this.drill.place, this.drill.speed(this.feed)); this.key = keyOf(this.me, this.key) } else sim.step(keys)
         if (this.mode === "match") tape.record()
         this.events()
         if (this.slow > 0) { this.acc = 0; break }
