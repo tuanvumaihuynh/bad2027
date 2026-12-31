@@ -7,8 +7,8 @@ singles against the computer or a friend, or practise against a shuttle machine.
 11 players, each with their own look, build and strengths, and 8 rackets.
 
 The match runs in [Blood](https://blood-lang.org), compiled to 77 KB of
-WebAssembly. Three.js draws it. There are no animation or audio files: strokes
-are posed in code and solved with inverse kinematics, and sounds are synthesised.
+WebAssembly. Three.js draws it. There are no animation files: strokes are posed in
+code and solved with inverse kinematics. Sounds are synthesised, but for the shoes, whose squeaks are real.
 
 ## Play it
 
@@ -206,3 +206,8 @@ It has no connection with, or approval from, any athlete, brand or federation.
 ## Credits
 
 The skeleton comes from Quaternius's Universal Animation Library (CC0).
+
+The squeaks of the shoes are cut from recordings on Freesound, all CC0:
+[sneaker squeak rubber](https://freesound.org/s/88502/) and [sneaker_skid](https://freesound.org/s/68247/) by shakaharu,
+[Rubber Shoe Squeak](https://freesound.org/s/187343/) by baidonovan and
+[Basketball noises singular Person](https://freesound.org/s/708054/) by whi1ter1ce.

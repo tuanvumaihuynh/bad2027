@@ -1,7 +1,11 @@
 import type { Stroke } from "./sim"
-import { squeak } from "./squeak"
 
-// Every sound is synthesised, so the game ships no audio files.
+// Every sound is synthesised, but for the squeaks of the shoes: those are real, cut from CC0 recordings.
+// They share one file; each is [start, length] in seconds. sounds/LICENSE-shoes.txt names the sources.
+type Cut = [at: number, len: number]
+const SHOES = new URL("./sounds/shoes.mp3", import.meta.url).href
+const LIGHT: Cut[] = [[0.04, 0.265], [0.385, 0.23], [0.695, 0.34], [1.115, 0.35], [1.545, 0.25]]
+const HARD: Cut[] = [[1.875, 0.45], [2.405, 0.455], [2.94, 0.425], [3.445, 0.405], [3.93, 0.4], [4.41, 0.445], [4.935, 0.52]]
 
 // How one kind of stroke sounds. A layer is [Hz, seconds, amount]; seconds is
 // the fall to silence, of which the ear hears about the first third.
@@ -38,6 +42,8 @@ export class Sound {
   private crowd!: GainNode
   private room!: ConvolverNode
   private quiet = [0, 0]   // near and far: no squeak of these shoes before this time
+  private shoes: AudioBuffer | null = null
+  private last: Cut[] = []   // the squeaks heard last, which wait for their next turn
   volume = 0.8
 
   start() {
@@ -70,6 +76,8 @@ export class Sound {
       n.connect(new BiquadFilterNode(c, { type: "bandpass", frequency: f, Q: q })).connect(amp).connect(this.crowd); n.start()
     }
     this.crowd.connect(this.out)
+    // Without the file the shoes only brush.
+    void fetch(SHOES).then(r => r.arrayBuffer()).then(d => c.decodeAudioData(d)).then(b => { this.shoes = b }, () => {})
   }
   setVolume(v: number) { this.volume = v; if (this.c) this.out.gain.setTargetAtTime(v, this.c.currentTime, 0.02) }
 
@@ -163,24 +171,20 @@ export class Sound {
     for (let i = 1; i < 5; i++) this.burst((1500 + Math.random() * 1300) * hz, 2.5, (tape ? 0.05 : 0.11) * (1 - i * 0.17), 0.05, "bandpass", pan, i * 0.028 * vary(0.3))
   }
   // A shoe on the mat. A step is a mere brush, a landing from a jump has a little weight, and where the sole
-  // brakes, turns or pushes off, `grip` from 0 to 1, it often squeaks.
+  // brakes, turns or pushes off, `grip` from 0 to 1, it often squeaks: loud and long where it has to hold a lot.
   step(x: number, force: number, grip: number, far: boolean) {
     const c = this.c; if (!c) return
     const g = far ? 0.6 : 1, pan = x / 5, n = far ? 1 : 0
     if (force > 0) this.burst(1700 * vary(0.2), 0.6, g * (0.006 + 0.03 * force ** 2), 0.045, "bandpass", pan)
     if (force === 1) this.tone(120 * vary(0.1), 60, g * 0.07, 0.07, "sine", pan)
-    if (c.currentTime < this.quiet[n] || Math.random() > grip) return
-    this.quiet[n] = c.currentTime + 0.5 + Math.random() * 0.7
-    const hz = 1800 * 2 ** (Math.random() * 0.95), len = 0.045 + 0.09 * grip * Math.random() + 0.03 * Math.random(), loud = g * (0.06 + 0.012 * grip) * vary(0.12)
-    this.rub(hz, len, loud, pan, 0)
-    // The sole catches once more before it holds.
-    if (Math.random() < 0.3) this.rub(hz * (0.9 + Math.random() * 0.25), len * 0.6, loud * 0.75, pan, len + 0.03 + Math.random() * 0.05)
-  }
-  private rub(hz: number, len: number, gain: number, pan: number, delay: number) {
-    const c = this.c!, d = squeak(c.sampleRate, hz, len, Math.random() * 0.34 - 0.14), b = c.createBuffer(1, d.length, c.sampleRate), g = new GainNode(c, { gain })
-    b.copyToChannel(d, 0)
-    const n = new AudioBufferSourceNode(c, { buffer: b })
-    n.connect(g); this.place(g, pan, 0.25); n.start(c.currentTime + delay)
+    // About as often as in recordings of real play, and rather for a hard brake than for a small turn.
+    const hard = force > 0 && grip >= 0.3
+    if (!this.shoes || c.currentTime < this.quiet[n] || Math.random() > grip * (hard ? 1 : 0.5)) return
+    this.quiet[n] = c.currentTime + 1.5 + Math.random() * 2
+    const fresh = (hard ? HARD : LIGHT).filter(s => !this.last.includes(s)), cut = fresh[Math.floor(Math.random() * fresh.length)]
+    this.last = [cut, ...this.last].slice(0, 3)
+    const s = new AudioBufferSourceNode(c, { buffer: this.shoes, playbackRate: vary(0.04) }), a = new GainNode(c, { gain: g * (hard ? 0.28 + 0.14 * grip : 0.19) * vary(0.12) })
+    s.connect(a); this.place(a, pan, far ? 0.5 : 0.2); s.start(0, ...cut)
   }
   click() { this.tone(660, 880, 0.08, 0.05, "triangle") }
   // Raises the voices to `to` within `rise` seconds, and lets them die away from `hold` on.

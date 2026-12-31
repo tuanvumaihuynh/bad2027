@@ -7,7 +7,7 @@ A 3D badminton game for the keyboard, made for fun and meant to look and feel po
 - Players must be recognisable at a glance: face, hair, skin, outfit and manner. Closer is better. Names stay altered and logos are invented.
 - Women are weaker than men in some respect, never in all.
 - Never commit reference photos. They live in `ref/`, which Git ignores.
-- Everything is made in code, apart from the CC0 skeleton and hands: no photo textures or downloaded models.
+- Everything is made in code, apart from the CC0 skeleton and hands and the CC0 recordings of squeaking shoes (`web/src/sounds`): no photo textures, downloaded models or other sound files.
 - Keep a frame well under 8 ms at 1168 x 730.
 - Judge visual work from real renders, close up and at playing distance.
 - After a change run `cd web && pnpm check`, and `sh sim/check.sh` when `sim/` or `roster.ts` changed. After changing movement run `bun dev/motion.ts 60` in `web/`; the racket must still meet the shuttle.
