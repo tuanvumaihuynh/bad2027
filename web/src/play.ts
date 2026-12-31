@@ -96,7 +96,7 @@ export class Play {
     this.acc = this.slow = this.drawn = 0; this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 })
     this.tape.clear(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
-    if (mode === "practice") this.newTarget()
+    if (mode === "practice") this.newTarget([1.5, 4.4, 5.9])
     this.place(); this.input.clear(); this.hooks.replay()
   }
   // Clears the court for a menu that shows players of its own.
@@ -134,7 +134,9 @@ export class Play {
   }
 
   // Short, middle and deep targets suit the drop, the smash and the clear.
-  newTarget(depths = [1.5, 4.4, 5.9]) {
+  private depths: number[] = []
+  newTarget(depths = this.depths) {
+    this.depths = depths   // the ones after it lie as deep
     const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)]
     this.marks.target.position.set(pick([-1.75, 0, 1.75]), 0.014, -pick(depths)); this.marks.target.visible = true
   }

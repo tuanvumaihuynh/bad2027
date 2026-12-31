@@ -205,18 +205,18 @@ done("rest, ceiling and a new match")
 
 // ---- The first lesson: a step ends only by the shot it asks for, struck since it began ----
 {
-  const targets = [], play = { m: { hitter: 1, cue: .3, fit: 1, hits: 0, lands: 0, last_stroke: 0, land_in: 1 }, me: { hold: 0 }, score: { on: 0 }, timed: false, newTarget: d => targets.push(d), hideTarget() {} }
+  const targets = [], play = { m: { hitter: 1, cue: .3, fit: 1, hits: 0, lands: 0, last_stroke: 0, land_in: 1 }, me: { hold: 0, button: 0 }, score: { on: 0 }, timed: false, newTarget: d => targets.push(d), hideTarget() {} }
   let card, over = 0
   const lesson = new Lesson(play, c => { card = c }, () => over++), tick = () => lesson.update(.25), at = (title, why) => assert.equal(card.title, title, why)
-  const hit = (stroke, timed = true) => { play.m.hits++; play.m.hitter = 0; play.m.last_stroke = STROKES.indexOf(stroke); play.timed = timed; tick() }
+  const hit = (stroke, timed = true, key = 1) => { play.me.hold = key; tick(); play.me.hold = 0; play.m.hits++; play.m.hitter = 0; play.m.last_stroke = STROKES.indexOf(stroke); play.timed = timed; tick() }
   const land = (on = 0, inside = 1) => { play.m.lands++; play.m.land_in = inside; play.score.on += on; tick() }
   play.m.fit = 0; lesson.start(); tick(); at("Run to the ring", "not there yet"); play.m.fit = 1; tick(); at("Hold a shot"); tick(); at("Hold a shot", "nothing is held")
   play.me.hold = 2; tick(); at("Hold a shot", "J is not K"); play.me.hold = 1; tick(); at("Let go on time")
-  hit("drop"); land(); at("Let go on time", "a drop is not a clear")
+  hit("drop", true, 2); land(); at("Let go on time", "a drop is not a clear")
   hit("clear", false); land(); at("Let go on time", "a badly timed shot does not count")
   hit("clear"); at("Let go on time", "still in the air"); land(1); at("Aim", "that shot must not finish the aiming step")
   assert.deepEqual(targets, [[5.9]], "a clear can reach the target")
-  hit("clear"); land(); at("Aim"); hit("clear"); land(1); at("Drop it short")
+  hit("clear"); land(); at("Aim"); hit("lift", true, 3); land(1); at("Aim", "a low L lifts too, but it is not K"); hit("clear"); land(1); at("Drop it short")
   // A step left while its shot is in the air: that shot hits the target, the next one misses it.
   lesson.start(); lesson.next(); lesson.next(); hit("clear"); lesson.next(); land(1); at("Aim"); hit("clear"); land(); at("Aim", "only its own shot counts"); hit("clear"); land(1); at("Drop it short")
   hit("clear"); land(); at("Drop it short", "another stroke"); hit("drop"); land(0, 0); at("Drop it short", "in the net or out")
