@@ -7,7 +7,8 @@ import { attacks, judge } from "./attack.mjs"
 import { play, m, p, o } from "./match.mjs"
 import { done, jobOf, part, pool, total } from "./pool.mjs"
 const SMASH = 64, DROP = 32, CLEAR = 16, HARD = [5, 10]
-export function usual(seed) {
+// `loose` is how far off its release is at most, in seconds.
+export function usual(seed, loose = .16) {
   const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
   let seen = -1, wait = 0, err = 0, aim = 0, pick = 0, slip = false, held = 0, over = false, tick = 0, long = 0
   const move = (x, z) => (x < p.x-.18 ? 1 : x > p.x+.18 ? 2 : 0) | (z < p.z-.18 ? 4 : z > p.z+.18 ? 8 : 0)
@@ -19,7 +20,7 @@ export function usual(seed) {
     // A smash is read from the swing, before the hit.
     if (seen !== m.hits + m.tell) {
       seen = m.hits + m.tell
-      wait = .22 + .08*rnd(); err = (rnd() + rnd() - 1)*.16; pick = rnd(); slip = rnd() < .15; aim = (rnd() < .65 ? -Math.sign(o.x || 1) : Math.sign(o.x || 1))*(1 + rnd()); long = (rnd() - .5)*.5; held = 0; over = false
+      wait = .22 + .08*rnd(); err = (rnd() + rnd() - 1)*loose; pick = rnd(); slip = rnd() < .15; aim = (rnd() < .65 ? -Math.sign(o.x || 1) : Math.sign(o.x || 1))*(1 + rnd()); long = (rnd() - .5)*.5; held = 0; over = false
     }
     if ((wait -= 1/120) > 0 || over) return 0
     // Under attack: run there and keep tapping drop, sometimes lift.

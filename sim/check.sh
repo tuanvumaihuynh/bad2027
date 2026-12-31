@@ -17,7 +17,7 @@ for suite in check balance rules tired defence touch net versus legs aim drill t
 done
 status=0
 # These share their work over threads, so they take turns.
-for suite in usual person human roster lines feints; do
+for suite in usual timing person human roster lines feints; do
     node "$suite.mjs" || status=1
 done
 for pid in $pids; do

@@ -50,7 +50,8 @@ it there and you turn your back to the net for an overhead backhand. In the air 
 a forehand. A label over the player names the stroke and how far it is loaded. The aim mark
 turns orange when the shot may land out. It goes quickly to a good
 length or width, creeps on from 30 cm inside the line and stops for good 12 cm inside it: the aim never
-leaves the court. A shuttle goes out by bad timing, on the run, tired, or by a feint gone wrong. A tap moves the mark a little.
+leaves the court. Bad timing takes the weight off a shot: it comes short, slow and high. A shuttle
+goes out on the run, tired, by a feint gone wrong, or when it is let go far too early or late. A tap moves the mark a little.
 A smash starts at mid width and a little behind the middle of the far court, and can be placed earlier than other shots. At the net it starts straight ahead: a net shot
 without a direction goes straight, a held key takes it across.
 

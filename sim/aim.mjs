@@ -34,7 +34,7 @@ for (const [marks, i] of [[out, 0], [deep, 1], [over, 0], [drop, 0]]) {
 }
 
 // However long a key is held, the mark stays in the court, and so does every shot played well from a good spot.
-// Let go too late or too early, played on the run or spent, the same shot goes out now and then.
+// Played on the run or spent, the same shot goes out now and then.
 {
   const LOW = { last: 7, z: 2.4, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }, HIGH = { last: 4, z: 3.6, s: { y: 2.4, z: -4, vy: 3, vz: 17 } }, n = 120, row = []
   const outs = (name, from, shot, key, { off = 0, stam = 1, run = 0 } = {}) => {
@@ -56,7 +56,7 @@ for (const [marks, i] of [[out, 0], [deep, 1], [over, 0], [drop, 0]]) {
     const wide = key === RIGHT, well = outs(name, from, shot, key), late = outs(name, from, shot, key, { off: -.09 }), spent = outs(name, from, shot, key, { stam: .02 }), run = wide ? outs(name, from, shot, key, { run: 3.5 }) : 1
     row.push(`${name} ${[well, late, run, spent].map(v => Math.round(v*100)).join("/")}%`)
     assert(well <= (from === HIGH ? .05 : .01), `${name}: ${Math.round(well*100)}% out though played well`); assert((spent > .08 || name === "drive long") && run > .1, `${name}: tired or on the run it must stay a risk`)
-    if (wide) assert(late > .1, `${name}: a late one must stay a risk`)
+    if (wide) assert(late < .6, `${name}: a late one mostly falls short instead, see timing.mjs`)
   }
   console.log("aimed as far as it goes, out when played well / late / on the run / spent:", row.join(", "))
 }
