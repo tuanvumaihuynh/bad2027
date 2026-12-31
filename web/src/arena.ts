@@ -248,9 +248,10 @@ export function buildArena(scene: THREE.Scene): Arena {
   scene.add(key, rim, new THREE.HemisphereLight(0xcfe0ff, 0x27503f, 0.62))
   const lamp = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })
   const truss = new THREE.MeshStandardMaterial({ color: 0x0c0f15, roughness: 0.8 })
+  // Out of the picture of a match, also from far back in a narrow window.
   for (const z of [-9, -3, 3]) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(20, 0.14, 0.4), truss); t.position.set(0, 9.6, z); group.add(t)
-    for (let x = -8; x <= 8; x += 2) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.34), lamp); p.position.set(x, 9.5, z); group.add(p) }
+    const t = new THREE.Mesh(new THREE.BoxGeometry(20, 0.14, 0.4), truss); t.position.set(0, 12.1, z); group.add(t)
+    for (let x = -8; x <= 8; x += 2) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.34), lamp); p.position.set(x, 12, z); group.add(p) }
   }
   // The lamps over the court, or, for players who come from the near end, over that place and in their faces.
   const aim = (z: number) => {

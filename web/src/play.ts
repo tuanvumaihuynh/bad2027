@@ -18,6 +18,7 @@ import { atMatchPoint, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STRO
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
+import { View } from "./view"
 import { t, type Key } from "./words"
 
 export interface Pick { player: PlayerId, racket: RacketId, name?: string }   // `name` is what a person calls themselves, online only
@@ -101,7 +102,7 @@ export class Play {
     this.mode = mode; this.picks = picks; this.layer.visible = true
     this.athletes = [this.cast.get(picks[0].player, 0, picks[0].racket), this.cast.get(picks[1].player, 1, picks[1].racket)]
     this.cast.show(...(mode === "practice" ? [this.athletes[0]] : this.athletes))
-    this.machine.root.visible = mode === "practice"
+    this.machine.root.visible = mode === "practice"; this.shuttle.arrow.value = Number(mode !== "demo")
     this.seen = { lands: 0, phase: -1, swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
     this.acc = this.slow = this.drawn = this.row = this.stage.punch = 0; this.run = new Run(); this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 }); this.drill = new Drill(this.drill.place)
@@ -358,9 +359,9 @@ export class Play {
     })
     this.stage.arena.tread(this.mode === "practice" ? [this.athletes[0]] : this.athletes)
     if (this.mode === "practice") this.machine.update(dt, sim.players[1])
-    // The machine shoots cork first.
-    const by = sim.players[m.hitter], flips = by.stroke > 0 && by.hit > 0.5 && !(this.mode === "practice" && m.hitter === 1)
-    this.shuttle.update(dt, sim.shuttle, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, null, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed, attack: m.served < 0.5 && FLAT.includes(STROKES[m.last_stroke]) })
+    // Only a replay is slow and near enough to show the shuttle turn over.
+    const by = sim.players[m.hitter], flips = tape.playing && by.stroke > 0 && by.hit > 0.5
+    this.shuttle.update(dt, sim.shuttle, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, !tape.playing, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed, attack: m.served < 0.5 && FLAT.includes(STROKES[m.last_stroke]) })
     if (tape.playing || this.mode === "demo") this.marks.hide(); else this.marks.update(dt, m, me, rally && live)
     this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER)
     if (m.hits !== this.drawn) {
@@ -394,6 +395,7 @@ export class Play {
   private eye = new THREE.Vector3()
   private at = new THREE.Vector3()
   private ball = new THREE.Spherical()
+  private view = new View()
   // The match camera, and the low side view of a replay.
   camera(real: number) {
     const s = this.sim.shuttle, me = this.me, st = this.stage, t = this.tape
@@ -408,7 +410,8 @@ export class Play {
       st.frame(real, this.eye, this.at, 46, t.fresh ? 1e3 : own ? 16 : 7)
       return
     }
-    st.frame(real, this.eye.set(me.x * 0.15, 8.6, 15.3 + me.z * 0.1 + st.back), this.at.set(me.x * 0.12 + s.x * 0.03, Math.max(0, s.y - 3.2) * 0.09, 0.5 + me.z * 0.12), 36, this.snap ? 1e3 : 5, this.tense && s.y < 3.2 ? 2 : 0)
+    this.view.aim(real, this.m, s, me, st.back, this.snap)
+    st.frame(real, this.view.eye, this.view.at, 36, this.snap ? 1e3 : 5, this.tense && s.y < 3.2 ? 2 : 0)
     this.snap = false
   }
 }
