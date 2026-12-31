@@ -113,7 +113,7 @@ const menu: Menu = new Menu({
   ready() { const { peer, ready } = online.lobby; if (ready || peer?.pick?.player) online.tell({ ready: !ready, note: "" }); else copy() },
   invite: () => copy(),
   points() { const l = online.lobby; if (l.host && online.open) online.tell({ points: l.points === 11 ? 21 : 11, ready: false }) },
-  leave() { online.leave(); tip("") },
+  leave() { online.leave(); invited = ""; tip("") },
   named() { online.tell() },
   welcomed: () => learned(),
   keys: () => keys(!menu.keysShown),

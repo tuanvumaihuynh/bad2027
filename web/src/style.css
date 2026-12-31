@@ -109,6 +109,11 @@ kbd {
 }
 
 /* ---- Screen 1: Home ---- */
+/* Only the name of the game until the first screen is known. */
+[data-screen="loading"] .home-head ~ * {
+  visibility: hidden;
+}
+
 #screen-home {
   display: grid;
   align-content: center;

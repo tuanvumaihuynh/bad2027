@@ -20,7 +20,7 @@ const TRAITS = [["power", "Power"], ["swing", "Swing speed"], ["control", "Contr
 export const LEVELS = ["Rookie", "Pro", "Ace"] as const
 
 export type Mode = "match" | "practice" | "lesson"
-export type Screen = "welcome" | "home" | "howto" | "player" | "racket" | "setup" | "lobby" | "hud" | "pause" | "result" | "clips"
+export type Screen = "loading" | "welcome" | "home" | "howto" | "player" | "racket" | "setup" | "lobby" | "hud" | "pause" | "result" | "clips"
 export interface Choice { player: PlayerId, racket: RacketId, rival: PlayerId, level: number, points: number, volume: number }
 /** Whether two names would look the same. */
 export const alike = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase()
@@ -48,7 +48,7 @@ export interface MenuHooks {
 }
 
 export class Menu {
-  screen: Screen = "home"
+  screen: Screen = "loading"
   mode: Mode | "online" = "match"
   readonly choice: Choice = { player: "wey", racket: "voltrix", rival: "axelson", level: 0, points: 11, volume: 8 }
   name = ""                                  // for matches against a friend; empty until given
@@ -215,7 +215,7 @@ export class Menu {
   pause() { this.at.pause = 0; this.show("pause") }
 
   key(e: KeyboardEvent) {
-    if (e.metaKey || e.ctrlKey || e.altKey || this.screen === "hud") return
+    if (e.metaKey || e.ctrlKey || e.altKey || this.screen === "hud" || this.screen === "loading") return
     const k = e.code, y = Number(k === "ArrowDown" || k === "KeyS") - Number(k === "ArrowUp" || k === "KeyW"), x = Number(k === "ArrowRight" || k === "KeyD") - Number(k === "ArrowLeft" || k === "KeyA"), yes = k === "Enter" || k === "KeyJ" || k === "Space"
     if (!x && !y && !yes && k !== "Escape") return
     e.preventDefault()
