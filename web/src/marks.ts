@@ -19,7 +19,7 @@ function cap(letter: string): THREE.Sprite {
   g.fillStyle = "#fff"; g.font = "700 38px 'Archivo Variable', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(letter, 32, 34)
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace
   const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
-  o.scale.setScalar(0.3); o.renderOrder = 3; return o
+  o.scale.setScalar(0.36); o.renderOrder = 3; return o
 }
 
 /** How far from the good spot a block still works at this speed: `lunge` times `reach` in main.blood. */
@@ -115,13 +115,15 @@ const VERT = `uniform vec3 uShuttle; uniform vec2 uSize, uShift, uView; varying 
 vec2 screen(vec4 p) { return (p.xy / p.w * .5 + .5) * uView; }
 void main() {
   vPx = uv * uSize;
-  // Drawn as if a little nearer the camera than the feet, clear of the floor.
-  vec4 e = modelViewMatrix * vec4(0., 0., 0., 1.), d = projectionMatrix * vec4(e.xy, e.z + .9, 1.);
-  vec2 at = screen(projectionMatrix * e) + uShift;
+  vec2 at = screen(projectionMatrix * modelViewMatrix * vec4(0., 0., 0., 1.)) + uShift;
   // At the back of the court the feet are at the edge of the picture: stay inside it.
   at = clamp(floor(at), uSize * .5 + 6., uView - uSize * .5 - 6.) + position.xy * uSize;
   vGap = at - screen(projectionMatrix * viewMatrix * vec4(uShuttle, 1.));
-  gl_Position = vec4(at / uView * 2. - 1., d.z / d.w, 1.);
+  // It is as deep as the place where the eye finds it, from any height and distance: a hand over the floor, or just before the net.
+  vec2 on = at / uView * 2. - 1.;
+  vec3 way = (vec4(on.x / projectionMatrix[0][0], on.y / projectionMatrix[1][1], -1., 0.) * viewMatrix).xyz;
+  vec4 d = projectionMatrix * vec4(0., 0., -min((.1 - cameraPosition.y) / way.y, (.05 - cameraPosition.z) / way.z), 1.);
+  gl_Position = vec4(on, d.z / d.w, 1.);
 }`
 const FRAG = `uniform vec2 uSize; uniform float uFill, uCap; uniform vec3 uColor; varying vec2 vPx, vGap;
 void main() {

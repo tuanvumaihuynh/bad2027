@@ -51,7 +51,7 @@ else {
     for (const keys of [1, 2, 4, 8, 5, 6, 9, 10]) {
       until(m.timer + 6, keys)
       const { x, z } = sim.serve(kind), side = x * (from.x > 0 ? 1 : -1)
-      assert(side >= .2499 && side <= 2.3401 && -z >= 2.1199 && -z <= 6.5201 && m.phase === PHASE.SERVE, `${kind} aimed out of the court: ${x}, ${z}`)
+      assert(side >= .1749 && side <= 2.4151 && -z >= 2.1199 && -z <= 6.5201 && m.phase === PHASE.SERVE, `${kind} aimed out of the court: ${x}, ${z}`)
     }
   }
   // Keys still down from the rally do not aim until they are pressed again, and nobody aims before they may serve.
@@ -79,7 +79,7 @@ else {
     }
     console.log(kind.padEnd(10), `aim ${ax} ${az}`.padEnd(14), `out ${pc(faults, N)}, net ${nets}, furthest from the mark ${worst.toFixed(2)} of its ring`)
     assert(worst < 1.15, "the ring is the real scatter"); assert.equal(nets, 0)
-    if (daring <= .7) assert.equal(faults, 0, "an ordinary serve is safe"); else assert(faults <= .1 * N, "a daring one mostly goes in")
+    if (daring <= .7) assert.equal(faults, 0, "an ordinary serve is safe"); else assert(faults >= .01 * N && faults <= .13 * N, "a daring one mostly goes in, and not always")
   }
 
   // ---- No place wins by itself ----

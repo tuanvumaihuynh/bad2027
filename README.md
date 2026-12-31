@@ -6,7 +6,7 @@ BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
 singles against the computer or a friend, or practise against a shuttle machine. There are
 11 players, each with their own look, build and strengths, and 8 rackets.
 
-The match runs in [Blood](https://blood-lang.org), compiled to 73 KB of
+The match runs in [Blood](https://blood-lang.org), compiled to 77 KB of
 WebAssembly. Three.js draws it. There are no animation or audio files: strokes
 are posed in code and solved with inverse kinematics, and sounds are synthesised.
 
@@ -118,6 +118,7 @@ In `web/src`:
 - `main.ts` joins the parts, `menu.ts` holds the screens, `play.ts` one session on court, `lesson.ts` the first lesson.
 - `words.ts` holds every text in both languages. The English one is the key, so a text without a translation does not compile. Texts in `index.html` are looked up there too.
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
+- `view.ts` places the camera of a match and draws it back while a high shot is up, by the flight still ahead of the shuttle.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `walkon.ts` holds the walk-on before a match against the computer: how each player walks, the tunnel and the camera. It plays while one of the two has not been seen yet since the page opened, and any key of the game skips it.
 - `drill.ts` counts the saves against the machine's smashes.
@@ -138,6 +139,7 @@ bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
 bun dev/stepcheck.ts               # fails if the feet fall behind a fast player, or shoes squeak at the wrong moment
 bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the ring lies about where a block works, the shuttle turns over wrongly or a replay runs at the wrong pace, or the marks of a serve lie or show to the rival
+bun dev/viewcheck.ts               # fails if too many shots leave the picture, or the camera jerks, moves for a flat shot or is late for your hit
 bun dev/netplay.ts            # two sides on made-up networks: they must stay the same
 bun dev/body.ts               # fails on holes, bad bone weights, skin through cloth or slow builds
 ```

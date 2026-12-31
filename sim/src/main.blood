@@ -599,15 +599,15 @@ fn flat_shot(p: Player, speed: f64, dist: f64, net: f64, margin: f64) -> shuttle
 }
 
 // ---- Where a serve goes ----
-// The aim moves it about the diagonal service court, never closer to a line than a quarter of a metre,
-// or 14 cm at the short service line, where a good serve lives.
-fn serve_x(p: Player, sd: f64) -> f64 { (if p.x > 0.0 { -1.295 } else { 1.295 }) + 1.045 * clamp(p.aim_x, -1.0, 1.0) * sd }
+// The aim moves it about the diagonal service court, never closer to a line than 14 cm at the short
+// service line, where a good serve lives, and 17 cm elsewhere.
+fn serve_x(p: Player, sd: f64) -> f64 { (if p.x > 0.0 { -1.295 } else { 1.295 }) + 1.12 * clamp(p.aim_x, -1.0, 1.0) * sd }
 fn serve_depth(p: Player, st: f64) -> f64 {
     let az = clamp(p.aim_z, -1.0, 1.0)
     if st == SERVE_SHORT { 2.4 + (if az < 0.0 { 0.28 } else { 0.9 }) * az } else { 6.1 + (if az < 0.0 { 1.1 } else { 0.42 }) * az }
 }
-// How far it may land from there, each way. Only the last bit towards a line is a risk: nearly one in
-// ten of the tightest is a fault, and none of the ordinary ones.
+// How far it may land from there, each way. Only the last bit towards a line is a risk: nearly one in ten
+// of the tightest to the net is a fault, one in twenty-five at the other lines, and no ordinary one.
 fn serve_stray(p: Player, st: f64) -> f64 {
     let risk = clamp(std.f64.max(abs(p.aim_x), if st == SERVE_SHORT { 0.0 - p.aim_z } else { p.aim_z }), 0.0, 1.0)
     0.09 + 0.2 * risk * risk
