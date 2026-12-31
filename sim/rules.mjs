@@ -1,7 +1,7 @@
 // Asserts the rules through the built wasm: keys, stamina, and the same treatment at both ends.
 import assert from "node:assert/strict"
 import { KEYS } from "../web/src/input.ts"
-import { LONG, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
+import { keyOf, LONG, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
 import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
 import { sim, m, p, o, setP, setM, setS } from "./match.mjs"
@@ -205,10 +205,10 @@ done("rest, ceiling and a new match")
 
 // ---- The first lesson: a step ends only by the shot it asks for, struck since it began ----
 {
-  const targets = [], play = { m: { hitter: 1, cue: .3, fit: 1, hits: 0, lands: 0, last_stroke: 0, land_in: 1 }, me: { hold: 0, button: 0 }, score: { on: 0 }, timed: false, newTarget: d => targets.push(d), hideTarget() {} }
+  const targets = [], play = { m: { hitter: 1, cue: .3, fit: 1, hits: 0, lands: 0, last_stroke: 0, land_in: 1 }, me: { hold: 0 }, by: 0, score: { on: 0 }, timed: false, newTarget: d => targets.push(d), hideTarget() {} }
   let card, over = 0
   const lesson = new Lesson(play, c => { card = c }, () => over++), tick = () => lesson.update(.25), at = (title, why) => assert.equal(card.title, title, why)
-  const hit = (stroke, timed = true, key = 1) => { play.me.hold = key; tick(); play.me.hold = 0; play.m.hits++; play.m.hitter = 0; play.m.last_stroke = STROKES.indexOf(stroke); play.timed = timed; tick() }
+  const hit = (stroke, timed = true, key = 1) => { play.by = key; play.m.hits++; play.m.hitter = 0; play.m.last_stroke = STROKES.indexOf(stroke); play.timed = timed; tick() }
   const land = (on = 0, inside = 1) => { play.m.lands++; play.m.land_in = inside; play.score.on += on; tick() }
   play.m.fit = 0; lesson.start(); tick(); at("Run to the ring", "not there yet"); play.m.fit = 1; tick(); at("Hold a shot"); tick(); at("Hold a shot", "nothing is held")
   play.me.hold = 2; tick(); at("Hold a shot", "J is not K"); play.me.hold = 1; tick(); at("Let go on time")
@@ -223,5 +223,18 @@ done("rest, ceiling and a new match")
   hit("drop"); land(); at("Smash"); hit("smash"); land(); at("Block a smash"); assert.equal(play.feed, 4)
   hit("block"); lesson.next(); at("You are ready", "a step can be left"); land(); at("You are ready")
   lesson.next(); assert.equal(over, 1); lesson.stop(); assert(!lesson.on && card === null && play.feed === 0 && play.pace === 0)
+  // The real match: K is held, then J or L tapped for a single step.
+  for (const [tap, want] of [[0, 1], [32, 2], [64, 3]]) {
+    init()
+    let key = 0, tapped = false, i = 0
+    do {
+      assert(i++ < 120*20, "the shot is played")
+      const dx = m.spot_x - p.x, dz = m.spot_z - p.z, come = m.hitter === 1 && m.cue < 8, now = tap && !tapped && come && m.cue < .05
+      const keys = now ? 16 | tap : tapped ? 0 : come && m.cue < .3 && m.cue > (tap ? -1 : .01) ? 16 : (dx > .1 ? 2 : dx < -.1 ? 1 : 0) | (dz > .1 ? 8 : dz < -.1 ? 4 : 0)
+      if (now) tapped = true
+      sim.feed(keys, 1); key = keyOf(p, key)
+    } while (m.hitter === 1 || m.hits < 2)   // the machine hits first
+    assert.equal(key, want, "the key of the last press")
+  }
   done("first lesson")
 }

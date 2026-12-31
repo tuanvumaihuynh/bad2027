@@ -12,7 +12,7 @@ import type { Duel } from "./net/duel"
 import { Fresh } from "./net/fresh"
 import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { Shuttle } from "./shuttle"
-import { PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
+import { keyOf, PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
@@ -37,6 +37,8 @@ export class Play {
   picks: [Pick, Pick] = [{ player: "wey", racket: "voltrix" }, { player: "dang", racket: "ninety" }]
   feed = 0
   pace = 0
+  by = 0                      // the key that gave my last shot, in practice
+  private key = 0
   timed = false               // my last shot was let go on time and from the right place
   readonly score = { shots: 0, on: 0, streak: 0, best: 0 }
   athletes!: [Athlete, Athlete]
@@ -174,6 +176,7 @@ export class Play {
         else this.hooks.say(t(back ? "Perfect backhand" : "Perfect"), "good", true)
       }
     }
+    if (mine) { this.by = this.key; this.key = 0 }
     this.seen.mine = mine
   }
 
@@ -253,7 +256,7 @@ export class Play {
       while (this.acc >= STEP) {
         this.acc -= STEP
         const keys = live ? this.input.take() : 0
-        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") sim.feed(keys, this.feed); else sim.step(keys)
+        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed); this.key = keyOf(this.me, this.key) } else sim.step(keys)
         if (this.mode === "match") tape.record()
         this.events()
         if (this.slow > 0) { this.acc = 0; break }
