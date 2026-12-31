@@ -298,6 +298,7 @@ export class Play {
     }
     if (dt <= 0) return
     this.draw(dt, ahead, live)
+    if (!tape.playing) this.tread()
     this.feel(dt)
     this.stage.arena.update(dt)
   }
@@ -310,9 +311,13 @@ export class Play {
     duel!.show(sim); duel!.showSure(this.sure)
     this.events()
     this.draw(real, duel!.ahead, live)
+    this.tread()
     this.feel(real)
     this.stage.arena.update(real)
   }
+
+  // The shoes that came down in this frame. Frames drawn unseen, to run up to a moment, are not heard.
+  private tread() { this.athletes.forEach((a, i) => { for (const f of a.falls) this.sound.step(f.x, f.force, f.grip, i === 1) }) }
 
   private draw(dt: number, ahead: number, live: boolean) {
     const { sim, m, tape } = this
@@ -323,7 +328,6 @@ export class Play {
       // The machine winds up while the last shuttle still lies on the floor.
       if (this.mode === "practice" && sim.players[1].stroke > 0) sc.opponentContact = sim.players[1].t - sim.players[1].lead
       a.update(dt, sim.players[i], sc, ahead)
-      if (!tape.playing) for (const f of a.falls) this.sound.step(f.x, f.force, f.grip, i === 1)
       this.streaks[i].update(dt, a, sim.players[i])
     })
     this.stage.arena.tread(this.mode === "practice" ? [this.athletes[0]] : this.athletes)
