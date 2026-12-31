@@ -121,13 +121,13 @@ function pinch(a: Athlete, at: { x: number, y: number, z: number }) {
 }
 // Where the chest looks: degrees away from the net.
 const facing = (a: Athlete) => { const j = a.g("spine003"), front = new V(0, 0, 1).applyQuaternion(j.q.clone().multiply(j.rest.clone().invert())); return Math.abs(Math.atan2(front.x, front.z)) * deg }
-// Nobody turns their back to the net on the way to a shuttle and then hits something else.
+// Nobody turns their back to the net on the way to a shuttle and then hits something else, or lets it go.
 let turns = 0
 const undone: string[] = []
 function turner(who: string) {
   let peak = 0
   return (a: Athlete, p: Sim["players"][number], incoming: boolean, struck: boolean) => {
-    if (struck && peak > 90) { if (p.backhand && p.cy > 1.75) turns++; else undone.push(`${who} ${peak.toFixed(0)} deg, then ${STROKES[p.stroke]}`) }
+    if ((struck || !incoming) && peak > 90) { if (struck && p.backhand && p.cy > 1.75) turns++; else undone.push(`${who} ${peak.toFixed(0)} deg, then ${struck ? STROKES[p.stroke] : "no stroke"}`) }
     peak = incoming ? Math.max(peak, facing(a)) : 0
   }
 }

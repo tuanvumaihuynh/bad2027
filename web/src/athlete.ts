@@ -85,11 +85,12 @@ const PINCH = {
   rim: [0.0325, 0.046], round: 274.8 * rad, wrist: new V(0.138, 0.063, -0.044),
 }
 
-// What player i needs to know about the match to pick a pose.
-export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1): Scene {
+// What player i needs to know about the match to pick a pose. `mind` tells whether the user means to hit
+// an overhead backhand; the computer shows it in its own state.
+export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1, mind?: boolean): Scene {
   const m = sim.m, o = sim.players[1 - i], s = sim.shuttle, live = m.phase === PHASE.RALLY, incoming = live && m.hitter !== i
   const high = ["clear", "lift", "serveHigh"].includes(STROKES[m.last_stroke]), p = sim.players[i]
-  const back = incoming && p.stroke === 0 && p.think <= 0 && p.leave < 0.5 && p.backhand > 0.5 && firm(s, p) ? 1 : 0
+  const back = (mind ?? (incoming && p.stroke === 0 && p.think <= 0 && p.leave < 0.5 && p.backhand > 0.5)) && firm(s, p) ? 1 : 0
   return {
     phase: m.phase, serving: m.phase === PHASE.SERVE && m.server === i, incoming,
     highFor: back || incoming && high && s.y > 1.9 && Math.abs(m.land_z) > 3 ? 1 : 0, back,
@@ -100,11 +101,9 @@ export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1):
 
 // The user shapes up for the stroke that is coming, and raises the racket when it is held.
 export function ownScene(sim: Pick<Sim, "m" | "players" | "shuttle">): Scene {
-  const sc = sceneFor(sim, 0), m = sim.m, me = sim.players[0]
-  if (m.phase !== PHASE.RALLY || m.hitter !== 1 && m.tell < 0.5 || m.cue >= 8) return sc
-  sc.back = m.side < 0 && firm(sim.shuttle, me) ? 1 : 0
-  if (sc.back) sc.highFor = 1
-  if (me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
+  // Without a cue there is nothing to hit, or the user lets it go.
+  const m = sim.m, me = sim.players[0], coming = m.phase === PHASE.RALLY && (m.hitter === 1 || m.tell > 0.5) && m.cue < 8, sc = sceneFor(sim, 0, coming && m.side < 0)
+  if (coming && me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
   return sc
 }
 
@@ -183,7 +182,7 @@ export class Athlete {
   private prep = 0
   private prepSide = 1
   private loaded = 0
-  private turn = 0
+  private turn = 0; private turning = 0
   private away = clone(LOADED)
   private weight = 0
   private rest = 0         // 1 while the racket arm has nothing to do
@@ -377,7 +376,7 @@ export class Athlete {
     const wantLoad = sc.incoming && !swinging ? sc.highFor : 0
     this.loaded = damp(this.loaded, wantLoad, 9, dt)
     const pose = this.pose
-    this.turn = damp(this.turn, sc.back ?? 0, 13, dt)
+    this.turning = clamp(this.turning + (sc.back ? dt : -dt) / 0.28, 0, 1); this.turn = smooth(0, 1, this.turning)
     if (this.turn > 0.01) mix(pose, stance, mix(this.away, LOADED, BACK_LOADED, this.turn), this.loaded)
     else mix(pose, stance, LOADED, this.loaded)
     if (sc.phase === PHASE.SERVE && sc.serving && !swinging) mix(pose, SERVE, SERVE, 0)
