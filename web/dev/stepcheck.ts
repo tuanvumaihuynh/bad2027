@@ -1,0 +1,84 @@
+// Fails when the feet cannot keep up with the body, when shoes sound without coming down or twice for one
+// landing, or when the split step and the lean are missing. Usage: bun dev/stepcheck.ts [seed]
+import assert from "node:assert/strict"
+import * as THREE from "three"
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { clone } from "three/addons/utils/SkeletonUtils.js"
+import { Athlete, sceneFor, type Scene } from "../src/athlete"
+import { PLAYERS } from "../src/roster"
+import { PHASE, Sim, STEP, type PlayerState } from "../src/sim"
+;(globalThis as any).self = globalThis
+let dice = Number(process.argv[2] ?? 1); Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
+const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
+const model = (await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), "")).scene, DT = 1 / 60
+const body = () => new Athlete(clone(model), "yuki", 0), up = new THREE.Vector3()
+const scene = (opponentContact = 1): Scene => ({ phase: PHASE.RALLY, serving: false, incoming: true, highFor: 0, opponentContact, shuttle: new THREE.Vector3(0, 2, -4), won: 0, reach: 0, reachIn: 9, back: 0 })
+const still = () => ({ x: 0, y: 0, z: 3, vx: 0, vy: 0, vz: 0, stroke: 0, t: 0, lead: 0.3, cx: 0.4, cy: 1, cz: 2.5, backhand: 0, quality: 1, hit: 0 }) as PlayerState
+// How far the chest leans along x and z of the hall, in degrees, positive towards +x and +z.
+const lean = (a: Athlete) => { up.set(0, 1, 0).applyQuaternion(a.g("spine003").q.clone().multiply(a.g("spine003").rest.clone().invert())); return [-up.x, -up.z].map(v => Math.asin(v) * 180 / Math.PI) }
+const settle = (a: Athlete, p: PlayerState) => { a.place(p.x, p.z); for (let i = 0; i < 90; i++) a.update(DT, p, scene()) }
+
+// ---- Running, today's legs and faster ones ----
+for (const [v, push] of [[3.4, 12], [4.2, 20], [5, 20]]) for (const [dx, dz] of [[1, 0], [0, -1], [0, 1], [0.7, -0.7]]) {
+  const a = body(), p = still(), was = a.feet.map(f => f.pos.clone()), way = `${v} m/s, ${dx} ${dz}`
+  settle(a, p); assert.equal(a.falls.length, 0, "a player who stands is not heard")
+  const rest = lean(a), most = [0, 0]
+  let steps = 0, behind = 0
+  for (let i = 0; i < 90; i++) {
+    const to = i < 54 ? v : 0, on = Math.hypot(p.vx, p.vz), next = on + Math.max(-push * DT, Math.min(push * DT, to - on))
+    p.vx = dx * next; p.vz = dz * next; p.x += p.vx * DT; p.z += p.vz * DT
+    const planted = a.feet.map(f => f.t < 0); a.feet.forEach((f, k) => was[k].copy(f.pos))
+    a.update(DT, p, scene())
+    a.feet.forEach((f, k) => {
+      if (planted[k] && f.t < 0) assert(f.pos.distanceTo(was[k]) < 1e-6, `${way}: a planted foot stays`)
+      behind = Math.max(behind, Math.hypot(f.pos.x - p.x, f.pos.z - p.z))
+    })
+    steps += a.falls.length
+    const l = lean(a), along = (l[0] - rest[0]) * dx + (l[1] - rest[1]) * dz
+    if (i < 20) most[0] = Math.max(most[0], along); else if (i > 54) most[1] = Math.min(most[1], along)
+  }
+  assert(behind < 0.95, `${way}: no foot is left behind, ${behind.toFixed(2)} m`)
+  assert(steps >= 6 && steps <= 18, `${way}: ${steps} steps heard`)
+  assert(most[0] > 5 && most[1] < -4, `${way}: leans into the start and against the stop, ${most.map(x => x.toFixed(1))} degrees`)
+}
+
+// ---- The split step: off the floor just before the hit, back just after it ----
+{
+  const a = body(), p = still(), hips = () => a.g("hips").p.y
+  settle(a, p)
+  const from = hips()
+  let top = 0, high = 0, low = 0, landed: number[] = []
+  for (let t = -0.3; t < 0.4; t += DT) {
+    a.update(DT, p, scene(t)); top = Math.max(top, hips() - from); high = Math.max(high, Math.min(...a.feet.map(f => f.pos.y))); low = Math.min(low, hips() - from)
+    landed.push(...a.falls.map(() => t))
+  }
+  assert(top > 0.02 && top < 0.07 && high > 0.03, `a light hop: hips ${top.toFixed(3)} m, feet ${high.toFixed(3)} m`)
+  console.log(`split step: hips up ${(top * 100).toFixed(1)} cm, feet ${(high * 100).toFixed(1)} cm, then down ${(-low * 100).toFixed(1)} cm`)
+  assert(low < -0.04, `then the body drops, ${low.toFixed(3)} m`)
+  assert(landed.length >= 2 && landed[0] > 0.02 && landed[0] < 0.13, `both feet land just after the hit: ${landed.map(t => t.toFixed(2))}`)
+}
+
+// ---- A landing that a late key takes back for a moment ----
+{
+  const a = body(), p = still()
+  settle(a, p)
+  let heard = 0
+  for (const y of [0.3, 0.2, 0.05, 0, 0, 0.06, 0.03, 0, 0, 0, 0]) { p.y = y; a.update(DT, p, scene()); heard += a.falls.filter(f => f.force === 1).length }
+  assert.equal(heard, 1, "one landing is heard once")
+  p.y = 0.3; a.update(DT, p, scene()); p.y = 0; a.place(p.x, p.z); a.update(DT, p, scene())
+  assert.equal(a.falls.length, 0, "a replay that cuts away from a jump lands nobody")
+}
+
+// ---- A match: how much is heard ----
+{
+  const sim = await Sim.from(await buf("../public/sim.wasm")), a = [new Athlete(clone(model), "yuki", 0), new Athlete(clone(model), "dang", 1)]
+  sim.init({ seed: 5, level: 1, style: 0, target: 21, need: 9 }); sim.player(0, PLAYERS.yuki); sim.player(1, PLAYERS.dang); a.forEach((b, i) => b.place(sim.players[i].x, sim.players[i].z))
+  let steps = 0, grips = 0, rally = 0
+  for (let i = 0; i < 60 * 60; i++) {
+    sim.auto(); sim.auto(); if (sim.m.phase === PHASE.RALLY) rally += STEP * 2
+    a.forEach((b, n) => { b.update(DT, sim.players[n], sceneFor(sim, n as 0 | 1)); steps += b.falls.length; grips += b.falls.filter(f => f.grip > 0.2).length })
+  }
+  console.log(`a minute of play, ${rally.toFixed(0)} s of it rallies: ${steps} steps, ${grips} of them braking or turning`)
+  assert(grips > 5 && grips < steps * 0.6, "shoes grip in some steps, not in most")
+}
+console.log("all checks passed")

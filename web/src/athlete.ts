@@ -92,6 +92,9 @@ interface Arm { upper: Quat, elbow: Quat, turns: number[] }
 
 export interface Foot { pos: Vec, yaw: number, t: number, dur: number, goal: Vec, lift: number, side: number, air: Vec, pitch: number, drag: boolean }
 
+/** A shoe that has just come down: where, how hard from 0 to 1, and how far it had to brake or turn the body, which makes it squeak. */
+export interface Fall { x: number, force: number, grip: number }
+
 export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number }   // `back`: 1 once an overhead backhand is certain, 0.5 while it is only likely
 
 // The free hand before a serve: thumb and first finger pinch a feather near its tip. Fitted to the skin of
@@ -162,6 +165,7 @@ export class Athlete {
   readonly racketNeck = new V()
   private j = new Map<string, Joint>()
   readonly feet: Foot[]
+  readonly falls: Fall[] = []   // since the last frame
   private pose = clone(READY)
   private stroke = clone(READY)
   private pelvis = new V(0, 0.8, 0)
@@ -179,7 +183,8 @@ export class Athlete {
   private swayV = new V()
   private lastV: Vec | null = new V()   // none after a cut, which is no change of speed
   private push = new V()   // the smoothed acceleration, m/s², to the left and forwards
-  private split = 9        // seconds since the last split step
+  private split = 9        // seconds since the last split step, and since the last jump came down
+  private down = 9
   private free = fromAuthor(new V(), READY.off)
   private pinch = new V()  // where the wrist of the free hand is when it holds the shuttle
   private pinched = 0      // how far it has taken hold
@@ -361,7 +366,7 @@ export class Athlete {
     this.turn = this.turnV = this.backed = this.loaded = 0
     this.carry(this.heading.clone().invert()); this.heading.identity()
     this.gaze = { yaw: 0, pitch: 0 }; this.look.set(0, 1.5, 4)
-    this.lastV = null; this.push.set(0, 0, 0); this.split = 9;
+    this.lastV = null; this.push.set(0, 0, 0); this.wasUp = false; this.split = this.down = 9; this.falls.length = 0
     this.root.position.set(x, 0, z)
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
@@ -397,7 +402,7 @@ export class Athlete {
     this.ease = 1 - Math.exp(-24 * dt)
     this.dt = dt
 
-    this.split += dt
+    this.falls.length = 0; this.split += dt; this.down += dt
     const v = new V(vx, 0, vz), gain = v.clone().sub(this.lastV ?? v).divideScalar(dt)
     this.lastV = v
     // Cloth is a soft spring pushed by the body's speed and changes of speed.
@@ -501,7 +506,12 @@ export class Athlete {
     const ready = !swinging && !up, hit = sc.opponentContact
     if (ready && hit > -HOP / 2 && hit < 0 && this.split > 0.4 && speed < 2.5) { this.split = 0; this.sinkV -= 1.8 * (1 - smooth(1.5, 2.5, speed)) }
     const split = ready && hit > 0.06 && hit < 0.24 ? 0.09 : 0
-    if (this.wasUp && !up) this.sinkV += 1.7
+    if (this.wasUp && !up) {
+      this.sinkV += 1.7
+      // Online a late key can put a player back into the air for a moment. They still land once.
+      if (this.down > 0.3) this.falls.push({ x: p.x, force: 1, grip: 0 })
+      this.down = 0
+    }
     this.wasUp = up
     const air = up ? -0.05 : 0
     // Braking and turning sit the body lower.
@@ -935,7 +945,12 @@ export class Athlete {
       f.pos.y = y + (Math.sin(Math.PI * f.t) * f.lift - y) * (1 - Math.exp(-60 * dt))
       f.yaw += (yaw - f.yaw) * w
       f.pitch = Math.sin(Math.PI * Math.min(1, f.t * 1.3)) * 0.5 - smooth(0.7, 1, f.t) * (lunge > 0.3 && f.side < 0 ? 0.22 : 0)
-      if (f.t >= 1) { f.t = -1; f.pos.y = 0 }
+      if (f.t >= 1) {
+        f.t = -1; f.pos.y = 0
+        // A sole squeaks when it takes speed away or turns it, not when it pushes on.
+        const on = speed > 0.3 ? (this.push.x * vx + this.push.z * vz) / speed : 0, turned = Math.sqrt(Math.max(0, this.push.lengthSq() - on * on))
+        this.falls.push({ x: f.pos.x, force: clamp(0.1 + speed * 0.08 + (lunge > 0.3 && f.side < 0 ? 0.35 : 0), 0, 1), grip: speed > 0.8 ? clamp((Math.hypot(Math.min(0, on), turned) - 5) / 13, 0, 1) : 0 })
+      }
     })
   }
 }

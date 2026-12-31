@@ -70,7 +70,7 @@ export class Play {
   private want = -1           // the step of the replay to go to
   private look = { yaw: 0, pitch: 0, zoom: 1 }
   private drawn = 0
-  private seen = { lands: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }
+  private seen = { lands: 0, phase: -1, swing: [0, 0], locked: false, mine: false }
 
   constructor(private sim: Sim, private stage: Stage, private cast: Cast, private sound: Sound, private input: Input, private hooks: Hooks) {
     this.m = sim.m; this.me = sim.players[0]; this.sure = sim
@@ -99,7 +99,7 @@ export class Play {
     this.athletes = [this.cast.get(picks[0].player, 0, picks[0].racket), this.cast.get(picks[1].player, 1, picks[1].racket)]
     this.cast.show(...(mode === "practice" ? [this.athletes[0]] : this.athletes))
     this.machine.root.visible = mode === "practice"
-    this.seen = { lands: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
+    this.seen = { lands: 0, phase: -1, swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
     this.acc = this.slow = this.drawn = this.row = this.stage.punch = 0; this.run = new Run(); this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 })
     this.tape.clear(); this.seat(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
@@ -221,13 +221,9 @@ export class Play {
   private events() {
     const m = this.m, seen = this.seen, sim = this.sim, active = this.mode === "practice" ? 1 : 2
     for (let i = 0; i < active; i++) {
-      const p = sim.players[i], air = p.y > 0
-      if (seen.up[i] && !air) this.sound.thud(p.x)
-      seen.up[i] = air
-      const free = p.stroke === 0 || p.hit === 1
+      const p = sim.players[i], free = p.stroke === 0 || p.hit === 1
       if (!free && !seen.swing[i] && p.lead - p.t < 0.07) { seen.swing[i] = 1; this.sound.swish(BIG.includes(STROKES[p.stroke]) ? 1 : 0.3, p.x) }
       if (free) seen.swing[i] = 0
-      if (Math.abs(p.vx) + Math.abs(p.vz) > 3 && Math.random() < 0.006) this.sound.squeak(p.x)
     }
     // Going back and playing forward again passes the same moment twice, and it is heard once.
     const fresh = this.fresh.of(sim), is = (what: string) => fresh.some(k => k.startsWith(what))
@@ -319,6 +315,7 @@ export class Play {
       if (n && this.mode === "practice") return
       const i = n as 0 | 1, sc = this.mode === "demo" || i && !this.duel ? sceneFor(sim, i) : ownScene(sim, i)
       a.update(dt, sim.players[i], sc, ahead)
+      if (!tape.playing) for (const f of a.falls) this.sound.step(f.x, f.force, f.grip, i === 1)
       this.streaks[i].update(dt, a, sim.players[i])
     })
     this.stage.arena.tread(this.mode === "practice" ? [this.athletes[0]] : this.athletes)
