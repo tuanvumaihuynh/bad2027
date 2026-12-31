@@ -350,10 +350,12 @@ export class Play {
 
   /** The shot being held, and where to say so: over my head, in pixels. Null when nothing is held. */
   get loading() {
-    const { m, me } = this, on = this.mode !== "demo" && !this.tape.playing && m.phase === PHASE.RALLY && (me.hold > 0 && m.cue < 8 || me.buffer > 0 || me.stroke > 0 && me.hit === 0)
-    if (!on) return null
+    const { m, me } = this, swing = me.stroke > 0 && me.hit === 0
+    // A shuttle out of reach has no stroke to name.
+    const on = swing || m.cue < 8 && (me.hold > 0 || me.buffer > 0)
+    if (!on || this.mode === "demo" || this.tape.playing || m.phase !== PHASE.RALLY) return null
     const v = this.tag.set(me.x, me.y + 2.35, me.z).project(this.stage.camera)
-    return { stroke: STROKES[me.stroke || m.shot], back: me.backhand > 0.5, load: me.charge, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }
+    return { stroke: STROKES[swing ? me.stroke : m.shot], back: me.backhand > 0.5, load: me.charge, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }
   }
 
   private eye = new THREE.Vector3()

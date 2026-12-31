@@ -46,7 +46,7 @@ export class Marks {
       // Under attack there is half a second to get to one small spot, and it flashes.
       const rush = m.tell > 0.5 || ATTACKS.includes(STROKES[m.last_stroke]) || m.counter > 0.5, size = rush ? SPOT * 1.6 : RING
       this.flash = rush ? this.flash + dt : 0
-      const p = this.spot.position, hand = m.side < 0 ? BACK : FORE, there = m.fit > 0.9, k = this.shown ? 1 - Math.exp(-22 * dt) : 1
+      const p = this.spot.position, hand = m.side < 0 ? BACK : FORE, there = rush ? m.fit > 0.9 : m.fit === 1, k = this.shown ? 1 - Math.exp(-22 * dt) : 1
       p.x += (m.spot_x - p.x) * k; p.z += (m.spot_z - p.z) * k
       this.rim.position.copy(p); this.closing.position.copy(p)
       this.spot.material.color.set(there ? GOOD : hand); this.rim.material.color.set(there && rush ? GOOD : hand)

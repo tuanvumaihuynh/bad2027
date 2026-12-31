@@ -38,13 +38,16 @@ export function usual(seed) {
 const pc = (a, b) => (b ? Math.round(a/b*100) + "%" : "-").padStart(4)
 export function measure(level, count, player = usual) {
   const ids = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
-  const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, counters: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0, high: 0, back: 0 }
+  const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, counters: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0, high: 0, back: 0, swings: 0, misnamed: 0 }
   for (let g = 0; g < count; g++) {
-    let hits = 0, last = null
+    let hits = 0, last = null, shown = 0
     const settle = won => { if (last?.kind === "soft") { if (m.phase === 2 && m.hitter === 0) { if (won) r.softIn++; else if (m.land_z > -.3) r.softNet++; else r.softOut++ } if (won) r.softWon++ } if (last?.kind === "smash" && won && m.hitter === 0) { r.smashWon++; r.bestWon += last.good } }
     const watch = {
-      reset() { hits = 0; last = null },
+      reset() { hits = 0; last = null; shown = 0 },
       observe() {
+        // The label over the head must name the stroke that then comes.
+        if (p.stroke && shown) { r.swings++; r.misnamed += p.stroke !== shown }
+        shown = !p.stroke && (p.hold || p.buffer) && m.phase === 1 && m.hitter === 1 && m.cue < 8 ? m.shot || assert.fail("a shuttle in reach without a stroke") : 0
         if (m.hits === hits || !m.hits) return
         hits = m.hits
         const st = STROKES[m.last_stroke]
@@ -68,7 +71,7 @@ export function measure(level, count, player = usual) {
   }
   return r
 }
-export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest} | overhead backhands ${pc(r.back, r.high)}`
+export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest} | overhead backhands ${pc(r.back, r.high)} | misnamed ${r.misnamed} of ${r.swings}`
 if (import.meta.main) for (const [level, skill] of SKILL.entries()) {
   const count = Number(process.argv[2] || 100), r = measure(level, count)
   // Wide enough for luck, tight enough that a level cannot quietly become another.
@@ -76,5 +79,6 @@ if (import.meta.main) for (const [level, skill] of SKILL.entries()) {
   console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r))
   // Someone who stops at the near edge of the ring now and then has the shuttle on the other side.
   assert(r.back > .1*r.high && r.back < .35*r.high, `${pc(r.back, r.high)} of the overhead shots are backhands`)
+  assert(r.misnamed <= .01*r.swings, `the label named another stroke before ${r.misnamed} of ${r.swings} swings`)
   if (count >= 100) assert(r.wins >= lo*count && r.wins <= hi*count, `an ordinary user wins ${r.wins} of ${count} at level ${level}`)
 }

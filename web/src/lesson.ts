@@ -9,7 +9,7 @@ interface Step { title: Key, text: Key, keys: string[], feed: number, pace: numb
 const K = 1   // as `keyOf` tells the keys apart: a low L lifts just like K, so the stroke is not enough
 const landed = (l: Lesson, ...strokes: Stroke[]) => l.down && l.play.m.land_in > 0.5 && strokes.includes(l.shot)
 const STEPS: Step[] = [
-  { title: "Run to the ring", text: "The shuttle comes down there. The ring turns green once you are in it.", keys: RUN, feed: 1, pace: 2, done: ({ play: { m } }) => m.hitter === 1 && m.cue < 0.5 && m.fit > 0.9 },
+  { title: "Run to the ring", text: "The shuttle comes down there. The ring turns green once you are in it.", keys: RUN, feed: 1, pace: 2, done: ({ play: { m } }) => m.hitter === 1 && m.cue < 0.5 && m.fit === 1 },
   { title: "Hold a shot", text: "Stop in the ring and hold [K]. Yellow is a forehand, blue a backhand: run round the shuttle to change it.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.held > 0.2 },
   // Ends once that shot has landed, so nobody misses where it went.
   { title: "Let go on time", text: "Keep [K] down. A white ring closes in: let go when it meets the circle.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.down && l.play.timed && l.play.by === K },

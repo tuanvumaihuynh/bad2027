@@ -1017,16 +1017,15 @@ fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32) {
     let away = std.f64.sqrt(ex * ex + ez * ez)
     m.fit = clamp(1.0 - (away - (if hard { 0.22 } else { RING })) / 0.8, 0.0, 1.0)
     let still = (input & 15) == 0
-    let set = if hard { away < (if still { 0.15 } else { STRIDE }) } else { away < RING && (still || m.cue < 0.25) || m.cue < 0.08 }
+    let set = if hard { away < (if still { 0.15 } else { STRIDE }) } else { m.fit >= 1.0 && (still || m.cue < 0.25) || m.cue < 0.08 }
     if (p.hold > 0.0 || m.guard > 0.0) && m.lock < 0.5 && set {
         m.lock = 1.0
         m.stale = (input & 15).to_f64()
     }
 }
 
-// Where the held shot would go, as a reply to the last shot of `from`.
-fn preview(mut m: Match, from: Match, p: Player, b: f64, hard: bool) {
-    let st = pick(b, p.cy, p.cz, hard)
+// Where the held shot, planned as `st`, would go as a reply to the last shot of `from`.
+fn preview(mut m: Match, from: Match, p: Player, st: f64) {
     m.shot = st
     m.stray = 1.2 * slack_for(from, p, st, 0.55 + 0.45 * m.fit)
     m.mark_x = p.aim_x * WIDE
@@ -1135,7 +1134,7 @@ fn human(mut m: Match, input: u32) {
         if best.ok {
             m.cue = best.p.lead - lead + m.p1.lead - m.p1.t
             settle(mut m, mut p, best.p, true, input)
-            preview(mut m, soon, p, if p.hold > 0.0 { p.hold } else { B_DROP }, true)
+            preview(mut m, soon, p, best.p.stroke)
         }
         if p.hold > 0.0 {
             p.charge = std.f64.min(1.0, p.charge + DT / 0.42)
@@ -1155,7 +1154,7 @@ fn human(mut m: Match, input: u32) {
             m.chance = if best.p.cy > 2.1 && depth < 4.7 { 1.0 } else { 0.0 }
             settle(mut m, mut p, best.p, hard, input)
             let from = m
-            preview(mut m, from, p, b, hard)
+            preview(mut m, from, p, best.p.stroke)
         }
         if p.hold > 0.0 {
             if best.ok || m.hitter > 0.5 { p.charge = std.f64.min(1.0, p.charge + DT / 0.42) }
