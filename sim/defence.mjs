@@ -143,7 +143,7 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
   }
   assert(late > 10)
 }
-// The legs start alike on both sides of the net: a little quicker against an attack, off the split step.
+// The legs start alike on both sides of the net, against an attack and against a clear.
 {
   const start = (i, last) => {
     sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 }); for (const k of [0, 1]) sim.player(k, PLAYERS.wey)
@@ -156,5 +156,5 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
   }
   const [me, foe] = [0, 1].map(i => [SMASH, 3].map(st => start(i, st)))
   console.log("off the mark, m/s2, against a smash and a clear:", me.map(v => v.toFixed(1)), foe.map(v => v.toFixed(1)))
-  assert(me.every((v, k) => Math.abs(v - foe[k]) < .01) && me[0] > 1.03*me[1], "the two do not run by the same rules")
+  assert(me.every((v, k) => Math.abs(v - foe[k]) < .01) && Math.min(...me) > 25, "the two do not run by the same rules")
 }

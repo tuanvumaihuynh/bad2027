@@ -30,9 +30,20 @@ const t = {
 }
 console.log("seconds from the hit:", Object.entries(t).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", "))
 // An average player: quick enough to get in behind a smash, but a jump, tired legs and a heavy hit still cost something.
-assert(t.smash > 1.2 && t.smash < 1.4 && t.net > .6 && t.net < .8 && t.clear < .9, "the legs are too slow or too fast")
+assert(t.smash > 1.1 && t.smash < 1.3 && t.net > .5 && t.net < .7 && t.clear < .8, "the legs are too slow or too fast")
 assert(t.into < t.smash - .1 && t.jumpInto < t.jump - .1, "going in with the smash must gain a step")
 assert(t.jump > t.smash + .03 && t.tired > t.smash + .2 && t.smash > time(CLEAR, 5.5, 1.68, run) + .03, "effort must cost time")
+
+// The legs answer a key: seconds to nine tenths of full speed, to a stop, and to the same speed the other way.
+{
+  const v = [], still = { stroke: 0, vx: 0, vz: 0 }, steps = (key, test) => { let k = 0; while (!test()) { sim.step(key); assert(++k < 120, "the legs do not answer") } return k/120 }
+  sim.init({ seed: 5, level: 0, style: 0, target: 11, need: 1 }); setM({ phase: 2, hitter: 1 }); setP(0, { ...still, x: 0, z: 6 })
+  for (let k = 0; k < 60; k++) { sim.step(W); v.push(-p.vz) }
+  const top = v.at(-1), go = v.findIndex(x => x > .9*top)/120, stop = steps(0, () => Math.abs(p.vz) < .05); setP(0, { vz: -top })
+  const turn = steps(S, () => p.vz > .9*top)
+  console.log(`legs answer: start ${go.toFixed(2)}, stop ${stop.toFixed(2)}, turn round ${turn.toFixed(2)} s, top ${top.toFixed(1)} m/s`)
+  assert(go < .18 && stop < .2 && turn < .36, "starts, stops and turns are late")
+}
 
 // No brake after a hit: whoever keeps running only gets faster, and the push comes back without a jerk.
 for (const [name, stroke, cz, key, jump] of [["smash", SMASH, 5.5, W], ["jump smash", SMASH, 5.5, W, true], ["clear", CLEAR, 5.5, W], ["net shot", NET, 1, S]]) {
