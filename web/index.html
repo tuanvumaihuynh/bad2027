@@ -384,6 +384,11 @@
       </div>
       <div class="drill" id="hud-drill" hidden>
         <div class="drill-score"><strong id="drill-on">0</strong><span id="drill-note">on target</span></div>
+        <dl class="drill-run" id="drill-run" hidden>
+          <div><dd id="drill-streak">0</dd><dt>in a row</dt></div>
+          <div><dd id="drill-best">0</dd><dt>best run</dt></div>
+          <div><dd id="drill-pace"></dd><dt>next km/h</dt></div>
+        </dl>
         <ol class="drill-feeds" id="drill-feeds"></ol>
       </div>
       <div class="scoreboard" id="hud-board" aria-live="polite">
@@ -491,9 +496,11 @@
       <ul class="result-actions" role="list">
         <li><button type="button" class="action-btn" data-pause-idx="0">Resume</button></li>
         <li><button type="button" class="action-btn" data-pause-idx="1">Start again</button></li>
-        <li><button type="button" class="action-btn" data-pause-idx="2"><span>Sound</span><span class="quiet-val" id="pause-sound">8 / 10</span></button></li>
-        <li><button type="button" class="action-btn" data-pause-idx="3"><span>Keys on court</span><span class="quiet-val" id="pause-keys"></span></button></li>
-        <li><button type="button" class="action-btn" data-pause-idx="4" id="pause-leave">Main menu</button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="2"><span>Shuttles</span><span class="quiet-val" id="pause-feed"></span></button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="3"><span>Smashes to</span><span class="quiet-val" id="pause-place"></span></button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="4"><span>Sound</span><span class="quiet-val" id="pause-sound">8 / 10</span></button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="5"><span>Keys on court</span><span class="quiet-val" id="pause-keys"></span></button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="6" id="pause-leave">Main menu</button></li>
       </ul>
     </div>
   </section>

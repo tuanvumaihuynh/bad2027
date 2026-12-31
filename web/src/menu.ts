@@ -43,6 +43,9 @@ export interface MenuHooks {
   resume(): void
   again(): void
   volume(v: number): void                    // 0 to 1
+  machine(): { feed: string, place: string } // what the shuttle machine sends, and where to if it smashes
+  feed(by: number): void                     // on to another kind of shuttle
+  place(by: number): void                    // smashes to another place
   blip(): void
   keys(): void                               // show the keys on court, or hide them
 }
@@ -125,7 +128,9 @@ export class Menu {
         // A match against a friend goes on behind this screen.
         const alone = this.mode !== "online"
         set("#pause-title", t(alone ? "Paused" : "The match goes on")); set("#pause-leave", t(!alone ? "Leave the match" : this.mode === "lesson" ? "Skip the lesson" : "Main menu")); $("[data-pause-idx='1']").parentElement!.hidden = !alone
-        $("[data-pause-idx='3']").parentElement!.hidden = this.mode === "lesson"; set("#pause-keys", t(this.keysShown ? "Shown" : "Hidden"))
+        const { feed, place } = this.hooks.machine(), drills = this.mode === "practice"
+        $("[data-pause-idx='2']").parentElement!.hidden = !drills; $("[data-pause-idx='3']").parentElement!.hidden = !drills || !place; set("#pause-feed", feed); set("#pause-place", place)
+        $("[data-pause-idx='5']").parentElement!.hidden = this.mode === "lesson"; set("#pause-keys", t(this.keysShown ? "Shown" : "Hidden"))
         this.focus("pause", this.at.pause); set("#pause-sound", `${c.volume} / 10`); break
       }
       case "lobby": this.crumbs(2); this.focus("lobby", this.at.lobby); break
@@ -199,12 +204,15 @@ export class Menu {
       case "setup": if (at.setup === 3) this.hooks.start("match"); else { at.setup++; this.changed() } break
       case "lobby": if (at.lobby === 0) $("#l-name").focus(); else if (at.lobby === 1) this.hooks.invite(); else if (at.lobby === 2) this.hooks.points(); else this.hooks.ready(); break
       case "pause":
-        if (at.pause === 0) this.hooks.resume(); else if (at.pause === 1) this.hooks.again(); else if (at.pause === 2) this.volume(c.volume === 10 ? 0 : c.volume + 1)
-        else if (at.pause === 3) { this.hooks.keys(); this.draw(0) } else if (this.mode === "lesson") this.hooks.welcomed(); else this.home()
+        if (at.pause === 0) this.hooks.resume(); else if (at.pause === 1) this.hooks.again(); else if (at.pause < 4) this.machine(1)
+        else if (at.pause === 4) this.volume(c.volume === 10 ? 0 : c.volume + 1)
+        else if (at.pause === 5) { this.hooks.keys(); this.draw(0) } else if (this.mode === "lesson") this.hooks.welcomed(); else this.home()
         break
       case "result": if (at.result === 0) this.hooks.again(); else if (at.result === 3) this.home(); else this.show((["clips", "player", "home"] as const)[at.result - 1])
     }
   }
+  // The two rows of the pause screen that set the machine.
+  private machine(by: number) { if (this.at.pause === 2) this.hooks.feed(by); else this.hooks.place(by); this.draw(0); this.hooks.blip() }
   private learn() { this.mode = "lesson"; this.hooks.start("lesson") }
   private home() { if (this.mode === "online") this.hooks.leave(); this.show("home") }
   private back() {
@@ -227,12 +235,13 @@ export class Menu {
     if (y) {
       if (this.screen === "home") at.home = wrap(at.home + y, 6)
       else if (this.screen === "welcome") at.welcome = wrap(at.welcome + y, 3)
-      else if (this.screen === "pause") do at.pause = wrap(at.pause + y, 5); while ($(`[data-pause-idx="${at.pause}"]`).parentElement!.hidden)
+      else if (this.screen === "pause") do at.pause = wrap(at.pause + y, 7); while ($(`[data-pause-idx="${at.pause}"]`).parentElement!.hidden)
       else if (this.screen === "lobby") at.lobby = wrap(at.lobby + y, 4)
       else if (this.screen === "setup") at.setup = wrap(at.setup + y, 4)
       else if (this.screen === "result") do at.result = wrap(at.result + y, 4); while ($(`[data-res-idx="${at.result}"]`).parentElement!.hidden)
       this.draw(0); this.hooks.blip()
-    } else if (this.screen === "home" && at.home === 3 || this.screen === "pause" && at.pause === 2) this.volume(c.volume + x)
+    } else if (this.screen === "home" && at.home === 3 || this.screen === "pause" && at.pause === 4) this.volume(c.volume + x)
+    else if (this.screen === "pause") { if (at.pause === 2 || at.pause === 3) this.machine(x) }
     else if (this.screen === "home" && at.home === 5 || this.screen === "welcome" && at.welcome === 2) this.language()
     else if (this.screen === "lobby") { if (at.lobby === 2) this.hooks.points() }
     else if (this.screen === "setup") {

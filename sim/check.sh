@@ -11,7 +11,7 @@ if ! cmp "$fresh/sim.wasm" ../web/public/sim.wasm; then
     exit 1
 fi
 pids=""
-for suite in check balance human roster rules tired usual defence lines touch net versus legs aim; do
+for suite in check balance human roster rules tired usual defence lines touch net versus legs aim drill; do
     node "$suite.mjs" &
     pids="$pids $!"
 done

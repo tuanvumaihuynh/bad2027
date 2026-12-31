@@ -8,12 +8,13 @@ import type { Cast } from "./cast"
 import type { Input } from "./input"
 import { Machine } from "./machine"
 import { Bars, END, Marks, SIDE } from "./marks"
+import { Drill, type Saved } from "./drill"
 import type { Duel } from "./net/duel"
 import { Fresh } from "./net/fresh"
 import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { Run } from "./run"
 import { Shuttle } from "./shuttle"
-import { atMatchPoint, isClean, keyOf, onTarget, PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
+import { atMatchPoint, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
@@ -47,6 +48,7 @@ export class Play {
   private row = 0             // such shots in a row, up to the last one drawn
   private beat = 0
   readonly score = { shots: 0, on: 0, streak: 0, best: 0 }
+  drill = new Drill(0)        // saves against the machine's smashes
   athletes!: [Athlete, Athlete]
   private layer = new THREE.Group()   // everything but the players and the hall
   private shuttle: Shuttle
@@ -101,9 +103,9 @@ export class Play {
     this.machine.root.visible = mode === "practice"
     this.seen = { lands: 0, phase: -1, swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
     this.acc = this.slow = this.drawn = this.row = this.stage.punch = 0; this.run = new Run(); this.replayed = true
-    Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 })
+    Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 }); this.drill = new Drill(this.drill.place)
     this.tape.clear(); this.seat(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
-    if (mode === "practice") this.newTarget([1.5, 4.4, 5.9])
+    if (mode === "practice") { this.newTarget([1.5, 4.4, 5.9]); this.aims() }
     this.place(); this.input.clear(); this.hooks.replay()
   }
   // Clears the court for a menu that shows players of its own.
@@ -156,6 +158,14 @@ export class Play {
     this.marks.target.position.set(pick([-1.75, 0, 1.75]), 0.014, -pick(depths)); this.marks.target.visible = true
   }
 
+  /** Sets what the machine sends. Smashes chosen again go to the next place. */
+  choose(feed: number) {
+    if (feed === SMASHES && this.feed === feed) this.drill.turn()
+    this.feed = feed; this.aims()
+  }
+  // Against smashes any return that lands in counts, so there is nothing to aim at.
+  private aims() { this.marks.target.visible = this.feed !== SMASHES }
+
   hideTarget() { this.marks.target.visible = false }
 
   // Says which line the shot missed, and by how much.
@@ -201,16 +211,26 @@ export class Play {
     this.seen.mine = mine
   }
 
+  // What to say about a smash of the machine: how long the run is, or what ended it.
+  private saved({ ok, run, faster }: Saved): [string, Tone, boolean] {
+    if (!ok) { const why = this.told.hitter === 0 ? this.verdict() : t("Not saved"); return [run > 1 ? `${why}, ${t("after {0} in a row", run)}` : why, "bad", true] }
+    const said = run > 1 ? `${t("Saved")} ×${run}` : t("Saved")
+    return [faster ? `${said}, ${t("faster")}` : said, "good", true]
+  }
+
   private landed() {
     const m = this.told, s = this.sure.shuttle
     this.sound.land(Math.hypot(s.vx, s.vy, s.vz), s.x)
     if (this.mode === "practice") {
-      const { score, seen } = this, { position: at, visible } = this.marks.target
-      score.shots++
-      const on = visible && seen.mine && onTarget(m, at.x, at.z)
-      score.streak = on ? score.streak + 1 : 0
-      if (on) { score.on++; score.best = Math.max(score.best, score.streak); this.hooks.say(t("On target"), "good", true); this.newTarget() }
-      else if (seen.mine && !m.land_in) this.hooks.say(this.verdict(), "bad", true)
+      const { score, seen } = this, { position: at, visible } = this.marks.target, saved = this.drill.landed(m, this.sim.players[1])
+      if (saved) this.hooks.say(...this.saved(saved))
+      else {
+        const on = visible && seen.mine && onTarget(m, at.x, at.z)
+        // Without a target there is nothing to score, but the user still hears why a shot failed.
+        if (visible) { score.shots++; score.streak = on ? score.streak + 1 : 0 }
+        if (on) { score.on++; score.best = Math.max(score.best, score.streak); this.hooks.say(t("On target"), "good", true); this.newTarget() }
+        else if (seen.mine && !m.land_in) this.hooks.say(this.verdict(), "bad", true)
+      }
       if (seen.mine) { this.marks.landed.position.set(m.land_x, 0.016, m.land_z); this.marks.landed.visible = true }
       seen.mine = false
       this.hooks.board()
@@ -284,7 +304,7 @@ export class Play {
       while (this.acc >= STEP) {
         this.acc -= STEP
         const keys = live ? this.input.take() : 0
-        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed); this.key = keyOf(this.me, this.key) } else sim.step(keys)
+        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed, this.drill.place, this.drill.speed(this.feed)); this.key = keyOf(this.me, this.key) } else sim.step(keys)
         if (this.mode === "match") tape.record()
         this.events()
         if (this.slow > 0) { this.acc = 0; break }
