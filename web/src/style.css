@@ -1336,6 +1336,23 @@ body:has(#replay:not([hidden])) .keys {
   white-space: nowrap;
 }
 
+.hud-ping {
+  position: absolute;
+  top: var(--pad-y);
+  right: var(--pad-x);
+  padding: 4px 10px;
+  background: var(--bg-plate-soft);
+  border-right: 3px solid var(--state);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* The speed of a smash comes up in the same corner. */
+.hud-ping:not([hidden]) ~ .hud-speed { top: calc(var(--pad-y) + 36px); }
+.hud-ping[data-state="good"] { --state: #4fce8d; }
+.hud-ping[data-state="fair"] { --state: var(--accent); }
+.hud-ping[data-state="bad"] { --state: var(--neg); color: var(--neg); }
+
 .hud-tip kbd {
   min-width: 21px;
   height: 21px;

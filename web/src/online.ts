@@ -62,6 +62,8 @@ export class Online {
 
   get open() { return !!this.link }
   get playing() { return !!this.duel }
+  /** Milliseconds to the friend and back during a match, 0 while unknown or silent. */
+  get ping() { const d = this.duel; return d && performance.now() - d.heardAt.ms < QUIET ? Math.round(d.rtt) : 0 }
 
   /** Goes into a room, or makes one. */
   async enter(code = "") {
