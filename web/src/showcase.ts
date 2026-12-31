@@ -63,6 +63,7 @@ export class Showcase {
       if (!m.sc.won && this.on.length === 1) m.sc.phase = m.st.stroke || this.clock > m.next - 0.45 || this.clock < m.next - 6.2 && m.st.t > 0 ? PHASE.RALLY : PHASE.DEAD
       m.a.update(dt, m.st, m.sc)
     }
+    this.stage.arena.tread(this.on.map(m => m.a))
     if (this.racket) { this.spin += dt * 0.7; this.racket.rotation.set(0, this.spin, 0); this.racket.rotation.z = -0.32 }
     const c = this.stage.camera, two = this.on.length > 1, fov = 26
     // Alone on the select screen a player is seen from the chest up, and in full while swinging.

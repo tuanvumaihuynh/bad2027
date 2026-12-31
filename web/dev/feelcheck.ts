@@ -1,11 +1,13 @@
 // Checks what makes a hit felt: the row of clean hits, the applause that is over before the serve and the
-// view that closes in. Usage: bun dev/feelcheck.ts
+// view that closes in, the shuttle that turns over and the pace of a replay. Usage: bun dev/feelcheck.ts
 import assert from "node:assert/strict"
 import * as THREE from "three"
 import { Sound } from "../src/audio"
 import { Run } from "../src/run"
-import { PHASE, STROKES } from "../src/sim"
+import { Shuttle } from "../src/shuttle"
+import { PHASE, Sim, STEP, STROKES } from "../src/sim"
 import { Stage } from "../src/stage"
+import { Tape } from "../src/tape"
 
 // ---- The row of clean hits ----
 const hit = (hits: number, hitter: number, more = {}) => [{ phase: PHASE.RALLY, hits, hitter, served: 0, clean: 0.05, guard: 0, whiffs: 0, last_stroke: 0, last_speed: 0, ...more }, { grade: 0, err: 0 }] as unknown as Parameters<Run["strike"]>
@@ -64,5 +66,59 @@ for (const [punch, near] of [[1.6, 0], [0, 2], [1.6, 2]]) {
     return new THREE.Vector3(0, 0, 6.7).project(camera).y
   }
   assert(low(0, 0) > -1 && low(punch, near) >= low(0, 0), `closing in crops nothing at the bottom: ${low(punch, near)}`)
+}
+
+// ---- The shuttle turns over once for every hit, however the match is played back ----
+const sim = await Sim.from(await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()), cam = new THREE.PerspectiveCamera(), v = new THREE.Vector3(), m = sim.m
+const draw = (s: Shuttle) => {
+  const by = sim.players[m.hitter], b = sim.shuttle
+  s.update(STEP, b, 0, m.phase === PHASE.RALLY, m.phase === PHASE.SERVE, cam, null, { n: m.hits, since: by.stroke > 0 && by.hit > 0.5 ? by.t - by.lead : Infinity, speed: m.last_speed })
+  return s.cork.angleTo(v.set(b.vx, b.vy, b.vz))
+}
+sim.init({ seed: 7, level: 1, style: 0, target: 11, need: 1 })
+const straight = new Shuttle(new THREE.Group()), back = new Shuttle(new THREE.Group()), late = 14, states: Float64Array[] = []
+let since = 1, hits = 0, turned = 0, serves = 0
+for (let i = 0; i < 120 * 90; i++) {
+  const nets = m.nets
+  sim.auto(); states.push(sim.raw().slice())
+  if (nets !== m.nets) since = -9   // the tape turns a shuttle in its own way
+  if (m.hits !== hits) { hits = m.hits; since = 0 } else since += STEP
+  if (m.phase === PHASE.SERVE && m.timer < STEP * 1.5) straight.reset(sim.shuttle, true)   // as at the end of a replay
+  const off = draw(straight)
+  // Online a late key goes back to before the hit and plays forward again, between two frames.
+  if (i > late && Math.abs(since - 0.06) < STEP / 2) for (let k = late; k >= 0; k--) { sim.restore(states[i - k]); if (k === late || k === 0) draw(back) } else draw(back)
+  if (m.phase !== PHASE.RALLY || since < 0) continue
+  if (since === 0 && off > 1.2) turned++
+  if (since === 0 && m.served > 0.5) { serves++; assert(off > 1.2, `serve ${serves} turns over too, after a replay as well`) }
+  if (since > 0.12) assert(off < 0.75, `the cork leads after the turn, not ${off.toFixed(2)} rad off, ${since.toFixed(2)} s after the hit`)
+  if (since > 0.4) assert(off < 0.2, `and is steady by then, not ${off.toFixed(2)} rad off`)
+  if (since > 0.35) assert(back.cork.angleTo(straight.cork) < 0.12, "going back ends in the same picture")
+}
+assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${turned} of ${hits} hits`)
+{
+  // A hit that a late key undoes for a moment, and that comes after all.
+  const hitsAt = (i: number) => { sim.restore(states[i]); return m.phase === PHASE.RALLY ? m.hits : 0 }
+  const at = states.findIndex((_, i) => i > 600 && hitsAt(i - 60) > 1 && hitsAt(i) === hitsAt(i - 1) + 1), s = new Shuttle(new THREE.Group())
+  const show = (i: number) => { sim.restore(states[i]); return draw(s) }
+  for (let i = at - 60; i < at; i++) show(i)
+  assert(show(at) > 1.2, "it turns over when first seen")
+  for (let i = at - 6; i < at; i++) show(i)
+  for (let i = at; i < at + 20; i++) assert(show(i) < 0.3, "and not again")
+}
+
+// ---- A replay slows down round the hit, and is no longer than it was ----
+{
+  const tape = new Tape(sim), read = (i: number) => { sim.restore(states[i]); return { phase: m.phase, hits: m.hits } }
+  // A point that ends less than a second after its last hit, so that the hit is on the tape.
+  const end = states.findIndex((_, i) => i > 300 && read(i).phase === PHASE.DEAD && read(i).hits > read(i - 110).hits) + 100
+  tape.play({ steps: states.slice(end - 250, end), side: 1, stroke: "smash", kmh: 0, shots: 9, good: true, score: [1, 0] })
+  let real = 0, at = 0, seenHits = m.hits, before = sim.raw().slice(0, 3), slowest = 1
+  while (tape.step(1 / 60) >= 0) {
+    real += 1 / 60; at = Math.max(at, tape.rate); slowest = Math.min(slowest, tape.rate)
+    if (m.hits !== seenHits) { seenHits = m.hits; assert(tape.rate < 0.15, "a hit is shown at the slowest"); assert(v.fromArray(sim.raw()).distanceTo(new THREE.Vector3(...before)) < 0.25, "the shuttle does not jump at a hit") }
+    before = sim.raw().slice(0, 3)
+  }
+  assert(slowest < 0.15 && at > 0.6, "slow at the hit, quick elsewhere")
+  assert(real > 3 && real < 5.5, `a replay takes a few seconds, not ${real.toFixed(1)}`)
 }
 console.log("all checks passed")

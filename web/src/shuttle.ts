@@ -7,6 +7,17 @@ const N = 22
 // How the cork points in the server's hand, and how much larger than life the shuttle is drawn.
 export const HELD = new THREE.Vector3(0.15, -1, 0.1).normalize(), SCALE = 1.45
 
+/** The last stroke: its number in the match, the seconds since it (none when it is over, or was the machine's) and its speed. */
+export interface Struck { n: number, since: number, speed: number }
+// The racket sends the shuttle off feathers first. The heavy cork swings round to the front, too far, and back
+// in ever smaller swings, faster the harder the hit. This is how much of the first angle is left, one at contact.
+// Real ones turn within a frame or two of the screen, so these take about twice as long.
+const LOOSE = 0.36
+const swing = (since: number, speed: number) => {
+  const w = 30 + 0.35 * speed, damp = LOOSE / Math.sqrt(1 - LOOSE * LOOSE), a = w * since * Math.sqrt(1 - LOOSE * LOOSE)
+  return since < 0.5 ? Math.exp(-damp * a) * (Math.cos(a) + damp * Math.sin(a)) : 0
+}
+
 export class Shuttle {
   readonly group = new THREE.Group()
   private body = new THREE.Group()
@@ -17,7 +28,12 @@ export class Shuttle {
   private ring: THREE.Mesh
   private dot: THREE.Mesh
   private shade: THREE.Mesh
-  private dir = new THREE.Vector3(0, -1, 0)
+  private dir = new THREE.Vector3(0, -1, 0)    // the way of the flight
+  readonly cork = this.dir.clone()             // where the cork points
+  private hit: number | null = null            // the stroke that is flying, and how it began:
+  private turned = 0                           // the last stroke that turned it over
+  private tip = 0                              // the angle between the two at contact
+  private axis = new THREE.Vector3(1, 0, 0)
   private spin = 0
 
   constructor(scene: THREE.Object3D) {
@@ -67,21 +83,31 @@ export class Shuttle {
     scene.add(this.group, this.trail)
   }
 
-  reset(b: Body) { this.pts.forEach(p => p.set(b.x, b.y, b.z)) }
+  /** Starts the trail again. After a `cut` the stroke on the way was not seen to begin. */
+  reset(b: Body, cut = false) { this.pts.forEach(p => p.set(b.x, b.y, b.z)); if (cut) { this.hit = null; this.turned = 0 } }
   /** A clean hit leaves a golden trail, up to the next hit. */
   shine(on: boolean) { this.gold.value = Number(on); (this.trail.material as THREE.Material).blending = on ? THREE.NormalBlending : THREE.AdditiveBlending }
 
-  update(dt: number, b: Body, ahead: number, live: boolean, held: boolean, cam: THREE.Camera, mark: { x: number, z: number, t: number, ok: boolean } | null) {
+  update(dt: number, b: Body, ahead: number, live: boolean, held: boolean, cam: THREE.Camera, mark: { x: number, z: number, t: number, ok: boolean } | null, struck: Struck) {
     const p = this.group.position.set(b.x + b.vx * ahead, Math.max(0.03, b.y + b.vy * ahead), b.z + b.vz * ahead)
     const speed = Math.hypot(b.vx, b.vy, b.vz)
-    if (held) this.dir.copy(HELD)
+    if (held) { this.cork.copy(HELD); this.hit = struck.n }
     else if (live && speed > 0.5) {
-      // The cork swings round to lead within a few hundredths of a second.
       const v = new THREE.Vector3(b.vx, b.vy, b.vz).divideScalar(speed)
+      if (struck.n !== this.hit) {
+        // Online a late key can undo a stroke for a moment. When it comes again it has had its turn.
+        this.tip = this.hit === null || struck.n <= this.turned ? 0 : v.angleTo(this.cork)
+        this.hit = struck.n; this.turned = Math.max(this.turned, struck.n); this.dir.copy(v)
+        if (this.axis.crossVectors(v, this.cork).lengthSq() < 1e-6) this.axis.set(v.z, 0, -v.x)
+        this.axis.normalize()
+      }
+      // The net turns it too, only softly.
       this.dir.lerp(v, 1 - Math.exp(-28 * dt)).normalize()
-    } else if (!live) this.dir.lerp(new THREE.Vector3(0.95, -0.3, 0.1), 1 - Math.exp(-9 * dt)).normalize()
+      // The swing hangs on the time since the stroke alone, so stepping a replay or playing a match again gives the same picture.
+      this.cork.copy(this.dir).applyAxisAngle(this.axis, this.tip * swing(struck.since, struck.speed))
+    } else if (!live) this.cork.lerp(new THREE.Vector3(0.95, -0.3, 0.1), 1 - Math.exp(-9 * dt)).normalize()
     this.spin += dt * speed * 1.4
-    this.body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.dir)
+    this.body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.cork)
     this.body.rotateY(this.spin)
 
     for (let i = N - 1; i > 0; i--) this.pts[i].lerp(this.pts[i - 1], Math.min(1, dt * 85))
