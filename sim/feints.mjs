@@ -63,12 +63,12 @@ export function feinter(often, only) {
         ;[shown, real] = only ?? (high ? [[L, J], [J, K], [L, K], [K, L]][Math.floor(roll/often*4)] : p.cy < 1.6 && p.cz < 2.3 ? [J, K] : [0, 0])
         if (only && (!high || !shown)) shown = 0
         if (!shown) { roll = 1; return key }
-        // The hands change over somewhere between half a second and a tenth of a second before the hit.
-        tap = .19 + .16*rnd()
+        // The hands change over somewhere between half a second and a tenth of a second before the hit, now and then during the swing.
+        tap = .12 + .23*rnd()
       }
       if (!shown) return key
       const move = key & ~(J | K | L), left = p.stroke ? p.lead - p.t : m.cue + SWING
-      if (p.stroke) return move
+      if (p.stroke) return move | (left <= tap ? real : 0)
       return shot ? move | (left <= tap ? real : shown) : move
     }
   }

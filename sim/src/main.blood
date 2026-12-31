@@ -903,9 +903,12 @@ const POISE: f64 = 0.24
 fn pretend(mut m: Match, i: f64, cy: f64, left: f64) {
     let p = get(m, i)
     p.shown = DT   // decided, once for every shuttle
-    if m.level > 0.25 && left > 0.8 * POISE && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.8 && rand(mut m) < 0.05 + 0.024 * (p.guile - 5.0) {
+    let low = cy < 1.7
+    // At the net the last stride is still under way as the racket goes out.
+    if m.level > 0.25 && left > (if low { 0.6 } else { 0.8 }) * POISE && abs(p.x - p.want_x) + abs(p.z - p.want_z) < (if low { 1.8 } else { 0.8 })
+        && rand(mut m) < (0.05 + 0.024 * (p.guile - 5.0)) * (if low { 0.3 } else { 1.0 }) {
         if cy > 1.95 && p.backhand < 0.5 { p.hold = if rand(mut m) < 0.6 { B_SMASH } else { B_DROP } }
-        else if cy < 1.7 { p.hold = B_DROP }
+        else if low { p.hold = B_DROP }
     }
     put(mut m, i, p)
 }
@@ -1017,7 +1020,7 @@ fn bot(mut m: Match, i: f64) {
         c.button = if c.hold == B_SMASH { B_DROP } else { B_CLEAR }
         c.show = c.hold
         c.hold = 0.0
-        c.late = 0.8
+        c.late = 0.5   // it has had time to plan this
     }
     put(mut m, i, c)
     let n = plan(m, i, c.button, 0.09, 0.32, due, 2.2, true)
@@ -1317,6 +1320,7 @@ fn human(mut m: Match, input: u32) {
     m.cue = 9.0
     m.chance = 0.0
     if m.phase != RALLY {
+        honest(mut p)
         p.hold = 0.0
         p.charge = 0.0
         if press > 0.0 && !swinging { p.button = press }
@@ -1366,7 +1370,7 @@ fn human(mut m: Match, input: u32) {
         if p.button > 0.0 {
             p.buffer -= DT
             let st = pick(p.button, p.cy, p.cz, swift_in(m))
-            if !bit(input, key_of(p.button)) || st == p.stroke { p.button = 0.0 }
+            if !bit(input, key_of(p.button)) || st == p.stroke || p.button == button_of(p.stroke) { p.button = 0.0 }
             else if p.buffer <= 0.0 {
                 if p.show <= 0.0 { p.show = button_of(p.stroke) }
                 p.late = lateness(left + SURE)
