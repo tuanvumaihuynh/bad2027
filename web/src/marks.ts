@@ -1,12 +1,26 @@
 // Marks on the floor: where to stand, when to let go, where the shot will go,
 // and in practice the target to hit. Bars at the players' feet show stamina.
 import * as THREE from "three"
-import { RING, STROKES, type MatchState, type PlayerState, type Stroke } from "./sim"
+import { RING, STROKES, type MatchState, type PlayerState, type Sim, type Stroke } from "./sim"
 
 export const SIDE = 2.59, END = 6.7
+const SHORT = 1.98   // the short service line
 const FORE = 0xffe14d, BACK = 0x58b8ff, GOOD = 0x5dff9b
 const ATTACKS: Stroke[] = ["smash", "kill"]
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+type Mark = { dot: Flat, stray: Flat }
+
+// The letter of a key, drawn as on the cards of the display.
+function cap(letter: string): THREE.Sprite {
+  const c = document.createElement("canvas"), g = c.getContext("2d")!
+  c.width = c.height = 64
+  g.fillStyle = "#0b1016d0"; g.beginPath(); g.roundRect(4, 4, 56, 56, 13); g.fill()
+  g.lineWidth = 3; g.strokeStyle = "#ffffffb0"; g.stroke()
+  g.fillStyle = "#fff"; g.font = "700 38px 'Archivo Variable', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(letter, 32, 34)
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace
+  const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }))
+  o.scale.setScalar(0.3); o.renderOrder = 3; return o
+}
 
 /** How far from the good spot a block still works at this speed: `lunge` times `reach` in main.blood. */
 const lunge = (p: PlayerState) => (0.35 + 0.22 * Math.hypot(p.vx, p.vz)) * (1 + 0.3 * (p.height - 1.78) + 0.024 * (p.defence - 5))
@@ -21,8 +35,8 @@ export class Marks {
   private best: Flat
   private rim: Flat
   readonly closing: Flat
-  private dot: Flat
-  private stray: Flat
+  private aim: Mark
+  private serves: (Mark & { stroke: "serveShort" | "serveHigh", key: THREE.Sprite })[]
   private shown = false
 
   constructor(scene: THREE.Object3D) {
@@ -36,11 +50,30 @@ export class Marks {
     this.best = flat(new THREE.CircleGeometry(SHUFFLE, 48), FORE, 0.3)
     this.rim = flat(new THREE.RingGeometry(RING - 0.035, RING, 96), FORE, 0.95)
     this.closing = flat(new THREE.RingGeometry(0.965, 1, 96), 0xffffff, 0.9)
-    this.dot = flat(new THREE.CircleGeometry(0.15, 28), 0xffffff, 0.95)
-    this.stray = flat(new THREE.RingGeometry(0.88, 1, 64), 0xffffff, 0.95)
+    const mark = (): Mark => ({ dot: flat(new THREE.CircleGeometry(0.15, 28), 0xffffff, 0.95), stray: flat(new THREE.RingGeometry(0.88, 1, 64), 0xffffff, 0.95) })
+    this.aim = mark()
+    this.serves = ([["serveShort", "J"], ["serveHigh", "K"]] as const).map(([stroke, letter]) => { const key = cap(letter); key.visible = false; scene.add(key); return { stroke, key, ...mark() } })
   }
 
-  hide() { this.spot.visible = this.best.visible = this.rim.visible = this.closing.visible = this.dot.visible = this.stray.visible = this.shown = false }
+  // The ring is the real scatter of a well-timed shot. `c` says how risky that is.
+  private put({ dot, stray }: Mark, x: number, z: number, by: number, c: number) {
+    dot.position.set(x, 0.016, z); stray.position.copy(dot.position); stray.scale.setScalar(Math.max(0.22, by))
+    dot.material.color.set(c); stray.material.color.set(c)
+  }
+
+  /** Where my serve will land: a mark for each key that serves, until one is pressed. Nobody else is shown them. */
+  serve(sim: Sim, live: boolean) {
+    const on = live && sim.serving, chosen = STROKES[sim.players[0].stroke]
+    for (const s of this.serves) {
+      s.dot.visible = s.stray.visible = on && (chosen === s.stroke || chosen === "none"); s.key.visible = on && chosen === "none"
+      if (!s.dot.visible) continue
+      const { x, z, stray } = sim.serve(s.stroke), out = Math.abs(x), far = -z
+      this.put(s, x, z, stray, out + stray > SIDE || out < stray || far + stray > END || far - stray < SHORT ? 0xffb03a : 0xffffff)
+      s.key.position.set(x, 0.42, z)
+    }
+  }
+
+  hide() { this.spot.visible = this.best.visible = this.rim.visible = this.closing.visible = this.aim.dot.visible = this.aim.stray.visible = this.shown = false; for (const s of this.serves) s.dot.visible = s.stray.visible = s.key.visible = false }
 
   update(dt: number, m: MatchState, me: PlayerState, live: boolean) {
     // Anywhere in the ring will do: its rim is yellow for a forehand and blue for a backhand, as the
@@ -64,13 +97,11 @@ export class Marks {
     }
     this.shown = show
     const aiming = live && m.lock > 0.5 && (me.hold > 0 || me.stroke > 0 && me.hit === 0 || me.buffer > 0)
-    this.dot.visible = this.stray.visible = aiming
+    this.aim.dot.visible = this.aim.stray.visible = aiming
     if (!aiming) return
-    this.dot.position.set(m.mark_x, 0.016, m.mark_z); this.stray.position.copy(this.dot.position)
-    // The ring is the real scatter of a well-timed shot. Red means the aim itself is out.
-    const x = Math.abs(m.mark_x), z = -m.mark_z, c = x > SIDE || z > END ? 0xff4b3d : x + m.stray > SIDE || z + m.stray > END ? 0xffb03a : 0xffffff
-    this.dot.material.color.set(c); this.stray.material.color.set(c)
-    this.stray.scale.setScalar(Math.max(0.22, m.stray))
+    // Red means the aim itself is out.
+    const x = Math.abs(m.mark_x), z = -m.mark_z
+    this.put(this.aim, m.mark_x, m.mark_z, m.stray, x > SIDE || z > END ? 0xff4b3d : x + m.stray > SIDE || z + m.stray > END ? 0xffb03a : 0xffffff)
   }
 }
 
