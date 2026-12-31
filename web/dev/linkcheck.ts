@@ -53,11 +53,15 @@ for (const dead of ["room", "channel"] as const) {
   p.play(); p.run(8000)
   for (const at of p.got) assert(most(at, now - 6000) < 60, `with the ${dead} dead one way, packets go on`)
 }
-{
+// The room stalls one way, in the lobby or in a match, also while the friend's channel is dead.
+for (const [play, deaf, ms] of [[true, false, 15000], [true, true, 15000], [true, false, 300000], [true, true, 300000], [false, false, 300000]] as const) {
   const p = pair([0, 1].map(() => ({ room: { delay: 40 }, channel: { delay: 50 } })))
-  p.play(); p.run(3000); p.ways[0].room.stalled = true; p.run(60000); p.release(0); p.run(3000)
+  if (play) p.play()
+  p.run(3000); p.ways[0].room.stalled = true; p.ways[1].channel.dead = deaf; p.run(ms)
+  const from = now; p.release(0); p.run(3000)
+  if (play) for (const at of p.got) assert(most(at, from) < 60)
   const before = p.room[0]; p.run(1000)
-  assert(p.room[0] - before > 25, "the room is used in full again once it works")
+  if (play) assert(p.room[0] - before > 25, "the room is used in full again once it works")
 }
 console.log("all checks passed")
 process.exit(0)
