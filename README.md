@@ -6,9 +6,9 @@ BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
 singles against the computer or a friend, or practise against a shuttle machine. There are
 11 players, each with their own look, build and strengths, and 8 rackets.
 
-The match runs in [Blood](https://blood-lang.org), compiled to 73 KB of
-WebAssembly. Three.js draws it. There are no animation or audio files: strokes
-are posed in code and solved with inverse kinematics, and sounds are synthesised.
+The match runs in [Blood](https://blood-lang.org), compiled to 77 KB of
+WebAssembly. Three.js draws it. There are no animation files: strokes are posed in
+code and solved with inverse kinematics. Sounds are synthesised, but for the shoes, whose squeaks are real.
 
 ## Play it
 
@@ -27,15 +27,18 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 
 | Key | Action |
 | --- | --- |
-| WASD or arrows | Run into the ring; there, aim the shot you hold |
-| J or Z | Drop, net shot at the front, or block against a smash |
-| K or X | Clear, or lift a low shuttle |
+| WASD or arrows | Run into the ring; there, aim the shot you hold; before your serve, aim it |
+| J or Z | Serve short, drop, net shot at the front, or block against a smash |
+| K or X | Serve high, clear, or lift a low shuttle |
 | L or C | Smash, drive below smash height, or counter-drive against a smash |
 | Space | Jump |
 | Shift | Leave a shuttle that is flying out |
 | Esc | Pause |
 | R | See the last point again |
 | H | Show or hide the list of keys |
+
+To serve, move the two marks with the direction keys and press J for the short one or K for the high
+one. Close to a line the marks turn orange: now and then such a serve is out.
 
 Hold a shot, aim, and let go when the closing ring meets the circle. Near the ring the
 direction keys go over from running to aiming, and your feet finish the way by themselves. A
@@ -136,8 +139,8 @@ bun dev/gripcheck.ts               # fails if fingers leave the handle, joints b
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
 bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor, a joint snaps or shakes, or the free arm goes through the strings
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
-bun dev/stepcheck.ts               # fails if the feet fall behind a fast player, or shoes sound without coming down
-bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the ring lies about where a block works, the shuttle turns over wrongly or a replay runs at the wrong pace
+bun dev/stepcheck.ts               # fails if the feet fall behind a fast player, or shoes squeak at the wrong moment
+bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the ring lies about where a block works, the shuttle turns over wrongly or a replay runs at the wrong pace, or the marks of a serve lie or show to the rival
 bun dev/viewcheck.ts               # fails if too many shots leave the picture, or the camera jerks, moves for a flat shot or is late for your hit
 bun dev/netplay.ts            # two sides on made-up networks: they must stay the same
 bun dev/body.ts               # fails on holes, bad bone weights, skin through cloth or slow builds
@@ -205,3 +208,8 @@ It has no connection with, or approval from, any athlete, brand or federation.
 ## Credits
 
 The skeleton comes from Quaternius's Universal Animation Library (CC0).
+
+The squeaks of the shoes are cut from recordings on Freesound, all CC0:
+[sneaker squeak rubber](https://freesound.org/s/88502/) and [sneaker_skid](https://freesound.org/s/68247/) by shakaharu,
+[Rubber Shoe Squeak](https://freesound.org/s/187343/) by baidonovan and
+[Basketball noises singular Person](https://freesound.org/s/708054/) by whi1ter1ce.

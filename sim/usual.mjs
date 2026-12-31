@@ -85,11 +85,11 @@ export function measure(level, count, player = usual, from = 0) {
 export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest} | overhead backhands ${pc(r.back, r.high)}, in the corner ${pc(r.cornered, r.corner)} of ${r.corner} | misnamed ${r.misnamed} of ${r.swings}`
 if (job) done(measure(job.level, job.n, usual, job.from))
 else if (import.meta.main) {
-  const count = Number(process.argv[2] || 100), jobs = SKILL.flatMap((_, level) => Array.from({ length: PARTS }, (_, i) => ({ level, ...part(count, PARTS, i) }))), got = await pool(import.meta.url, jobs)
+  const count = Number(process.argv[2] || 300), jobs = SKILL.flatMap((_, level) => Array.from({ length: PARTS }, (_, i) => ({ level, ...part(count, PARTS, i) }))), got = await pool(import.meta.url, jobs)
   for (const [level, skill] of SKILL.entries()) {
     const parts = got.filter((_, i) => jobs[i].level === level), r = { ...total(parts), longest: Math.max(...parts.map(a => a.longest)) }
     // Wide enough for luck, tight enough that a level cannot quietly become another.
-    const [lo, hi] = [[.82, .99], [.4, .72], [.06, .3]][level]
+    const [lo, hi] = [[.82, .98], [.46, .68], [.07, .27]][level]
     console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r)); judge(r.attacks, level, true, true)
     // An overhead backhand is for the deep backhand corner, when the feet stop short of going round. Never in midcourt.
     assert(r.cornered > .15*r.corner && r.cornered < .6*r.corner, `${pc(r.cornered, r.corner)} of the high shuttles in the corner are backhands`)

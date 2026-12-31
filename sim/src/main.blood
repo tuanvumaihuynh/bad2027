@@ -629,6 +629,32 @@ fn force(p: Player, load: f64, q: f64) -> f64 {
 const FLOOR: f64 = 0.9
 const LOW_OVER: f64 = 0.04   // m a person's smash passes lower over the tape than other shots
 
+// ---- Where a serve goes ----
+// The aim moves it about the diagonal service court, never closer to a line than 14 cm at the short
+// service line, where a good serve lives, and 17 cm elsewhere.
+fn serve_x(p: Player, sd: f64) -> f64 { (if p.x > 0.0 { -1.295 } else { 1.295 }) + 1.12 * clamp(p.aim_x, -1.0, 1.0) * sd }
+fn serve_depth(p: Player, st: f64) -> f64 {
+    let az = clamp(p.aim_z, -1.0, 1.0)
+    if st == SERVE_SHORT { 2.4 + (if az < 0.0 { 0.28 } else { 0.9 }) * az } else { 6.1 + (if az < 0.0 { 1.1 } else { 0.42 }) * az }
+}
+// How far it may land from there, each way. Only the last bit towards a line is a risk: nearly one in ten
+// of the tightest to the net is a fault, one in twenty-five at the other lines, and no ordinary one.
+fn serve_stray(p: Player, st: f64) -> f64 {
+    let risk = clamp(std.f64.max(abs(p.aim_x), if st == SERVE_SHORT { 0.0 - p.aim_z } else { p.aim_z }), 0.0, 1.0)
+    0.09 + 0.2 * risk * risk
+}
+fn may_serve(m: Match) -> bool { m.phase == SERVE && m.server < 0.5 && m.timer > (if m.two > 0.5 { READY } else { 0.35 }) }
+
+// For the marks on the floor of player 0, so that they are the serve itself and not a copy of its numbers.
+@export("sim_may_serve")
+pub fn sim_may_serve(m: Match) -> f64 { if may_serve(m) { 1.0 } else { 0.0 } }
+@export("sim_serve_x")
+pub fn sim_serve_x(m: Match) -> f64 { serve_x(m.p0, 1.0) }
+@export("sim_serve_depth")
+pub fn sim_serve_depth(m: Match, st: f64) -> f64 { serve_depth(m.p0, st) }
+@export("sim_serve_stray")
+pub fn sim_serve_stray(m: Match, st: f64) -> f64 { serve_stray(m.p0, st) }
+
 // Steeper than this a net shot goes up and down on the spot: no speed carries it to its target.
 const STEEP: f64 = 1.1
 
@@ -667,19 +693,14 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     depth += borrowed
     if free { depth = std.f64.min(depth, BACK) }
     let tx = ax * width * sd
-    if st == SERVE_HIGH || st == SERVE_SHORT {
-        depth = if st == SERVE_HIGH { 6.1 } else { 2.4 }
-        let half = if p.x > 0.0 { -1.0 } else { 1.0 }
-        tx = half * (1.25 + 0.85 * ax * sd * half)
-    }
+    let serving = st == SERVE_HIGH || st == SERVE_SHORT
     // Loose timing and a long stretch cost accuracy.
     let slack = slack_for(m, p, st, q)
-    if st == SERVE_HIGH || st == SERVE_SHORT { slack = 0.08 }
     slack += 0.8 * botch
     // How the human misses: a late swing drags the shuttle out to the racket
     // side, an early one pulls it across and down, and a run carries it along.
     let early: f64 = 0.0
-    if st != SERVE_HIGH && st != SERVE_SHORT {
+    if !serving {
         let grace = window(p, st, rapid(m))
         let off = clamp((abs(p.grade) - grace) / 0.10, 0.0, 1.0)
         let out = sd * hand_sign(p) * (if p.backhand > 0.5 { -1.0 } else { 1.0 })
@@ -691,8 +712,14 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         if p.grade < 0.0 { early = off }
         tx += p.vx * 0.13 * hurry(p)
     }
-    tx += spread(mut m) * slack * 1.2
-    depth += spread(mut m) * slack * (if depth < 2.5 { 0.55 } else { 1.1 })
+    if serving {
+        slack = serve_stray(p, st)
+        tx = serve_x(p, sd) + spread(mut m) * slack
+        depth = serve_depth(p, st) + spread(mut m) * slack
+    } else {
+        tx += spread(mut m) * slack * 1.2
+        depth += spread(mut m) * slack * (if depth < 2.5 { 0.55 } else { 1.1 })
+    }
     depth = std.f64.max(0.35, depth)
     let dx = tx - p.cx
     let dz = 0.0 - sd * depth - p.cz
@@ -753,7 +780,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         vx: h * dx / dist, vy: l.speed * std.f64.sin(l.elev), vz: h * dz / dist,
     }
     m.hitter = i
-    m.served = if st == SERVE_HIGH || st == SERVE_SHORT { 1.0 } else { 0.0 }
+    m.served = if serving { 1.0 } else { 0.0 }
     m.hits += 1.0
     m.rally += 1.0
     m.last_stroke = st
@@ -985,7 +1012,9 @@ fn bot(mut m: Match, i: f64) {
     if m.phase == SERVE {
         if m.server == i && m.timer > p.think && p.stroke == NONE {
             p.button = if rand(mut m) < 0.55 { B_DROP } else { B_CLEAR }
-            p.aim_x = spread(mut m)
+            p.aim_x = 0.8 * spread(mut m)
+            // A short serve that is longer than need be is a gift, so it varies towards the net only.
+            p.aim_z = if p.button == B_DROP { -0.6 * rand(mut m) } else { 0.6 * spread(mut m) }
             put(mut m, i, p)
             start_serve(mut m, i)
         }
@@ -1009,6 +1038,8 @@ fn bot(mut m: Match, i: f64) {
             // Judge the line. Better bots are fooled less.
             let miss = spread(mut m) * (0.35 - 0.13 * m.level)
             let far = std.f64.max(abs(m.land_x) - HALF_W, abs(m.land_z) - HALF_L)
+            // A serve can also fall short of the service line, or in the wrong half.
+            if m.served > 0.5 { far = std.f64.max(far, std.f64.max(SHORT - abs(m.land_z), m.land_x * (if get(m, m.hitter).cx > 0.0 { 1.0 } else { -1.0 }))) }
             p.leave = if m.land_in < 0.5 && far + miss > 0.06 { 1.0 } else { 0.0 }
             // The hand of the last stroke says nothing about this one.
             if p.stroke == NONE { p.backhand = 0.0 }
@@ -1122,8 +1153,6 @@ fn start_serve(mut m: Match, i: f64) {
     p.cz = m.s.z
     put(mut m, i, p)
 }
-
-fn approach(v: f64, want: f64, max: f64) -> f64 { v + clamp(want - v, 0.0 - max, max) }
 
 // The push goes along the change of velocity as a whole, so a diagonal gets no more of it.
 fn drive(mut p: Player, vx: f64, vz: f64, grip: f64) {
@@ -1415,9 +1444,18 @@ fn human(mut m: Match, input: u32) {
         p.hold = 0.0
         p.charge = 0.0
         if press > 0.0 && !swinging { p.button = press }
-        if m.phase == SERVE { p.aim_x = approach(p.aim_x, mx, 6.0 * DT) }
+        if m.phase == SERVE && m.server < 0.5 {
+            // A key still down from the rally does not aim. A tap moves the mark by a hand's breadth, holding on takes it across.
+            if m.timer < 1.5 * DT { m.stale = input.to_f64() }
+            m.stale = (m.stale.to_u32() & input & 15).to_f64()
+            let keys = input & (m.stale.to_u32() ^ 511)
+            m.lock = if (keys & 15) != 0 && may_serve(m) { m.lock + DT } else { 0.0 }
+            let pace = if m.lock > 0.0 { (0.7 + 2.2 * smooth((m.lock - 0.12) / 0.4)) * DT } else { 0.0 }
+            p.aim_x = clamp(p.aim_x + axis(keys, 1, 2) * pace, -1.0, 1.0)
+            p.aim_z = clamp(p.aim_z + axis(keys, 8, 4) * pace, -1.0, 1.0)
+        }
         m.p0 = p
-        if m.phase == SERVE && m.server < 0.5 && p.stroke == NONE && p.button > 0.0 && m.timer > (if m.two > 0.5 { READY } else { 0.35 }) { start_serve(mut m, 0.0) }
+        if may_serve(m) && p.stroke == NONE && p.button > 0.0 { start_serve(mut m, 0.0) }
         move_player(mut m, 0.0, mx, 0.0 - up, m.phase == SERVE, ease)
         return
     }

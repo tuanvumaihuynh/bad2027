@@ -1,4 +1,4 @@
-// Fails when the feet cannot keep up with the body, when shoes sound without coming down or twice for one
+// Fails when the feet cannot keep up with the body, when shoes sound at rest or twice for one
 // landing, or when the split step and the lean are missing. Usage: bun dev/stepcheck.ts [seed]
 import assert from "node:assert/strict"
 import * as THREE from "three"
@@ -7,7 +7,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete, sceneFor, type Scene } from "../src/athlete"
 import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
 import { PHASE, Sim, STEP, type PlayerState } from "../src/sim"
-import { squeak } from "../src/squeak"
+import { Sound } from "../src/audio"
 ;(globalThis as any).self = globalThis
 let dice = Number(process.argv[2] ?? 1); Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
@@ -48,6 +48,14 @@ for (const [id, facing, back] of RUNNERS) for (const [v, push] of [[3.4, 14], [4
   assert(most[0] > 5 && most[1] < -4, `${way}: leans into the start and against the stop, ${most.map(x => x.toFixed(1))} degrees`)
 }
 for (const [id, n] of squeaked) assert(n >= 4, `${id}: stopping squeaks, ${n} times`)
+
+// ---- A turn at an even pace squeaks too ----
+{
+  const a = body(), p = still(); settle(a, p)
+  let grips = 0
+  for (let i = 0; i < 90; i++) { p.vx = 4 * Math.cos(i * DT * 5); p.vz = 4 * Math.sin(i * DT * 5); p.x += p.vx * DT; p.z += p.vz * DT; a.update(DT, p, scene()); if (i > 20) grips += a.falls.filter(f => f.force > 0 && f.grip > 0.2).length }
+  assert(grips >= 3, `turning squeaks, ${grips} times`)
+}
 
 // ---- The split step: off the floor just before the hit, back just after it ----
 {
@@ -106,14 +114,19 @@ for (const [slow, fps] of [[0.12, 60], [0.12, 120], [0.12, 240]]) {
   assert(grips > 5 && grips < steps * 0.6, "shoes grip now and then, not in most steps"); assert(lunges > 5 && pushes > 5)
 }
 
-// ---- The squeak: a pitch with overtones and a rough edge, in and out without a click ----
-for (const hz of [1800, 2500, 3500]) {
-  const rate = 48000, d = squeak(rate, hz, 0.1, 0), from = rate * 0.03 | 0, n = rate * 0.04 | 0
-  // The share of the sound within 100 Hz of `f`.
-  const near = (f: number) => { let sum = 0; for (let g = f - 100; g <= f + 100; g += 25) { let re = 0, im = 0; for (let i = 0; i < n; i++) { const a = 2 * Math.PI * g * i / rate; re += d[from + i] * Math.cos(a); im += d[from + i] * Math.sin(a) } sum += (re * re + im * im) * 2 / n } return sum / d.subarray(from, from + n).reduce((s, v) => s + v * v, 0) }
-  const [tone, over] = [near(hz), near(hz * 2)]
-  assert(Math.max(...d.map(Math.abs)) <= 1 && Math.abs(d[0]) < 0.05 && Math.abs(d.at(-1)!) < 0.05, `${hz} Hz: no click`)
-  assert(tone > 0.3 && tone < 0.9 && over > 0.08, `${hz} Hz: a pitch, not hiss, and no bare whistle: ${tone.toFixed(2)} on it, ${over.toFixed(2)} an octave up`)
+// ---- The squeaks: light ones for small moves, hard ones for brakes, none twice in a row, softer far away ----
+{
+  const played: { at: number, len: number, rate: number, gain: number }[] = [], sound = new Sound() as any, c = { currentTime: 0 }
+  class Node { constructor(_: unknown, readonly o: any) {} connect(to: any) { this.o.gain = to.o?.gain; return to } start(_: number, at: number, len: number) { played.push({ at, len, rate: this.o.playbackRate, gain: this.o.gain }) } }
+  Object.assign(globalThis, { AudioBufferSourceNode: Node, GainNode: Node }); Object.assign(sound, { c, burst() {}, tone() {}, place() {} })
+  const heard = (force: number, grip: number, far: boolean) => { played.length = 0; for (let i = 0; i < 4000; i++) { c.currentTime += 0.5; sound.step(1, force, grip, far) } return [...played] }
+  assert.equal(heard(1, 0.6, false).length, 0, "without the file nothing squeaks")
+  sound.shoes = {}
+  const light = heard(0, 0.3, false), small = heard(0.3, 0.15, false), hard = heard(0.6, 0.6, false), far = heard(0.6, 0.6, true), mean = (l: typeof played) => l.reduce((v, s) => v + s.gain, 0) / l.length, kinds = (l: typeof played) => new Set(l.map(s => s.at))
+  assert.equal(heard(0.5, 0, false).length, 0, "an even step does not squeak")
+  for (const l of [light, hard, far]) assert(l.length > 100 && l.every((s, i) => l.slice(Math.max(0, i - 3), i).every(o => o.at !== s.at) && Math.abs(s.rate - 1) <= 0.04), "no squeak returns within three, and the pitch hardly moves")
+  assert.equal(kinds(light).size, 5); assert.equal(kinds(hard).size, 7); assert([...kinds(light), ...kinds(small)].every(k => !kinds(hard).has(k)), "small moves and brakes sound different")
+  assert(mean(hard) > mean(light) * 1.3 && mean(far) < mean(hard) * 0.7, "a brake is louder, and the far side softer")
 }
 // ---- The cut to a serve: from any end of a rally both stand there at once, as they go on standing ----
 {

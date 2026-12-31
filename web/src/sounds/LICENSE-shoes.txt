@@ -1,0 +1,28 @@
+shoes.mp3 holds twelve squeaks cut from recordings on Freesound (https://freesound.org). Every one of them was
+published under Creative Commons 0 1.0 when it was checked on 2026-12-31. The cuts had low rumble and room noise
+lowered and their ends faded, and were set to the same loudness.
+
+In the file, in order: source, where it starts there, where it starts here, in seconds.
+
+Small moves
+  68247   4.525  0.040
+  68247  20.755  0.385
+  88502   8.645  0.695
+  187343  0.030  1.115
+  708054  0.630  1.545
+Brakes, turns, lunges and landings
+  88502   2.080  1.875
+  88502   3.365  2.405
+  68247  14.235  2.940
+  68247  42.995  3.445
+  68247  46.700  3.930
+  88502   5.765  4.410
+  88502   7.600  4.935
+
+Sources
+  68247   sneaker_skid.wav, by shakaharu                       https://freesound.org/s/68247/
+  88502   sneaker squeak rubber.wav, by shakaharu              https://freesound.org/s/88502/
+  187343  Rubber Shoe Squeak.wav, by baidonovan                https://freesound.org/s/187343/
+  708054  Basketball noises singular Person, by whi1ter1ce     https://freesound.org/s/708054/
+
+Licence: https://creativecommons.org/publicdomain/zero/1.0/
