@@ -2,6 +2,7 @@
 // painted textures and the officials are merged, so the whole hall costs a few dozen draw calls.
 import * as THREE from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+import type { Athlete } from "./athlete"
 
 const LINE = 0.04, W = 6.1, L = 13.4
 const SIDE = 6.6, BACK = -10.2, NEXT = 13.4   // the boards beside and behind the court, and the middle of the next court
@@ -50,7 +51,31 @@ const SPONSORS: [string, string, string, (c: C2) => void][] = [
 const CARPET = "#4f0d1b"
 const PANEL = 2.2, TALL = 0.72
 
-export interface Arena { group: THREE.Group, umpire: THREE.Group, judge: THREE.Group, net: THREE.Group, update(dt: number): void, shakeNet(x: number, power: number): void }
+export interface Arena { group: THREE.Group, umpire: THREE.Group, judge: THREE.Group, net: THREE.Group, update(dt: number): void, shakeNet(x: number, power: number): void, tread(who: Athlete[]): void }
+
+// The dark under a shoe that the shadow of the lamps leaves out: a soft spot under the heel and one under the
+// ball of each foot, so a raised heel lets go of the floor first. All of them are one draw call.
+const FEET = 2 * 2 * 2, CLEAR = 0.16   // this far off the floor, in metres, nothing is left of a spot
+function treads(scene: THREE.Object3D): Arena["tread"] {
+  const g = new THREE.InstancedBufferGeometry(), spot = new THREE.InstancedBufferAttribute(new Float32Array(FEET * 4), 4), p = new THREE.Vector3()
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute("spot", spot)
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: "attribute vec4 spot; varying vec3 v; void main(){ v = vec3(position.xz, spot.w); gl_Position = projectionMatrix * viewMatrix * vec4(position.x * spot.z + spot.x, .007, position.z * spot.z + spot.y, 1.); }",
+    fragmentShader: "varying vec3 v; void main(){ float d = max(0., 1. - dot(v.xy, v.xy)); gl_FragColor = vec4(0., 0., 0., v.z * d * d); }",
+  }))
+  m.frustumCulled = false; m.renderOrder = 1; scene.add(m)
+  return who => {
+    let n = 0
+    for (const a of who) for (const S of ["L", "R"]) for (const part of ["foot", "toe"]) {
+      const j = a.g(part + S), lift = j.p.y - j.restPos.y
+      a.root.localToWorld(p.copy(j.p))
+      const near = 1 - THREE.MathUtils.clamp((a.root.position.y + lift * a.root.scale.y) / CLEAR, 0, 1)
+      spot.setXYZW(n++, p.x, p.z, 0.15 - 0.03 * near, 0.7 * near * near)
+    }
+    g.instanceCount = n; spot.needsUpdate = true
+  }
+}
 
 export function buildArena(scene: THREE.Scene): Arena {
   const group = new THREE.Group()
@@ -228,7 +253,7 @@ export function buildArena(scene: THREE.Scene): Arena {
     for (let x = -8; x <= 8; x += 2) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.34), lamp); p.position.set(x, 9.5, z); group.add(p) }
   }
   return {
-    group,
+    group, tread: treads(group),
     umpire, judge, net: netting,
     update(dt) { sag.t.value += dt },
     shakeNet(x, power) { sag.t.value = 0; sag.x.value = x; sag.p.value = power },

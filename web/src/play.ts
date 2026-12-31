@@ -112,7 +112,7 @@ export class Play {
   private seat(umpire = true, judge = true) { this.stage.arena.umpire.visible = umpire; this.stage.arena.judge.visible = judge }
   // Brings it back after such a menu.
   resume() { if (!this.layer.visible) { this.layer.visible = true; this.cast.show(...this.athletes); this.place() } }
-  private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle); this.shuttle.shine(this.golden); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
+  private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle, true); this.shuttle.shine(this.golden); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
 
   // ---- Replays ----
   watch(clip: Clip, hold: boolean, asked = true) {
@@ -274,7 +274,7 @@ export class Play {
     const { sim, m, tape } = this
     if (tape.playing) {
       if (this.settle() || tape.paused) return
-      ahead = tape.step(dt); dt *= Tape.RATE
+      ahead = tape.step(dt); dt *= tape.rate
       if (ahead < 0) { if (this.held) tape.paused = true; else this.endReplay(); ahead = 0 }
     }
     else {
@@ -321,8 +321,11 @@ export class Play {
       a.update(dt, sim.players[i], sc, ahead)
       this.streaks[i].update(dt, a, sim.players[i])
     })
+    this.stage.arena.tread(this.mode === "practice" ? [this.athletes[0]] : this.athletes)
     if (this.mode === "practice") this.machine.update(dt, sim.players[1])
-    this.shuttle.update(dt, sim.shuttle, rally ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, null)
+    // The machine shoots cork first.
+    const by = sim.players[m.hitter], flips = by.stroke > 0 && by.hit > 0.5 && !(this.mode === "practice" && m.hitter === 1)
+    this.shuttle.update(dt, sim.shuttle, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, null, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed })
     if (tape.playing || this.mode === "demo") this.marks.hide(); else this.marks.update(dt, m, me, rally && live)
     this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER)
     if (m.hits !== this.drawn) {

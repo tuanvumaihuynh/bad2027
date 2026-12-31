@@ -11,7 +11,7 @@ let dice = 1; Math.random = () => (dice = dice * 16807 % 2147483647) / 214748364
 const secs = Number(process.argv[2] ?? 15), who = (process.argv.length > 3 ? process.argv.slice(3) : PLAYER_IDS) as PlayerId[]
 const gltf = await new GLTFLoader().parseAsync(await Bun.file(new URL("../public/models/athlete.glb", import.meta.url)).arrayBuffer(), "")
 const JOINTS = ["shoulderR", "upper_armR", "forearmR", "handR", "shoulderL", "upper_armL", "forearmL", "handL"], SHAKE = 40, MOST = 5, ROW = 3   // deg/s both ways, how many a second, and how many frames on end in one joint
-const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), frame() {} }
+const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), frame() {}, arena: { tread() {} } }
 let failed = false
 for (const fps of [30, 60, 120]) for (const screen of ["alone", "pair", "won"]) for (const id of who) {
   const made = new Map<PlayerId, Athlete>(), cast = { show() {}, get(id: PlayerId) { let a = made.get(id); if (!a) made.set(id, a = new Athlete(clone(gltf.scene), id, 1)); return a } }
