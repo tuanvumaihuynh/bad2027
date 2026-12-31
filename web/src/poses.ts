@@ -198,15 +198,15 @@ export const prepFor = (side: number) => mix(prep, BACK_PREP, FORE_PREP, (side +
 export interface Act { key: Key, eye?: V3, fist?: number, effort?: number, spin?: number }
 export interface Manner { ready: Key, wide: number, bounce: number, pace: number, wait(t: number): Act, cheer(t: number): Act }
 
-const act = (key: Key, eye?: V3, fist = 0, effort = 0, spin = 0): Act => ({ key, eye, fist, effort, spin })
+export const act = (key: Key, eye?: V3, fist = 0, effort = 0, spin = 0): Act => ({ key, eye, fist, effort, spin })
 const { sin, max, min, exp, PI } = Math
-const rise = (a: number, b: number, t: number) => { const x = max(0, min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
+export const rise = (a: number, b: number, t: number) => { const x = max(0, min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
 // Two sharp pumps, half a second apart, that fade out.
-const pumps = (t: number, gap = 0.5, n = 3) => { const i = Math.floor(max(0, t - 0.3) / gap); return t < 0.3 || i >= n ? 0 : sin(PI * min(1, ((t - 0.3) % gap) / (gap * 0.7))) ** 2 * (1 - i * 0.22) }
+export const pumps = (t: number, gap = 0.5, n = 3) => { const i = Math.floor(max(0, t - 0.3) / gap); return t < 0.3 || i >= n ? 0 : sin(PI * min(1, ((t - 0.3) % gap) / (gap * 0.7))) ** 2 * (1 - i * 0.22) }
 const ready = (o: Partial<Key>): Key => ({ ...clone(READY), ...o })
 // The racket hangs from a loose arm.
 const HANG: Pick<Key, "grip" | "dir" | "face" | "elbow"> = { grip: [0.31, 0.86, 0.10], dir: [0.12, -0.72, 0.62], face: [0.9, 0.1, 0.2], elbow: [0.6, -0.2, -0.8] }
-const stand = (o: Partial<Key>): Key => ({ t: 0, turn: 0, hip: 0, chest: 0, lean: 4, roll: 0, sink: 0.02, ...HANG, off: [-0.28, 0.90, 0.08], ...o })
+export const stand = (o: Partial<Key>): Key => ({ t: 0, turn: 0, hip: 0, chest: 0, lean: 4, roll: 0, sink: 0.02, ...HANG, off: [-0.28, 0.90, 0.08], ...o })
 
 // The plain player of the first version.
 export const PLAIN: Manner = {

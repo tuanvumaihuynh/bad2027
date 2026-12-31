@@ -51,7 +51,7 @@ const SPONSORS: [string, string, string, (c: C2) => void][] = [
 const CARPET = "#4f0d1b"
 const PANEL = 2.2, TALL = 0.72
 
-export interface Arena { group: THREE.Group, umpire: THREE.Group, judge: THREE.Group, net: THREE.Group, update(dt: number): void, shakeNet(x: number, power: number): void, tread(who: Athlete[]): void }
+export interface Arena { group: THREE.Group, umpire: THREE.Group, judge: THREE.Group, net: THREE.Group, update(dt: number): void, shakeNet(x: number, power: number): void, tread(who: Athlete[]): void, aim(z: number): void }
 
 // The dark under a shoe that the shadow of the lamps leaves out: a soft spot under the heel and one under the
 // ball of each foot, so a raised heel lets go of the floor first. All of them are one draw call.
@@ -240,11 +240,11 @@ export function buildArena(scene: THREE.Scene): Arena {
 
   // Lights: one shadow-casting key over the court, soft fill, and a cool rim that lifts the players off the dark.
   const key = new THREE.DirectionalLight(0xfff4e4, 3.3)
-  key.position.set(-3.5, 13, 5); key.castShadow = true
+  key.castShadow = true
   key.shadow.mapSize.set(2048, 2048)
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 10, bottom: -10, near: 2, far: 26 })
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 3
-  const rim = new THREE.DirectionalLight(0x8fb8ff, 1.5); rim.position.set(5, 7, -10)
+  const rim = new THREE.DirectionalLight(0x8fb8ff, 1.5)
   scene.add(key, rim, new THREE.HemisphereLight(0xcfe0ff, 0x27503f, 0.62))
   const lamp = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })
   const truss = new THREE.MeshStandardMaterial({ color: 0x0c0f15, roughness: 0.8 })
@@ -252,8 +252,14 @@ export function buildArena(scene: THREE.Scene): Arena {
     const t = new THREE.Mesh(new THREE.BoxGeometry(20, 0.14, 0.4), truss); t.position.set(0, 9.6, z); group.add(t)
     for (let x = -8; x <= 8; x += 2) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.34), lamp); p.position.set(x, 9.5, z); group.add(p) }
   }
+  // The lamps over the court, or, for players who come from the near end, over that place and in their faces.
+  const aim = (z: number) => {
+    key.position.set(-3.5, z ? 8 : 13, z ? z - 6.5 : 5); key.target.position.set(0, 0, z); key.target.updateMatrixWorld()
+    rim.position.set(5, 7, z ? z + 6 : -10)
+  }
+  aim(0)
   return {
-    group, tread: treads(group),
+    group, aim, tread: treads(group),
     umpire, judge, net: netting,
     update(dt) { sag.t.value += dt },
     shakeNet(x, power) { sag.t.value = 0; sag.x.value = x; sag.p.value = power },
