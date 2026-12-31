@@ -6,7 +6,7 @@ BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
 singles against the computer or a friend, or practise against a shuttle machine. There are
 11 players, each with their own look, build and strengths, and 8 rackets.
 
-The match runs in [Blood](https://blood-lang.org), compiled to 60 KB of
+The match runs in [Blood](https://blood-lang.org), compiled to 63 KB of
 WebAssembly. Three.js draws it. There are no animation or audio files: strokes
 are posed in code and solved with inverse kinematics, and sounds are synthesised.
 
@@ -41,7 +41,7 @@ Hold a shot, aim, and let go when the closing ring meets the circle. Anywhere in
 the ring will do. A yellow ring means a forehand, a blue one a backhand. The side of a
 low shuttle on which you stand decides. A high one is taken on the forehand, round the
 head if need be, except deep in the backhand corner: stop short of running round it
-there and you turn your back to the net for an overhead backhand. A label over the
+there and you turn your back to the net for an overhead backhand. In the air it is always a forehand. A label over the
 player names the stroke and how far it is loaded. The aim mark turns orange when the
 shot may land out and red when it will.
 
@@ -110,6 +110,7 @@ bun dev/body.ts               # fails on holes, bad bone weights, skin through c
 
 On the dev server, `/viewer.html?all=1` lines up all players,
 `/viewer.html?id=dang&stroke=smash&view=side` shows a stroke frame by frame,
+`/film.html?stroke=clear&id=yin` films an overhead backhand from real play as a strip,
 `/heads.html` shows the faces and `/rackets.html` the rackets. To let a script
 play through real key events, run `await import("/dev/bot.js"); bot.on = true`
 in the console during a match.

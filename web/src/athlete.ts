@@ -23,6 +23,21 @@ const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / 
 const damp = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt)
 const fromAuthor = (out: Vec, v: V3) => out.set(-v[0], v[1], v[2])
 
+// A key with its vectors in the player's own frame instead of that of the turned body.
+function face(k: Key): Key {
+  const c = Math.cos(k.turn * rad), s = Math.sin(k.turn * rad)
+  if (k.turn) for (const v of [k.grip, k.dir, k.face, k.elbow, k.off]) { const [x, , z] = v; v[0] = x * c + z * s; v[2] = z * c - x * s }
+  return k
+}
+const contacts = new WeakMap<Key[], Key>()
+function contactKey(...of: Parameters<typeof keysFor>): Key {
+  const keys = keysFor(...of)
+  let k = contacts.get(keys)
+  if (!k) contacts.set(keys, k = face(clone(keys.find(k => k.t === 0)!)))
+  return k
+}
+const wrap = (x: number) => x - 360 * Math.round(x / 360)
+
 const basis = new THREE.Matrix4(), bx = new V(), by = new V(), bz = new V()
 // Rotation whose Y axis is `dir` and whose Z axis leans towards `pole`.
 function frame(out: Quat, dir: Vec, pole: Vec): Quat {
@@ -75,7 +90,7 @@ interface Arm { upper: Quat, elbow: Quat, turns: number[] }
 
 export interface Foot { pos: Vec, yaw: number, t: number, dur: number, goal: Vec, lift: number, side: number, air: Vec, pitch: number, drag: boolean }
 
-export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number }
+export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number }   // `back`: 1 once an overhead backhand is certain, 0.5 while it is only likely
 
 // The free hand before a serve: thumb and first finger pinch a feather near its tip. Fitted to the skin of
 // a man's and a woman's hand. `rim` is that place on the shuttle: out from its axis, and up from its middle.
@@ -90,7 +105,7 @@ const PINCH = {
 export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1, mind?: boolean): Scene {
   const m = sim.m, o = sim.players[1 - i], s = sim.shuttle, live = m.phase === PHASE.RALLY, incoming = live && m.hitter !== i
   const high = ["clear", "lift", "serveHigh"].includes(STROKES[m.last_stroke]), p = sim.players[i]
-  const back = (mind ?? (incoming && p.stroke === 0 && p.think <= 0 && p.leave < 0.5 && p.backhand > 0.5)) && firm(s, p) ? 1 : 0
+  const back = p.y > 0 || p.cy <= 1.75 || !(mind ?? (incoming && p.stroke === 0 && p.think <= 0 && p.leave < 0.5 && p.backhand > 0.5)) ? 0 : firm(s, p) ? 1 : 0.5
   return {
     phase: m.phase, serving: m.phase === PHASE.SERVE && m.server === i, incoming,
     highFor: back || incoming && high && s.y > 1.9 && Math.abs(m.land_z) > 3 ? 1 : 0, back,
@@ -99,19 +114,19 @@ export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1, 
   }
 }
 
-// The user shapes up for the stroke that is coming, and raises the racket when it is held.
-export function ownScene(sim: Pick<Sim, "m" | "players" | "shuttle">): Scene {
-  // Without a cue there is nothing to hit, or the user lets it go.
-  const m = sim.m, me = sim.players[0], coming = m.phase === PHASE.RALLY && (m.hitter === 1 || m.tell > 0.5) && m.cue < 8, sc = sceneFor(sim, 0, coming && m.side < 0)
-  if (coming && me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
+// A person shapes up for the stroke that is coming, and raises the racket when it is held. Player 1 is a friend online.
+export function ownScene(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1 = 0): Scene {
+  // Without a cue there is nothing to hit, or they let it go.
+  const m = sim.m, me = sim.players[i], [cue, side, tell] = i ? [m.far_cue, m.far_side, m.far_tell] : [m.cue, m.side, m.tell]
+  const coming = m.phase === PHASE.RALLY && (m.hitter !== i || tell > 0.5) && cue < 8, sc = sceneFor(sim, i, coming && side < 0)
+  if (coming && me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = (me.cx - me.x) * (i ? -1 : 1); sc.reachIn = Math.min(sc.reachIn, 0.2) } }
   return sc
 }
 
 // The back turns for an overhead backhand only this close to the hit. Earlier the feet may still get
 // round to the forehand, and nobody turns their back to the net and then changes their mind.
-const FIRM = 0.45
+const FIRM = 0.5
 function firm(b: Sim["shuttle"], p: PlayerState) {
-  if (p.cy <= 1.75) return false
   const h = 0.02; let { y, vx, vy, vz } = b
   for (let t = 0; t < FIRM; t += h) {
     if (vy < 0 && y <= p.cy) return true
@@ -179,10 +194,14 @@ export class Athlete {
   private offsetT = 1
   private offsetFor = 0.15
   private wasHit = false
+  private played: Pick<PlayerState, "backhand" | "cx" | "cy" | "cz"> | null = null   // the hand and the contact of this stroke
   private prep = 0
   private prepSide = 1
   private loaded = 0
-  private turn = 0; private turning = 0
+  private backed = 0       // how far the backhand has taken the place of the forehand in the wait for a high shuttle
+  private turn = 0         // the way the whole body faces, in degrees from the net
+  private turnV = 0
+  private heading = new Q()   // the same as a rotation, with what the stroke adds
   private away = clone(LOADED)
   private weight = 0
   private rest = 0         // 1 while the racket arm has nothing to do
@@ -332,6 +351,10 @@ export class Athlete {
   // Puts the player somewhere without a move: at the start, and when a replay cuts in or out.
   place(x: number, z: number) {
     this.taking = -1
+    this.played = null
+    this.turn = this.turnV = this.backed = this.loaded = 0
+    this.carry(this.heading.clone().invert()); this.heading.identity()
+    this.gaze = { yaw: 0, pitch: 0 }; this.look.set(0, 1.5, 4)
     this.root.position.set(x, 0, z)
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
@@ -343,7 +366,9 @@ export class Athlete {
   update(dt: number, now0: PlayerState, sc: Scene, ahead = 0) {
     // Speeds are differences over dt, so an empty frame would break the pose.
     if (dt <= 0) return
-    const p = ahead > 0 ? { ...now0 } : now0
+    const p = { ...now0 }
+    // Once the shuttle is hit, or missed, the player may already be lining up the next one. This stroke ends as it was played.
+    if (p.stroke > 0 && p.hit > 0.5 && this.wasHit && this.played) Object.assign(p, this.played); else this.played = { backhand: p.backhand, cx: p.cx, cy: p.cy, cz: p.cz }
     if (ahead > 0) {
       p.x += p.vx * ahead; p.z += p.vz * ahead
       if (p.y > 0) p.y = Math.max(0.002, p.y + p.vy * ahead)
@@ -354,7 +379,8 @@ export class Athlete {
     const s = (this.facing === 0 ? -1 : 1) / this.size, stance = this.manner.ready
     this.root.position.set(p.x, Math.max(0, p.y), p.z)
     const vx = p.vx * s * this.hand, vz = p.vz * s, tall = (p.cy - Math.max(0, p.y)) / this.size, speed = Math.hypot(vx, vz), up = p.y > 0.001
-    const name = STROKES[p.stroke], swinging = p.stroke > 0
+    // A flat shot taken above the shoulder in the backhand corner has the back to the net like the others.
+    const over = p.backhand > 0.5 && p.cy > 1.75, called = STROKES[p.stroke], name = over && called === "drive" ? "smash" : called, swinging = p.stroke > 0
     // Every serve is played with the thumb behind the handle.
     const thumbed = p.backhand > 0.5 || name === "serveHigh"
     // The frame in which contact happens shows the contact itself.
@@ -373,18 +399,25 @@ export class Athlete {
     this.sway.addScaledVector(this.swayV, dt)
 
     // ---- Which pose ----
-    const wantLoad = sc.incoming && !swinging ? sc.highFor : 0
+    // A backhand that is only likely shows in the shoulders once the feet are slow. Until then nobody shapes up for the forehand either.
+    const likely = sc.back === 0.5, still = 1 - smooth(1.5, 3.5, speed), wantLoad = sc.incoming && !swinging ? sc.highFor * (likely ? still : 1) : 0
     this.loaded = damp(this.loaded, wantLoad, 9, dt)
     const pose = this.pose
-    this.turning = clamp(this.turning + (sc.back ? dt : -dt) / 0.28, 0, 1); this.turn = smooth(0, 1, this.turning)
-    if (this.turn > 0.01) mix(pose, stance, mix(this.away, LOADED, BACK_LOADED, this.turn), this.loaded)
-    else mix(pose, stance, LOADED, this.loaded)
+    if (!swinging) this.backed = this.loaded < 0.05 ? Number(!!sc.back) : damp(this.backed, Number(!!sc.back), 12, dt)
+    mix(pose, stance, mix(this.away, LOADED, BACK_LOADED, this.backed), this.loaded)
+    // The whole body turns as one, from side-on to the back at the net, and without hurry once the point is over.
+    const calm = sc.phase === PHASE.DEAD || sc.phase === PHASE.OVER ? 1 : 0, rate = calm ? 6 : 12
+    const turnTo = sc.back === 1 ? BACK_LOADED.turn : likely ? -25 - 40 * still : 0
+    if (swinging) { this.turnV = 0 } else {
+      this.turnV += ((turnTo - this.turn) * rate * rate - this.turnV * rate * 2) * dt
+      this.turn += this.turnV * dt
+      pose.turn = this.turn
+    }
     if (sc.phase === PHASE.SERVE && sc.serving && !swinging) mix(pose, SERVE, SERVE, 0)
     // Loose arms and a taller trunk while running, and between points.
     const run = smooth(1.2, 4.5, speed) * (1 - this.loaded)
     pose.lean += run * clamp(vz * 2.6, -7, 10)
     pose.grip[2] += run * 0.03
-    const calm = sc.phase === PHASE.DEAD || sc.phase === PHASE.OVER ? 1 : 0
     this.weight = damp(this.weight, calm, 5, dt)
     this.calmT = calm ? this.calmT + dt : 0
     // Between points: wait, or celebrate, in their own way.
@@ -420,10 +453,16 @@ export class Athlete {
     const keep = now ? 0 : 1 - smooth(0, this.offsetFor, this.offsetT)
     if (keep > 0) blendOut(pose, this.offset, keep)
     mix(this.stroke, pose, pose, 0)
+    if (swinging) this.turn = pose.turn
+    // From here on every length is in the player's own frame, which faces the net.
+    const was = this.q4.copy(this.heading).invert(), way = -pose.turn * rad
+    this.heading.setFromAxisAngle(Y, way)
+    this.carry(was.premultiply(this.heading))
+    face(pose)
 
     // ---- Grip ----
     // The thumb goes up the handle for a backhand before the swing needs it.
-    const back = swinging ? thumbed : sc.serving && sc.phase === PHASE.SERVE || this.turn * this.loaded > 0.3 || this.prep > 0.15 && this.prepSide < 0
+    const back = swinging ? thumbed : sc.serving && sc.phase === PHASE.SERVE || this.backed * this.loaded > 0.3 || this.prep > 0.15 && this.prepSide < 0
     const slip = (swinging ? Math.max(6, 0.85 / p.lead) : 6) * dt
     this.changed = clamp(back ? 1 : 0, this.changed - slip, this.changed + slip)
     this.take(smooth(0, 1, this.changed))
@@ -434,7 +473,7 @@ export class Athlete {
     this.quick = swinging ? 30 + 30 * pull : 16
     const shift = this.t3.set(0, 0, 0)
     if (swinging && t < 0.15) {
-      const key0 = keysFor(name, p.backhand > 0.5, tall).find(k => k.t === 0)!
+      const key0 = contactKey(name, p.backhand > 0.5, tall)
       const c = this.toLocal(this.t4, this.t5.set(p.cx, p.cy, p.cz))
       const d0 = fromAuthor(this.t5, key0.dir).normalize()
       shift.copy(c).addScaledVector(d0, -this.sweet)
@@ -445,7 +484,7 @@ export class Athlete {
 
     // ---- Trunk ----
     // How much of a low contact the knees take up. With the back to the net it is mostly the arm.
-    const dip = swinging && p.backhand > 0.5 && p.cy > 1.75 ? 0.1 : 0.32
+    const dip = swinging && over ? 0.1 : 0.32
     // A spring gives the hips weight: they dip on the split step and on landing.
     const split = sc.opponentContact > -0.02 && sc.opponentContact < 0.2 && !swinging && !up ? 0.09 : 0
     if (this.wasUp && !up) this.sinkV += 1.7
@@ -463,15 +502,16 @@ export class Athlete {
     this.pelvis.z = damp(this.pelvis.z, target.z, 18, dt)
     this.pelvis.y = damp(this.pelvis.y, target.y, 34, dt)
 
-    const bank = clamp(-vx * 1.6, -9, 9) * rad, chestQ = new Q(), hipQ = new Q()
+    const bank = clamp(-vx * 1.6, -9, 9) * rad, chestQ = new Q(), hipQ = new Q(), turnQ = new Q(), front = new V()
     const trunk = (k: Key, low: number, at: Vec, grip: Vec) => {
-      const lean = (k.lean + low * 26) * rad, q = new Q()
-      chestQ.setFromAxisAngle(X, lean).multiply(q.setFromAxisAngle(Z, k.roll * rad + bank)).multiply(q.setFromAxisAngle(Y, -k.chest * rad))
-      hipQ.setFromAxisAngle(X, lean * 0.42).multiply(q.setFromAxisAngle(Z, bank * 0.6)).multiply(q.setFromAxisAngle(Y, -k.hip * rad))
+      const way = -k.turn * rad, over = bank * Math.cos(way), lean = (k.lean + low * 26) * rad - bank * Math.sin(way), q = new Q()
+      turnQ.setFromAxisAngle(Y, way); front.copy(Z).applyQuaternion(turnQ)
+      chestQ.setFromAxisAngle(X, lean).multiply(q.setFromAxisAngle(Z, k.roll * rad + over)).multiply(q.setFromAxisAngle(Y, -k.chest * rad)).premultiply(turnQ)
+      hipQ.setFromAxisAngle(X, lean * 0.42).multiply(q.setFromAxisAngle(Z, over * 0.6)).multiply(q.setFromAxisAngle(Y, -k.hip * rad)).premultiply(turnQ)
       this.g("hips").q.copy(hipQ).multiply(this.g("hips").rest)
       this.stand(at)
       ;["spine001", "spine002", "spine003"].forEach((n, i) => this.put(n, q.slerpQuaternions(hipQ, chestQ, (i + 1) / 3).multiply(this.g(n).rest)))
-      const raise = clamp((grip.y - 1.45) * 0.55, -0.1, 0.42), hug = clamp((grip.z - this.g("spine003").p.z) * 0.4, -0.25, 0.3)
+      const raise = clamp((grip.y - 1.45) * 0.55, -0.1, 0.42), hug = clamp(new V().subVectors(grip, this.g("spine003").p).dot(front) * 0.4, -0.25, 0.3)
       this.put("shoulderR", q.setFromAxisAngle(Z, -raise).premultiply(chestQ).multiply(this.q4.setFromAxisAngle(Y, hug)).multiply(this.g("shoulderR").rest))
       this.put("shoulderL", q.setFromAxisAngle(Z, clamp((k.off[1] - 1.45) * 0.5, 0, 0.35)).premultiply(chestQ).multiply(this.g("shoulderL").rest))
     }
@@ -480,7 +520,7 @@ export class Athlete {
     // The contact is worked out ahead, body and all, so that the hips can be on
     // their way there instead of being dragged along when the arm falls short.
     if (swinging && t <= 0) {
-      const key = keysFor(name, p.backhand > 0.5, tall).find(k => k.t === 0)!, run = new V(vx, up ? (p.vy + 4.9 * t) / this.size : 0, vz).multiplyScalar(-t), lack = shift.clone().sub(run), meet = fromAuthor(new V(), key.grip).add(lack), down = clamp(-lack.y, 0, 0.8)
+      const key = contactKey(name, p.backhand > 0.5, tall), run = new V(vx, up ? (p.vy + 4.9 * t) / this.size : 0, vz).multiplyScalar(-t), lack = shift.clone().sub(run), meet = fromAuthor(new V(), key.grip).add(lack), down = clamp(-lack.y, 0, 0.8)
       const from = new V(lack.x * 0.18, this.hips - key.sink - down * dip, lack.z * 0.15), to = fromAuthor(new V(), key.dir).normalize(), face = faceOf(key), body = this.body, arm = this.ahead
       const search = (rounds: number) => {
         let cost = 0
@@ -552,7 +592,7 @@ export class Athlete {
     if (this.pinched > 0.01) hold.lerp(this.pinch, this.pinched)
     const la = this.g("upper_armL"); la.p.copy(la.len).applyQuaternion(la.parent!.q).add(la.parent!.p)
     const gapL = new V().subVectors(hold, la.p), room = 0.26 - gapL.length()
-    if (room > 0) hold.add(new V(0.3, -0.5, 0.8).multiplyScalar(room * 1.3))
+    if (room > 0) hold.add(new V(0.3, -0.5, 0.8).applyQuaternion(this.heading).multiplyScalar(room * 1.3))
     this.limb("upper_armL", "forearmL", hold, this.elbowL(hold), new V(0, 0, -1), this.arm, true)
     const fl = this.g("forearmL")
     this.put("handL", new Q().copy(fl.q).multiply(fl.rest.clone().invert()).multiply(new Q().setFromAxisAngle(X, 0.5)).slerp(this.q3.multiplyQuaternions(this.lean, PINCH.hand), this.pinched).multiply(this.g("handL").rest))
@@ -563,7 +603,7 @@ export class Athlete {
     this.look.lerp(eye, 1 - Math.exp(-16 * dt))
     const neck = this.g("neck"); neck.p.copy(neck.len).applyQuaternion(neck.parent!.q).add(neck.parent!.p)
     const to = new V().subVectors(this.look, neck.p).normalize()
-    const cy = -pose.chest, yaw = clamp(Math.atan2(to.x, to.z) / rad - cy, -72, 72) + cy, pitch = clamp(-Math.asin(clamp(to.y, -1, 1)) / rad, -48, 38)
+    const cy = -pose.chest - pose.turn, from = this.gaze.yaw - cy, yaw = clamp(from + wrap(Math.atan2(to.x, to.z) / rad - cy - from), -72, 72) + cy, pitch = clamp(-Math.asin(clamp(to.y, -1, 1)) / rad, -48, 38)
     const g = this.gaze, turn = (a: number, b: number) => a + clamp((b - a) * (1 - Math.exp(-14 * dt)), -620 * dt, 620 * dt)
     g.yaw = turn(g.yaw, yaw); g.pitch = turn(g.pitch, pitch)
     const headQ = new Q().setFromAxisAngle(Y, g.yaw * rad).multiply(new Q().setFromAxisAngle(X, g.pitch * rad))
@@ -623,8 +663,15 @@ export class Athlete {
   // The free elbow hangs out and down, and turns with the arm so it never flips.
   private elbowL(hand: Vec): Vec {
     const j = this.g("upper_armL"), from = new V().copy(j.len).applyQuaternion(j.parent!.q).add(j.parent!.p)
-    const q = new Q().setFromUnitVectors(new V(0.2, -0.35, 0.9).normalize(), from.subVectors(hand, from).normalize())
-    return new V(0.5, -0.78, -0.4).applyQuaternion(q)
+    const q = new Q().setFromUnitVectors(new V(0.2, -0.35, 0.9).normalize(), from.subVectors(hand, from).applyQuaternion(this.q3.copy(this.heading).invert()).normalize())
+    return new V(0.5, -0.78, -0.4).applyQuaternion(q).applyQuaternion(this.heading)
+  }
+
+  // Takes both arms along when the whole body turns by `by`; only what they do on top of that is their own.
+  private carry(by: Quat) {
+    if (by.w > 1 - 1e-12) return
+    for (const q of [this.now.q, ...(this.joints ? [this.joints.upper] : []), ...this.last.values()]) q.premultiply(by)
+    for (const v of [this.asked, this.free, ...[...this.bends].flatMap(([n, v]) => n.startsWith("upper") ? [v] : [])]) v.applyQuaternion(by)
   }
 
   // Solves the racket arm: how the hand turns and how far the elbow swings round,
@@ -811,15 +858,15 @@ export class Athlete {
       return
     }
     this.flying = false
-    const hip = -pose.hip * rad, c = Math.cos(hip), sn = Math.sin(hip)
+    const hip = -(pose.hip + pose.turn) * rad, c = Math.cos(hip), sn = Math.sin(hip)
     const under = swingW > 0 && !["smash", "clear", "drop", "kill", "serveHigh", "serveShort"].includes(name)
     const lunge = under && t < 0.2 ? swingW : 0
     const con = this.toLocal(new V(), new V(p.cx, p.cy, p.cz))
     const goals = this.feet.map(f => {
       const wide = 0.20 + pose.sink * 0.5 + this.manner.wide
       // With the back to the net the racket foot leads into the corner.
-      const into = smooth(60, 110, -pose.hip)
-      let gx = f.side * wide, gz = f.side < 0 ? -0.05 + 0.30 * into : 0.07 - 0.22 * into
+      const into = smooth(60, 130, -pose.turn)
+      let gx = f.side * wide * (1 - 0.35 * into), gz = f.side < 0 ? -0.05 + 0.42 * into : 0.07 - 0.36 * into
       if (lunge > 0.3) {
         // The racket leg lunges at the shuttle.
         const big = clamp(1.25 - con.y, 0.15, 1)
@@ -847,7 +894,16 @@ export class Athlete {
     }
     this.feet.forEach((f, i) => {
       const yaw = hip * 0.8 + (f.side > 0 ? 0.26 : -0.26) + (lunge > 0.3 && f.side < 0 ? clamp(con.x * 0.5, -0.5, 0.4) : 0)
-      if (f.t < 0) { f.pitch = damp(f.pitch, 0, 25, dt); f.pos.y = 0; return }
+      if (f.t < 0) {
+        // A foot left behind by a turning body pivots on its ball, heel up.
+        const lag = Math.abs(pose.turn) > 20 ? yaw - f.yaw : 0, by = Math.sign(lag) * Math.min(Math.max(0, Math.abs(lag) - 0.5), 9 * dt)
+        f.pitch = damp(f.pitch, by ? 0.35 : 0, 25, dt)
+        if (by) {
+          const at = here[i], ball = (sign: number) => { at.x += sign * 0.135 * Math.sin(f.yaw); at.z += sign * 0.135 * Math.cos(f.yaw) }
+          ball(1); f.yaw += by; ball(-1); this.toWorld(f.pos, at.x, 0, at.z)
+        }
+        f.pos.y = 0; return
+      }
       const g = goals[i]
       // A goal that moves late in the step gets a longer step, not a jump.
       if (f.goal.distanceTo(g) > 0.22 && f.t > 0.35) { f.t = 0.35; f.dur = Math.max(f.dur, 0.18) }

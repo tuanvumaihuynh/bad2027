@@ -317,7 +317,7 @@ export class Play {
     const rally = m.phase === PHASE.RALLY, me = this.me
     this.athletes.forEach((a, n) => {
       if (n && this.mode === "practice") return
-      const i = n as 0 | 1, sc = i || this.mode === "demo" ? sceneFor(sim, i) : ownScene(sim)
+      const i = n as 0 | 1, sc = this.mode === "demo" || i && !this.duel ? sceneFor(sim, i) : ownScene(sim, i)
       a.update(dt, sim.players[i], sc, ahead)
       this.streaks[i].update(dt, a, sim.players[i])
     })

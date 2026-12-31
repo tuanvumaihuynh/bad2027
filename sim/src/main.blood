@@ -392,8 +392,8 @@ fn stance(i: f64, p: Player, px: f64, cx: f64, cy: f64, cz: f64, hand: f64) -> S
     let cross = sd * hand_sign(p)
     let r = (cx - px) * cross
     if cy > 1.75 && hand < 0.0 {
-        // Overhead backhand: back to the net, the shuttle level with the body on the non-racket side.
-        return Stance { x: cx - cross * clamp(r, -0.62, -0.36), z: cz + sd * BEHIND, backhand: 1.0 }
+        // Overhead backhand: nearer the net than the shuttle, which is in front of the chest once the back is turned.
+        return Stance { x: cx - cross * clamp(r, -0.4, -0.26), z: cz - sd * PAST, backhand: 1.0 }
     }
     if cy > 1.75 {
         // Overhead: under and slightly behind the shuttle.
@@ -410,17 +410,26 @@ fn stance(i: f64, p: Player, px: f64, cx: f64, cy: f64, cz: f64, hand: f64) -> S
 // round. Everywhere else a high shuttle is taken on the forehand, round the head if need be.
 const DEEP: f64 = 4.7
 const WIDE_LEFT: f64 = 0.6
-const BEHIND: f64 = 0.04
-// `was` is the hand chosen before: a backhand stays one a little further out.
+const PAST: f64 = 0.32
+// Nobody jumps with the back to the net. `was` is the hand chosen before: a backhand stays one a little further out.
 fn cornered(p: Player, was: f64) -> bool {
     let sd = if p.cz > 0.0 { 1.0 } else { -1.0 }
     let keep = if was < 0.0 { 0.2 } else { 0.0 }
-    p.cz * sd > DEEP - keep && p.cx * sd * hand_sign(p) < keep - WIDE_LEFT
+    p.y <= 0.0 && p.vy <= 0.0 && p.cz * sd > DEEP - keep && p.cx * sd * hand_sign(p) < keep - WIDE_LEFT
 }
+
+// A player who turns to the forehand in the air covers so many metres a second.
+const FLOAT: f64 = 2.0
 
 fn hop_at(p: Player, t: f64) -> f64 {
     if p.y <= 0.0 && p.vy <= 0.0 { return 0.0 }
     std.f64.max(0.0, p.y + p.vy * t - 0.5 * shuttle.G * t * t)
+}
+
+// How long until the feet are back on the floor.
+fn air_time(p: Player) -> f64 {
+    if p.y <= 0.0 && p.vy <= 0.0 { return 0.0 }
+    (p.vy + std.f64.sqrt(p.vy * p.vy + 2.0 * shuttle.G * p.y)) / shuttle.G
 }
 
 @derive(Copy)
@@ -440,6 +449,7 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
     let stretch = if hard && !cpu { 9.0 } else { (if hard { lunge(p) } else { 0.6 }) * reach(p) }
     let best: f64 = 1000.0
     let out = p
+    let aloft = air_time(p)
     let hand = if cpu { if p.backhand > 0.5 { -1.0 } else { 1.0 } } else { m.side }
     // The first choice allows the human time to react, so the good spot stays put.
     let idle = if weight < 0.1 { 0.25 } else { 0.0 }
@@ -452,14 +462,14 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
         let hop = hop_at(p, t)
         if s.y > 2.72 + hop + (p.height - 1.78) { continue }
         if hand < 0.0 && s.y > 2.5 + (p.height - 1.78) { continue }
-        // Too far forward for an overhead backhand: let it come down, or get there earlier.
-        if hand < 0.0 && s.y > 1.75 && s.z * sd < DEEP - 0.2 { continue }
+        // Too far forward for an overhead backhand, or off the floor: let it come down, or get there earlier.
+        if hand < 0.0 && s.y > 1.75 && (s.z * sd < DEEP - 0.2 || hop > 0.0) { continue }
         let st = stance(i, p, p.x + p.vx * t * 0.4, s.x, s.y, s.z, hand)
         let dx = st.x - p.x
         let dz = st.z - p.z
         let gap = std.f64.sqrt(dx * dx + dz * dz)
-        let air = if hop > 0.05 { 0.45 } else { 1.0 }
-        let left = std.f64.max(0.0, gap - vmax * air * std.f64.max(0.0, t - idle) * 0.95)
+        // In the air a player gets less than half as far.
+        let left = std.f64.max(0.0, gap - vmax * std.f64.max(0.0, t - idle - 0.55 * std.f64.min(t, aloft)) * 0.95)
         if left > stretch { continue }
         // A smash is met late and low, in front of the body: that leaves time to react.
         // Driving it back means meeting it earlier and higher.
@@ -824,6 +834,8 @@ fn bot(mut m: Match, i: f64) {
             let miss = spread(mut m) * (0.35 - 0.13 * m.level)
             let far = std.f64.max(abs(m.land_x) - HALF_W, abs(m.land_z) - HALF_L)
             p.leave = if m.land_in < 0.5 && far + miss > 0.06 { 1.0 } else { 0.0 }
+            // The hand of the last stroke says nothing about this one.
+            if p.stroke == NONE { p.backhand = 0.0 }
         }
         put(mut m, i, p)
         return
@@ -849,6 +861,7 @@ fn bot(mut m: Match, i: f64) {
     let vmax = top_speed(m, i)
     let hard = rapid(m)
     let candidate = p
+    let turned_back = p.backhand > 0.5 && p.cy > 1.75 && p.stroke == NONE
     while t < 3.0 {
         s = shuttle.step(s)
         t += DT
@@ -858,6 +871,8 @@ fn bot(mut m: Match, i: f64) {
         candidate.cy = s.y
         candidate.cz = s.z
         let hand = hand_for(m, i, candidate, t, hard, 0.0)
+        // Nobody gets their back to the net from one moment to the next.
+        if hand < 0.0 && s.y > 1.75 && t < 0.35 && !turned_back { continue }
         if hand < 0.0 && s.y > 2.5 + (p.height - 1.78) { continue }
         let st = stance(i, p, p.x, s.x, s.y, s.z, hand)
         let dx = st.x - p.x
@@ -1043,15 +1058,15 @@ fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32) {
     p.cx = at.cx
     p.cy = at.cy
     p.cz = at.cz
-    if m.lock < 0.5 { m.side = if hard { hand_for(m, 0.0, p, at.lead, hard, m.side) } else { own_hand(p, m.side) } }
+    if m.lock < 0.5 || m.side < 0.0 && p.cy > 1.75 && p.y > 0.0 { m.side = if hard { hand_for(m, 0.0, p, at.lead, hard, m.side) } else { own_hand(p, m.side) } }
     p.backhand = if m.side < 0.0 { 1.0 } else { 0.0 }
     if !hard {
         // The middle of all the places from which either hand reaches it.
         m.spot_x = p.cx + (if p.cy > 1.75 { 0.12 * hand_sign(p) } else { 0.0 })
         m.spot_z = p.cz + (if p.cy > 1.75 { 0.38 } else { 0.55 })
     } else if p.cy > 1.75 {
-        m.spot_x = if m.side < 0.0 { p.cx + 0.52 * hand_sign(p) } else { p.cx - 0.15 * hand_sign(p) }
-        m.spot_z = p.cz + (if m.side < 0.0 { BEHIND } else { 0.38 })
+        m.spot_x = if m.side < 0.0 { p.cx + 0.33 * hand_sign(p) } else { p.cx - 0.15 * hand_sign(p) }
+        m.spot_z = p.cz + (if m.side < 0.0 { 0.0 - PAST } else { 0.38 })
     } else {
         m.spot_x = p.cx - 0.62 * m.side * hand_sign(p)
         m.spot_z = p.cz + 0.55
@@ -1160,8 +1175,31 @@ fn human(mut m: Match, input: u32) {
         p.aim_z = clamp(p.aim_z + axis(keys, 8, 4) * AIM * DT, -1.0, 1.0)
     }
     if bit(fresh_bits, 128) && p.y <= 0.0 && p.vy <= 0.0 && p.stam > 0.05 {
-        p.vy = 3.35
-        spend(mut p, 0.025)
+        // A jump asks for the forehand. Too late for that, with the back already at the net or the
+        // shuttle too far round, the feet stay on the floor for the backhand.
+        let turned_back = p.cy > 1.75 && (if swinging { p.backhand > 0.5 } else { known && m.side < 0.0 })
+        let air = m
+        air.p0 = p
+        air.p0.vy = 3.35
+        air.side = 1.0
+        let round = plan(air, 0.0, if p.hold > 0.0 { p.hold } else { B_SMASH }, lead, 2.4, was, 1.2, false)
+        let st = stance(0.0, p, p.x, round.p.cx, round.p.cy, round.p.cz, 1.0)
+        // In the air a player carries on for a while the way they ran.
+        let dx = st.x - p.x - 0.15 * p.vx
+        let dz = st.z - p.z - 0.15 * p.vz
+        let far = std.f64.sqrt(dx * dx + dz * dz)
+        if !turned_back || !swinging && was > 0.25 && round.ok && round.p.lead < air_time(air.p0) - 0.1 && far < FLOAT * round.p.lead {
+            if turned_back {
+                // There is no time to lose: the feet go at once, as if settled in the ring.
+                m.side = 1.0
+                if p.hold > 0.0 && m.lock < 0.5 {
+                    m.lock = 1.0
+                    m.stale = (input & 15).to_f64()
+                }
+            }
+            p.vy = 3.35
+            spend(mut p, 0.025)
+        }
     }
     m.p0 = p
     // A block that began with the key down is still timed if the key comes up now.

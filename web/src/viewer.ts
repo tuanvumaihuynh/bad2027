@@ -26,7 +26,7 @@ const cam = new THREE.PerspectiveCamera(num("fov", all ? 24 : 30), W / H, 0.1, 5
 const gltf = await new GLTFLoader().loadAsync("/models/athlete.glb")
 await document.fonts.ready
 const hopTop = num("hop", 0), lead = num("lead", 0.34), low = ["net", "lift", "block", "drive"].includes(stroke), bh = q.get("hand") === "bh"
-const cr = num("cr", low ? (bh ? -0.7 : 0.8) : bh ? -0.52 : 0.3), cy = num("cy", low ? 0.8 : bh ? 2.4 : 2.5) + hopTop, cf = num("cf", low ? 0.9 : bh ? 0.22 : 0.42)
+const cr = num("cr", low ? (bh ? -0.7 : 0.8) : bh ? -0.33 : 0.3), cy = num("cy", low ? 0.8 : bh ? 2.4 : 2.5) + hopTop, cf = num("cf", low ? 0.9 : bh ? -0.32 : 0.42)
 const vx = num("vx", 0), vz = num("vz", 0), dt = 1 / 120, v0 = Math.sqrt(2 * 9.81 * hopTop), t0 = -lead
 
 // One athlete playing the stroke, stepped to any moment.
