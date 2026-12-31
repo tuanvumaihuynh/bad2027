@@ -18,7 +18,7 @@ function cap(letter: string): THREE.Sprite {
   g.lineWidth = 3; g.strokeStyle = "#ffffffb0"; g.stroke()
   g.fillStyle = "#fff"; g.font = "700 38px 'Archivo Variable', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(letter, 32, 34)
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace
-  const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }))
+  const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
   o.scale.setScalar(0.3); o.renderOrder = 3; return o
 }
 
@@ -52,7 +52,11 @@ export class Marks {
     this.closing = flat(new THREE.RingGeometry(0.965, 1, 96), 0xffffff, 0.9)
     const mark = (): Mark => ({ dot: flat(new THREE.CircleGeometry(0.15, 28), 0xffffff, 0.95), stray: flat(new THREE.RingGeometry(0.88, 1, 64), 0xffffff, 0.95) })
     this.aim = mark()
-    this.serves = ([["serveShort", "J"], ["serveHigh", "K"]] as const).map(([stroke, letter]) => { const key = cap(letter); key.visible = false; scene.add(key); return { stroke, key, ...mark() } })
+    this.serves = ([["serveShort", "J"], ["serveHigh", "K"]] as const).map(([stroke, letter]) => { const key = cap(letter); key.visible = false; scene.add(key)
+      // The rival stands right where a high serve goes, so these show through.
+      const m = mark(); for (const o of [m.dot, m.stray]) { o.material.depthTest = false; o.material.opacity = 0.8 }
+      return { stroke, key, ...m }
+    })
   }
 
   // The ring is the real scatter of a well-timed shot. `c` says how risky that is.
@@ -69,7 +73,7 @@ export class Marks {
       if (!s.dot.visible) continue
       const { x, z, stray } = sim.serve(s.stroke), out = Math.abs(x), far = -z
       this.put(s, x, z, stray, out + stray > SIDE || out < stray || far + stray > END || far - stray < SHORT ? 0xffb03a : 0xffffff)
-      s.key.position.set(x, 0.42, z)
+      s.key.position.set(x + Math.sign(x) * (0.3 + Math.max(0.22, stray)), 0.05, z)   // beside it, clear of the net tape and of the rival
     }
   }
 

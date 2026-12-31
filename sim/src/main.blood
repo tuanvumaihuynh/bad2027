@@ -952,8 +952,9 @@ fn bot(mut m: Match, i: f64) {
     if m.phase == SERVE {
         if m.server == i && m.timer > p.think && p.stroke == NONE {
             p.button = if rand(mut m) < 0.55 { B_DROP } else { B_CLEAR }
-            p.aim_x = spread(mut m)
-            p.aim_z = 0.8 * spread(mut m)
+            p.aim_x = 0.8 * spread(mut m)
+            // A short serve that is longer than need be is a gift, so it varies towards the net only.
+            p.aim_z = if p.button == B_DROP { -0.6 * rand(mut m) } else { 0.6 * spread(mut m) }
             put(mut m, i, p)
             start_serve(mut m, i)
         }

@@ -10,7 +10,7 @@ files (`main.ts`, `sim.ts`, `roster.ts`) go in on their own.
 | Bodies and clothes | `mesh.ts`, `body.ts`, `kit.ts`, `outfits.ts` | The neck bulges when the head tips far back; shirt hems stand off the thigh in a deep lunge |
 | Movement | `athlete.ts`, `poses.ts` | Footwork, backhands, more of each player's own manner; Gaade hides his face at rest |
 | Online | `worker/`, `infra/`, `web/src/net/`, `online.ts` | See below |
-| Sound and feel | `audio.ts`, `burst.ts`, `streak.ts`, `marks.ts` | Feedback on a clean hit |
+| Sound and feel | `audio.ts`, `squeak.ts`, `burst.ts`, `streak.ts`, `marks.ts` | Feedback on a clean hit |
 
 Also untested: several keys held at once on a real keyboard.
 
