@@ -2,6 +2,7 @@
 // SFU once that is set up. Packets go over the room's WebSocket until then, and whenever the
 // channel falls silent.
 import { AWAY_MS, CHANNEL, CODE, DELIVERY, type ToPlayer, type ToRoom } from "./protocol"
+import { t, told } from "../words"
 
 const SERVER = import.meta.env.VITE_ROOMS ?? "https://bad2027-online.vumht.workers.dev"
 const SILENT = 400          // ms without a packet before the WebSocket carries them as well
@@ -18,8 +19,8 @@ export interface Ears {
 /** Makes a room and returns its code, or throws with something to tell the player. */
 export async function makeRoom(): Promise<string> {
   let reply: { code?: string, why?: string }
-  try { reply = await (await fetch(`${SERVER}/rooms`, { method: "POST" })).json() } catch { throw new Error("The server does not answer. Check your connection and try again.") }
-  if (!reply.code || !CODE.test(reply.code)) throw new Error(reply.why ?? "The server could not make a room.")
+  try { reply = await (await fetch(`${SERVER}/rooms`, { method: "POST" })).json() } catch { throw new Error(t("The server does not answer. Check your connection and try again.")) }
+  if (!reply.code || !CODE.test(reply.code)) throw new Error(reply.why ? told(reply.why) : t("The server could not make a room."))
   return reply.code
 }
 
@@ -65,17 +66,17 @@ export class Link {
       if (msg.t === "hello") { known = this.known = true; this.lost = 0; this.key = msg.key }
       if (msg.t === "offer") this.answer(msg.e, msg.sdp).catch(() => this.say({ t: "fail", e: msg.e }))
       else if (msg.t === "channel") this.join(msg.e, msg.id)
-      else if (msg.t === "over") this.end(msg.why)
+      else if (msg.t === "over") this.end(told(msg.why))
       else this.on.room(msg)
     }
     ws.onclose = ev => {
       if (this.ws !== ws || this.done) return
-      if (ev.reason === "moved") return this.end("This room was opened in another tab.")
+      if (ev.reason === "moved") return this.end(t("This room was opened in another tab."))
       const now = performance.now()
       this.lost ||= now
       // Outside a match nothing is lost by starting over, but a short break should not need it.
-      if (!known && !this.known) return this.end("The room does not answer. The code may be wrong, or the room closed.")
-      if (now - this.lost > AWAY_MS) return this.end("Your connection to the room was lost.")
+      if (!known && !this.known) return this.end(t("The room does not answer. The code may be wrong, or the room closed."))
+      if (now - this.lost > AWAY_MS) return this.end(t("Your connection to the room was lost."))
       setTimeout(() => { if (!this.done) this.dial() }, 700)
     }
   }

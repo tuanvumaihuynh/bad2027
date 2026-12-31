@@ -297,6 +297,7 @@ kbd {
 }
 
 /* ---- Slate Panels (How to play, Result) ---- */
+#screen-welcome,
 #screen-howto,
 #screen-result {
   display: grid;
@@ -326,8 +327,8 @@ kbd {
 
 .controls-list {
   display: grid;
-  gap: 11px;
-  margin-bottom: 18px;
+  gap: 9px;
+  margin-bottom: 14px;
 }
 
 .control-row {
@@ -376,6 +377,19 @@ kbd {
   color: var(--ink-dark);
   border-left: 8px solid var(--ink-dark);
   padding-left: 20px;
+}
+
+.panel-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.welcome-text {
+  margin-bottom: 20px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-dim);
 }
 
 /* ---- Top Bar (Player, Racket, Setup) ---- */
@@ -1170,6 +1184,127 @@ kbd {
 .rally-dock.is-long strong,
 .rally-dock.is-long em {
   color: var(--accent);
+}
+
+/* ---- The lesson, and the keys beside the court ---- */
+.lesson {
+  padding: 16px 18px 12px;
+  background: var(--bg-plate);
+  border-top: 4px solid var(--accent);
+}
+
+.lesson.is-new {
+  animation: screenIn 260ms var(--ease-out);
+}
+
+.lesson-dots {
+  list-style: none;
+  display: grid;
+  grid-auto-flow: column;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.lesson-dots li {
+  height: 4px;
+  background: var(--rule);
+}
+
+.lesson-dots .is-done {
+  background: var(--court);
+}
+
+.lesson-dots .is-current {
+  background: var(--accent);
+}
+
+.lesson h2 {
+  font-size: 25px;
+  font-weight: 830;
+  font-stretch: 108%;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.lesson p {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.lesson-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0;
+}
+
+.lesson-keys kbd {
+  min-width: 38px;
+  height: 38px;
+  margin: 0;
+  padding: 0 10px;
+  font-size: 17px;
+  transition: transform var(--t-snap) var(--ease-snap), background-color var(--t-snap) var(--ease-snap);
+}
+
+.lesson-keys kbd.is-down {
+  background: var(--accent);
+  transform: translateY(2px);
+}
+
+.lesson-next {
+  width: 100%;
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+  font-weight: 580;
+  color: var(--ink-dim);
+}
+
+.lesson.is-last .lesson-next {
+  padding: 10px 12px;
+  background: var(--accent);
+  font-size: 17px;
+  font-weight: 740;
+  color: var(--ink-dark);
+}
+
+.keys {
+  list-style: none;
+  width: fit-content;
+  padding: 10px 14px 10px 10px;
+  display: grid;
+  gap: 5px;
+  background: var(--bg-plate-soft);
+  font-size: 13px;
+  font-weight: 560;
+}
+
+/* Nobody plays during a replay. */
+body:has(#replay:not([hidden])) .keys {
+  visibility: hidden;
+}
+
+.keys li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keys kbd {
+  min-width: 21px;
+  height: 21px;
+  margin: 0 2px 0 0;
+  font-size: 11px;
+}
+
+.keys-hide {
+  margin-top: 3px;
+  color: var(--ink-dim);
 }
 
 .hud-tip {

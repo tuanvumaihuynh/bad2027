@@ -4,17 +4,18 @@ import "./style.css"
 import * as THREE from "three"
 import { Sound } from "./audio"
 import { Cast } from "./cast"
-import { Input } from "./input"
-import { Lesson } from "./lesson"
+import { Input, KEYS } from "./input"
+import { Lesson, type Card } from "./lesson"
 import { CODE as ROOM } from "./net/protocol"
 import { LATE, nameOf, Online } from "./online"
-import { $, $$, alike, CODE, Menu, named, stripes, type Screen } from "./menu"
+import { $, $$, alike, CODE, Menu, named, stripes, type Mode, type Screen } from "./menu"
 import { FEEDS, Play, SPEEDS, type Pick, type Tone } from "./play"
 import { PLAYER_IDS, PLAYERS, RACKETS, type PlayerId } from "./roster"
 import { Replayer } from "./replayer"
 import { Showcase } from "./showcase"
 import { LONG, NONE, PHASE, Sim, type Stroke } from "./sim"
 import { Stage } from "./stage"
+import { caps, t, type Key } from "./words"
 
 // On touch screens the notice goes when a key is let go. Keys pressed while it shows, and their repeats, stay out of the game.
 const kept = new Set<string>()
@@ -25,7 +26,7 @@ addEventListener("keydown", e => {
 addEventListener("keyup", () => document.body.classList.add("has-keys"), { once: true })
 
 const stage = new Stage($<HTMLCanvasElement>("#view"))
-const [sim, cast] = await Promise.all([Sim.load("/sim.wasm"), Cast.load(stage), document.fonts.load("800 62px 'Archivo Variable'")])
+const [sim, cast] = await Promise.all([Sim.load("/sim.wasm"), Cast.load(stage), document.fonts.load("800 62px 'Archivo Variable'", "aế")])
 const sound = new Sound(), input = new Input(), showcase = new Showcase(stage, cast)
 
 // ---- The display over the court ----
@@ -34,14 +35,13 @@ function say(text: string, tone: Tone, small: boolean) {
   const c = $("#hud-call")
   c.textContent = text; c.className = `hud-call${small ? " is-small" : ""}${tone === "good" ? " is-accent" : tone === "bad" ? " is-bad" : ""}`
   void c.offsetWidth; c.classList.add("is-animating")
-  if (small && tone && play.mode === "practice") lesson.struck(text.startsWith("Perfect"))
 }
 function tip(html: string) { const t = $("#hud-tip"); t.hidden = !html; t.innerHTML = html }
 function board() {
   const { told: m, score } = play
   if (play.mode === "practice") {
-    $("#drill-on").textContent = `${score.on} / ${score.shots}`; $("#drill-note").textContent = score.best > 1 ? `on target, best run ${score.best}` : "on target"
-    $("#drill-feeds").innerHTML = FEEDS.map((f, i) => `<li class="${i === play.feed ? "on" : ""}"><kbd>${i + 1}</kbd> ${f}</li>`).join("") + `<li class="rate"><kbd>T</kbd> Speed ${SPEEDS[play.pace] * 100}%</li>`
+    $("#drill-on").textContent = `${score.on} / ${score.shots}`; $("#drill-note").textContent = score.best > 1 ? t("on target, best run {0}", score.best) : t("on target")
+    $("#drill-feeds").innerHTML = FEEDS.map((f, i) => `<li class="${i === play.feed ? "on" : ""}"><kbd>${i + 1}</kbd> ${t(f)}</li>`).join("") + `<li class="rate"><kbd>T</kbd> ${t("Speed {0}%", SPEEDS[play.pace] * 100)}</li>`
     return
   }
   for (const [who, i] of [["you", 0], ["opp", 1]] as const) {
@@ -50,25 +50,43 @@ function board() {
     $(`#hud-row-${who}`).classList.toggle("is-serving", m.server === i)
   }
 }
-const NAMES: Record<Stroke, string> = { [NONE]: "", serveHigh: "High serve", serveShort: "Short serve", clear: "Clear", drop: "Drop", smash: "Smash", drive: "Drive", net: "Net shot", lift: "Lift", block: "Block", kill: "Net kill" }
+const NAMES: Record<Stroke, Key> = { [NONE]: "None", serveHigh: "High serve", serveShort: "Short serve", clear: "Clear", drop: "Drop", smash: "Smash", drive: "Drive", net: "Net shot", lift: "Lift", block: "Block", kill: "Net kill" }
 const play: Play = new Play(sim, stage, cast, sound, input, {
   say, board,
   speed(kmh, stroke, mine, counter) {
-    $("#hud-speed-val").textContent = String(Math.round(kmh)); $("#hud-speed-label").textContent = counter ? "Counter-drive" : NAMES[stroke]
+    $("#hud-speed-val").textContent = String(Math.round(kmh)); $("#hud-speed-label").textContent = t(counter ? "Counter-drive" : NAMES[stroke])
     $("#hud-speed").classList.toggle("is-rival", !mine); $("#hud-speed").classList.add("is-visible"); speedFor = 1.6
   },
   replay() { replayer.draw() },
   over() { ending = 2.2 },
 })
-const lesson = new Lesson(play, tip)
+function card(c: Card | null) {
+  const box = $("#hud-lesson")
+  box.hidden = !c
+  if (!c) return
+  const last = c.at === c.of - 1
+  $("#lesson-dots").innerHTML = Array.from({ length: c.of }, (_, i) => `<li class="${i < c.at ? "is-done" : i === c.at ? "is-current" : ""}"></li>`).join("")
+  $("#lesson-title").textContent = t(c.title); $("#lesson-text").innerHTML = caps(t(c.text)); $("#lesson-skip").textContent = t(last ? "Go on" : "Skip this step")
+  $("#lesson-keys").innerHTML = c.keys.map(k => `<kbd data-key="${k}">${k.replace("Key", "")}</kbd>`).join("")
+  box.classList.toggle("is-last", last); box.classList.remove("is-new"); void box.offsetWidth; box.classList.add("is-new")
+}
+// The keys on the card go down with the real ones, arrows included.
+function press() {
+  let bits = 0
+  for (const k of input.down) bits |= KEYS[k]
+  for (const cap of $$("#lesson-keys kbd")) cap.classList.toggle("is-down", (bits & KEYS[cap.dataset.key!]) > 0)
+}
+const lesson = new Lesson(play, card, () => learned())
+$("#lesson-next").onclick = () => lesson.next()
 const replayer: Replayer = new Replayer(play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
-const TIPS = ["Your serve: <kbd>J</kbd> short, <kbd>K</kbd> high", "<kbd>Shift</kbd> leaves a shuttle that is flying out", "<kbd>Space</kbd> jumps for a steeper smash", "Against a smash, run to the flashing ring and press <kbd>J</kbd> to block", "<kbd>L</kbd> sends a smash straight back, if you time it"]
+const TIPS: Key[] = ["Your serve: [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "Against a smash, run to the flashing ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
 
 // ---- Screens ----
 const pick = (): Pick => ({ player: menu.choice.player, racket: menu.choice.racket })
 const rival = (): Pick => ({ player: menu.choice.rival, racket: PLAYERS[menu.choice.rival].racket })
 const COVERED: Screen[] = ["player", "racket", "setup", "lobby", "result"]   // screens with a picture of their own
+const DEMO: Screen[] = ["welcome", "home", "howto"]   // a match of the computer plays behind these
 let shown = ""
 const draw = (from: readonly PlayerId[]) => from[Math.floor(Math.random() * from.length)]
 const pair: PlayerId[] = [draw(PLAYER_IDS)]
@@ -87,7 +105,7 @@ const menu: Menu = new Menu({
       // The same player with the same racket is one model, so two of them show as one.
       else if (screen === "lobby") showcase.players(them && (them.player !== c.player || them.racket !== c.racket) ? [[c.player, c.racket], [them.player, them.racket]] : [[c.player, c.racket]], 0.34)
       else { const w = play.picks[play.told.winner]; showcase.players([[w.player, w.racket]], -0.32, true) }
-    } else { showcase.clear(); if ((screen === "home" || screen === "howto") && play.mode !== "demo" || !play.athletes) demo(); else if (screen === "home" && fresh) play.resume(); else if (screen === "clips") { play.resume(); replayer.open() } }
+    } else { showcase.clear(); if (DEMO.includes(screen) && play.mode !== "demo" || !play.athletes) demo(); else if (screen === "home" && fresh) play.resume(); else if (screen === "clips") { play.resume(); replayer.open() } }
   },
   start(mode) { begin(mode) },
   again() { if (menu.mode === "online") back(); else begin(menu.mode) },
@@ -97,12 +115,24 @@ const menu: Menu = new Menu({
   points() { const l = online.lobby; if (l.host && online.open) online.tell({ points: l.points === 11 ? 21 : 11, ready: false }) },
   leave() { online.leave(); tip("") },
   named() { online.tell() },
+  welcomed: () => learned(),
+  keys: () => keys(!menu.keysShown),
   resume() { input.clear(); menu.show("hud") },
   volume(v) { sound.setVolume(v) },
   blip() { sound.start(); sound.click() },
 })
-function begin(mode: "match" | "practice") {
-  play.start(mode, [pick(), rival()], menu.choice.level, menu.choice.points)
+// The keys stay beside the court until the first match is over, or for as long as someone wants them.
+const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null /* private window */ } }
+const write = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private window */ } }
+function keys(on: boolean, save = true) { menu.keysShown = on; $("#hud-keys").hidden = !on || lesson.on; if (save) write("bad2027.keys", on ? "1" : "0") }
+// The lesson is over, or not wanted: on to the friend who waits, or to a first match.
+function learned() {
+  const taught = menu.mode === "lesson"
+  write("bad2027.learned", "1"); lesson.stop()
+  if (invited) menu.invited(); else if (taught) { menu.mode = "match"; menu.show("player") } else menu.show("home")
+}
+function begin(mode: Mode) {
+  play.start(mode === "match" ? mode : "practice", [pick(), rival()], menu.choice.level, menu.choice.points)
   onCourt()
 }
 // The session has begun in Play: clears the display and shows the court.
@@ -110,13 +140,14 @@ function onCourt() {
   const practice = play.mode === "practice"
   showcase.clear(); ending = speedFor = served = 0; rally = phase = -1; tip("")
   stripes(play.picks[0].player, play.picks[1].player)
-  $("#hud-drill").hidden = !practice; $("#hud-board").hidden = $("#hud-rally").hidden = practice
+  $("#hud-drill").hidden = !practice || menu.mode === "lesson"; $("#hud-board").hidden = $("#hud-rally").hidden = practice
   $("#hud-speed").classList.remove("is-visible"); $("#hud-call").className = "hud-call"
-  if (practice) lesson.start(); else lesson.stop()
+  if (menu.mode === "lesson") lesson.start(); else lesson.stop()
+  keys(menu.keysShown, false)
   board(); menu.show("hud")
   // On court your own name is no news when both have the same one, so yours says so.
   const [you, friend] = play.picks.map(p => p.name ?? "")
-  $("#tag-you").textContent = alike(you, friend) ? "You" : you; $("#tag-opp").textContent = friend
+  $("#tag-you").textContent = alike(you, friend) ? t("You") : you; $("#tag-opp").textContent = friend
 }
 // Keeps each name under its player. Only people have one.
 function tags() {
@@ -132,7 +163,7 @@ const known = (id: string): id is PlayerId => Object.hasOwn(PLAYERS, id)
 const friend = (): Pick | null => { const p = online.lobby.peer?.pick; return p && known(p.player) && Object.hasOwn(RACKETS, p.racket) ? p as Pick : null }
 const online: Online = new Online(play, "/sim.wasm", () => ({ ...pick(), name: menu.name }), {
   lobby: () => lobby(),
-  start(_, points) { matchTo = points; if (document.hidden) document.title = "Your match is on | BAD2027"; sound.start(); sound.click(); onCourt(); say(`First to ${points}`, "", false) },
+  start(_, points) { matchTo = points; if (document.hidden) document.title = t("Your match is on | BAD2027"); sound.start(); sound.click(); onCourt(); say(t("First to {0}", points), "", false) },
   ended() { input.clear(); tip(""); play.leave(); menu.show("lobby"); lobby() },
   // Holds a name from the other computer, so it must stay text.
   wait(text) { tip(""); $("#hud-tip").textContent = text; $("#hud-tip").hidden = !text },
@@ -144,22 +175,22 @@ async function copy() {
   try { await navigator.clipboard.writeText(online.invitation); copied = performance.now(); setTimeout(lobby, 2100); lobby() } catch { /* the link stays on screen to be copied by hand */ }
 }
 // A VPN that leaves the network in a far country is the usual reason, and only the one who has it can turn it off.
-const blame = (rtt: number, own: number) => !own ? "If one of you uses a VPN, turn it off." : own > rtt * 0.4 ? "Most of it is on your side: turn off any VPN, or try a cable." : "Most of it is on your friend's side: ask them to turn off any VPN."
+const blame = (rtt: number, own: number) => !own ? t("If one of you uses a VPN, turn it off.") : own > rtt * 0.4 ? t("Most of it is on your side: turn off any VPN, or try a cable.") : t("Most of it is on your friend's side: ask them to turn off any VPN.")
 function lobby() {
   const l = online.lobby, c = menu.choice, you = PLAYERS[c.player], f = friend(), them = f && PLAYERS[f.player], set = (q: string, t: string) => { $(q).textContent = t }
   if (f) void cast.ready(f.player)
   if (menu.screen !== "lobby") return
-  set("#l-you-state", l.ready ? "You, ready" : "You"); set("#l-you-name", nameOf(menu.name, l.host ? 0 : 1)); set("#l-you-meta", `${you.name}, ${RACKETS[c.racket].name}`)
-  set("#l-opp-state", !l.peer ? "Friend" : l.away ? "Friend, in another window" : l.peer.ready ? "Friend, ready" : "Friend"); set("#l-opp-name", them ? nameOf(l.peer?.pick?.name, l.host ? 1 : 0) : l.peer ? "Choosing" : "Not here yet"); set("#l-opp-meta", f && them ? `${them.name}, ${RACKETS[f.racket].name}` : "")
+  set("#l-you-state", t(l.ready ? "You, ready" : "You")); set("#l-you-name", nameOf(menu.name, l.host ? 0 : 1)); set("#l-you-meta", `${you.name}, ${RACKETS[c.racket].name}`)
+  set("#l-opp-state", t(!l.peer ? "Friend" : l.away ? "Friend, in another window" : l.peer.ready ? "Friend, ready" : "Friend")); set("#l-opp-name", them ? nameOf(l.peer?.pick?.name, l.host ? 1 : 0) : t(l.peer ? "Choosing" : "Not here yet")); set("#l-opp-meta", f && them ? `${them.name}, ${RACKETS[f.racket].name}` : "")
   stripes(c.player, f ? f.player : c.rival)
   const way = Math.round(l.rtt / 2)
-  set("#l-note", l.note || !l.rtt || !l.peer ? l.note || (l.code ? l.peer ? "Connecting…" : "Send the link to a friend and keep this page open." : "Opening a room…")
-    : `${way} ms between you. ${way <= 60 ? "Plays like a match in one hall." : way <= LATE ? "Good enough. A fast smash may jump now and then." : `That is slow: shots will jump. ${blame(l.rtt, l.own)}`}`)
+  set("#l-note", l.note || !l.rtt || !l.peer ? l.note || t(l.code ? l.peer ? "Connecting…" : "Send the link to a friend and keep this page open." : "Opening a room…")
+    : `${t("{0} ms between you.", way)} ${way <= 60 ? t("Plays like a match in one hall.") : way <= LATE ? t("Good enough. A fast smash may jump now and then.") : `${t("That is slow: shots will jump.")} ${blame(l.rtt, l.own)}`}`)
   $("#l-note").classList.toggle("is-bad", !!l.note || way > LATE)
   $<HTMLInputElement>("#l-name").placeholder = nameOf("", l.host ? 0 : 1)
-  set("#l-code", l.code || "…"); set("#l-link", performance.now() - copied < 2000 ? "Copied. Send it to your friend." : l.code ? `${online.invitation.replace(/^https?:\/\//, "")}\nPress Enter to copy` : "Press Enter to make a new room")
+  set("#l-code", l.code || "…"); set("#l-link", performance.now() - copied < 2000 ? t("Copied. Send it to your friend.") : l.code ? `${online.invitation.replace(/^https?:\/\//, "")}\n${t("Press Enter to copy")}` : t("Press Enter to make a new room"))
   for (const b of $$("[data-far-points]")) { b.classList.toggle("is-selected", Number(b.dataset.farPoints) === l.points); b.toggleAttribute("disabled", !l.host) }
-  set("#l-ready", l.ready ? "Not ready" : f ? "Ready" : "Copy the link"); set("#l-ready-note", l.ready ? "Waiting for your friend" : `First to ${l.points}`)
+  set("#l-ready", t(l.ready ? "Not ready" : f ? "Ready" : "Copy the link")); set("#l-ready-note", l.ready ? t("Waiting for your friend") : t("First to {0}", l.points))
   menu.look()
 }
 addEventListener("hashchange", () => { const code = location.hash.slice(1); if (ROOM.test(code) && code !== online.lobby.code) location.reload() })
@@ -168,7 +199,9 @@ addEventListener("keydown", e => {
   if (replayer.key(e)) return
   if (menu.screen !== "hud") { menu.key(e); return }
   if (e.code === "Escape") { if (!e.repeat) menu.pause(); return }
-  if (play.mode === "practice" && !e.repeat) {
+  if (lesson.on) { if (e.code === "Enter") { e.preventDefault(); if (!e.repeat) lesson.next(); return } }
+  else if (e.code === "KeyH") { if (!e.repeat) keys(!menu.keysShown); return }
+  if (play.mode === "practice" && !lesson.on && !e.repeat) {
     const n = Number(e.code.replace("Digit", "")) - 1
     if (n >= 0 && n < FEEDS.length) { play.feed = n; board(); return }
     if (e.code === "KeyT") { play.pace = (play.pace + 1) % SPEEDS.length; board(); return }
@@ -198,7 +231,7 @@ function tick(real: number) {
   const screen = menu.screen, m = play.told
   if (COVERED.includes(screen)) { showcase.update(real); stage.arena.update(real, screen === "result" ? 0.6 : 0); return }
   if (screen !== "pause" || play.mode === "online") play.frame(real, screen === "hud")
-  if (screen === "home" || screen === "howto") {
+  if (DEMO.includes(screen)) {
     // A slow walk along the side of the court, with the menu on the left.
     const a = 0.62 + Math.sin(clock * 0.07) * 0.22
     stage.frame(real, eye.set(Math.sin(a) * 11.5, 3.3, Math.cos(a) * 11.5), at.set(-2.1 * Math.cos(a), 0.9, 2.1 * Math.sin(a)), 40, 2)
@@ -209,8 +242,8 @@ function tick(real: number) {
   replayer.update()
   if (screen === "clips") return
   if (speedFor > 0 && (speedFor -= real) <= 0) $("#hud-speed").classList.remove("is-visible")
-  if (play.mode === "practice") lesson.update(real)
-  else {
+  if (lesson.on) { press(); lesson.update(real) }
+  else if (play.mode !== "practice") {
     if (m.rally !== rally) {
       rally = m.rally; $("#hud-rally-val").textContent = String(rally)
       const long = rally >= LONG - 1; $("#hud-rally").classList.toggle("is-long", long); $("#hud-rally-note").hidden = !long
@@ -219,20 +252,21 @@ function tick(real: number) {
     if (m.phase !== phase && !play.tape.playing && !online.waiting) {
       phase = m.phase
       // The first one is about your own serve, and against a friend theirs may come first.
-      if (phase !== PHASE.SERVE || !served && m.server) tip(""); else if (served < TIPS.length) { tip(TIPS[served]); served++ } else if (m.server === 0) tip(TIPS[0])
+      if (phase !== PHASE.SERVE || !served && m.server) tip(""); else if (served < TIPS.length) { tip(caps(t(TIPS[served]))); served++ } else if (m.server === 0) tip(caps(t(TIPS[0])))
     }
   }
   if (ending > 0 && m.phase === PHASE.OVER && (ending -= real) <= 0) {
     const friend = play.mode === "online" ? { player: play.picks[1].player, names: play.picks.map(p => p.name) as [string, string] } : undefined
     if (friend) online.finish()
+    if (!read("bad2027.keys")) keys(false)
     menu.result({ friend, points: friend ? matchTo : menu.choice.points, won: m.winner === 0, you: m.score0, rival: m.score1, fastest: m.fastest, longest: m.longest, clips: play.tape.clips.length })
   }
 }
 
 await Promise.all(pair.map(id => cast.ready(id)))
 sound.setVolume(menu.choice.volume / 10)
-menu.show("home")
-if (invited) menu.invited()
+menu.keysShown = read("bad2027.keys") !== "0"
+if (read("bad2027.learned") !== "1") { menu.awaited = !!invited; menu.show("welcome") } else { menu.show("home"); if (invited) menu.invited() }
 requestAnimationFrame(t => { last = t; frame(t) })
 void cast.ready(menu.choice.player).then(() => cast.warm())
 if (import.meta.env.DEV) Object.assign(window, { game: { sim, play, menu, stage, input, showcase, cast, lesson, tick, online } })

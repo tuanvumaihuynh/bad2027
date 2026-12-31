@@ -18,6 +18,20 @@
 </head>
 <body data-screen="home">
   <canvas id="view"></canvas>
+  <!-- The first visit -->
+  <section id="screen-welcome" class="screen" hidden aria-label="Welcome">
+    <div class="slate-panel welcome-panel">
+      <header class="panel-head"><h2>First time here?</h2></header>
+      <p class="welcome-text" id="welcome-text"></p>
+      <ul class="result-actions" role="list">
+        <li><button type="button" class="action-btn" data-welcome-idx="0"><span>Teach me</span><span class="quiet-val">about 2 minutes</span></button></li>
+        <li><button type="button" class="action-btn" data-welcome-idx="1">I know how to play</button></li>
+        <li><button type="button" class="action-btn" data-welcome-idx="2"><span>Language</span><span class="quiet-val" id="welcome-lang"></span></button></li>
+      </ul>
+      <p class="key-hint"><kbd>W</kbd><kbd>S</kbd> move <span class="hint-gap"></span> <kbd>Enter</kbd> or <kbd>J</kbd> confirm</p>
+    </div>
+  </section>
+
   <!-- Screen 1: Home -->
   <section id="screen-home" class="screen" aria-label="Main menu">
     <div class="home-column">
@@ -59,6 +73,12 @@
               <span class="quiet-val">Controls</span>
             </button>
           </li>
+          <li>
+            <button type="button" class="quiet-btn" data-home-idx="5" data-action="language">
+              <span>Language</span>
+              <span id="home-lang" class="quiet-val"></span>
+            </button>
+          </li>
         </ul>
       </nav>
       <p class="key-hint"><kbd>W</kbd><kbd>S</kbd> move <span class="hint-gap"></span> <kbd>Enter</kbd> or <kbd>J</kbd> confirm</p>
@@ -90,7 +110,8 @@
       </dl>
       <p class="howto-note">The bar at your feet is stamina. Long rallies drain it: tired players run slower, hit softer and miss more. Arrow keys work too, with <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> for the shots. <kbd>Esc</kbd> pauses.</p>
       <div class="panel-actions">
-        <button type="button" class="action-btn" id="howto-back">Back</button>
+        <button type="button" class="action-btn" data-howto-idx="0">Start the lesson</button>
+        <button type="button" class="action-btn" data-howto-idx="1">Back</button>
       </div>
     </div>
   </section>
@@ -331,6 +352,15 @@
   <!-- Screen 5: In-Match HUD (entire player half stays completely unobstructed) -->
   <section id="screen-hud" class="screen hud-screen" hidden aria-label="In-match HUD">
     <div class="hud-left">
+      <div class="lesson" id="hud-lesson" hidden>
+        <ol class="lesson-dots" id="lesson-dots" aria-hidden="true"></ol>
+        <div role="status">
+          <h2 id="lesson-title"></h2>
+          <p id="lesson-text"></p>
+        </div>
+        <div class="lesson-keys" id="lesson-keys"></div>
+        <button type="button" class="lesson-next" id="lesson-next"><span id="lesson-skip"></span><kbd>Enter</kbd></button>
+      </div>
       <div class="drill" id="hud-drill" hidden>
         <div class="drill-score"><strong id="drill-on">0</strong><span id="drill-note">on target</span></div>
         <ol class="drill-feeds" id="drill-feeds"></ol>
@@ -357,6 +387,15 @@
         <strong id="hud-rally-val">0</strong>
         <em id="hud-rally-note" hidden>Shots cost more</em>
       </div>
+      <ul class="keys" id="hud-keys" hidden>
+        <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> run, aim</li>
+        <li><kbd>J</kbd> drop, block</li>
+        <li><kbd>K</kbd> clear, lift</li>
+        <li><kbd>L</kbd> smash, drive</li>
+        <li><kbd>Space</kbd> jump</li>
+        <li><kbd>Shift</kbd> leave it</li>
+        <li class="keys-hide"><kbd>H</kbd> hide this</li>
+      </ul>
     </div>
 
     <div class="hud-tip" id="hud-tip" hidden></div>
@@ -424,7 +463,8 @@
         <li><button type="button" class="action-btn" data-pause-idx="0">Resume</button></li>
         <li><button type="button" class="action-btn" data-pause-idx="1">Start again</button></li>
         <li><button type="button" class="action-btn" data-pause-idx="2"><span>Sound</span><span class="quiet-val" id="pause-sound">8 / 10</span></button></li>
-        <li><button type="button" class="action-btn" data-pause-idx="3" id="pause-leave">Main menu</button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="3"><span>Keys on court</span><span class="quiet-val" id="pause-keys"></span></button></li>
+        <li><button type="button" class="action-btn" data-pause-idx="4" id="pause-leave">Main menu</button></li>
       </ul>
     </div>
   </section>

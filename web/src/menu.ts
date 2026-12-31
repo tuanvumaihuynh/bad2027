@@ -2,6 +2,7 @@
 // and the choices they hold. The picture behind them belongs to main.ts.
 import { NAME, cleanName } from "./net/protocol"
 import { PLAYER_IDS, PLAYERS, RACKET_IDS, RACKETS, type PlayerId, type RacketId } from "./roster"
+import { LANGS, fixed, speak, spoken, t, type Lang } from "./words"
 
 export const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector<T>(q)!
 export const $$ = (q: string) => [...document.querySelectorAll<HTMLElement>(q)]
@@ -16,21 +17,23 @@ const REDS: PlayerId[] = ["dang", "axelson", "yuki", "marinn"]
 export const stripes = (you: PlayerId, rival: PlayerId) => { const s = document.documentElement.style; s.setProperty("--kit-you", SHIRT[you]); s.setProperty("--kit-opp", you === rival || REDS.includes(you) && REDS.includes(rival) ? you === "yong" ? "#1c62d6" : "#f4f6f2" : SHIRT[rival]) }
 const STATS = [["smash", "Smash"], ["speed", "Speed"], ["net", "Net"], ["defence", "Defence"], ["backhand", "Backhand"], ["guile", "Guile"], ["stamina", "Stamina"]] as const
 const TRAITS = [["power", "Power"], ["swing", "Swing speed"], ["control", "Control"], ["touch", "Touch"], ["forgive", "Forgiveness"]] as const
-export const LEVELS = ["Rookie", "Pro", "Ace"]
+export const LEVELS = ["Rookie", "Pro", "Ace"] as const
 
-export type Screen = "home" | "howto" | "player" | "racket" | "setup" | "lobby" | "hud" | "pause" | "result" | "clips"
+export type Mode = "match" | "practice" | "lesson"
+export type Screen = "welcome" | "home" | "howto" | "player" | "racket" | "setup" | "lobby" | "hud" | "pause" | "result" | "clips"
 export interface Choice { player: PlayerId, racket: RacketId, rival: PlayerId, level: number, points: number, volume: number }
 /** Whether two names would look the same. */
 export const alike = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase()
 /** Shows who someone is, with the player they chose on a second line. Without a name the player stands alone. */
 export function named(row: string, name: string | undefined, player: string, mine: boolean) {
   $(`${row}-name`).textContent = name ?? player
-  const who = $(`${row}-who`); who.hidden = !name; who.textContent = mine ? `You, ${player}` : player
+  const who = $(`${row}-who`); who.hidden = !name; who.textContent = mine ? t("You, {0}", player) : player
 }
 export interface Result { won: boolean, you: number, rival: number, fastest: number, longest: number, clips: number, points: number, friend?: { player: PlayerId, names: [string, string] } }   // yours first
 export interface MenuHooks {
   view(screen: Screen): void                 // the screen or a choice on it changed
-  start(mode: "match" | "practice"): void
+  start(mode: Mode): void
+  welcomed(): void                           // a newcomer needs no lesson
   lobby(): void                              // the way to a friend is open: go in, or tell of a new choice
   ready(): void
   invite(): void                             // copy the link
@@ -41,14 +44,15 @@ export interface MenuHooks {
   again(): void
   volume(v: number): void                    // 0 to 1
   blip(): void
+  keys(): void                               // show the keys on court, or hide them
 }
 
 export class Menu {
   screen: Screen = "home"
-  mode: "match" | "practice" | "online" = "match"
+  mode: Mode | "online" = "match"
   readonly choice: Choice = { player: "wey", racket: "voltrix", rival: "axelson", level: 0, points: 11, volume: 8 }
   name = ""                                  // for matches against a friend; empty until given
-  private at = { home: 0, setup: 0, lobby: 0, result: 0, pause: 0 }
+  private at = { welcome: 0, howto: 0, home: 0, setup: 0, lobby: 0, result: 0, pause: 0 }
 
   constructor(private hooks: MenuHooks) {
     try {
@@ -56,10 +60,9 @@ export class Menu {
       if (c.player && c.player in PLAYERS && c.rival && c.rival in PLAYERS && c.racket && c.racket in RACKETS) Object.assign(this.choice, c)
     } catch { /* a damaged save just means the defaults */ }
     try { this.name = cleanName(localStorage.getItem("bad2027.name")) } catch { /* private window */ }
-    // Newcomers start on the practice court, where the lesson is.
-    let known = false
-    try { known = localStorage.getItem("bad2027.learned") === "1" } catch { /* private window */ }
-    if (!known) { this.at.home = 2; $("[data-home-idx='2'] .mode-note").textContent = "Start here to learn the keys" }
+    let lang: string | null = null
+    try { lang = localStorage.getItem("bad2027.lang") } catch { /* private window */ }
+    speak((lang ?? navigator.language).startsWith("vi") ? "vi" : "en")
     this.build()
   }
   private save() { try { localStorage.setItem("bad2027.choice", JSON.stringify(this.choice)) } catch { /* private window */ } }
@@ -72,6 +75,14 @@ export class Menu {
   }
   /** Asks for the picture again after something else than a choice here has changed. */
   look() { this.hooks.view(this.screen) }
+  private language() {
+    const to: Lang = spoken() === "en" ? "vi" : "en"
+    speak(to); try { localStorage.setItem("bad2027.lang", to) } catch { /* private window */ }
+    this.draw(0); this.hooks.blip()
+  }
+  /** The keys on court, as the pause screen names them. */
+  keysShown = true
+  awaited = false                            // a newcomer came by an invitation
   /** Someone followed an invitation: choose a player, then into the room. */
   invited() { this.mode = "online"; this.at.lobby = 3; this.show("player") }
   result(r: Result) {
@@ -80,20 +91,20 @@ export class Menu {
       $(`#res-${who}-pts`).parentElement!.classList.toggle("is-winner", won)
     }
     const f = r.friend, rival = f?.player ?? c.rival, same = !!f && alike(...f.names)
-    $("#res-context").textContent = f ? `Against a friend, first to ${r.points}` : this.terms(); $("#res-title").textContent = r.won ? "You win" : f ? same ? "Your friend wins" : `${f.names[1]} wins` : `${SHORT[c.rival]} wins`
+    $("#res-context").textContent = f ? t("Against a friend, first to {0}", r.points) : this.terms(); $("#res-title").textContent = r.won ? t("You win") : same ? t("Your friend wins") : t("{0} wins", f ? f.names[1] : SHORT[c.rival])
     $("#res-title").classList.toggle("is-long", !!f && !r.won)
     set("you", c.player, r.you, r.won); set("opp", rival, r.rival, !r.won)
     for (const [who, i] of [["you", 0], ["opp", 1]] as const) named(`#res-${who}`, f?.names[i], PLAYERS[i ? rival : c.player].name, !i)
-    $("#res-smash").textContent = r.fastest > 0 ? `${Math.round(r.fastest * 3.6)} km/h` : "None"; $("#res-rally").textContent = `${r.longest} shots`
-    $("[data-res-idx='1']").parentElement!.hidden = !r.clips; $("#res-clips").textContent = r.clips === 1 ? "1 point" : `${r.clips} points`
+    $("#res-smash").textContent = r.fastest > 0 ? `${Math.round(r.fastest * 3.6)} km/h` : t("None"); $("#res-rally").textContent = t("{0} shots", r.longest)
+    $("[data-res-idx='1']").parentElement!.hidden = !r.clips; $("#res-clips").textContent = r.clips === 1 ? t("1 point") : t("{0} points", r.clips)
     this.at.result = 0; this.show("result")
   }
-  private terms() { return `${LEVELS[this.choice.level]}, first to ${this.choice.points}` }
+  private terms() { return t("{0}, first to {1}", t(LEVELS[this.choice.level]), this.choice.points) }
 
   // ---- Drawing ----
   private focus(kind: string, i: number) { for (const b of $$(`[data-${kind}-idx]`)) b.classList.toggle("is-focused", Number(b.dataset[kind + "Idx"]) === i) }
   private crumbs(step: number) {
-    const c = this.choice, items = [["Player", step > 0 ? PLAYERS[c.player].name : ""], ["Racket", step > 1 ? RACKETS[c.racket].name : ""], ...(this.mode === "match" ? [["Match", ""]] : this.mode === "online" ? [["Friend", ""]] : [])]
+    const c = this.choice, items = [[t("Player"), step > 0 ? PLAYERS[c.player].name : ""], [t("Racket"), step > 1 ? RACKETS[c.racket].name : ""], ...(this.mode === "match" ? [[t("Match"), ""]] : this.mode === "online" ? [[t("Friend"), ""]] : [])]
     $(`#${this.screen}-crumbs`).innerHTML = items.map(([label, pick], i) => `<li class="${i === step ? "is-current" : i < step ? "is-done" : ""}">${label}${pick ? `<span class="crumb-pick">${pick}</span>` : ""}</li>`).join("")
   }
   private kick(el: HTMLElement, dir: number) {
@@ -106,35 +117,38 @@ export class Menu {
   private draw(dir: number) {
     const c = this.choice, p = PLAYERS[c.player], r = RACKETS[c.racket], set = (q: string, t: string) => { $(q).textContent = t }
     switch (this.screen) {
-      case "home": this.focus("home", this.at.home); set("#home-sound-val", `${c.volume} / 10`); break
-      case "howto": $("#howto-back").classList.add("is-focused"); break
+      case "home": this.focus("home", this.at.home); set("#home-sound-val", `${c.volume} / 10`); set("#home-lang", LANGS[spoken()]); break
+      case "welcome": this.focus("welcome", this.at.welcome); set("#welcome-lang", LANGS[spoken()])
+        set("#welcome-text", t(this.awaited ? "Your friend's room is waiting. Learn the keys first, in about two minutes." : "Learn it on court in about two minutes. You only need the keyboard.")); break
+      case "howto": this.focus("howto", this.at.howto); break
       case "pause": {
         // A match against a friend goes on behind this screen.
         const alone = this.mode !== "online"
-        set("#pause-title", alone ? "Paused" : "The match goes on"); set("#pause-leave", alone ? "Main menu" : "Leave the match"); $("[data-pause-idx='1']").parentElement!.hidden = !alone
+        set("#pause-title", t(alone ? "Paused" : "The match goes on")); set("#pause-leave", t(!alone ? "Leave the match" : this.mode === "lesson" ? "Skip the lesson" : "Main menu")); $("[data-pause-idx='1']").parentElement!.hidden = !alone
+        $("[data-pause-idx='3']").parentElement!.hidden = this.mode === "lesson"; set("#pause-keys", t(this.keysShown ? "Shown" : "Hidden"))
         this.focus("pause", this.at.pause); set("#pause-sound", `${c.volume} / 10`); break
       }
       case "lobby": this.crumbs(2); this.focus("lobby", this.at.lobby); break
       case "result": this.focus("res", this.at.result); break
       case "player": {
         this.crumbs(0)
-        set("#p-country", p.country); set("#p-index", `${PLAYER_IDS.indexOf(c.player) + 1} / ${PLAYER_IDS.length}`); set("#p-name", p.name); set("#p-line", p.line)
-        set("#p-height", `${p.height.toFixed(2)} m`); set("#p-weight", `${p.weight} kg`); set("#p-hand", p.hand === "left" ? "Left" : "Right"); set("#p-racket-note", `Starts with ${RACKETS[p.racket].name}`)
+        set("#p-country", t(p.country)); set("#p-index", `${PLAYER_IDS.indexOf(c.player) + 1} / ${PLAYER_IDS.length}`); set("#p-name", p.name); set("#p-line", t(p.line))
+        set("#p-height", `${fixed(p.height, 2)} m`); set("#p-weight", `${p.weight} kg`); set("#p-hand", t(p.hand === "left" ? "Left" : "Right")); set("#p-racket-note", t("Starts with {0}", RACKETS[p.racket].name))
         $("#p-stats").innerHTML = STATS.map(([k, label]) => {
           const v = p.stats[k]
-          return `<div class="stat-row ${v >= 9 ? "is-peak" : v <= 5 ? "is-low" : ""}"><span class="stat-label">${label}</span><div class="stat-ticks" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? "on" : ""}"></i>`).join("")}</div><span class="stat-val">${v}</span></div>`
+          return `<div class="stat-row ${v >= 9 ? "is-peak" : v <= 5 ? "is-low" : ""}"><span class="stat-label">${t(label)}</span><div class="stat-ticks" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? "on" : ""}"></i>`).join("")}</div><span class="stat-val">${v}</span></div>`
         }).join("")
         this.kick($("#player-dossier"), dir); this.strip("p", c.player); break
       }
       case "racket": {
         this.crumbs(1)
-        const tag = $("#r-default-tag"); tag.textContent = `${SHORT[c.player]}'s racket`; tag.classList.toggle("is-empty", p.racket !== c.racket)
-        set("#r-index", `${RACKET_IDS.indexOf(c.racket) + 1} / ${RACKET_IDS.length}`); set("#r-name", r.name); set("#r-line", r.line); set("#r-grams", `${r.grams} g`)
-        set("#r-balance", `${r.balance} mm, ${r.balance >= 302 ? "head-heavy" : r.balance <= 293 ? "head-light" : "even"}`); set("#r-player-note", `For ${p.name}`)
+        const tag = $("#r-default-tag"); tag.textContent = t("{0}'s racket", SHORT[c.player]); tag.classList.toggle("is-empty", p.racket !== c.racket)
+        set("#r-index", `${RACKET_IDS.indexOf(c.racket) + 1} / ${RACKET_IDS.length}`); set("#r-name", r.name); set("#r-line", t(r.line)); set("#r-grams", `${r.grams} g`)
+        set("#r-balance", t(r.balance >= 302 ? "{0} mm, head-heavy" : r.balance <= 293 ? "{0} mm, head-light" : "{0} mm, even", r.balance)); set("#r-player-note", t("For {0}", p.name))
         $("#r-traits").innerHTML = TRAITS.map(([k, label]) => {
           const v = r[k], w = Math.abs(v) * 50
           const fill = v > 0 ? `<div class="trait-fill ${v >= 0.5 ? "pos-strong" : "pos"}" style="width:${w}%"></div>` : v < 0 ? `<div class="trait-fill neg" style="left:${50 - w}%;width:${w}%"></div>` : `<span class="trait-zero-dot"></span>`
-          return `<div class="trait-row"><span class="trait-label">${label}</span><div class="trait-track">${fill}<span class="trait-zero"></span></div><span class="trait-val ${v >= 0.5 ? "is-pos" : v < 0 ? "is-neg" : v ? "" : "is-zero"}">${v > 0 ? "+" : ""}${v.toFixed(1)}</span></div>`
+          return `<div class="trait-row"><span class="trait-label">${t(label)}</span><div class="trait-track">${fill}<span class="trait-zero"></span></div><span class="trait-val ${v >= 0.5 ? "is-pos" : v < 0 ? "is-neg" : v ? "" : "is-zero"}">${v > 0 ? "+" : ""}${fixed(v, 1)}</span></div>`
         }).join("")
         for (const t of $$("[data-r]")) t.querySelector<HTMLElement>(".tile-dot")!.hidden = t.dataset.r !== p.racket
         this.kick($("#racket-dossier"), dir); this.strip("r", c.racket); break
@@ -143,8 +157,8 @@ export class Menu {
         stripes(c.player, c.rival)
         const o = PLAYERS[c.rival]
         this.crumbs(2); this.focus("setup", this.at.setup)
-        set("#s-you-name", p.name); set("#s-you-meta", `${p.country}, ${r.name}`); set("#s-opp-name", o.name); set("#s-opp-meta", `${o.country}, ${RACKETS[o.racket].name}`)
-        set("#s-opp-val", o.name); set("#s-opp-line", `${o.height.toFixed(2)} m, ${o.hand}-handed. ${o.line}`); set("#s-start-summary", this.terms())
+        set("#s-you-name", p.name); set("#s-you-meta", `${t(p.country)}, ${r.name}`); set("#s-opp-name", o.name); set("#s-opp-meta", `${t(o.country)}, ${RACKETS[o.racket].name}`)
+        set("#s-opp-val", o.name); set("#s-opp-line", `${fixed(o.height, 2)} m, ${t(`${o.hand}-handed`)}. ${t(o.line)}`); set("#s-start-summary", this.terms())
         for (const b of $$("[data-level]")) b.classList.toggle("is-selected", Number(b.dataset.level) === c.level)
         for (const b of $$("[data-points]")) b.classList.toggle("is-selected", Number(b.dataset.points) === c.points)
       }
@@ -169,12 +183,13 @@ export class Menu {
     const c = this.choice, at = this.at
     this.hooks.blip()
     switch (this.screen) {
+      case "welcome": if (at.welcome === 0) this.learn(); else if (at.welcome === 1) this.hooks.welcomed(); else this.language(); break
       case "home":
         if (at.home < 3) { this.mode = (["match", "online", "practice"] as const)[at.home]; at.lobby = 1; this.show("player") }
         else if (at.home === 3) this.volume(c.volume === 10 ? 0 : c.volume + 1)
-        else this.show("howto")
+        else if (at.home === 4) { at.howto = 0; this.show("howto") } else this.language()
         break
-      case "howto": this.show("home"); break
+      case "howto": if (at.howto === 0) this.learn(); else this.show("home"); break
       case "player": this.show("racket"); break
       case "racket":
         if (this.mode === "practice") this.hooks.start("practice")
@@ -184,11 +199,13 @@ export class Menu {
       case "setup": if (at.setup === 3) this.hooks.start("match"); else { at.setup++; this.changed() } break
       case "lobby": if (at.lobby === 0) $("#l-name").focus(); else if (at.lobby === 1) this.hooks.invite(); else if (at.lobby === 2) this.hooks.points(); else this.hooks.ready(); break
       case "pause":
-        if (at.pause === 0) this.hooks.resume(); else if (at.pause === 1) this.hooks.again(); else if (at.pause === 2) this.volume(c.volume === 10 ? 0 : c.volume + 1); else this.home()
+        if (at.pause === 0) this.hooks.resume(); else if (at.pause === 1) this.hooks.again(); else if (at.pause === 2) this.volume(c.volume === 10 ? 0 : c.volume + 1)
+        else if (at.pause === 3) { this.hooks.keys(); this.draw(0) } else if (this.mode === "lesson") this.hooks.welcomed(); else this.home()
         break
       case "result": if (at.result === 0) this.hooks.again(); else if (at.result === 3) this.home(); else this.show((["clips", "player", "home"] as const)[at.result - 1])
     }
   }
+  private learn() { this.mode = "lesson"; this.hooks.start("lesson") }
   private home() { if (this.mode === "online") this.hooks.leave(); this.show("home") }
   private back() {
     const to: Partial<Record<Screen, Screen>> = { howto: "home", racket: "player", setup: "racket", lobby: "racket" }
@@ -205,15 +222,18 @@ export class Menu {
     if (yes) { if (!e.repeat) this.confirm(); return }
     if (k === "Escape") { if (!e.repeat) this.back(); return }
     const c = this.choice, at = this.at
+    if (this.screen === "howto") { at.howto = wrap(at.howto + (x || y), 2); this.draw(0); this.hooks.blip(); return }   // two buttons side by side
     if (this.screen === "player" || this.screen === "racket") return this.step(this.screen, x || y)
     if (y) {
-      if (this.screen === "home") at.home = wrap(at.home + y, 5)
-      else if (this.screen === "pause") do at.pause = wrap(at.pause + y, 4); while ($(`[data-pause-idx="${at.pause}"]`).parentElement!.hidden)
+      if (this.screen === "home") at.home = wrap(at.home + y, 6)
+      else if (this.screen === "welcome") at.welcome = wrap(at.welcome + y, 3)
+      else if (this.screen === "pause") do at.pause = wrap(at.pause + y, 5); while ($(`[data-pause-idx="${at.pause}"]`).parentElement!.hidden)
       else if (this.screen === "lobby") at.lobby = wrap(at.lobby + y, 4)
       else if (this.screen === "setup") at.setup = wrap(at.setup + y, 4)
       else if (this.screen === "result") do at.result = wrap(at.result + y, 4); while ($(`[data-res-idx="${at.result}"]`).parentElement!.hidden)
       this.draw(0); this.hooks.blip()
     } else if (this.screen === "home" && at.home === 3 || this.screen === "pause" && at.pause === 2) this.volume(c.volume + x)
+    else if (this.screen === "home" && at.home === 5 || this.screen === "welcome" && at.welcome === 2) this.language()
     else if (this.screen === "lobby") { if (at.lobby === 2) this.hooks.points() }
     else if (this.screen === "setup") {
       if (at.setup === 0) this.step("rival", x)
@@ -255,8 +275,8 @@ export class Menu {
     const c = this.choice
     for (const t of $$("[data-p]")) t.onclick = () => { const id = t.dataset.p as PlayerId; if (id === c.player) this.confirm(); else { const d = PLAYER_IDS.indexOf(id) - PLAYER_IDS.indexOf(c.player); c.player = id; c.racket = PLAYERS[id].racket; this.changed(d) } }
     for (const t of $$("[data-r]")) t.onclick = () => { const id = t.dataset.r as RacketId; if (id === c.racket) this.confirm(); else { const d = RACKET_IDS.indexOf(id) - RACKET_IDS.indexOf(c.racket); c.racket = id; this.changed(d) } }
-    for (const q of ["#player-confirm", "#racket-confirm", "#howto-back"]) $(q).onclick = () => this.confirm()
-    for (const [kind, key] of [["home", "home"], ["pause", "pause"], ["res", "result"], ["lobby", "lobby"]] as const) for (const b of $$(`[data-${kind}-idx]`)) {
+    for (const q of ["#player-confirm", "#racket-confirm"]) $(q).onclick = () => this.confirm()
+    for (const [kind, key] of [["welcome", "welcome"], ["howto", "howto"], ["home", "home"], ["pause", "pause"], ["res", "result"], ["lobby", "lobby"]] as const) for (const b of $$(`[data-${kind}-idx]`)) {
       const i = Number(b.dataset[kind + "Idx"])
       b.onmouseenter = () => { this.at[key] = i; this.draw(0) }
       b.onclick = () => { this.at[key] = i; this.confirm() }

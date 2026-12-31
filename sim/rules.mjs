@@ -26,7 +26,7 @@ assert.throws(() => init(5, .5), "only levels of the menu can be played")
   assert(menu.includes("b.onclick = () => { c.level = Number(b.dataset.level); this.changed() }"))
   assert(menu.includes('rival: "axelson", level: 0, points'), "Rookie is the default")
   // The level goes from the menu to Sim.init untouched. These lines need a DOM to run, so they are held to the letter.
-  assert((await read("src/main.ts")).includes("play.start(mode, [pick(), rival()], menu.choice.level, menu.choice.points)"))
+  assert((await read("src/main.ts")).includes('play.start(mode === "match" ? mode : "practice", [pick(), rival()], menu.choice.level, menu.choice.points)'))
   const start = await read("src/play.ts")
   assert(start.includes('start(mode: "demo" | "match" | "practice", picks: [Pick, Pick], level = 1, target = 21) {'))
   assert(start.includes("this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, style: 0, target, "))
@@ -203,19 +203,22 @@ for (let g = 0; g < 12; g++) {
 }
 done("rest, ceiling and a new match")
 
-// ---- The first lesson: only a shot struck after the target appears can hit it ----
+// ---- The first lesson: a step ends only by the shot it asks for, struck since it began ----
 {
-  Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null, setItem() {} }, configurable: true })
-  const targets = [], play = { m: { hitter: 1, cue: .3, fit: 1 }, me: { hold: 1 }, score: { shots: 0, on: 0 }, newTarget: d => targets.push(d) }
-  let tip = ""
-  const lesson = new Lesson(play, html => { tip = html }), tick = () => lesson.update(.25), land = on => { play.score.shots++; play.score.on += on; tick() }
-  lesson.start(); tick(); assert(tip.includes("hold <kbd>K</kbd>"))
-  tick(); assert(tip.includes("let go"))
-  lesson.struck(false); land(0); assert(tip.includes("let go"), "a badly timed shot does not count")
-  lesson.struck(true); tick(); assert(tip.includes("let go"), "still in the air")
-  land(1); assert(tip.includes("orange circle"), "that shot must not finish the aiming step")
+  const targets = [], play = { m: { hitter: 1, cue: .3, fit: 1, hits: 0, lands: 0, last_stroke: 0, land_in: 1 }, me: { hold: 0 }, score: { on: 0 }, timed: false, newTarget: d => targets.push(d), hideTarget() {} }
+  let card, over = 0
+  const lesson = new Lesson(play, c => { card = c }, () => over++), tick = () => lesson.update(.25), at = (title, why) => assert.equal(card.title, title, why)
+  const hit = (stroke, timed = true) => { play.m.hits++; play.m.hitter = 0; play.m.last_stroke = STROKES.indexOf(stroke); play.timed = timed; tick() }
+  const land = (on = 0, inside = 1) => { play.m.lands++; play.m.land_in = inside; play.score.on += on; tick() }
+  play.m.fit = 0; lesson.start(); tick(); at("Run to the ring", "not there yet"); play.m.fit = 1; tick(); at("Hold a shot"); tick(); at("Hold a shot", "nothing is held")
+  play.me.hold = 1; tick(); at("Let go on time")
+  hit("clear", false); land(); at("Let go on time", "a badly timed shot does not count")
+  hit("clear"); at("Let go on time", "still in the air"); land(1); at("Aim", "that shot must not finish the aiming step")
   assert.deepEqual(targets, [[5.9]], "a clear can reach the target")
-  tick(); land(0); assert(tip.includes("orange circle"))
-  land(1); assert(tip.includes("<kbd>J</kbd> drops"))
+  hit("clear"); land(); at("Aim"); hit("clear"); land(1); at("Drop it short")
+  hit("clear"); land(); at("Drop it short", "another stroke"); hit("drop"); land(0, 0); at("Drop it short", "in the net or out")
+  hit("drop"); land(); at("Smash"); hit("smash"); land(); at("Block a smash"); assert.equal(play.feed, 4)
+  hit("block"); lesson.next(); at("You are ready", "a step can be left"); land(); at("You are ready")
+  lesson.next(); assert.equal(over, 1); lesson.stop(); assert(!lesson.on && card === null && play.feed === 0 && play.pace === 0)
   done("first lesson")
 }
