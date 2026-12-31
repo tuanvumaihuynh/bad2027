@@ -62,6 +62,7 @@ export class Play {
   private slow = 0
   private replayed = true
   private good = false        // the last point is worth showing without being asked
+  private fooled = -1         // the hit with which the rival was last sent the wrong way
   private snap = false        // the camera cuts back to the match instead of travelling
   private held = false        // the replay waits at its end instead of returning to the match
   asked = false               // the player called for the replay, so every key is meant for it
@@ -104,7 +105,7 @@ export class Play {
     this.seen = { lands: 0, phase: -1, swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
     this.acc = this.slow = this.drawn = this.row = this.stage.punch = 0; this.run = new Run(); this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 }); this.drill = new Drill(this.drill.place)
-    this.tape.clear(); this.seat(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
+    this.tape.clear(); this.fooled = -1; this.seat(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
     if (mode === "practice") { this.newTarget([1.5, 4.4, 5.9]); this.aims() }
     this.place(); this.input.clear(); this.hooks.replay()
   }
@@ -177,6 +178,8 @@ export class Play {
     return wide > long ? t("Out, {0} cm wide", cm(wide)) : t("Out, {0} cm long", cm(long))
   }
 
+  // A feint is worth the point when the rival never got to it, or only got it back to be put away.
+  private get sold() { const m = this.told; return m.winner === 0 && this.fooled >= 0 && m.hits - this.fooled <= 2 }
   private praise(what: Key) { return this.row > 1 ? `${t(what)} ×${this.row}` : t(what) }
   private get golden() { return this.mode !== "demo" && this.m.phase === PHASE.RALLY && isClean(this.m, this.me) }
 
@@ -193,6 +196,8 @@ export class Play {
       if (this.run.answers(m.hits) > 45 && !practice) this.sound.gasp(Math.min(1, 0.35 + m.rally / 24), true)
     }
     if (mine && this.mode !== "demo" && m.served < 0.5) {
+      // Only the computer can be sent the wrong way. A friend sees it with their own eyes.
+      if (this.mode === "match" && this.sim.players[1].fooled > 0) this.fooled = m.hits
       this.timed = isClean(m, me); this.row = this.run.upTo(m.hits)
       if (this.timed) { this.sound.sweet(st, s.x, this.row); this.slow *= 1.5; this.stage.punch = hard ? 1.6 : 0.5 }
     }
@@ -202,7 +207,8 @@ export class Play {
         const late = me.grade, stood = me.err > 0.45, back = me.backhand > 0.5, ms = Math.round(Math.abs(late) * 1000)
         const off = Math.abs(late) > m.clean ? (practice ? t(late > 0 ? "Late by {0} ms" : "Early by {0} ms", ms) : t(late > 0 ? "Late" : "Early")) + (back ? `, ${t("backhand")}` : "") : ""
         // Nothing to time: a raised racket blocked by itself. Only one let go on time is praised.
-        if (m.clean === 0) this.hooks.say(m.guard < 0 ? this.praise("Perfect block") : t(stood ? "Stretched" : "Block"), m.guard < 0 ? "good" : stood ? "bad" : "", true)
+        if (this.fooled === m.hits) this.hooks.say(t("Nice feint!"), "good", true)
+        else if (m.clean === 0) this.hooks.say(m.guard < 0 ? this.praise("Perfect block") : t(stood ? "Stretched" : "Block"), m.guard < 0 ? "good" : stood ? "bad" : "", true)
         else if (off || stood) this.hooks.say(off ? off + (stood ? `, ${t("badly placed")}` : "") : t("Badly placed"), "bad", true)
         else this.hooks.say(this.praise(back ? "Perfect backhand" : "Perfect"), "good", true)
       }
@@ -236,7 +242,7 @@ export class Play {
       this.hooks.board()
       return
     }
-    const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14)
+    const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14) || this.mode === "match" && this.sold
     // The longer the rally, the longer the applause. A long one lost to a mistake gets a sigh first.
     if (m.rally >= 8 && m.winner !== m.hitter) this.sound.gasp(0.8, false)
     this.sound.cheer(worth ? 1 : Math.min(1, 0.4 + m.rally / 20))
@@ -269,7 +275,7 @@ export class Play {
     if (m.lands !== seen.lands) { seen.lands = m.lands; this.landed() }
     if (m.phase !== seen.phase && this.mode !== "practice") {
       if (seen.phase === PHASE.DEAD && m.phase === PHASE.SERVE && this.mode !== "demo") {
-        this.tape.begin()
+        this.tape.begin(); this.fooled = -1
         this.hooks.board()
         if (atMatchPoint(m)) this.hooks.say(t("Match point"), "", true)
       }
@@ -310,7 +316,7 @@ export class Play {
         if (this.slow > 0) { this.acc = 0; break }
       }
       if (this.mode === "match" && !this.replayed && (m.phase === PHASE.DEAD || m.phase === PHASE.OVER) && m.timer > 0.85) {
-        this.replayed = true; tape.cut(this.good)
+        this.replayed = true; tape.cut(this.good, this.sold)
         // The last point of a match waits on the result screen.
         if (this.good && m.phase === PHASE.DEAD) this.watch(tape.latest!, false, false); else this.hooks.replay()
       }

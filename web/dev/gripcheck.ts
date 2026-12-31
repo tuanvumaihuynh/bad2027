@@ -10,6 +10,7 @@ import { PLAYER_IDS, PLAYERS, RACKET_IDS, type PlayerId } from "../src/roster"
 import { HELD, SCALE } from "../src/shuttle"
 import { Sim, STEP, STROKES } from "../src/sim"
 import { sim as played } from "../../sim/match.mjs"
+import { feinter } from "../../sim/feints.mjs"
 import { usual } from "../../sim/usual.mjs"
 ;(globalThis as any).self = globalThis
 let dice = 1; Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
@@ -155,15 +156,15 @@ for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
     else if (by === m.server && m.served) swung.push(up)
   }
 }
-// The same for an ordinary user, whose feet may get round to the forehand late.
+// The same for an ordinary user, whose feet may get round to the forehand late. Every other one feints whenever there is time.
 for (const [n, id] of ids.entries()) {
   const sim = played, a = athlete(id, 0), mind = turner(`user ${id}`)
   sim.init({ seed: 5 + n, level: 1, style: 0, target: 21, need: 9 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS[ids[(n + 1) % ids.length]]); a.place(sim.players[0].x, sim.players[0].z)
-  const keys = usual(325 + 123 * n); let hits = 0
+  const keys = (n % 2 ? feinter(1) : usual)(325 + 123 * n), eye = watch(id); let hits = 0
   for (let i = 0; i < 130 * 60; i++) {
     let by = -1
     for (let k = 0; k < 2; k++) { sim.step(keys()); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
-    a.update(STEP * 2, sim.players[0], ownScene(sim)); mind(a, sim.players[0], sim.m.phase === 1 && sim.m.hitter === 1, by === 0)
+    a.update(STEP * 2, sim.players[0], ownScene(sim)); if (i > 60) eye(a, sim.players[0], STEP * 2, by === 0, "user"); mind(a, sim.players[0], sim.m.phase === 1 && sim.m.hitter === 1, by === 0)
   }
 }
 // Between two people, each sees the other shape up just as they do themselves, also when they let a shuttle go.

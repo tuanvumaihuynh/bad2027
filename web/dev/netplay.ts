@@ -10,6 +10,8 @@ import { PHASE, Sim, STROKES } from "../src/sim"
 // @ts-expect-error the harness of the simulation is plain JavaScript
 import { sim as eyes } from "../../sim/match.mjs"
 // @ts-expect-error
+import { feinter } from "../../sim/feints.mjs"
+// @ts-expect-error
 import { usual } from "../../sim/usual.mjs"
 
 const bytes = await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()
@@ -30,7 +32,7 @@ for (const net of NETS) {
     const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
     const pair = [PLAYER_IDS[g % PLAYER_IDS.length], PLAYER_IDS[(g * 3 + 1) % PLAYER_IDS.length]]
     worlds.forEach(w => { w.init({ seed: 5 + g * 41, level: 0, style: 0, target: 11, need: 1 }); w.two(); pair.forEach((id, i) => { w.player(i, PLAYERS[id]); w.racket(i, RACKETS[PLAYERS[id].racket]) }) })
-    const wires: { at: number, data: ArrayBuffer }[][] = [[], []], hands = [usual(325 + 123 * g), usual(991 + 77 * g)]
+    const wires: { at: number, data: ArrayBuffer }[][] = [[], []], hands = [usual(325 + 123 * g), feinter(.5)(991 + 77 * g)]
     let now = 0, dark = -1
     const count = [0, 0], duels = [0, 1].map(i => new Duel(worlds[i], i, 7, data => {
       if (net.room && count[i]++ % 2 === 0) wires[1 - i].push({ at: now + net.room + rnd() * net.jitter, data })

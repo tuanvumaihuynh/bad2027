@@ -10,9 +10,9 @@ const ease = (a: number, b: number, x: number) => { const t = Math.max(0, Math.m
 const pace = (t: number) => SLOW + (FAST - SLOW) * (t < 0 ? ease(0.03, 0.11, -t) : ease(0.06, 0.24, t))
 
 // One point: the match at every step, and what there is to say about it.
-export interface Clip { steps: Float64Array[], side: 1 | -1, stroke: Stroke, kmh: number, shots: number, good: boolean, score: [number, number] }
+export interface Clip { steps: Float64Array[], side: 1 | -1, stroke: Stroke, kmh: number, shots: number, good: boolean, feint: boolean, score: [number, number] }   // `feint`: a feint of the user won it
 // A point won by a fine shot comes before one lost by a mistake.
-const worth = (c: Clip) => c.kmh / 15 + c.shots + (c.good ? 40 : 0)
+const worth = (c: Clip) => c.kmh / 15 + c.shots + (c.good ? 40 : 0) + (c.feint ? 25 : 0)
 
 export class Tape {
   readonly clips: Clip[] = []   // the best of the match, in the order played
@@ -41,11 +41,11 @@ export class Tape {
   // A new point starts, so the end of the last one is not part of it.
   begin() { this.filled = 0 }
   // Keeps the point that has just been played.
-  cut(good: boolean) {
+  cut(good: boolean, feint: boolean) {
     const m = this.sim.m, from = this.at - this.filled + SHOWN
     this.latest = {
       steps: Array.from({ length: this.filled }, (_, i) => this.ring[(from + i) % SHOWN].slice()), side: m.land_x > 0 ? 1 : -1,
-      stroke: STROKES[m.last_stroke], kmh: m.last_speed * 3.6, shots: m.rally, good, score: [m.score0, m.score1],
+      stroke: STROKES[m.last_stroke], kmh: m.last_speed * 3.6, shots: m.rally, good, feint, score: [m.score0, m.score1],
     }
     this.clips.push(this.latest)
     if (this.clips.length > KEPT) this.clips.splice(this.clips.indexOf(this.clips.reduce((a, b) => worth(b) < worth(a) ? b : a)), 1)

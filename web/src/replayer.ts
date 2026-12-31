@@ -77,7 +77,7 @@ export class Replayer {
     this.bar.hidden = !c; $("#repeat").hidden = !play.canRepeat
     document.body.classList.toggle("is-stopped", !!c && tape.paused)
     if (!c) return
-    $("#replay-note").textContent = (alone ? `${t("{0} of {1}", this.at + 1, tape.clips.length)}. ` : "") + t("{0}, {1} at {2} km/h after {3} shots", c.score.join(" : "), t(this.names[c.stroke]).toLowerCase(), Math.round(c.kmh), c.shots)
+    $("#replay-note").textContent = (alone ? `${t("{0} of {1}", this.at + 1, tape.clips.length)}. ` : "") + t("{0}, {1} at {2} km/h after {3} shots", c.score.join(" : "), t(this.names[c.stroke]).toLowerCase(), Math.round(c.kmh), c.shots) + (c.feint ? `. ${t("Nice feint!")}` : "")
     for (const b of $$("[data-replay=prev],[data-replay=next]")) b.hidden = !alone || tape.clips.length < 2
     $("#replay-pause").textContent = t(tape.paused ? "Play" : "Pause")
     $("#replay-close").textContent = t(alone ? "Back" : "Skip"); $("#replay-close-key").textContent = alone ? "Esc" : "Space"

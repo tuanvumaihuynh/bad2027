@@ -63,6 +63,13 @@ pub struct Player {
     grade: f64         // timing of the last release: seconds late, negative when early
     // Raw ratings. bh is the skill, backhand is the current stroke.
     smash: f64, speed: f64, net: f64, defence: f64, bh: f64, guile: f64, stamina: f64
+    // Feints: changing the button while the shot is on its way.
+    show: f64          // the button the body still shows after a change to another, 0 when none
+    shown: f64         // seconds the present button has been held
+    late: f64          // 0..1, how late that change came
+    trick: f64         // 0..1, the same for the shot just hit, 0 when it was what it looked like
+    fooled: f64        // seconds left of going the wrong way after the rival's feint
+    wary_k: f64, wary_j: f64, wary_l: f64   // 0..1, how little the rival still believes in this player's show of each button
     height: f64, weight: f64, left: f64
     power: f64, swing: f64, control: f64, touch: f64, forgive: f64
 }
@@ -138,6 +145,7 @@ pub struct Match {
 
 // An attack leaves no time for a full swing: it is met with a short punch.
 fn rapid(m: Match) -> bool { m.last_stroke == SMASH || m.last_stroke == KILL || m.counter > 0.5 }
+fn is_machine(p: Player) -> bool { p.y >= 1.0 }   // the shuttle machine hangs higher than anyone jumps
 fn abs(x: f64) -> f64 { if x < 0.0 { 0.0 - x } else { x } }
 fn clamp(x: f64, lo: f64, hi: f64) -> f64 { std.f64.max(lo, std.f64.min(hi, x)) }
 fn side(i: f64) -> f64 { if i < 0.5 { 1.0 } else { -1.0 } }
@@ -161,7 +169,9 @@ fn fresh(x: f64, z: f64) -> Player {
         button: 0.0, buffer: 0.0, slow: 0.0, prev: 0.0,
         think: 0.0, want_x: x, want_z: z, err: 0.0, leave: 0.0,
         hold: 0.0, charge: 0.0, stam: 1.0, cap: 1.0, grade: 0.0,
-        smash: 5.0, speed: 5.0, net: 5.0, defence: 5.0, bh: 6.0, guile: 5.0, stamina: 5.0, height: 1.78, weight: 70.0, left: 0.0, power: 0.0, swing: 0.0, control: 0.0, touch: 0.0, forgive: 0.0,
+        smash: 5.0, speed: 5.0, net: 5.0, defence: 5.0, bh: 6.0, guile: 5.0, stamina: 5.0,
+        show: 0.0, shown: 0.0, late: 0.0, trick: 0.0, fooled: 0.0, wary_k: 0.0, wary_j: 0.0, wary_l: 0.0,
+        height: 1.78, weight: 70.0, left: 0.0, power: 0.0, swing: 0.0, control: 0.0, touch: 0.0, forgive: 0.0,
     }
 }
 
@@ -226,6 +236,9 @@ fn reset_player(old: Player, x: f64, z: f64) -> Player {
     p.control = old.control
     p.touch = old.touch
     p.forgive = old.forgive
+    p.wary_k = old.wary_k
+    p.wary_j = old.wary_j
+    p.wary_l = old.wary_l
     p.stam = old.stam
     p.cap = old.cap
     p
@@ -347,6 +360,59 @@ fn pick(button: f64, cy: f64, depth: f64, fast: bool) -> f64 {
         if depth < 2.0 { KILL } else { SMASH }
     // From below the knee nothing goes flat over the net.
     } else if cy > LOW { DRIVE } else { LIFT }
+}
+
+// The button behind a stroke of a rally.
+fn button_of(st: f64) -> f64 { if st == CLEAR || st == LIFT { B_CLEAR } else if soft(st) { B_DROP } else { B_SMASH } }
+// Whether the shuttle comes too fast for a net shot from midcourt.
+fn swift_in(m: Match) -> bool { rapid(m) || std.f64.sqrt(m.s.vx * m.s.vx + m.s.vz * m.s.vz) > 13.0 }
+
+// ---- Feints ----
+// The body shows the button held first. A change to another before the hit keeps that shape, so the
+// rival goes for the first shot and gets the second. The later the change, the better it fools and
+// the harder it is to play. Against an attack there is no time for any of it.
+const SEEN: f64 = 0.15     // s a button has to be held before anyone has seen its shape: two keys at once show nothing
+const ROLL: f64 = 0.07     // a change this close to the moment to let go is itself the letting go
+const SURE: f64 = 0.03     // s a key has to stay down to change a swing under way, so brushing one does nothing
+const LAST: f64 = 0.08     // s before the hit from which the wrist can no longer change it
+
+// 0..1 for a change so many seconds before the hit.
+fn lateness(left: f64) -> f64 { 1.0 - smooth((left - 0.10) / 0.45) }
+
+fn change(mut p: Player, to: f64, left: f64) {
+    if p.shown >= SEEN { p.show = p.hold }
+    if p.show == to { p.show = 0.0 }
+    p.late = if p.show > 0.0 { lateness(left) } else { 0.0 }
+    p.shown = 0.0
+}
+fn honest(mut p: Player) {
+    p.show = 0.0
+    p.shown = 0.0
+    p.late = 0.0
+}
+
+fn wary(p: Player, b: f64) -> f64 { if b == B_CLEAR { p.wary_k } else if b == B_DROP { p.wary_j } else { p.wary_l } }
+// A rival learns from every shot. What was shown and not played is believed less the next time, what was shown and
+// played is believed again, and the rest is slowly forgotten.
+fn learn(mut p: Player, b: f64, lied: bool) {
+    p.wary_k *= 0.88
+    p.wary_j *= 0.88
+    p.wary_l *= 0.88
+    let w = if lied { wary(p, b) + 0.6 * (1.0 - wary(p, b)) } else { 0.7 * wary(p, b) }
+    if b == B_CLEAR { p.wary_k = w } else if b == B_DROP { p.wary_j = w } else { p.wary_l = w }
+}
+
+// The computer `o` believed the shot `seen` of player i: it sets off for it, and has to stop and turn once it sees the shuttle.
+fn mislead(mut o: Player, p: Player, seen: f64, st: f64, how: f64) {
+    let sd = if p.z > 0.0 { -1.0 } else { 1.0 }
+    let deep = if soft(seen) { 1.9 } else if seen == CLEAR || seen == LIFT { 5.4 } else { 4.5 }
+    o.want_z = sd * deep
+    o.think += 0.10 + 0.12 * how
+    o.fooled = o.think + 0.35
+    // Drawn to the net, it has the longest way back, and the shuttle is over its head.
+    let over = soft(seen) && (st == CLEAR || st == LIFT)
+    if over { o.think += 0.16 }
+    o.err *= if over { 2.4 } else { 1.6 }
 }
 
 // 0..1, how low and fast a clear flies. Aiming long flattens it, all the way while it still lands
@@ -493,9 +559,7 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
         }
     }
     if best > 999.0 { return Swing { ok: false, p: p } }
-    let depth = out.cz * sd
-    let fast = hard || std.f64.sqrt(m.s.vx * m.s.vx + m.s.vz * m.s.vz) > 13.0
-    out.stroke = pick(button, out.cy, depth, fast)
+    out.stroke = pick(button, out.cy, out.cz * sd, swift_in(m))
     out.t = 0.0
     out.hit = 0.0
     out.button = 0.0
@@ -546,7 +610,12 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let p = get(m, i)
     let sd = side(i)
     let st = p.stroke
-    let q = p.quality
+    // A feint is one only if the rival saw another stroke coming than this.
+    let seen = if p.show > 0.0 && !rapid(m) && m.phase == RALLY { pick(p.show, p.cy, p.cz * sd, swift_in(m)) } else { NONE }
+    let trick = if seen != NONE && seen != st { p.late } else { 0.0 }
+    // The hand has to find another shot at the last moment. A good one finds it better.
+    let botch = trick * trick * (1.25 - 0.05 * p.guile)
+    let q = std.f64.max(0.1, p.quality - 0.3 * botch)
     let ax = clamp(p.aim_x, -1.0, 1.0)
     let az = clamp(p.aim_z, -1.0, 1.0)
     // Target in the opponent's half: tx in court metres, depth from the net.
@@ -578,6 +647,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     // Loose timing and a long stretch cost accuracy.
     let slack = slack_for(m, p, st, q)
     if st == SERVE_HIGH || st == SERVE_SHORT { slack = 0.08 }
+    slack += 0.8 * botch
     // How the human misses: a late swing drags the shuttle out to the racket
     // side, an early one pulls it across and down, and a run carries it along.
     let early: f64 = 0.0
@@ -630,6 +700,11 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     if st == NET || st == BLOCK { l.speed = std.f64.min(l.speed, 20.0) }
     // Catching the shuttle too early closes the racket face.
     if !practice {
+        // Changed at the last moment, a flat or soft shot now and then dies in the net.
+        if botch > 0.0 && st != CLEAR && st != LIFT {
+            let r = rand(mut m)
+            l.elev -= (if soft(st) { 0.2 } else { 0.06 }) * botch * r * r
+        }
         if st != CLEAR && st != LIFT { l.elev -= 0.10 * early * early * (if soft(st) { 0.4 } else { 1.0 }) }
         // A flick against a steep smash needs a loaded wrist and clean timing: then it goes all
         // the way back. A short lift gives the attacker the midcourt, or catches the tape.
@@ -674,7 +749,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     if st == SMASH || st == KILL { o.think = std.f64.max(0.03, o.think - (1.6 * m.level + (0.4 + 0.6 * m.level) * clamp(hop / 0.4, 0.0, 1.0)) * (0.22 - 0.016 * (p.guile - 5.0))) }
     // Delay the visual cue for a disguised shot, unless the swing has already shown it.
     // Manual movement stays live.
-    if i > 0.5 && !auto { o.think = if told { 0.0 } else { 0.009 * (p.guile - 5.0) } }
+    if i > 0.5 && !auto { o.think = if told { 0.0 } else { 0.009 * (p.guile - 5.0) + (if trick > 0.0 && m.two < 0.5 { 0.07 } else { 0.0 }) } }
     if i < 0.5 && !auto && m.served < 0.5 {
         // The bot learns where the human likes to hit. Repeating yourself lets it
         // leave early; breaking the habit catches it on the wrong foot.
@@ -718,9 +793,20 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         o.err *= 1.0 - 0.55 * easy
         o.think *= 1.0 - 0.4 * easy
     }
+    o.fooled = 0.0
+    let me = get(m, i)
+    me.trick = trick
+    if m.served < 0.5 {
+        // Whether the rival falls for it: the hand, the timing, how often it has been seen, and how well they read.
+        if trick > 0.0 && (auto || i < 0.5 && m.two < 0.5) && !is_machine(o) {
+            let how = trick * (0.62 + 0.045 * (p.guile - 5.0)) * (1.0 - wary(p, p.show)) * (1.05 - 0.9 * m.level)
+            if rand(mut m) < how { mislead(mut o, p, seen, st, how) }
+        }
+        learn(mut me, if trick > 0.0 { p.show } else { button_of(st) }, trick > 0.0)
+    }
+    honest(mut me)
     if !told { o.leave = 0.0 }   // an attack the swing showed has been run for already
     put(mut m, 1.0 - i, o)
-    let me = get(m, i)
     me.leave = 0.0
     exert(mut me, if st == SMASH { 0.04 + 0.04 * p.charge } else if st == KILL || st == DRIVE { 0.035 } else if st == CLEAR { 0.035 } else if st == LIFT { 0.025 } else { 0.01 }, m.rally)
     me.charge = 0.0
@@ -810,6 +896,20 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     p
 }
 
+// At the top level the computer feints now and then, the more the better its hand. It shows a smash
+// and drops, or shows a drop or net shot and plays it long. What gives it away is the racket: it goes
+// up for the false shot this much earlier than for a real one, and waits there.
+const POISE: f64 = 0.24
+fn pretend(mut m: Match, i: f64, cy: f64, left: f64) {
+    let p = get(m, i)
+    p.shown = DT   // decided, once for every shuttle
+    if m.level > 0.25 && left > 0.8 * POISE && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.8 && rand(mut m) < 0.05 + 0.024 * (p.guile - 5.0) {
+        if cy > 1.95 && p.backhand < 0.5 { p.hold = if rand(mut m) < 0.6 { B_SMASH } else { B_DROP } }
+        else if cy < 1.7 { p.hold = B_DROP }
+    }
+    put(mut m, i, p)
+}
+
 fn bot(mut m: Match, i: f64) {
     let p = get(m, i)
     let sd = side(i)
@@ -836,6 +936,7 @@ fn bot(mut m: Match, i: f64) {
     if p.think > 0.0 {
         p.think -= DT
         if p.think <= 0.0 {
+            if p.fooled > 0.0 { p.slow = 0.3 }   // all the weight is on the wrong foot
             // Judge the line. Better bots are fooled less.
             let miss = spread(mut m) * (0.35 - 0.13 * m.level)
             let far = std.f64.max(abs(m.land_x) - HALF_W, abs(m.land_z) - HALF_L)
@@ -909,8 +1010,15 @@ fn bot(mut m: Match, i: f64) {
     }
     let due = windup(p, hard)
     let lead = clamp(due - p.err, 0.09, 0.32)
+    if p.shown <= 0.0 && bt < lead + POISE && !hard { pretend(mut m, i, by, bt - lead) }
     if bt > lead { return }
     let c = choose(mut m, i, by, abs(m.s.z))
+    if c.hold > 0.0 {
+        c.button = if c.hold == B_SMASH { B_DROP } else { B_CLEAR }
+        c.show = c.hold
+        c.hold = 0.0
+        c.late = 0.8
+    }
     put(mut m, i, c)
     let n = plan(m, i, c.button, 0.09, 0.32, due, 2.2, true)
     if n.ok {
@@ -1028,6 +1136,7 @@ fn move_player(mut m: Match, i: f64, mx: f64, mz: f64, seek: bool, ease: bool) {
         }
     }
     p.slow = std.f64.max(0.0, p.slow - DT)
+    p.fooled = std.f64.max(0.0, p.fooled - DT)
     let pace = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz) / (LEGS * rating(p.speed))
     let rest = if m.phase == RALLY { 0.03 } else { 0.06 }
     p.stam = clamp(p.stam + (rest * rating(p.stamina) - 0.09 * pace * pace / rating(p.stamina)) * DT, 0.0, p.cap)
@@ -1179,6 +1288,8 @@ fn timed(mut m: Match, mut p: Player) {
     p.quality = std.f64.min(1.0, p.quality + 0.28)
 }
 
+fn key_of(button: f64) -> u32 { if button > 2.5 { 64 } else if button > 1.5 { 32 } else { 16 } }
+
 fn human(mut m: Match, input: u32) {
     let p = m.p0
     let before = p.prev.to_u32()
@@ -1216,6 +1327,7 @@ fn human(mut m: Match, input: u32) {
         return
     }
     if bit(input, 256) && !swinging {
+        honest(mut p)
         p.hold = 0.0
         p.charge = 0.0
         p.button = 0.0
@@ -1228,17 +1340,51 @@ fn human(mut m: Match, input: u32) {
         return
     }
     if press > 0.0 && !swinging {
-        // Rolling onto another button keeps the load: that is how to deceive.
+        // Rolling onto another button keeps the load, also when the first came up a moment before: that is how to deceive.
+        let gap = p.hold <= 0.0 && p.button > 0.0 && p.buffer > 0.35 && !hard
+        if gap { p.hold = p.button }
+        let left = if known { was + DT } else { 9.0 }
         if p.hold <= 0.0 {
+            honest(mut p)
             p.charge = 0.0
             m.lock = 0.0
             p.aim_x = 0.0
             p.aim_z = 0.0
-        }
+        } else if p.hold != press && !hard { change(mut p, press, left) }
         p.hold = press
         p.buffer = 0.0
         p.button = 0.0
+        // Rolled as the rings meet, the change lets the shot go.
+        if p.show > 0.0 && left - lead < ROLL {
+            p.button = press
+            p.hold = 0.0
+            p.buffer = 0.45
+            p.grade = lead - left
+            p.err = 1.0 - m.fit
+        }
         if hard { m.guard = if press == B_DROP { std.f64.max(0.0, m.guard) + 1.0 } else { 0.0 } }
+    }
+    // The last moment to change is during the swing itself.
+    if swinging && !hard {
+        let left = p.lead - p.t
+        if press > 0.0 && press != p.button && left > LAST + SURE {
+            p.button = press
+            p.buffer = SURE
+        }
+        if p.button > 0.0 {
+            p.buffer -= DT
+            let st = pick(p.button, p.cy, p.cz, swift_in(m))
+            if !bit(input, key_of(p.button)) || st == p.stroke { p.button = 0.0 }
+            else if p.buffer <= 0.0 {
+                if p.show <= 0.0 { p.show = button_of(p.stroke) }
+                p.late = lateness(left + SURE)
+                p.stroke = st
+                m.shot = st
+                m.mark_z = 0.0 - depth_for(st, p.aim_z, true) - hang(st, p.cz) - carry(m, st)
+                p.button = 0.0
+            }
+            if p.button == 0.0 { p.buffer = 0.0 }
+        }
     }
     // Keys that were down from running count only after they are pressed again.
     // Forward pressed in the middle of a smash is a step in behind it, not a longer smash.
@@ -1311,7 +1457,7 @@ fn human(mut m: Match, input: u32) {
         if p.hold > 0.0 {
             p.charge = std.f64.min(1.0, p.charge + DT / 0.42)
             // Too soon for a full swing. A raised racket stays up.
-            if (input & (if p.hold > 2.5 { 64 } else if p.hold > 1.5 { 32 } else { 16 })) == 0 { p.hold = 0.0; p.grade = 0.0 - m.cue }
+            if !bit(input, key_of(p.hold)) { p.hold = 0.0; p.grade = 0.0 - m.cue }
         }
         m.p0 = p
     } else if m.hitter > 0.5 && !swinging && p.think > 0.0 {
@@ -1330,7 +1476,15 @@ fn human(mut m: Match, input: u32) {
         }
         if p.hold > 0.0 {
             if best.ok || m.hitter > 0.5 { p.charge = std.f64.min(1.0, p.charge + DT / 0.42) }
-            let held = bit(input, if p.hold > 2.5 { 64 } else if p.hold > 1.5 { 32 } else { 16 })
+            p.shown += DT
+            // Brushing another key does not cost the shot: let go of long before its time, the one still down goes on.
+            if p.show > 0.0 && !bit(input, key_of(p.hold)) && bit(input, key_of(p.show)) && m.cue > 0.12 {
+                p.hold = p.show
+                p.show = 0.0
+                p.late = 0.0
+                p.shown = SEEN
+            }
+            let held = bit(input, key_of(p.hold))
             // Released, or held so long that the shuttle is about to pass.
             if m.guard > 0.0 {
                 if !held { p.hold = 0.0; p.grade = 0.0 - m.cue }
@@ -1382,6 +1536,7 @@ fn human(mut m: Match, input: u32) {
             } else {
                 p.buffer -= DT
                 if p.buffer <= 0.0 {
+                    honest(mut p)
                     p.button = 0.0
                     p.charge = 0.0
                     p.slow = 0.3
