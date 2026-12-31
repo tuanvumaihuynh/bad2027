@@ -37,11 +37,11 @@ const between = (a: number, b: number, t: number, ease = 0.4) => rise(a, a + eas
 export const GAITS: Record<PlayerId, Gait> = {
   // Quick and springy, straightening the strings, and only then up at the hall.
   wey: { speed: 1.23, pace: 2.2, wide: 0.075, toe: 0.12, lift: 0.07, bob: 0.018, sway: 0.012, act(t, s) {
-    const up = rise(1.9, 2.4, t), pick = 0.014 * sin(t * 9)
-    return act(go(s, 0, 0.9, { lean: 7 - 3 * up, grip: [0.13, 1.13, 0.32], dir: [-0.80, 0.38, 0.36], face: [0.2, 0.55, -0.8], elbow: [-0.18, -0.7, -0.15], off: [-0.27 + pick, 1.32 + pick, 0.49] }), up > 0.3 ? [0, 1.62, 5] : [-0.15, 1.05, 1.0], 0.1)
+    const up = rise(1.9, 2.4, t), pick = 0.012 * sin(t * 9)   // fingertips on the strings, and the arm behind them
+    return act(go(s, 0, 0.9, { lean: 7 - 3 * up, grip: [0.127, 1.242, 0.243], dir: [-0.687, 0.382, 0.456], face: [0.061, 1.058, -0.512], elbow: [-0.125, -0.693, -0.265], off: [-0.304 + pick, 1.308, 0.273] }), up > 0.3 ? [0, 1.62, 5] : [-0.15, 1.05, 1.0], 0.1)
   } },
   // Upright and unhurried, chest out, eyes straight ahead.
-  dang: { speed: 1.03, pace: 1.72, wide: 0.085, toe: 0.20, lift: 0.045, bob: 0.011, sway: 0.016, act: (_, s) => act(go(s, 0.75, 0.8, { lean: -3 }), [0, 1.72, 5], 0.35) },
+  dang: { speed: 1.03, pace: 1.72, wide: 0.085, toe: 0.20, lift: 0.045, bob: 0.011, sway: 0.016, act: (_, s) => act(go(s, 0.75, 0.8, { lean: -3 }), [0, 1.72, 5], 0.15) },
   // A lazy stroll, rolling at the hips; lifts the racket to the hall.
   hidaya: { speed: 0.96, pace: 1.62, wide: 0.095, toe: 0.24, lift: 0.05, bob: 0.013, sway: 0.028, act(t, s) {
     const w = between(1.0, 3.0, t, 0.55)
@@ -62,12 +62,12 @@ export const GAITS: Record<PlayerId, Gait> = {
     const up = rise(2.0, 2.5, t)
     return act(go(s, 0.55, 0.7, { lean: 9 - 5 * up }), up > 0.3 ? [0, 1.55, 5] : [0.1, 0.35, 2.2], 0.1, 0, 1.2 * sin(t * 4) * (1 - up))
   } },
-  // A swagger: wide, shoulders rolling, a fist on his chest.
+  // A swagger: wide, shoulders rolling, a fist pumping before his chest.
   zia: { speed: 1.13, pace: 1.72, wide: 0.115, toe: 0.24, lift: 0.055, bob: 0.015, sway: 0.03, act(t, s) {
     const w = between(1.1, 2.9, t, 0.4), p = pumps(t - 1.3, 0.45, 3)
-    return act(into(go(s, 1.15, 1.7, { lean: -2, roll: -4 * s }), { off: [-0.05, 1.27, 0.32 - 0.09 * p] }, w), [0, 1.75, 5], 0.4 + 0.7 * w)
+    return act(into(go(s, 1.15, 1.7, { lean: -2, roll: -4 * s }), { off: [-0.05, 1.27, 0.32 - 0.09 * p] }, w), [0, 1.75, 5], 0.1 + 0.9 * w)
   } },
-  // At ease, the racket over his shoulder, a look round the hall.
+  // At ease, the racket up beside his shoulder, a look round the hall.
   yuki: { speed: 1.03, pace: 1.75, wide: 0.075, toe: 0.14, lift: 0.045, bob: 0.011, sway: 0.016, act(t, s) {
     const look = between(0.6, 2.2, t, 0.4)
     return act({ ...go(s, 1, 0.8, { lean: 0 }), grip: [0.36, 1.49, 0.08], dir: [0.10, 0.80, -0.55], face: [0.9, 0.2, 0.2], elbow: [0.30, -0.86, 0.58] }, look > 0.4 ? [-1.8, 1.7, 3] : [0, 1.6, 5])
@@ -83,7 +83,7 @@ export const GAITS: Record<PlayerId, Gait> = {
   // Loud: bouncing, and shouting over a pumping fist.
   marinn: { speed: 1.28, pace: 2.3, wide: 0.075, toe: 0.10, lift: 0.075, bob: 0.020, sway: 0.012, act(t, s) {
     const w = between(0.9, 3.1, t, 0.35), p = pumps(t - 0.9, 0.62, 3)
-    return act(into(go(s, 0.85, 1.1, { lean: 5 }), { off: [-0.25, 1.30 - 0.17 * p, 0.34], lean: 6 + 7 * p }, w), [0, 1.65, 5], 0.4 + 0.8 * w, w * (0.35 + 0.65 * p))
+    return act(into(go(s, 0.75, 1.1, { lean: 5 }), { off: [-0.25, 1.30 - 0.17 * p, 0.34], lean: 6 + 7 * p }, w), [0, 1.65, 5], 0.1 + 0.9 * w, w * (0.35 + 0.65 * p))
   } },
 }
 

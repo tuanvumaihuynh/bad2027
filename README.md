@@ -103,7 +103,7 @@ cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
-bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor or a joint snaps or shakes
+bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor, a joint snaps or shakes, or the free arm goes through the strings
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
 bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the shuttle turns over wrongly or a replay runs at the wrong pace
 bun dev/netplay.ts            # two sides on made-up networks: they must stay the same

@@ -114,7 +114,7 @@ export class Play {
   take() {
     this.place()
     for (let i = 1; i <= 132; i++) { this.sim.step(0); this.tape.record(); if (i % 4 === 0) this.draw(4 * STEP, 0, true) }
-    this.snap = true; this.input.clear()
+    this.snap = true; this.camera(STEP); this.input.clear()
   }
   // Brings it back after such a menu.
   resume() { if (!this.layer.visible) { this.layer.visible = true; this.cast.show(...this.athletes); this.place() } }

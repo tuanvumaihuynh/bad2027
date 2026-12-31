@@ -311,7 +311,7 @@ export class Athlete {
     }
     for (const n of [1, 2, 3]) {
       const j = this.g(`thumb0${n}L`), at = (a: number[]) => n === 1 ? new Q().setFromEuler(new THREE.Euler(a[0] * rad, a[1] * rad, a[2] * rad)) : new Q().setFromAxisAngle(X, a[n + 1] * rad)
-      j.bone.quaternion.copy(j.local).multiply(turn.identity().slerp(at(FIST.thumb), shut).slerp(at(thumb), w))
+      j.bone.quaternion.copy(j.local).multiply(turn.identity().slerp(at(FIST.thumb), shut * shut).slerp(at(thumb), w))
     }
   }
 

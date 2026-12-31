@@ -230,7 +230,7 @@ addEventListener("hashchange", () => { const code = location.hash.slice(1); if (
 
 addEventListener("keydown", e => {
   // Any key of the game goes straight to the serve, and does nothing else. The one that chose the match may still be down.
-  if (walkOn.on) { if (e.code in KEYS || e.code === "Enter" || e.code === "Escape") { e.preventDefault(); if (!e.repeat) walkOn.end() } return }
+  if (walkOn.on) { if (!e.metaKey && !e.ctrlKey && (e.code in KEYS || e.code === "Enter" || e.code === "Escape")) { e.preventDefault(); if (!e.repeat) walkOn.end() } return }
   if (replayer.key(e)) return
   if (menu.screen !== "hud") { menu.key(e); return }
   if (e.code === "Escape") { if (!e.repeat) menu.pause(); return }
