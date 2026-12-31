@@ -1,7 +1,7 @@
 // Asserts the rules through the built wasm: keys, stamina, and the same treatment at both ends.
 import assert from "node:assert/strict"
 import { KEYS } from "../web/src/input.ts"
-import { keyOf, LONG, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
+import { keyOf, LONG, onTarget, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
 import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
 import { sim, m, p, o, setP, setM, setS } from "./match.mjs"
@@ -202,6 +202,12 @@ for (let g = 0; g < 12; g++) {
   }
 }
 done("rest, ceiling and a new match")
+
+// ---- A target counts only inside the lines ----
+assert(onTarget({ land_in: 1, land_x: .1, land_z: -6.6 }, 0, -5.9))
+assert(!onTarget({ land_in: 0, land_x: -.039, land_z: -6.75 }, 0, -5.9), "near the target, but out")
+assert(!onTarget({ land_in: 1, land_x: 0, land_z: -4.9 }, 0, -5.9))
+done("targets")
 
 // ---- The first lesson: a step ends only by the shot it asks for, struck since it began ----
 {

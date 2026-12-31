@@ -12,7 +12,7 @@ import type { Duel } from "./net/duel"
 import { Fresh } from "./net/fresh"
 import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { Shuttle } from "./shuttle"
-import { keyOf, PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
+import { keyOf, onTarget, PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
@@ -186,7 +186,7 @@ export class Play {
     if (this.mode === "practice") {
       const { score, seen } = this, { position: at, visible } = this.marks.target
       score.shots++
-      const on = visible && seen.mine && Math.hypot(m.land_x - at.x, m.land_z - at.z) < 0.95
+      const on = visible && seen.mine && onTarget(m, at.x, at.z)
       score.streak = on ? score.streak + 1 : 0
       if (on) { score.on++; score.best = Math.max(score.best, score.streak); this.hooks.say(t("On target"), "good", true); this.newTarget() }
       else if (seen.mine && !m.land_in) this.hooks.say(this.verdict(), "bad", true)
