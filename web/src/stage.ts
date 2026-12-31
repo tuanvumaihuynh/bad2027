@@ -65,6 +65,9 @@ export class Stage {
     if (fps < 52 && this.ratio > 0.8) { this.ratio = Math.max(0.8, this.ratio * 0.85); this.resize() }
   }
 
+  /** Resolves when the graphics card knows the hall. */
+  async ready() { await this.renderer.compileAsync(this.scene, this.camera) }
+
   render() { this.renderer.render(this.scene, this.camera) }
 
   // The view without any menu, at least 1920 pixels wide and signed with the name of the game.
