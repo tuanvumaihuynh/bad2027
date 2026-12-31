@@ -9,6 +9,7 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 80)
   readonly arena
   shake = 0
+  dip = 0     // 0..1, how dark the next picture is
   punch = 0   // degrees the view is narrower for a moment
   private near = 0
   private fov = 40
@@ -68,7 +69,7 @@ export class Stage {
   /** Resolves when the graphics card knows the hall. */
   async ready() { await this.renderer.compileAsync(this.scene, this.camera) }
 
-  render() { this.renderer.render(this.scene, this.camera) }
+  render() { this.renderer.render(this.scene, this.camera); this.renderer.domElement.style.opacity = String(1 - this.dip); this.dip = 0 }
 
   // The view without any menu, at least 1920 pixels wide and signed with the name of the game.
   picture(): Promise<Blob | null> {

@@ -18,7 +18,7 @@ let shots = 0, lost = 0, frames = 0, out = 0
 for (let g = 0; g < count; g++) {
   const camera = new THREE.PerspectiveCamera(36, aspect, 0.1, 80), rest = new THREE.PerspectiveCamera(36, aspect, 0.1, 80), view = new View()
   const stage: Stage = Object.assign(Object.create(Stage.prototype), { camera, punch: 0, near: 0, shake: 0, clock: 0, fov: 36, eye: new THREE.Vector3(), at: new THREE.Vector3(), jolt: new THREE.Vector3() })
-  let hits = 0, gone = false, timed = false, tick = 0, still = 0, before: number[] = []
+  let hits = 0, gone = false, timed = false, tick = 0, still = 0, serve = false, cut = true, before: number[] = []
   const home = () => 15.3 + p.z * 0.1 + stage.back, far = () => camera.position.z - home()
   play(87 + 47 * g, 1, usual(325 + 123 * g), ["wey", "axelson"], {
     reset() {}, point() {},
@@ -26,8 +26,12 @@ for (let g = 0; g < count; g++) {
       const s = sim.shuttle, rally = m.phase === PHASE.RALLY
       if (rally && m.hits !== hits) { hits = m.hits; shots++; gone = timed = false; still = far() }
       if (rally && m.hitter === 1 && m.cue < 0.2 && !timed) { timed = true; note("back", far()) }
+      if (m.phase === PHASE.SERVE && !serve) cut = true   // as in Play, which sets up the next serve in the dark
+      serve = m.phase === PHASE.SERVE
       if (tick++ % 2) return
-      view.aim(DT, m, s, p, stage.back, tick === 1); stage.frame(DT, view.eye, view.at, 36, tick === 1 ? 1e9 : 5); camera.updateMatrixWorld()
+      view.aim(DT, m, s, p, stage.back, cut); stage.frame(DT, view.eye, view.at, 36, cut ? 1e9 : 5); camera.updateMatrixWorld()
+      if (cut) before = []
+      cut = false
       if (rally) {
         frames++
         if (v.set(s.x, s.y, s.z).project(camera).y > 1) { out++; if (!gone) lost++; gone = true }

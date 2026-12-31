@@ -61,6 +61,7 @@ const sd = who ? -1 : 1, near = views.map(() => new THREE.Vector3())
 let shot = 0
 for (let i = 0; shot < cols && i < at + 300; i++) {
   step()
+  if (m.phase === 0 && m.timer === 0) a.arrive(p, sceneFor(sim, who as 0 | 1))
   a.update(STEP, p, who || match ? sceneFor(sim, who as 0 | 1) : ownScene(sim)); shuttle.update(STEP, sim.shuttle, 0, m.phase === 1, false, cam, false, { n: m.hits, since: Infinity, speed: m.last_speed })
   if (i < at + Math.round((from + (to - from) * shot / (cols - 1)) * 120)) continue
   views.forEach((view, k) => {
