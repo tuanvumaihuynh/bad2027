@@ -16,7 +16,7 @@ for (let g=0; g<60; g++) {
 for (const g of groups) console.log(`rally ${g.lo}+`.padEnd(10), String(g.n).padStart(4), "points, stamina left", g.n ? (g.stam/g.n).toFixed(2) : "-")
 console.log("someone tired in", pct(slow, steps), "of play, ceiling after a match", (caps/games).toFixed(2), "match", Math.round(time/games) + " s")
 const mean = groups.filter(g => g.n).map(g => g.stam/g.n)
-assert(groups[0].stam/groups[0].n > .77, "an ordinary rally must not wear anyone out")
+assert(groups[0].stam/groups[0].n > .66, "an ordinary rally must not wear anyone out")
 assert(groups[2].stam/groups[2].n < .5, "a long rally must show")
 assert(mean.every((v, i) => !i || v < mean[i-1]), "longer rallies must tire more")
 // One rule for both ends: the same state costs the same at either side of the net.

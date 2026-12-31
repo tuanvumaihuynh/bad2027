@@ -1,6 +1,6 @@
 // One player's side of an online match: the clock, the packets and the picture. It knows
 // nothing of the browser, so dev/netplay.ts can run both sides over a made-up network.
-import { STEP, type Sim } from "../sim"
+import { PHASE, STEP, type Sim } from "../sim"
 import { BACK, DELAY, print, Rollback } from "./rollback"
 
 const HEAD = 32, EVERY = 60          // bytes before the keys; steps between two prints
@@ -89,7 +89,8 @@ export class Duel {
   /** Copies the match into `view` as this player sees it: from the near end, corrections easing in. */
   show(view: Sim) {
     this.was.set(this.world.raw())
-    this.slide.forEach((f, i) => { this.was[f] += this.off[i] })
+    // Before a serve both stand still on their marks, so there is nothing to ease in.
+    if (this.world.m.phase !== PHASE.SERVE) this.slide.forEach((f, i) => { this.was[f] += this.off[i] })
     this.was[1] = Math.max(0.03, this.was[1])
     view.restore(this.was)
     if (this.seat) view.turn()

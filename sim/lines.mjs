@@ -63,7 +63,7 @@ const USERS = { liner, jumper, clearer }
 if (job) done(games(job.level, job.n, USERS[job.user]))
 else {
   // Whole matches take the longest: they run on their own threads beside the rest.
-  const matches = pool(import.meta.url, [["liner", 1, 120], ["liner", 2, 120], ["jumper", 1, 120], ["jumper", 2, 120], ["clearer", 1, 30]].map(([user, level, n]) => ({ user, level, n })))
+  const matches = pool(import.meta.url, [["liner", 1, 120], ["liner", 2, 120], ["jumper", 1, 240], ["jumper", 2, 240], ["clearer", 1, 30]].map(([user, level, n]) => ({ user, level, n })))
   const back = LEVELS.map((name, level) => {
     const [middle, line, same] = [smashes(level, .6), smashes(level, 2.3), smashes(level, 2.3, .8)]
     console.log(name.padEnd(6), `returns a smash in the middle ${pc(middle.back)}, at the line ${pc(line.back)} (${line.wide.toFixed(2)} m wide), always the same line ${pc(same.back)}`, JSON.stringify(line.strokes))

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict"
 import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
 import { RING, SKILL, STROKES } from "../web/src/sim.ts"
+import { attacks, judge } from "./attack.mjs"
 import { play, m, p, o } from "./match.mjs"
 import { done, jobOf, pool, total } from "./pool.mjs"
 const SMASH = 64, DROP = 32, CLEAR = 16, HARD = [5, 10]
@@ -41,12 +42,14 @@ const pc = (a, b) => (b ? Math.round(a/b*100) + "%" : "-").padStart(4)
 export function measure(level, count, player = usual, from = 0) {
   const ids = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
   const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, counters: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0, high: 0, back: 0, corner: 0, cornered: 0, wrong: 0, swings: 0, misnamed: 0 }
+  const also = attacks()
   for (let g = from; g < from + count; g++) {
     let hits = 0, last = null, shown = 0
     const settle = won => { if (last?.kind === "soft") { if (m.phase === 2 && m.hitter === 0) { if (won) r.softIn++; else if (m.land_z > -.3) r.softNet++; else r.softOut++ } if (won) r.softWon++ } if (last?.kind === "smash" && won && m.hitter === 0) { r.smashWon++; r.bestWon += last.good } }
     const watch = {
-      reset() { hits = 0; last = null; shown = 0 },
+      reset() { also.reset(); hits = 0; last = null; shown = 0 },
       observe() {
+        also.observe()
         // The label over the head must name the stroke that then comes.
         if (p.stroke && shown) { r.swings++; r.misnamed += p.stroke !== shown }
         shown = !p.stroke && (p.hold || p.buffer) && m.phase === 1 && m.hitter === 1 && m.cue < 8 ? m.shot || assert.fail("a shuttle in reach without a stroke") : 0
@@ -71,10 +74,12 @@ export function measure(level, count, player = usual, from = 0) {
           last = ["smash", "kill"].includes(st) ? (r.faced++, { kind: "faced" }) : null
         }
       },
-      point() { settle(m.winner === 0); last = null; r.stam += p.stam; r.cap += p.cap; r.total++; r.points += m.winner === 0; r.longest = Math.max(r.longest, m.rally); if (m.rally >= 15) { r.long++; r.longStam += p.stam } },
+      point() { also.point(); settle(m.winner === 0); last = null; r.stam += p.stam; r.cap += p.cap; r.total++; r.points += m.winner === 0; r.longest = Math.max(r.longest, m.rally); if (m.rally >= 15) { r.long++; r.longStam += p.stam } },
     }
     r.wins += play(87 + 47*g, level, player(325 + 123*g), [ids[g % ids.length], ids[(g*3 + 1 + Math.floor(g/8)) % ids.length]], watch)
+    also.over()
   }
+  r.attacks = also.r
   return r
 }
 export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest} | overhead backhands ${pc(r.back, r.high)}, in the corner ${pc(r.cornered, r.corner)} of ${r.corner} | misnamed ${r.misnamed} of ${r.swings}`
@@ -85,7 +90,7 @@ else if (import.meta.main) {
     const parts = got.filter((_, i) => jobs[i].level === level), r = { ...total(parts), longest: Math.max(...parts.map(a => a.longest)) }
     // Wide enough for luck, tight enough that a level cannot quietly become another.
     const [lo, hi] = [[.82, .99], [.44, .72], [.06, .3]][level]
-    console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r))
+    console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r)); judge(r.attacks, level, true, true)
     // An overhead backhand is for the deep backhand corner, when the feet stop short of going round. Never in midcourt.
     assert(r.cornered > .15*r.corner && r.cornered < .6*r.corner, `${pc(r.cornered, r.corner)} of the high shuttles in the corner are backhands`)
     assert.equal(r.wrong, 0, "overhead backhands away from the corner")

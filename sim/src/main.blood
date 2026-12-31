@@ -239,6 +239,7 @@ fn reset_player(old: Player, x: f64, z: f64) -> Player {
     p.control = old.control
     p.touch = old.touch
     p.forgive = old.forgive
+    p.prev = old.prev   // a key still down from the rally does not serve
     p.wary_k = old.wary_k
     p.wary_j = old.wary_j
     p.wary_l = old.wary_l
@@ -262,6 +263,12 @@ fn top_speed(m: Match, i: f64) -> f64 {
 
 // ---- Rally set-up ----
 
+// From a point to the next serve, seconds. BREAK in web/src/sim.ts is the same.
+const BREAK: f64 = 2.1
+// Whoever receives needs this long to see where both now stand, seconds.
+const READY: f64 = 0.9
+
+// Both stand on their marks at once: the host cuts to them.
 fn set_serve(mut m: Match) {
     let sv = m.server
     let pts = if sv < 0.5 { m.score0 } else { m.score1 }
@@ -282,18 +289,7 @@ fn set_serve(mut m: Match) {
     m.hitter = sv
     let a = reset_player(get(m, sv), sx, sd * 2.55)
     let b = reset_player(get(m, 1.0 - sv), 0.0 - sx * 1.5, 0.0 - sd * 3.6)
-    // Walk to the marks instead of jumping there.
-    let oa = get(m, sv)
-    let ob = get(m, 1.0 - sv)
-    a.want_x = a.x
-    a.want_z = a.z
-    b.want_x = b.x
-    b.want_z = b.z
-    a.x = oa.x
-    a.z = oa.z
-    b.x = ob.x
-    b.z = ob.z
-    a.think = 0.9 + 0.9 * rand(mut m)
+    a.think = READY + 0.6 * rand(mut m)
     put(mut m, sv, a)
     put(mut m, 1.0 - sv, b)
     hold_shuttle(mut m)
@@ -969,6 +965,16 @@ fn pretend(mut m: Match, i: f64, cy: f64, left: f64) {
     put(mut m, i, p)
 }
 
+// Whether legs that still have to get going bring the computer, in `t` seconds, near enough to (x, z) to swing.
+fn gets_to(m: Match, i: f64, p: Player, x: f64, z: f64, t: f64) -> bool {
+    let vmax = top_speed(m, i)
+    let dx = x - p.x
+    let dz = z - p.z
+    let gap = std.f64.sqrt(dx * dx + dz * dz)
+    let slack = vmax - (p.vx * dx + p.vz * dz) / std.f64.max(0.01, gap)
+    gap - 0.95 * vmax * t + slack * slack / (2.0 * PUSH) < 0.6 * reach(p)
+}
+
 fn bot(mut m: Match, i: f64) {
     let p = get(m, i)
     let sd = side(i)
@@ -1041,6 +1047,8 @@ fn bot(mut m: Match, i: f64) {
         if hand < 0.0 && s.y > 1.75 && t < 0.35 && !turned_back { continue }
         if hand < 0.0 && s.y > 2.5 + (p.height - 1.78) { continue }
         let st = stance(i, p, p.x, s.x, s.y, s.z, hand)
+        // Beaten by a fast clear, it runs on facing the net: nobody turns their back for a stroke they cannot play.
+        if hand < 0.0 && s.y > 1.75 && !gets_to(m, i, p, st.x, st.z, t) { continue }
         let dx = st.x - p.x
         let dz = st.z - p.z
         let late = std.f64.max(0.0, std.f64.sqrt(dx * dx + dz * dz) - vmax * 0.85 * t)
@@ -1079,7 +1087,9 @@ fn bot(mut m: Match, i: f64) {
         c.late = 0.5   // it has had time to plan this
     }
     put(mut m, i, c)
-    let n = plan(m, i, c.button, 0.09, 0.32, due, 2.2, true)
+    // With its back to the net it plays nothing below head height, so there the swing may not come a step too late.
+    let soon = if p.backhand > 0.5 && by > 1.75 { std.f64.min(0.09, bt - 0.5 * DT) } else { 0.09 }
+    let n = plan(m, i, c.button, soon, 0.32, due, 2.2, true)
     if n.ok {
         let q = n.p
         q.grade = if p.err < 0.0 && bt >= due { p.err } else { std.f64.max(p.err, due - bt) }
@@ -1157,7 +1167,7 @@ fn move_player(mut m: Match, i: f64, mx: f64, mz: f64, seek: bool, ease: bool) {
         let dx = p.want_x - p.x
         let dz = p.want_z - p.z
         let d = std.f64.sqrt(dx * dx + dz * dz)
-        let v = if m.phase == SERVE { std.f64.min(2.4, d * 4.0) } else { std.f64.min(vmax, d * 7.0) }
+        let v = std.f64.min(vmax, d * 7.0)
         let k = if d > 0.02 { v / d } else { 0.0 }
         drive(mut p, dx * k, dz * k, grip)
     } else if i < 0.5 && (p.hold > 0.0 || m.guard > 0.0) && m.lock > 0.5 {
@@ -1401,7 +1411,7 @@ fn human(mut m: Match, input: u32) {
         if press > 0.0 && !swinging { p.button = press }
         if m.phase == SERVE { p.aim_x = approach(p.aim_x, mx, 6.0 * DT) }
         m.p0 = p
-        if m.phase == SERVE && m.server < 0.5 && p.stroke == NONE && p.button > 0.0 && m.timer > 0.35 && at_mark(p) { start_serve(mut m, 0.0) }
+        if m.phase == SERVE && m.server < 0.5 && p.stroke == NONE && p.button > 0.0 && m.timer > (if m.two > 0.5 { READY } else { 0.35 }) { start_serve(mut m, 0.0) }
         move_player(mut m, 0.0, mx, 0.0 - up, m.phase == SERVE, ease)
         return
     }
@@ -1772,7 +1782,11 @@ fn feed_hit(mut m: Match) {
 pub fn sim_feed(mut m: Match, input: u32, kind: f64, place: f64, speed: f64) {
     m.time += DT
     m.timer += DT
-    if m.phase == SERVE { m.phase = DEAD }
+    // Nobody serves here: the user waits further back.
+    if m.phase == SERVE {
+        m.phase = DEAD
+        m.p0.z = 3.6
+    }
     human(mut m, input)
     swing(mut m, 0.0, false, m.p1.button != FEED_SMASH)
     if kind == FEED_SMASH && m.phase == DEAD && m.timer > 0.4 { feed_ready(mut m) }
@@ -1802,8 +1816,6 @@ pub fn sim_feed(mut m: Match, input: u32, kind: f64, place: f64, speed: f64) {
         }
     }
 }
-
-fn at_mark(p: Player) -> bool { abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.15 }
 
 // ---- Points ----
 
@@ -1904,7 +1916,7 @@ fn flight(mut m: Match) {
             m.s.y = 0.03
             award(mut m, if good { m.hitter } else { 1.0 - m.hitter })
         }
-    } else if m.phase == DEAD && m.timer > 2.1 { next_point(mut m) }
+    } else if m.phase == DEAD && m.timer > BREAK { next_point(mut m) }
 }
 
 @export("sim_step")
