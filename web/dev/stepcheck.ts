@@ -71,14 +71,15 @@ for (const [v, push] of [[3.4, 12], [4.2, 20], [5, 20]]) for (const [dx, dz] of 
 
 // ---- A match: how much is heard ----
 {
-  const sim = await Sim.from(await buf("../public/sim.wasm")), a = [new Athlete(clone(model), "yuki", 0), new Athlete(clone(model), "dang", 1)]
-  sim.init({ seed: 5, level: 1, style: 0, target: 21, need: 9 }); sim.player(0, PLAYERS.yuki); sim.player(1, PLAYERS.dang); a.forEach((b, i) => b.place(sim.players[i].x, sim.players[i].z))
-  let steps = 0, grips = 0, rally = 0
+  const sim = await Sim.from(await buf("../public/sim.wasm")), a = [new Athlete(clone(model), "wey", 0), new Athlete(clone(model), "yin", 1)]
+  sim.init({ seed: 9, level: 1, style: 0, target: 21, need: 9 }); sim.player(0, PLAYERS.wey); sim.player(1, PLAYERS.yin); a.forEach((b, i) => b.place(sim.players[i].x, sim.players[i].z))
+  let steps = 0, grips = 0, rally = 0, deep = 0
   for (let i = 0; i < 60 * 60; i++) {
     sim.auto(); sim.auto(); if (sim.m.phase === PHASE.RALLY) rally += STEP * 2
-    a.forEach((b, n) => { b.update(DT, sim.players[n], sceneFor(sim, n as 0 | 1)); steps += b.falls.length; grips += b.falls.filter(f => f.grip > 0.2).length })
+    a.forEach((b, n) => { b.update(DT, sim.players[n], sceneFor(sim, n as 0 | 1)); steps += b.falls.length; grips += b.falls.filter(f => f.grip > 0.2).length; for (const toe of ["toeL", "toeR"]) deep = Math.min(deep, b.root.position.y + b.g(toe).p.y * b.root.scale.y) })
   }
   console.log(`a minute of play, ${rally.toFixed(0)} s of it rallies: ${steps} steps, ${grips} of them braking or turning`)
+  assert(deep > -0.006, `shoes stay on the floor in the deepest lunges, not ${(-deep * 100).toFixed(1)} cm in it`)
   assert(grips > 5 && grips < steps * 0.6, "shoes grip in some steps, not in most")
 }
 console.log("all checks passed")

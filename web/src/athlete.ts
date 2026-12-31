@@ -154,6 +154,7 @@ function passing(b: Sim["shuttle"], p: PlayerState, i: number) {
   return { reach: 0, reachIn: 9 }
 }
 
+const FOLD = 0.16  // no closer does a heel come to the hip, m
 const HOP = 0.18   // seconds in the air in a split step: 4 cm high
 
 export class Athlete {
@@ -528,7 +529,7 @@ export class Athlete {
     this.pelvis.y = damp(this.pelvis.y, target.y, 34, dt)
 
     // The body leans where it pushes: into a start, back against a stop, inwards in a turn. A stroke needs it straight.
-    const free = 1 - 0.8 * swingW, bank = -(soft(vx * 0.8, 4) + soft(this.push.x, 12) * free) * rad, tilt = soft(this.push.z, this.push.z > 0 ? 14 : 11) * free * rad
+    const free = 1 - swingW, bank = -(soft(vx * 0.8, 4) + soft(this.push.x, 12) * free) * rad, tilt = soft(this.push.z, this.push.z > 0 ? 14 : 11) * free * rad
     const chestQ = new Q(), hipQ = new Q(), turnQ = new Q(), front = new V()
     const trunk = (k: Key, low: number, at: Vec, grip: Vec) => {
       const way = -k.turn * rad, over = bank * Math.cos(way) + tilt * Math.sin(way), lean = (k.lean + low * 26) * rad - bank * Math.sin(way) + tilt * Math.cos(way), q = new Q()
@@ -667,7 +668,11 @@ export class Athlete {
       ankle.addScaledVector(fwd, ball - Math.cos(pitch) * ball + Math.sin(pitch) * this.footBase)
       ankle.y = flat + Math.sin(pitch) * ball + Math.cos(pitch) * this.footBase
       pole.copy(fwd).add(this.t5.set(0, 0, 0.6).applyQuaternion(hipQ)).add(this.t5.set(f.side * 0.22, 0, 0))
-      const want = this.t1.copy(ankle)
+      const want = this.t1.copy(ankle), out = this.t2.set(ankle.x - hipJ.p.x, 0, ankle.z - hipJ.p.z), far = out.length(), drop = hipJ.p.y - ankle.y
+      // In the deepest lunges the hip sinks to the height of the ankle. A foot out of reach, or tucked closer than
+      // the knee folds, then moves level, not through the floor.
+      const least = Math.sqrt(Math.max(0, FOLD ** 2 - drop * drop)), room = clamp(far, least, drop < 0 ? (this.leg[0] + this.leg[1]) * 0.99 : Infinity)
+      if (room !== far) { if (far < 1e-3) out.copy(fwd); ankle.addScaledVector(out.normalize(), room - far) }
       this.limb("thigh" + S, "shin" + S, ankle, pole, Z, this.leg, true)
       // A planted foot the leg can no longer reach lets go and steps.
       f.drag = !up && f.t < 0 && want.distanceTo(ankle) > 0.004
