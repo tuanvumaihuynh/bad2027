@@ -30,6 +30,10 @@ type Rec<T extends readonly string[]> = { [K in T[number]]: number }
 export type Body = Rec<typeof BODY>
 export type PlayerState = Rec<typeof PLAYER>
 export type MatchState = Rec<typeof MATCH>
+/** The key behind a player's next shot: 1 is K, 2 is J, 3 is L. Asked after every step, as a tap may be over within a frame. */
+export const keyOf = (p: PlayerState, before: number) => p.hold || p.button || before
+/** Whether the shuttle came down on a target of the practice court. The deep ones reach past the line, and out is out. */
+export const onTarget = (m: MatchState, x: number, z: number) => m.land_in > 0.5 && Math.hypot(m.land_x - x, m.land_z - z) < 0.95
 
 function view<T extends readonly string[]>(names: T, mem: () => Float64Array, base: number): Rec<T> {
   const o = {} as Rec<T>

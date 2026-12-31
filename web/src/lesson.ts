@@ -1,47 +1,62 @@
-// The first visit to the practice court: four small steps, each done by doing it.
+// The first minutes on court: small steps, each done by doing it.
 import type { Play } from "./play"
+import { NONE, STROKES, type Stroke } from "./sim.ts"
+import type { Key } from "./words"
 
-const DONE = "bad2027.learned"
-const key = (...k: string[]) => k.map(x => `<kbd>${x}</kbd>`).join("")
+const RUN = ["KeyW", "KeyA", "KeyS", "KeyD"]
+// `feed` and `pace` are places in FEEDS and SPEEDS. `done` is asked once a frame.
+interface Step { title: Key, text: Key, keys: string[], feed: number, pace: number, done(l: Lesson): boolean }
+const K = 1   // as `keyOf` tells the keys apart: a low L lifts just like K, so the stroke is not enough
+const landed = (l: Lesson, ...strokes: Stroke[]) => l.down && l.play.m.land_in > 0.5 && strokes.includes(l.shot)
+const STEPS: Step[] = [
+  { title: "Run to the ring", text: "The shuttle comes down there. The ring turns green when you stand right.", keys: RUN, feed: 1, pace: 2, done: ({ play: { m } }) => m.hitter === 1 && m.cue < 0.5 && m.fit > 0.9 },
+  { title: "Hold a shot", text: "Stand in the ring and hold [K]. Your player gets ready to hit.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.held > 0.2 },
+  // Ends once that shot has landed, so nobody misses where it went.
+  { title: "Let go on time", text: "Keep [K] down. A white ring closes in: let go when it meets the circle.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.down && l.play.timed && l.play.by === K },
+  { title: "Aim", text: "While you hold [K], steer the mark onto the orange circle. Red means it will land out.", keys: ["KeyK", ...RUN], feed: 1, pace: 1, done: l => l.down && l.onTarget && l.play.by === K },
+  { title: "Drop it short", text: "Same timing, with [J]. The shuttle falls just behind the net.", keys: ["KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop", "net") },
+  { title: "Smash", text: "Same timing, with [L], while the shuttle is high. [Space] first makes you jump.", keys: ["KeyL", "Space"], feed: 1, pace: 1, done: l => landed(l, "smash", "kill") },
+  { title: "Block a smash", text: "Now it comes fast. Run to the flashing ring and hold [J]. The racket blocks by itself.", keys: ["KeyJ", ...RUN], feed: 4, pace: 2, done: l => landed(l, "block") },
+  { title: "You are ready", text: "In a match, [J] serves short and [K] serves high. Win a rally, win a point. The bar at your feet is stamina: it runs down in long rallies.", keys: [], feed: 0, pace: 1, done: () => false },
+]
+
+/** What the player is shown. */
+export interface Card { at: number, of: number, title: Key, text: Key, keys: string[] }
 
 export class Lesson {
   private step = -1
-  private held = 0
   private hits = 0
-  private rest = 0
-  private timed = -1   // shots landed when the first well-timed one was struck
-  private play: Play
-  private tell: (html: string) => void
-  constructor(play: Play, tell: (html: string) => void) { this.play = play; this.tell = tell }
+  private lands = 0
+  private on0 = 0
+  held = 0                // seconds K has been held
+  shot: Stroke = NONE     // my last one since this step began
+  down = false            // it has just landed
+  onTarget = false        // and on the target
+  readonly play: Play
+  private show: (card: Card | null) => void
+  private over: () => void
+  constructor(play: Play, show: (card: Card | null) => void, over: () => void) { this.play = play; this.show = show; this.over = over }
+
   get on() { return this.step >= 0 }
-  start() {
-    let known = false
-    try { known = localStorage.getItem(DONE) === "1" } catch { /* private window */ }
-    this.step = known ? -1 : 0; this.held = this.hits = this.rest = 0; this.timed = -1
-    if (known) this.tell(""); else { this.play.feed = 1; this.play.pace = 1; this.say() }
+  start() { this.go(0) }
+  stop() { if (this.on) this.play.feed = this.play.pace = 0; this.step = -1; this.show(null) }
+  /** On to the next step, done or not. */
+  next() { if (this.step + 1 < STEPS.length) this.go(this.step + 1); else this.over() }
+
+  private go(to: number) {
+    const { play } = this, s = STEPS[this.step = to]
+    play.feed = s.feed; play.pace = s.pace
+    this.held = 0; this.shot = NONE; this.on0 = play.score.on; this.hits = play.m.hits; this.lands = play.m.lands
+    if (s.title === "Aim") play.newTarget([5.9]); else play.hideTarget()   // where a clear can land
+    this.show({ at: to, of: STEPS.length, title: s.title, text: s.text, keys: s.keys })
   }
-  stop() { this.step = -1; this.tell("") }
-  private say() {
-    this.tell([
-      `Run into the ring with ${key("W", "A", "S", "D")}`,
-      `Stand in the ring and hold ${key("K")}`,
-      `Keep ${key("K")} down, let go when the white ring meets the circle`,
-      `While you hold ${key("K")}, steer the shot onto the orange circle with ${key("W", "A", "S", "D")}`,
-      `That is the game. ${key("J")} drops, ${key("L")} smashes, ${key("Space")} jumps`,
-    ][this.step])
-  }
-  private next() { this.step++; this.rest = 0; this.hits = this.play.score.on; this.say(); if (this.step === 3) this.play.newTarget([5.9]) }   // where a clear can land
+
   update(dt: number) {
-    if (this.step < 0) return
     const { m, me, score } = this.play
-    this.rest += dt
-    if (this.step === 0 && m.hitter === 1 && m.cue < 0.5 && m.fit > 0.9) this.next()
-    else if (this.step === 1) { this.held = me.hold > 0 ? this.held + dt : 0; if (this.held > 0.2) this.next() }
-    // Wait for that shot to land: it was not steered at the new target.
-    else if (this.step === 2 && this.timed >= 0 && score.shots > this.timed) this.next()
-    else if (this.step === 3 && score.on > this.hits) this.next()
-    else if (this.step === 4 && this.rest > 9) { try { localStorage.setItem(DONE, "1") } catch { /* private window */ } this.play.pace = 0; this.stop() }
+    if (m.hits !== this.hits) { this.hits = m.hits; this.shot = m.hitter === 0 ? STROKES[m.last_stroke] : NONE }
+    this.down = m.lands !== this.lands && this.shot !== NONE; this.lands = m.lands
+    this.onTarget = score.on > this.on0; this.on0 = score.on
+    this.held = me.hold === K ? this.held + dt : 0
+    if (STEPS[this.step].done(this)) this.next()
   }
-  // Called for each shot of the player.
-  struck(good: boolean) { if (this.step === 2 && good && this.timed < 0) this.timed = this.play.score.shots }
 }

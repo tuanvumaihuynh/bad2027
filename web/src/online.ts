@@ -6,6 +6,7 @@ import { AWAY_MS, CODE, cleanName, type Peer, type ToPlayer } from "./net/protoc
 import type { Pick, Play } from "./play"
 import { PLAYERS, RACKETS } from "./roster"
 import { PHASE, Sim } from "./sim"
+import { t } from "./words"
 
 const QUIET = 700     // ms without a packet before the player is told
 const PATIENCE = 120000  // ms one player may be away in a match, all times together
@@ -13,7 +14,7 @@ const READY = 2000       // ms to find the keys again after coming back
 export const LATE = 90   // ms one way: up to here nearly every key is there before it matters
 
 /** What to call the one in this seat. Names come from the other computer, so only ever show them as text. */
-export const nameOf = (name: unknown, seat: number) => cleanName(name) || `Player ${seat + 1}`
+export const nameOf = (name: unknown, seat: number) => cleanName(name) || t("Player {0}", seat + 1)
 
 export interface Lobby { code: string, host: boolean, peer: Peer | null, points: number, ready: boolean, rtt: number, own: number, direct: boolean, away: boolean, note: string }
 export interface Shows {
@@ -102,7 +103,7 @@ export class Online {
     const l = this.lobby
     if (msg.t === "hello") {
       l.host = msg.seat === 0
-      if (this.duel && !msg.playing) this.stop("The match ended while you were away.")
+      if (this.duel && !msg.playing) this.stop(t("The match ended while you were away."))
       this.link?.sayAway(document.hidden, true)   // word of a change on either side may have been lost with the connection
       // After a reload the match is still on over there, but its keys are gone here.
       if (!this.duel) { if (msg.playing) this.link?.say({ t: "done" }); this.tell() }
@@ -114,17 +115,17 @@ export class Online {
       // Nobody is ready for points they have not seen, and a word sent just before may say so in the room.
       if (!l.host && l.points !== msg.points) { l.points = msg.points; if (!this.duel) return this.tell({ ready: false }) }
       if (!this.duel) this.shows.lobby()
-    } else if (msg.t === "stop") { if (this.duel && this.sure!.m.phase !== PHASE.OVER) this.stop(this.from === Infinity ? "The match ended while you were away. Nobody wins." : "Your friend left the match. Nobody wins.") }
+    } else if (msg.t === "stop") { if (this.duel && this.sure!.m.phase !== PHASE.OVER) this.stop(t(this.from === Infinity ? "The match ended while you were away. Nobody wins." : "Your friend left the match. Nobody wins.")) }
     else if (msg.t === "start") {
       // It may have begun before word came that this side changed something. The room ignored that word, so it is sent again.
       const own = this.pick(), agreed = msg.picks[l.host ? 0 : 1]
       if (!l.ready || msg.points !== l.points || agreed.player !== own.player || agreed.racket !== own.racket) {
-        this.link?.say({ t: "done" }); this.stop("The match was about to start as something changed. Press Ready again.")
+        this.link?.say({ t: "done" }); this.stop(t("The match was about to start as something changed. Press Ready again."))
         return this.tell({ ready: false })
       }
       l.ready = false
       const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map((p, i) => ({ player: p.player, racket: p.racket, name: nameOf(p.name, i) })) as [Pick, Pick]
-      if (picks.some(p => !Object.hasOwn(PLAYERS, p.player) || !Object.hasOwn(RACKETS, p.racket))) { this.link?.say({ t: "done" }); return this.stop("Your friend's player is not known here. Reload the page on both computers.") }
+      if (picks.some(p => !Object.hasOwn(PLAYERS, p.player) || !Object.hasOwn(RACKETS, p.racket))) { this.link?.say({ t: "done" }); return this.stop(t("Your friend's player is not known here. Reload the page on both computers.")) }
       world.init({ seed: msg.seed, level: 0, style: 0, target: msg.points, need: 1 }); world.two()
       picks.forEach((p, i) => { world.player(i, PLAYERS[p.player]); world.racket(i, RACKETS[p.racket]) })
       l.note = ""; this.waiting = ""; this.gone = { since: performance.now(), spent: 0 }
@@ -154,16 +155,16 @@ export class Online {
       if (rtt !== l.rtt || link.direct !== l.direct) { l.rtt = rtt; l.own = link.own; l.direct = link.direct; this.shows.lobby() }
     }
     if (!duel) return
-    if (duel.split) { link?.say({ t: "done" }); return this.stop("The two computers no longer agree on the match. Reload the page on both.") }
+    if (duel.split) { link?.say({ t: "done" }); return this.stop(t("The two computers no longer agree on the match. Reload the page on both.")) }
     const now = performance.now(), quiet = now - duel.heardAt.ms, name = this.play.picks[1].name!
     // While they are away their silence is no news, unless the room has lost them too.
     const away = l.away && l.peer?.here !== false, left = PATIENCE - this.gone.spent - (l.away ? now - this.gone.since : 0)
     // Counted even when they are back already: this page may have been out of sight as well.
-    if (left < 0 && this.sure!.m.phase !== PHASE.OVER) { link?.say({ t: "done" }); return this.stop(`${name} was away for too long. Nobody wins.`) }
-    if (!away && quiet > AWAY_MS) { link?.say({ t: "done" }); return this.stop("The connection to your friend was lost. Nobody wins.") }
+    if (left < 0 && this.sure!.m.phase !== PHASE.OVER) { link?.say({ t: "done" }); return this.stop(t("{0} was away for too long. Nobody wins.", name)) }
+    if (!away && quiet > AWAY_MS) { link?.say({ t: "done" }); return this.stop(t("The connection to your friend was lost. Nobody wins.")) }
     if (duel.held && !l.away && now >= this.from) duel.held = false
-    const s = Math.ceil(left / 1000), text = away ? `${name} is in another window. Waiting ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
-      : duel.held && !l.away ? this.back ? `${name} is back. Get ready…` : "Get ready…" : quiet > QUIET ? "Waiting for your friend…" : ""
+    const s = Math.ceil(left / 1000), text = away ? t("{0} is in another window. Waiting {1}", name, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`)
+      : duel.held && !l.away ? this.back ? t("{0} is back. Get ready…", name) : t("Get ready…") : quiet > QUIET ? t("Waiting for your friend…") : ""
     if (text !== this.waiting) this.shows.wait(this.waiting = text)
   }
 }

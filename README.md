@@ -22,8 +22,8 @@ pnpm dev
 
 Open <http://127.0.0.1:5188>. The match is already compiled to `web/public/sim.wasm`. To rebuild it
 after a change, install Blood 0.0.26 and `wasm-ld` (`brew install lld`), then run
-`sh sim/build.sh`. On a first visit, start with Practice: it teaches
-the keys in four steps.
+`sh sim/build.sh`. A first visit starts with a lesson on court of about
+two minutes; it is also under How to play. The game speaks English and Vietnamese.
 
 | Key | Action |
 | --- | --- |
@@ -35,6 +35,7 @@ the keys in four steps.
 | Shift | Leave a shuttle that is flying out |
 | Esc | Pause |
 | R | See the last point again |
+| H | Show or hide the list of keys |
 
 Hold a shot, aim, and let go when the closing ring meets the circle. A yellow
 ring means a forehand, a blue one a backhand. The aim mark turns orange when the
@@ -73,6 +74,7 @@ same result to the last bit, and each checks the other's with a hash.
 In `web/src`:
 
 - `main.ts` joins the parts, `menu.ts` holds the screens, `play.ts` one session on court, `lesson.ts` the first lesson.
+- `words.ts` holds every text in both languages. The English one is the key, so a text without a translation does not compile. Texts in `index.html` are looked up there too.
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `roster.ts` lists players and rackets with their stats.

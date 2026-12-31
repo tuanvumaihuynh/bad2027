@@ -12,10 +12,11 @@ import type { Duel } from "./net/duel"
 import { Fresh } from "./net/fresh"
 import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { Shuttle } from "./shuttle"
-import { PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
+import { keyOf, onTarget, PHASE, Sim, STEP, STROKES, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
+import { t } from "./words"
 
 export interface Pick { player: PlayerId, racket: RacketId, name?: string }   // `name` is what a person calls themselves, online only
 export type Tone = "" | "good" | "bad"
@@ -26,7 +27,7 @@ export interface Hooks {
   over(): void
   replay(): void   // a replay began or ended
 }
-export const FEEDS = ["Mixed", "High", "Short", "Flat", "Smash", "Backhand"], SPEEDS = [1, 0.75, 0.5]
+export const FEEDS = ["Mixed", "High", "Short", "Flat", "Smash", "Backhand"] as const, SPEEDS = [1, 0.75, 0.5]
 const BIG = ["smash", "clear", "kill"]
 
 export class Play {
@@ -36,6 +37,9 @@ export class Play {
   picks: [Pick, Pick] = [{ player: "wey", racket: "voltrix" }, { player: "dang", racket: "ninety" }]
   feed = 0
   pace = 0
+  by = 0                      // the key that gave my last shot, in practice
+  private key = 0
+  timed = false               // my last shot was let go on time and from the right place
   readonly score = { shots: 0, on: 0, streak: 0, best: 0 }
   athletes!: [Athlete, Athlete]
   private layer = new THREE.Group()   // everything but the players and the hall
@@ -94,7 +98,7 @@ export class Play {
     this.acc = this.slow = this.drawn = 0; this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 })
     this.tape.clear(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
-    if (mode === "practice") this.newTarget()
+    if (mode === "practice") this.newTarget([1.5, 4.4, 5.9])
     this.place(); this.input.clear(); this.hooks.replay()
   }
   // Clears the court for a menu that shows players of its own.
@@ -132,18 +136,22 @@ export class Play {
   }
 
   // Short, middle and deep targets suit the drop, the smash and the clear.
-  newTarget(depths = [1.5, 4.4, 5.9]) {
+  private depths: number[] = []
+  newTarget(depths = this.depths) {
+    this.depths = depths   // the ones after it lie as deep
     const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)]
     this.marks.target.position.set(pick([-1.75, 0, 1.75]), 0.014, -pick(depths)); this.marks.target.visible = true
   }
 
+  hideTarget() { this.marks.target.visible = false }
+
   // Says which line the shot missed, and by how much.
   private verdict(): string {
     const m = this.told, near = m.hitter === 0 ? -m.land_z : m.land_z
-    if (near < 0.3) return "Into the net"
-    if (m.served > 0.5) return "Service fault"
-    const wide = Math.abs(m.land_x) - SIDE, long = near - END, cm = (v: number) => `${Math.max(1, Math.round(v * 100))} cm`
-    return wide > long ? `Out, ${cm(wide)} wide` : `Out, ${cm(long)} long`
+    if (near < 0.3) return t("Into the net")
+    if (m.served > 0.5) return t("Service fault")
+    const wide = Math.abs(m.land_x) - SIDE, long = near - END, cm = (v: number) => Math.max(1, Math.round(v * 100))
+    return wide > long ? t("Out, {0} cm wide", cm(wide)) : t("Out, {0} cm long", cm(long))
   }
 
   private struck() {
@@ -159,14 +167,16 @@ export class Play {
     if (this.mode !== "demo" && (mine || !practice)) this.hooks.speed(m.last_speed * 3.6, st, mine, m.counter > 0.5)
     if (mine && this.mode !== "demo") {
       if (m.served < 0.5) {
-        const late = me.grade, stood = me.err > 0.45, hand = me.backhand > 0.5 ? " backhand" : ""
-        const off = Math.abs(late) > m.clean ? `${late > 0 ? "Late" : "Early"}${hand}${practice ? ` by ${Math.round(Math.abs(late) * 1000)} ms` : ""}` : ""
+        const late = me.grade, stood = me.err > 0.45, back = me.backhand > 0.5, ms = Math.round(Math.abs(late) * 1000)
+        const off = Math.abs(late) > m.clean ? (practice ? t(late > 0 ? "Late by {0} ms" : "Early by {0} ms", ms) : t(late > 0 ? "Late" : "Early")) + (back ? `, ${t("backhand")}` : "") : ""
+        this.timed = !off && !stood
         // Nothing to time: a raised racket blocked by itself. Only one let go on time is praised.
-        if (m.clean === 0) this.hooks.say(m.guard < 0 ? "Perfect block" : stood ? "Stretched" : "Block", m.guard < 0 ? "good" : stood ? "bad" : "", true)
-        else if (off || stood) this.hooks.say(off ? off + (stood ? ", badly placed" : "") : "Badly placed", "bad", true)
-        else this.hooks.say(`Perfect${hand}`, "good", true)
+        if (m.clean === 0) this.hooks.say(t(m.guard < 0 ? "Perfect block" : stood ? "Stretched" : "Block"), m.guard < 0 ? "good" : stood ? "bad" : "", true)
+        else if (off || stood) this.hooks.say(off ? off + (stood ? `, ${t("badly placed")}` : "") : t("Badly placed"), "bad", true)
+        else this.hooks.say(t(back ? "Perfect backhand" : "Perfect"), "good", true)
       }
     }
+    if (mine) { this.by = this.key; this.key = 0 }
     this.seen.mine = mine
   }
 
@@ -174,11 +184,11 @@ export class Play {
     const m = this.told, s = this.sure.shuttle
     this.sound.land(Math.hypot(s.vx, s.vy, s.vz), s.x)
     if (this.mode === "practice") {
-      const { score, seen } = this, t = this.marks.target.position
+      const { score, seen } = this, { position: at, visible } = this.marks.target
       score.shots++
-      const on = seen.mine && Math.hypot(m.land_x - t.x, m.land_z - t.z) < 0.95
+      const on = visible && seen.mine && onTarget(m, at.x, at.z)
       score.streak = on ? score.streak + 1 : 0
-      if (on) { score.on++; score.best = Math.max(score.best, score.streak); this.hooks.say("On target", "good", true); this.newTarget() }
+      if (on) { score.on++; score.best = Math.max(score.best, score.streak); this.hooks.say(t("On target"), "good", true); this.newTarget() }
       else if (seen.mine && !m.land_in) this.hooks.say(this.verdict(), "bad", true)
       if (seen.mine) { this.marks.landed.position.set(m.land_x, 0.016, m.land_z); this.marks.landed.visible = true }
       seen.mine = false
@@ -188,7 +198,7 @@ export class Play {
     const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14), big = worth || m.rally > 10
     this.sound.cheer(big ? 1 : 0.4); this.joy = big ? 1 : 0.35
     this.replayed = this.mode !== "match"; this.good = worth
-    if (this.mode !== "demo") { this.hooks.board(); this.hooks.say(m.land_in ? "In" : this.verdict(), m.winner === 0 ? "good" : "bad", false) }
+    if (this.mode !== "demo") { this.hooks.board(); this.hooks.say(m.land_in ? t("In") : this.verdict(), m.winner === 0 ? "good" : "bad", false) }
   }
 
   private events() {
@@ -206,7 +216,7 @@ export class Play {
     const fresh = this.fresh.of(sim), is = (what: string) => fresh.some(k => k.startsWith(what))
     if (is("hit")) this.struck()
     if (is("net")) { this.sound.net(sim.shuttle.vy > 0, sim.shuttle.x); this.stage.arena.shakeNet(sim.shuttle.x, 0.10) }
-    if (is("whiff")) { this.sound.swish(0.6, this.me.x); if (this.mode !== "demo" && m.hitter === 1) this.hooks.say("Missed", "bad", true) }
+    if (is("whiff")) { this.sound.swish(0.6, this.me.x); if (this.mode !== "demo" && m.hitter === 1) this.hooks.say(t("Missed"), "bad", true) }
     this.points()
     const locked = this.mode !== "demo" && m.lock > 0.5 && this.me.hold > 0
     if (locked && !seen.locked) this.sound.click()
@@ -222,7 +232,7 @@ export class Play {
         this.tape.begin()
         this.hooks.board()
         const lead = Math.max(m.score0, m.score1), cap = m.target > 15 ? 30 : m.target + 4
-        if (lead >= m.target - 1 && m.score0 !== m.score1 || lead === cap - 1) this.hooks.say("Match point", "", true)
+        if (lead >= m.target - 1 && m.score0 !== m.score1 || lead === cap - 1) this.hooks.say(t("Match point"), "", true)
       }
       if (m.phase === PHASE.OVER) { this.sound.cheer(1); this.joy = 1; if (this.mode === "demo") this.start("demo", this.picks); else { this.hooks.over(); this.hooks.replay() } }
       if (m.phase === PHASE.RALLY && this.tape.latest) { this.tape.latest = null; this.hooks.replay() }
@@ -246,7 +256,7 @@ export class Play {
       while (this.acc >= STEP) {
         this.acc -= STEP
         const keys = live ? this.input.take() : 0
-        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") sim.feed(keys, this.feed); else sim.step(keys)
+        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed); this.key = keyOf(this.me, this.key) } else sim.step(keys)
         if (this.mode === "match") tape.record()
         this.events()
         if (this.slow > 0) { this.acc = 0; break }

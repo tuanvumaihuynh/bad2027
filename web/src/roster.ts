@@ -1,3 +1,5 @@
+import type { Key } from "./words"
+
 // The players and rackets to choose from. Stats run from 0 to 10. Every man adds
 // up to 52 and every woman to 47: choosing a player is choosing a style.
 export const PLAYER_IDS = ["wey", "dang", "hidaya", "axelson", "gaade", "momoto", "zia", "yuki", "yin", "yong", "marinn"] as const
@@ -7,11 +9,11 @@ export type RacketId = (typeof RACKET_IDS)[number]
 
 export interface Stats { smash: number, speed: number, net: number, defence: number, backhand: number, guile: number, stamina: number }
 export interface PlayerInfo {
-  name: string, country: string, sex: "m" | "w"
+  name: string, country: Key, sex: "m" | "w"
   height: number   // metres
   weight: number   // kilograms
   hand: "right" | "left"
-  line: string     // how they play, in one short sentence
+  line: Key        // how they play, in one short sentence
   racket: RacketId // the one they start with
   stats: Stats
 }
@@ -32,8 +34,8 @@ export const PLAYERS: Record<PlayerId, PlayerInfo> = {
 }
 
 // Racket traits run from -1 to 1 and shift play by about ten percent at most.
-export interface RacketInfo { name: string, line: string, grams: number, balance: number, power: number, swing: number, control: number, touch: number, forgive: number }
-const r = (name: string, line: string, grams: number, balance: number, power: number, swing: number, control: number, touch: number, forgive: number): RacketInfo => ({ name, line, grams, balance, power, swing, control, touch, forgive })
+export interface RacketInfo { name: string, line: Key, grams: number, balance: number, power: number, swing: number, control: number, touch: number, forgive: number }
+const r = (name: string, line: Key, grams: number, balance: number, power: number, swing: number, control: number, touch: number, forgive: number): RacketInfo => ({ name, line, grams, balance, power, swing, control, touch, forgive })
 export const RACKETS: Record<RacketId, RacketInfo> = {
   astrax: r("Astrax 100", "Hardest smash. Punishes a late hand", 83, 312, 1, -0.4, 0.1, -0.2, -0.8),
   voltrix: r("Voltrix Z", "Fast, heavy smashes. Slow in defence", 88, 307, 0.8, -0.5, 0.2, -0.1, -0.4),

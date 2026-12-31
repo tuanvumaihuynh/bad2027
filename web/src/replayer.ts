@@ -4,6 +4,7 @@ import { $, $$, type Screen } from "./menu"
 import type { Play } from "./play"
 import type { Stroke } from "./sim"
 import type { Stage } from "./stage"
+import { t, type Key } from "./words"
 
 const QUIET = 2000   // the controls leave a stopped picture after this many ms without the mouse
 // What the keys turn, as a drag to the side, a drag up or down, and a wheel.
@@ -15,7 +16,7 @@ export class Replayer {
   private bar = $("#replay")
   private range = $<HTMLInputElement>("#replay-at")
 
-  constructor(private play: Play, private stage: Stage, private names: Record<Stroke, string>, private screen: () => Screen, private leave: () => void) {
+  constructor(private play: Play, private stage: Stage, private names: Record<Stroke, Key>, private screen: () => Screen, private leave: () => void) {
     for (const b of $$("[data-replay]")) b.onclick = () => this.act(b.dataset.replay!)
     $("#repeat").onclick = () => this.repeat()
     this.range.oninput = () => { play.pauseReplay(true); play.seek(Number(this.range.value)); this.draw() }
@@ -76,10 +77,10 @@ export class Replayer {
     this.bar.hidden = !c; $("#repeat").hidden = !play.canRepeat
     document.body.classList.toggle("is-stopped", !!c && tape.paused)
     if (!c) return
-    $("#replay-note").textContent = `${alone ? `${this.at + 1} of ${tape.clips.length}. ` : ""}${c.score.join(" : ")}, ${this.names[c.stroke].toLowerCase()} at ${Math.round(c.kmh)} km/h after ${c.shots} shots`
+    $("#replay-note").textContent = (alone ? `${t("{0} of {1}", this.at + 1, tape.clips.length)}. ` : "") + t("{0}, {1} at {2} km/h after {3} shots", c.score.join(" : "), t(this.names[c.stroke]).toLowerCase(), Math.round(c.kmh), c.shots)
     for (const b of $$("[data-replay=prev],[data-replay=next]")) b.hidden = !alone || tape.clips.length < 2
-    $("#replay-pause").textContent = tape.paused ? "Play" : "Pause"
-    $("#replay-close").textContent = alone ? "Back" : "Skip"; $("#replay-close-key").textContent = alone ? "Esc" : "Space"
+    $("#replay-pause").textContent = t(tape.paused ? "Play" : "Pause")
+    $("#replay-close").textContent = t(alone ? "Back" : "Skip"); $("#replay-close-key").textContent = alone ? "Esc" : "Space"
     this.range.max = String(tape.last)
   }
   // Follows the picture between presses.
