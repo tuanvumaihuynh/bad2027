@@ -9,15 +9,15 @@ const ATTACKS: Stroke[] = ["smash", "kill"]
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 
 /** How far from the good spot a block still works at this speed: `lunge` times `reach` in main.blood. */
-export const lunge = (p: PlayerState, speed = Math.hypot(p.vx, p.vz)) => (0.35 + 0.28 * speed) * (1 + 0.3 * (p.height - 1.78) + 0.024 * (p.defence - 5))
+const lunge = (p: PlayerState, speed = Math.hypot(p.vx, p.vz)) => (0.35 + 0.28 * speed) * (1 + 0.3 * (p.height - 1.78) + 0.024 * (p.defence - 5))
 
 export class Marks {
   readonly target: Flat
   readonly landed: Flat
-  private spot: Flat
+  readonly spot: Flat
   private best: Flat
   private rim: Flat
-  private closing: Flat
+  readonly closing: Flat
   private dot: Flat
   private stray: Flat
   private shown = false
@@ -51,7 +51,8 @@ export class Marks {
       for (const o of [this.best, this.rim, this.closing]) o.position.copy(p)
       // Under attack it stays the same ring, because whoever runs into it lunges the rest of the way. Standing
       // still there is only an arm: the disc in the middle shows how far that gets, and there the block is best.
-      const there = rush ? Math.hypot(m.spot_x - me.x, m.spot_z - me.z) < lunge(me) : m.fit === 1, now = Math.abs(m.cue) < 0.05
+      const there = rush ? Math.hypot(m.spot_x - me.x, m.spot_z - me.z) < lunge(me) : m.fit === 1
+      const now = Math.abs(m.cue) < 0.05 && (there || !rush)   // no green for a block that cannot work
       this.best.visible = rush; this.best.scale.setScalar(lunge(me, 0))
       this.rim.material.color.set(m.side < 0 ? BACK : FORE)
       for (const o of [this.spot, this.best]) o.material.color.set(there ? GOOD : m.side < 0 ? BACK : FORE)

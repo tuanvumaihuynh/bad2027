@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import * as THREE from "three"
 import { Sound } from "../src/audio"
-import { lunge } from "../src/marks"
+import { Marks } from "../src/marks"
 import { Run } from "../src/run"
 import { Shuttle } from "../src/shuttle"
 import { PHASE, Sim, STEP, STROKES } from "../src/sim"
@@ -124,7 +124,7 @@ assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${tur
 }
 // ---- Under attack the ring turns green exactly where a block works ----
 {
-  const me = sim.players[0], tried = [0, 0]
+  const me = sim.players[0], marks = new Marks(new THREE.Group()), tried = [0, 0], green = (o: Marks["spot"]) => o.material.color.getHex() === 0x5dff9b
   let stop = 0, right = 0
   for (let seed = 1; seed <= 12; seed++) {
     sim.init({ seed, level: 2, style: 0, target: 21, need: 1 })
@@ -133,7 +133,9 @@ assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${tur
       if (m.hits !== hits) { hits = m.hits; stop = hits * 0.37 % 1.2 }   // it stops short, now more and now less
       const run = gap > (hard ? stop : 0.1) ? Number(dx < -0.1) + 2 * Number(dx > 0.1) + 4 * Number(dz < -0.1) + 8 * Number(dz > 0.1) : 0
       const keys = m.phase === PHASE.SERVE ? m.server === 0 && m.timer > 0.6 && i % 20 < 10 ? 16 : 0 : m.cue > 8 ? 0 : run + (hard ? 32 : m.cue > 0.01 && m.cue < 0.4 ? 16 : 0)
-      const there = gap < lunge(me), raised = hard && m.guard > 0 && (me.stroke === 0 || me.hit === 1), missed = m.whiffs
+      marks.update(STEP, m, me, true)
+      const there = green(marks.spot), raised = hard && m.guard > 0 && (me.stroke === 0 || me.hit === 1), missed = m.whiffs
+      if (hard && marks.spot.visible) assert(there || !green(marks.closing), "the closing ring is not green where no block works")
       sim.step(keys)
       const blocks = me.stroke > 0 && me.hit === 0 && m.clean === 0
       if (raised && (blocks || m.whiffs > missed)) { tried[Number(blocks)]++; right += Number(blocks === there) }
