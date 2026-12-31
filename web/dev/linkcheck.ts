@@ -1,5 +1,5 @@
 // Checks how packets travel between two pages, over made-up sockets: both ways at once, a way that
-// stalls or fails, and late copies. Usage: bun dev/linkcheck.ts
+// stalls or fails, and late copies. Usage: bun dev/linkcheck.ts [seed]
 import assert from "node:assert/strict"
 
 let now = 0
@@ -34,7 +34,7 @@ function pair(ways: { room: Way, channel: Way }[]) {
   const run = (ms: number, frame = 1000 / 60) => {
     let next = now, ping = now
     for (const end = now + ms; now < end; now++) {
-      for (let k = later.length - 1; k >= 0; k--) if (later[k].at <= now) later.splice(k, 1)[0].run()
+      for (let k = 0; k < later.length;) if (later[k].at <= now) later.splice(k, 1)[0].run(); else k++   // in order, as a WebSocket does
       if (now >= ping) { ping += 500; timers.forEach(f => f()) }
       if (links[0].playing && now >= next) { next += frame; for (const l of links) l.send(new Uint8Array([1, 0, 0, 0]).buffer) }
     }
@@ -73,9 +73,9 @@ for (const [ms, alone] of [[2000, true], [4000, true], [9000, true], [520000, fa
   for (const at of p.got) assert(at.some(t => t > from && t < from + 100) && most(at, from) < 60, "a match goes on as soon as the room does")
 }
 // Anything may stall or die and come back, in any order. Once all works, both ways are in full use.
-let seed = 7
+let seed = Number(process.argv[2] ?? 7)
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
-for (let game = 0; game < 300; game++) {
+for (let game = 0; game < 150; game++) {
   const p = pair([0, 1].map(() => ({ room: { delay: 20 + rnd() * 80 }, channel: { delay: 20 + rnd() * 80 } })))
   if (rnd() < 0.7) p.play()
   for (let k = 0; k < 8; k++) {

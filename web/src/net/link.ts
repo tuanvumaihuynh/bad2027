@@ -41,6 +41,7 @@ export class Link {
   private put = 0           // packets given to the room, and how many of them are known to be through
   private through = 0
   private marked = 0        // when the last mark went out
+  private owed: ArrayBuffer | null = null   // the friend's newest mark, not returned yet for want of room
   private here = false      // the friend's socket is open
   private pings: number[] = []   // when each was sent
   private ponged = -1       // the last one answered: answers come both ways, and late
@@ -117,6 +118,8 @@ export class Link {
     this.ws.send(p.buffer); this.marked = now
   }
 
+  private giveBack() { if (this.owed && this.put - this.through < RETURNS) { this.post(this.owed, RETURNS); this.owed = null } }
+
   close() { this.done = true; clearInterval(this.timer); removeEventListener("pagehide", this.hide); this.hangUp(); this.ws.close() }
   private end(why: string) { this.close(); this.on.closed(why) }
   private hangUp() { this.pc?.close(); this.pc = this.channel = undefined }
@@ -135,8 +138,8 @@ export class Link {
       if (p.getUint8(1) & 2) this.sayAway(document.hidden)
       this.on.away((p.getUint8(1) & 1) === 1)
     }
-    else if (kind === MARK && p.byteLength === 5) { p.setUint8(0, GOT); if (this.direct) this.channel!.send(data); this.post(data, RETURNS) }
-    else if (kind === GOT && p.byteLength === 5) this.through = Math.max(this.through, Math.min(this.put, p.getUint32(1)))
+    else if (kind === MARK && p.byteLength === 5) { p.setUint8(0, GOT); if (this.direct) this.channel!.send(data); this.owed = data; this.giveBack() }
+    else if (kind === GOT && p.byteLength === 5) { this.through = Math.max(this.through, Math.min(this.put, p.getUint32(1))); this.giveBack() }
     else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.count = 0; this.send(data) }
     else if (kind === PONG && p.byteLength === 3 && p.getUint16(1) > this.ponged && p.getUint16(1) < this.pings.length) {
       const rtt = now - this.pings[this.ponged = p.getUint16(1)]
