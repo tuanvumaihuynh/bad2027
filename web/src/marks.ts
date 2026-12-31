@@ -67,8 +67,8 @@ export class Marks {
     this.dot.visible = this.stray.visible = aiming
     if (!aiming) return
     this.dot.position.set(m.mark_x, 0.016, m.mark_z); this.stray.position.copy(this.dot.position)
-    // The ring is the real scatter of a well-timed shot. Red means the aim itself is out.
-    const x = Math.abs(m.mark_x), z = -m.mark_z, c = x > SIDE || z > END ? 0xff4b3d : x + m.stray > SIDE || z + m.stray > END ? 0xffb03a : 0xffffff
+    // The ring is the scatter to expect from here. The aim itself never leaves the court; orange means the shot still may.
+    const c = Math.abs(m.mark_x) + m.stray > SIDE || m.stray - m.mark_z > END ? 0xffb03a : 0xffffff
     this.dot.material.color.set(c); this.stray.material.color.set(c)
     this.stray.scale.setScalar(Math.max(0.22, m.stray))
   }

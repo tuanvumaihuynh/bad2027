@@ -32,12 +32,14 @@ const WAYS = {
     else if (w.in && w.gap === undefined) w.gap = gap
     return m.tell || !w.in ? 0 : w.key
   },
+  // An ordinary eye and hand: it sees the smash a little later, runs in and lets go as well as it can.
+  ordinary: (t, w) => { w.slack ??= w.err*1.2; if (t <= w.react + .09) return 0; if (p.hold) w.held = true; if (w.held && m.hitter === 1 && m.cue <= w.slack) w.done = true; return (m.lock ? 0 : steer()) | (w.done ? 0 : w.key) },
   // One press, let go long before the shuttle comes.
   once: (t, w) => (t > w.react ? steer() | (t < w.react + .05 ? w.key : 0) : 0),
   none: () => 0,
 }
 function rally(way, key, level, n, anywhere = false) {
-  const r = { n, hit: 0, back: 0, strokes: {}, height: 0, depth: 0, timed: 0, speed: 0, told: 0, shown: 0, read: 0, saved: 0, after: 0, gone: 0, moved: 0 }
+  const r = { n, hit: 0, back: 0, strokes: {}, height: 0, depth: 0, short: 0, timed: 0, speed: 0, told: 0, shown: 0, read: 0, saved: 0, after: 0, gone: 0, moved: 0 }
   for (let k = 0; k < n; k++) {
     seed = 1000 + 7919*k + 1; rnd(); rnd()
     sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 })
@@ -63,7 +65,7 @@ function rally(way, key, level, n, anywhere = false) {
         const land = m.land_z
         let h = 0
         while (m.phase === 1 && m.hitter === 0) { const a = sim.shuttle.z, y = sim.shuttle.y; sim.step(0); if (a > 0 && sim.shuttle.z <= 0) h = y }
-        if (h) { r.back++; r.height += h; r.depth -= land }
+        if (h) { r.back++; r.height += h; r.depth -= land; r.short += land > -5 }
       }
     }
   }
@@ -73,7 +75,7 @@ const pc = (a, n) => Math.round(a/n*100)
 for (const level of [0, 1, 2]) {
   const got = {}
   for (const [name, key] of [["J", J], ["K", K], ["L", L]]) for (const way of Object.keys(WAYS)) {
-    if (["none", "once", "stops", "early"].includes(way) && key !== J) continue
+    if (["none", "once", "stops", "early"].includes(way) && key !== J || way === "ordinary" && key !== K) continue
     const r = got[name + " " + way] = rally(way, key, level, 300)
     console.log(level, name, way.padEnd(6), "met", `${pc(r.hit, r.n)}%`.padStart(4), "returned", `${pc(r.back, r.n)}%`.padStart(4), "| over the net at", (r.height/r.back).toFixed(2), "m, lands", (r.depth/r.back).toFixed(2), "m, timed", `${pc(r.timed, r.n)}%,`, (r.speed/r.hit).toFixed(0), "km/h", JSON.stringify(r.strokes))
   }
@@ -94,6 +96,10 @@ for (const level of [0, 1, 2]) {
   // A lift let go on time goes all the way back; a tapped one leaves the shuttle in midcourt.
   const deep = k => got[k].depth/got[k].back
   assert(deep("K timed") > 5.3 && deep("K mash") < 4.4, `lifts land at ${deep("K timed").toFixed(2)} m, tapped ${deep("K mash").toFixed(2)} m`)
+  // With an ordinary reaction it goes near the back line too, most times.
+  const { short, back: lifted } = got["K ordinary"]
+  console.log(`lifts of an ordinary user: ${pc(short, lifted)}% come down shorter than 5 m`)
+  assert(short > .1*lifted && short < .3*lifted, "an ordinary lift must go deep, and not always")
   // The counter-drive is fast and flat, and riskier than the block.
   assert(got["J mash"].strokes.block === got["J mash"].hit && got["L timed"].strokes.drive > .9*got["L timed"].hit)
   assert(pace("L timed") > 2.5*pace("J timed") && high("L timed") < 2.1)

@@ -189,8 +189,8 @@ export class Play {
     if (practice && !mine) { this.sound.launch(m.last_speed, s.x); this.machine.fire(); this.marks.landed.visible = false }
     else {
       this.sound.hit(st, m.last_speed, m.last_quality, s.x, !mine)
-      // A touch of hit-stop: the harder the hit, the longer it holds.
-      this.slow = Math.min(0.06, 0.008 + m.last_speed * 0.0008)
+      // A touch of hit-stop: the harder the hit, the longer it holds. A smash gets hardly any: it has to look as fast as it is.
+      this.slow = hard ? 0.015 : Math.min(0.06, 0.008 + m.last_speed * 0.0008)
       if (hard && !practice) this.stage.shake = mine ? 0.55 : 0.35
       // A hard smash that comes back makes the hall gasp.
       if (this.run.answers(m.hits) > 45 && !practice) this.sound.gasp(Math.min(1, 0.35 + m.rally / 24), true)
@@ -199,7 +199,7 @@ export class Play {
       // Only the computer can be sent the wrong way. A friend sees it with their own eyes.
       if (this.mode === "match" && this.sim.players[1].fooled > 0) this.fooled = m.hits
       this.timed = isClean(m, me); this.row = this.run.upTo(m.hits)
-      if (this.timed) { this.sound.sweet(st, s.x, this.row); this.slow *= 1.5; this.stage.punch = hard ? 1.6 : 0.5 }
+      if (this.timed) { this.sound.sweet(st, s.x, this.row); if (!hard) this.slow *= 1.5; this.stage.punch = hard ? 1.6 : 0.5 }
     }
     if (this.mode !== "demo" && (mine || !practice)) this.hooks.speed(m.last_speed * 3.6, st, mine, m.counter > 0.5)
     if (mine && this.mode !== "demo") {

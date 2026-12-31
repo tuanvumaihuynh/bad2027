@@ -45,9 +45,10 @@ The side of a low shuttle on which you stand decides. A high one is taken on the
 round the head if need be, except deep in the backhand corner: stop short of running round
 it there and you turn your back to the net for an overhead backhand. In the air it is always
 a forehand. A label over the player names the stroke and how far it is loaded. The aim mark
-turns orange when the shot may land out and red when it will. It goes quickly to a good
-length or width, only creeps on to the line from there, and comes back quickly: a natural
-hold is safe, holding on is the risk. At the net it starts straight ahead: a net shot
+turns orange when the shot may land out. It goes quickly to a good
+length or width, creeps on from 30 cm inside the line and stops for good 12 cm inside it: the aim never
+leaves the court. A shuttle goes out by bad timing, on the run, tired, or by a feint gone wrong. A tap moves the mark a little.
+A smash starts at mid width and a little behind the middle of the far court, and can be placed earlier than other shots. At the net it starts straight ahead: a net shot
 without a direction goes straight, a held key takes it across.
 
 After a stroke the legs push less for a moment, most of all after a smash, but nothing
@@ -61,7 +62,7 @@ When the rival smashes, the ring shows as the racket comes down, with a disc in 
 the ring and hold or tap J: the racket blocks by itself, better the closer you are to the middle. Once you
 have run into the ring your feet do the rest, also after you stop; if you only stood there, you reach it
 from the disc. One press let go as the rings meet is a perfect block, tighter to the net. L sends the smash straight back: faster, and riskier.
-K lifts it to the back line if you load it and let go on time; tapped, it falls short and is smashed again.
+K lifts it to the back line if you hold it and let go about on time; tapped, or started too late, it falls short and is smashed again.
 
 Changing the button is the feint. Your body shows the shot you hold first: a smash coils, a clear stands tall, a drop
 faces the net, a net shot reaches out, a lift hangs low. Press another button and it keeps that shape, and the other
@@ -73,10 +74,11 @@ in between make it work again. Guile says how well a player does all this. At Ac
 shot it goes up a moment early and waits. Against a friend nobody is made to stumble: they only see what you show.
 
 A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
-hangs. Aim a clear long and it flies low and fast: worth most when the rival is near the net. The
-computer plays by the same rules. It reads your smash from the swing, more of it the better the level, so
-at Ace a smash at the side line comes back almost half the time, often weakly. A jump makes the smash
-faster and steeper, but gives it away sooner.
+hangs. Aim a clear long and it flies low and fast: worth most when the rival is near the net. A smash
+from the floor leaves the racket at some 230 km/h and one with a jump at 300; aimed shorter than the net allows, it lands
+as short as it can, and the mark shows where. The computer reads it from the swing, more of it the better the level, and now
+and then leans the wrong way. Pace, the lines and a run the other way make its reply late, short and high: follow the smash in
+and hit the next one. Its own smashes are slower, so that you have time to defend. Between two people both have the same.
 
 To train that, choose Smash (5) in Practice. The machine smashes to a mix of places, or, with 5 pressed
 again, only to the left, the right, the middle, your body or the lines; the pause menu sets it too. It

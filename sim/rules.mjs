@@ -185,7 +185,8 @@ for (const stroke of [CLEAR, SMASH, DRIVE, KILL]) {
   }
   // A neutral clear is aimed 5 cm shorter by the user than by the computer, tired or not.
   const same = stroke === CLEAR ? { cost: 1e-6, cap: 1e-6, x: .02 } : { cost: 1e-6, cap: 1e-6, speed: 1e-6, x: 1e-6, z: 1e-6 }
-  by[0].forEach((a, s) => a.forEach((r, k) => { for (const f in same) near(r[f], by[1][s][k][f], `${STROKES[stroke]} ${f} for the user and the computer`, same[f]) }))
+  // A person smashes harder than the computer, see `force` in main.blood. Everything else is alike.
+  if (stroke !== SMASH) by[0].forEach((a, s) => a.forEach((r, k) => { for (const f in same) near(r[f], by[1][s][k][f], `${STROKES[stroke]} ${f} for the user and the computer`, same[f]) }))
 }
 // A half-loaded clear or lift falls shorter still when tired.
 for (const stroke of [CLEAR, LIFT]) for (const i of [0, 1]) {
@@ -193,7 +194,7 @@ for (const stroke of [CLEAR, LIFT]) for (const i of [0, 1]) {
   assert(fresh - spent > .15, `player ${i}: a tired ${STROKES[stroke]} must fall short, ${fresh} against ${spent}`)
 }
 // Difficulty changes how well the computer plays, not what tiredness does to it.
-for (const level of [0, 1, 2]) near(strike(1, { n: 20, stam: .1, level }).speed, strike(0, { n: 20, stam: .1 }).speed, "level " + level, 1e-6)
+for (const level of [0, 1, 2]) near(strike(1, { n: 20, stam: .1, level, stroke: DRIVE }).speed, strike(0, { n: 20, stam: .1, stroke: DRIVE }).speed, "level " + level, 1e-6)
 
 // Top speed: the user runs on keys, the computer to its base, both held at one stamina.
 function run(i, stam) {

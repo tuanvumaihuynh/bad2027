@@ -6,16 +6,16 @@ const BODY = ["x", "y", "z", "vx", "vy", "vz"] as const
 const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "cy", "cz", "aim_x", "aim_z", "backhand", "quality", "hit",
   "button", "buffer", "slow", "prev", "think", "want_x", "want_z", "err", "leave",
   // `bh` is the rating, `backhand` the stroke being played. `stam` runs down, `cap` is its ceiling, `stamina` the rating.
-  "hold", "charge", "stam", "cap", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina",
+  "hold", "charge", "stam", "cap", "pull_x", "pull_z", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina",
   // Feints: the button the body shows, for how long, how late it was changed, the same for the shot just hit, seconds on the wrong foot, and how little each button is believed.
   "show", "shown", "late", "trick", "fooled", "wary_k", "wary_j", "wary_l", "height", "weight", "left",
   "power", "swing", "control", "touch", "forgive"] as const
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
   "land_in", "winner", "fastest", "longest", "style",
-  "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean", "shot",
+  "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean", "shot", "near",
   // 1 in a match between two people, then what the fields above say for the second one.
-  "two", "far_cue", "far_mark_x", "far_mark_z", "far_chance", "far_spot_x", "far_spot_z", "far_side", "far_lock", "far_stale", "far_fit", "far_stray", "far_guard", "far_tell", "far_clean", "far_shot", "far_fastest"] as const
+  "two", "far_cue", "far_mark_x", "far_mark_z", "far_chance", "far_spot_x", "far_spot_z", "far_side", "far_lock", "far_stale", "far_fit", "far_stray", "far_guard", "far_tell", "far_clean", "far_shot", "far_near", "far_fastest"] as const
 
 export const NONE = "none"
 export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash", "drive", "net", "lift", "block", "kill"] as const

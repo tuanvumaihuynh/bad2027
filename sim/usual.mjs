@@ -3,11 +3,12 @@
 import assert from "node:assert/strict"
 import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
 import { RING, SKILL, STROKES } from "../web/src/sim.ts"
-import { sim, play, m, p, o } from "./match.mjs"
+import { play, m, p, o } from "./match.mjs"
+import { done, jobOf, pool, total } from "./pool.mjs"
 const SMASH = 64, DROP = 32, CLEAR = 16, HARD = [5, 10]
 export function usual(seed) {
   const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
-  let seen = -1, wait = 0, err = 0, aim = 0, pick = 0, slip = false, held = 0, done = false, tick = 0, long = 0
+  let seen = -1, wait = 0, err = 0, aim = 0, pick = 0, slip = false, held = 0, over = false, tick = 0, long = 0
   const move = (x, z) => (x < p.x-.18 ? 1 : x > p.x+.18 ? 2 : 0) | (z < p.z-.18 ? 4 : z > p.z+.18 ? 8 : 0)
   return () => {
     tick++
@@ -17,9 +18,9 @@ export function usual(seed) {
     // A smash is read from the swing, before the hit.
     if (seen !== m.hits + m.tell) {
       seen = m.hits + m.tell
-      wait = .22 + .08*rnd(); err = (rnd() + rnd() - 1)*.16; pick = rnd(); slip = rnd() < .15; aim = (rnd() < .65 ? -Math.sign(o.x || 1) : Math.sign(o.x || 1))*(1 + rnd()); long = (rnd() - .5)*.5; held = 0; done = false
+      wait = .22 + .08*rnd(); err = (rnd() + rnd() - 1)*.16; pick = rnd(); slip = rnd() < .15; aim = (rnd() < .65 ? -Math.sign(o.x || 1) : Math.sign(o.x || 1))*(1 + rnd()); long = (rnd() - .5)*.5; held = 0; over = false
     }
-    if ((wait -= 1/120) > 0 || done) return 0
+    if ((wait -= 1/120) > 0 || over) return 0
     // Under attack: run there and keep tapping drop, sometimes lift.
     if (m.tell || m.counter || HARD.includes(m.last_stroke)) return move(m.spot_x, m.spot_z) | (tick % 16 < 8 ? pick < .75 ? DROP : CLEAR : 0)
     if (Math.abs(m.land_x) > 2.73 + long || m.land_z > 6.85 + long) return 256
@@ -30,11 +31,12 @@ export function usual(seed) {
     }
     let key = m.lock || Math.hypot(m.spot_x - p.x, m.spot_z - p.z) < RING*.75 ? 0 : move(m.spot_x, m.spot_z)
     if (m.lock && !m.stale) key = m.mark_x < aim-.15 ? 2 : m.mark_x > aim+.15 ? 1 : 0
-    if (p.hold && m.cue <= err) done = true
+    if (p.hold && m.cue <= err) over = true
     else if (m.cue < .6) key |= held
     return key
   }
 }
+const job = jobOf(import.meta.url), PARTS = 5
 const pc = (a, b) => (b ? Math.round(a/b*100) + "%" : "-").padStart(4)
 export function measure(level, count, player = usual, from = 0) {
   const ids = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
@@ -76,14 +78,18 @@ export function measure(level, count, player = usual, from = 0) {
   return r
 }
 export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest} | overhead backhands ${pc(r.back, r.high)}, in the corner ${pc(r.cornered, r.corner)} of ${r.corner} | misnamed ${r.misnamed} of ${r.swings}`
-if (import.meta.main) for (const [level, skill] of SKILL.entries()) {
-  const count = Number(process.argv[2] || 100), r = measure(level, count)
-  // Wide enough for luck, tight enough that a level cannot quietly become another.
-  const [lo, hi] = [[.7, .92], [.38, .62], [.06, .26]][level]
-  console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r))
-  // An overhead backhand is for the deep backhand corner, when the feet stop short of going round. Never in midcourt.
-  assert(r.cornered > .15*r.corner && r.cornered < .6*r.corner, `${pc(r.cornered, r.corner)} of the high shuttles in the corner are backhands`)
-  assert.equal(r.wrong, 0, "overhead backhands away from the corner")
-  assert(r.misnamed <= .01*r.swings, `the label named another stroke before ${r.misnamed} of ${r.swings} swings`)
-  if (count >= 100) assert(r.wins >= lo*count && r.wins <= hi*count, `an ordinary user wins ${r.wins} of ${count} at level ${level}`)
+if (job) done(measure(job.level, job.n, usual, job.from))
+else if (import.meta.main) {
+  const count = Number(process.argv[2] || 100), jobs = SKILL.flatMap((_, level) => Array.from({ length: PARTS }, (_, i) => ({ level, n: count/PARTS, from: i*count/PARTS }))), got = await pool(import.meta.url, jobs)
+  for (const [level, skill] of SKILL.entries()) {
+    const parts = got.filter((_, i) => jobs[i].level === level), r = { ...total(parts), longest: Math.max(...parts.map(a => a.longest)) }
+    // Wide enough for luck, tight enough that a level cannot quietly become another.
+    const [lo, hi] = [[.82, .99], [.44, .72], [.06, .3]][level]
+    console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r))
+    // An overhead backhand is for the deep backhand corner, when the feet stop short of going round. Never in midcourt.
+    assert(r.cornered > .15*r.corner && r.cornered < .6*r.corner, `${pc(r.cornered, r.corner)} of the high shuttles in the corner are backhands`)
+    assert.equal(r.wrong, 0, "overhead backhands away from the corner")
+    assert(r.misnamed <= .01*r.swings, `the label named another stroke before ${r.misnamed} of ${r.swings} swings`)
+    if (count >= 100) assert(r.wins >= lo*count && r.wins <= hi*count, `an ordinary user wins ${r.wins} of ${count} at level ${level}`)
+  }
 }
