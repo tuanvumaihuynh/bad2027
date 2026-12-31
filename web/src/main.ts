@@ -212,16 +212,16 @@ function lobby() {
   set("#l-ready", t(l.ready ? "Not ready" : f ? "Ready" : "Copy the link")); set("#l-ready-note", l.ready ? t("Waiting for your friend") : t("First to {0}", l.points))
   menu.look()
 }
-// Once a second, so that it can be read. The colours follow the words of the room, which counts one way.
+// Once a second, so that it can be read, but at once when it becomes known. The colours follow the words of the room, which counts one way.
 let pinged = -1
 function ping() {
   const el = $("#hud-ping"), at = Math.floor(clock)
   if (el.hidden = !online.playing) { pinged = -1; return }
   if (at === pinged) return
-  pinged = at
-  const ms = online.ping
-  el.textContent = `Ping ${ms || "…"}${ms ? " ms" : ""}`
-  el.dataset.state = !ms || ms > LATE * 2 ? "bad" : ms > 120 ? "fair" : "good"
+  const ms = online.ping, text = ms ? `Ping ${ms} ms` : "Ping …"
+  pinged = ms ? at : -1
+  if (el.textContent !== text) el.textContent = text
+  el.dataset.state = ms > LATE * 2 || !ms && online.waiting ? "bad" : ms > 120 ? "fair" : ms ? "good" : ""
 }
 addEventListener("hashchange", () => { const code = location.hash.slice(1); if (ROOM.test(code) && code !== online.lobby.code) location.reload() })
 

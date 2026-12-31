@@ -1342,7 +1342,7 @@ body:has(#replay:not([hidden])) .keys {
   right: var(--pad-x);
   padding: 4px 10px;
   background: var(--bg-plate-soft);
-  border-right: 3px solid var(--state);
+  border-right: 3px solid var(--state, var(--rule-strong));
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
