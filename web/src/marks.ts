@@ -1,7 +1,7 @@
 // Marks on the floor: where to stand, when to let go, where the shot will go,
-// and in practice the target to hit. Bars beside the players show stamina and power.
+// and in practice the target to hit. Bars at the players' feet show stamina.
 import * as THREE from "three"
-import { STROKES, type MatchState, type PlayerState, type Stroke } from "./sim"
+import { RING, STROKES, type MatchState, type PlayerState, type Stroke } from "./sim"
 
 export const SIDE = 2.59, END = 6.7
 const SPOT = 0.24, FORE = 0xffe14d, BACK = 0x58b8ff, GOOD = 0x5dff9b
@@ -18,6 +18,8 @@ export class Marks {
   private stray: Flat
   private shown = false
   private flash = 0
+  private wide = new THREE.RingGeometry(RING - 0.035, RING, 96)
+  private small = new THREE.RingGeometry(SPOT - 0.03, SPOT, 64)
 
   constructor(scene: THREE.Object3D) {
     const flat = (geo: THREE.BufferGeometry, color: number, opacity: number): Flat => {
@@ -27,30 +29,31 @@ export class Marks {
     this.target = flat(new THREE.CircleGeometry(0.8, 64), 0xff9a3d, 0.55)
     this.landed = flat(new THREE.CircleGeometry(0.12, 24), 0xff3b30, 0.95)
     this.spot = flat(new THREE.CircleGeometry(SPOT, 48), FORE, 0.3)
-    this.rim = flat(new THREE.RingGeometry(SPOT - 0.03, SPOT, 64), FORE, 0.95)
-    this.closing = flat(new THREE.RingGeometry(0.94, 1, 72), 0xffffff, 0.9)
-    this.dot = flat(new THREE.CircleGeometry(0.13, 28), 0xffffff, 0.95)
+    this.rim = flat(this.wide, FORE, 0.95)
+    this.closing = flat(new THREE.RingGeometry(0.965, 1, 96), 0xffffff, 0.9)
+    this.dot = flat(new THREE.CircleGeometry(0.15, 28), 0xffffff, 0.95)
     this.stray = flat(new THREE.RingGeometry(0.88, 1, 64), 0xffffff, 0.95)
   }
 
   hide() { this.spot.visible = this.rim.visible = this.closing.visible = this.dot.visible = this.stray.visible = this.shown = false }
 
   update(dt: number, m: MatchState, me: PlayerState, live: boolean) {
-    // The good spot: yellow for a forehand, blue for a backhand, green once the player stands in it.
+    // Anywhere in the ring will do: its rim is yellow for a forehand and blue for a backhand, as the
+    // player stands to the shuttle now, and it fills green once they are inside.
     const show = live && (m.hitter === 1 || m.tell > 0.5) && m.cue < 8 && (me.stroke === 0 || me.hit === 1)
     this.spot.visible = this.rim.visible = this.closing.visible = show
     if (show) {
-      // Under attack there is half a second to get there: the ring is larger and flashes.
-      const rush = m.tell > 0.5 || ATTACKS.includes(STROKES[m.last_stroke]) || m.counter > 0.5, size = rush ? 1.6 : 1
+      // Under attack there is half a second to get to one small spot, and it flashes.
+      const rush = m.tell > 0.5 || ATTACKS.includes(STROKES[m.last_stroke]) || m.counter > 0.5, size = rush ? SPOT * 1.6 : RING
       this.flash = rush ? this.flash + dt : 0
-      const p = this.spot.position, color = m.fit > 0.9 ? GOOD : m.side < 0 ? BACK : FORE, k = this.shown ? 1 - Math.exp(-22 * dt) : 1
+      const p = this.spot.position, hand = m.side < 0 ? BACK : FORE, there = rush ? m.fit > 0.9 : m.fit === 1, k = this.shown ? 1 - Math.exp(-22 * dt) : 1
       p.x += (m.spot_x - p.x) * k; p.z += (m.spot_z - p.z) * k
       this.rim.position.copy(p); this.closing.position.copy(p)
-      this.spot.material.color.set(color); this.rim.material.color.set(color)
+      this.spot.material.color.set(there ? GOOD : hand); this.rim.material.color.set(there && rush ? GOOD : hand)
       const now = Math.abs(m.cue) < 0.05
-      this.spot.scale.setScalar(size); this.rim.scale.setScalar(size)
-      this.spot.material.opacity = now ? 0.75 : rush ? 0.55 + 0.25 * Math.cos(this.flash * 38) : 0.28
-      this.closing.scale.setScalar(SPOT * size + Math.min(0.9, Math.max(0, m.cue)) * 0.95); this.closing.material.color.set(now ? GOOD : 0xffffff)
+      this.spot.scale.setScalar(size / SPOT); this.rim.scale.setScalar(rush ? 1.6 : 1); this.rim.geometry = rush ? this.small : this.wide
+      this.spot.material.opacity = rush ? now ? 0.75 : 0.55 + 0.25 * Math.cos(this.flash * 38) : now ? 0.45 : there ? 0.22 : 0.08
+      this.closing.scale.setScalar(size + Math.min(0.9, Math.max(0, m.cue)) * 0.95); this.closing.material.color.set(now ? GOOD : 0xffffff)
     }
     this.shown = show
     const aiming = live && m.lock > 0.5 && (me.hold > 0 || me.stroke > 0 && me.hit === 0 || me.buffer > 0)
@@ -60,13 +63,12 @@ export class Marks {
     // The ring is the real scatter of a well-timed shot. Red means the aim itself is out.
     const x = Math.abs(m.mark_x), z = -m.mark_z, c = x > SIDE || z > END ? 0xff4b3d : x + m.stray > SIDE || z + m.stray > END ? 0xffb03a : 0xffffff
     this.dot.material.color.set(c); this.stray.material.color.set(c)
-    this.stray.scale.setScalar(Math.max(0.17, m.stray))
+    this.stray.scale.setScalar(Math.max(0.22, m.stray))
   }
 }
 
-// Bars of a fixed size on the screen: stamina at each player's feet, and an upright
-// one beside the near player that fills while a shot is held.
-const PAD = 2, STAM = [74, 8], POWER = [9, 74]   // pixels
+// Bars of a fixed size on the screen: stamina at each player's feet.
+const PAD = 2, STAM = [74, 8]   // pixels
 const VERT = `uniform vec3 uShuttle; uniform vec2 uSize, uShift, uView; varying vec2 vPx, vGap;
 vec2 screen(vec4 p) { return (p.xy / p.w * .5 + .5) * uView; }
 void main() {
@@ -84,19 +86,18 @@ void main() {
   if (dot(vGap, vGap) < 144.) discard;   // the shuttle always shows through
   vec2 in0 = vPx - ${PAD}., in1 = uSize - ${PAD}. - vPx, box = uSize - ${2 * PAD}.;
   bool rim = min(min(in0.x, in0.y), min(in1.x, in1.y)) < 0.;
-  float k = box.x > box.y ? in0.x / box.x : in0.y / box.y;
+  float k = in0.x / box.x;
   vec4 c = rim ? vec4(.03, .04, .06, .9) : k < uFill ? vec4(uColor, 1.) : k < uCap ? vec4(.62, .68, .7, .55) : vec4(.03, .04, .06, .8);
   gl_FragColor = c;
 }`
 type Bar = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
 const srgb = (hex: number) => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace)   // the shader writes screen colours
-const FRESH = srgb(0x5dff9b), TIRED = srgb(0xffb03a), SPENT = srgb(0xff5a45), LOAD = srgb(0xffe14d), FULL = srgb(0xffffff)
+const FRESH = srgb(0x5dff9b), TIRED = srgb(0xffb03a), SPENT = srgb(0xff5a45)
 
 export class Bars {
   private view = new THREE.Vector2()
   private shuttle = new THREE.Vector3()
   private stam: Bar[]
-  private power: Bar
 
   constructor(scene: THREE.Object3D) {
     const bar = ([w, h]: number[], y: number): Bar => {
@@ -108,7 +109,6 @@ export class Bars {
       o.frustumCulled = false; o.renderOrder = 2; o.visible = false; scene.add(o); return o
     }
     this.stam = [bar(STAM, this.shift(0)), bar(STAM, this.shift(1))]
-    this.power = bar(POWER, 0)
   }
 
   /** Pixels from the feet up to the stamina bar. */
@@ -124,11 +124,5 @@ export class Bars {
       u.uFill.value = p.stam; u.uCap.value = p.cap
       u.uColor.value = p.stam > 0.5 ? FRESH : p.stam > 0.25 ? TIRED : SPENT
     })
-    const me = players[0], u = this.power.material.uniforms
-    this.power.visible = on && (me.hold > 0 || me.buffer > 0 || me.stroke > 0 && me.hit === 0) && me.charge > 0
-    if (!this.power.visible) return
-    // On the side away from the racket, clear of the swing.
-    this.power.position.set(me.x - 0.62 * (1 - 2 * me.left), me.y + 1, me.z)
-    u.uFill.value = me.charge; u.uColor.value = me.charge >= 1 ? FULL : LOAD
   }
 }

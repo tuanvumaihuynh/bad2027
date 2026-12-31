@@ -2006,3 +2006,39 @@ body[data-screen="clips"] #view {
 .name-field::selection {
   background: var(--court);
 }
+
+/* ---- The shot being held, over the player's head ---- */
+.loading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 5px 9px 8px;
+  border-radius: 4px;
+  background: linear-gradient(var(--hand), var(--hand)) left bottom / var(--load) 3px no-repeat, rgba(8, 11, 18, .82);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: opacity .05s;
+  --hand: #ffe14d;
+}
+
+.loading.is-faint {
+  opacity: .15;
+}
+
+.loading[hidden] {
+  display: none;
+}
+
+.loading.is-back {
+  --hand: #58b8ff;
+}
+
+.loading b {
+  color: var(--hand);
+  font-variant-numeric: tabular-nums;
+}

@@ -18,7 +18,7 @@ function step() {
   if (m.hitter !== 1 && m.tell < 0.5 || m.cue > 8 || m.phase !== 1) { for (const k of [...held]) set(k, false); return }
   if (!bot.shot) { bot.shot = me.cy > 2.1 ? (Math.random() < 0.6 ? "KeyL" : "KeyJ") : Math.random() < 0.5 ? "KeyK" : "KeyJ"; bot.aim = Math.random() < 0.5 ? 1 : -1 }
   const hold = m.cue < 0.45 && m.cue > 0.01 + bot.late
-  const locked = m.lock > 0.5 && me.hold > 0, dx = m.spot_x - me.x, dz = m.spot_z - me.z
+  const locked = m.lock > 0.5 && me.hold > 0, there = Math.hypot(m.spot_x - me.x, m.spot_z - me.z) < 0.65 && m.fit === 1, dx = there ? 0 : m.spot_x - me.x, dz = there ? 0 : m.spot_z - me.z
   if (locked) { set("KeyD", bot.aim > 0 && m.mark_x < 1.7); set("KeyA", bot.aim < 0 && m.mark_x > -1.7); set("KeyW", false); set("KeyS", false) }
   else { set("KeyD", dx > 0.12); set("KeyA", dx < -0.12); set("KeyS", dz > 0.12); set("KeyW", dz < -0.12) }
   set(bot.shot, hold)

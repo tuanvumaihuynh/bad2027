@@ -11,9 +11,9 @@ const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "c
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
   "land_in", "winner", "fastest", "longest", "style",
-  "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean",
+  "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean", "shot",
   // 1 in a match between two people, then what the fields above say for the second one.
-  "two", "far_cue", "far_mark_x", "far_mark_z", "far_chance", "far_spot_x", "far_spot_z", "far_side", "far_lock", "far_stale", "far_fit", "far_stray", "far_guard", "far_tell", "far_clean", "far_fastest"] as const
+  "two", "far_cue", "far_mark_x", "far_mark_z", "far_chance", "far_spot_x", "far_spot_z", "far_side", "far_lock", "far_stale", "far_fit", "far_stray", "far_guard", "far_tell", "far_clean", "far_shot", "far_fastest"] as const
 
 export const NONE = "none"
 export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash", "drive", "net", "lift", "block", "kill"] as const
@@ -22,8 +22,9 @@ export const PHASE = { SERVE: 0, RALLY: 1, DEAD: 2, OVER: 3 } as const
 export const LEAVE = 256
 // How well the computer plays at each level of the menu: Rookie, Pro, Ace. This is the
 // only way from a level to the number the match uses, for the game and for every check.
-export const SKILL = [0.12, 0.23, 0.4] as const
+export const SKILL = [0.05, 0.2, 0.34] as const
 export const LONG = 10   // the shot of a rally from which strokes cost more, as in main.blood
+export const RING = 0.9  // radius of the ring to stand in, as in main.blood
 export const STEP = 1 / 120
 
 type Rec<T extends readonly string[]> = { [K in T[number]]: number }

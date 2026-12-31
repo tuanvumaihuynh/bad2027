@@ -30,6 +30,7 @@ export interface Hooks {
 }
 export const FEEDS = ["Mixed", "High", "Short", "Flat", "Smash", "Backhand"] as const, SPEEDS = [1, 0.75, 0.5]
 const BIG = ["smash", "clear", "kill"]
+const FLAT: Stroke[] = ["smash", "kill", "drive"]
 const BEAT = 1.05   // seconds between two beats of the heart
 
 export class Play {
@@ -348,6 +349,18 @@ export class Play {
     return this.m.phase === PHASE.OVER ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight - this.bars.shift(i) }
   }
 
+  /** The shot being held, and where to say so: over my head, in pixels. Null when nothing is held. */
+  get loading() {
+    const { m, me } = this, swing = me.stroke > 0 && me.hit === 0
+    // A shuttle out of reach has no stroke to name.
+    const on = swing || m.cue < 8 && (me.hold > 0 || me.buffer > 0)
+    if (!on || this.mode === "demo" || this.tape.playing || m.phase !== PHASE.RALLY) return null
+    const stroke = STROKES[swing ? me.stroke : m.shot], px = (v: THREE.Vector3) => ({ x: (v.project(this.stage.camera).x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight })
+    // A drive that meets an attack or another drive sends its speed back.
+    const counter = stroke === "drive" && (m.tell > 0.5 || FLAT.includes(STROKES[m.last_stroke]))
+    return { stroke, counter, back: me.backhand > 0.5, load: me.charge, at: px(this.tag.set(me.x, me.y + 2.35, me.z)), shuttle: px(this.tag.copy(this.shuttle.group.position)) }
+  }
+
   private eye = new THREE.Vector3()
   private at = new THREE.Vector3()
   private ball = new THREE.Spherical()
@@ -366,7 +379,7 @@ export class Play {
       return
     }
     st.arena.chair.visible = true
-    st.frame(real, this.eye.set(me.x * 0.2, 5.1, 13.2 + st.back), this.at.set(me.x * 0.15 + s.x * 0.03, 0.35 + Math.max(0, s.y - 3.2) * 0.09, 0.4), 38, this.snap ? 1e3 : 5, this.tense && s.y < 3.2 ? 2 : 0)
+    st.frame(real, this.eye.set(me.x * 0.15, 8.6, 15.3 + me.z * 0.1 + st.back), this.at.set(me.x * 0.12 + s.x * 0.03, Math.max(0, s.y - 3.2) * 0.09, 0.5 + me.z * 0.12), 36, this.snap ? 1e3 : 5, this.tense && s.y < 3.2 ? 2 : 0)
     this.snap = false
   }
 }

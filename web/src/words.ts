@@ -19,7 +19,7 @@ const VI = {
   "Teach me": "Dạy tôi chơi", "about 2 minutes": "khoảng 2 phút", "I know how to play": "Tôi biết chơi rồi",
 
   // How to play
-  "Run to the ring on the floor. Yellow is a forehand, blue a backhand, green means you are there.": "Chạy tới vòng tròn trên sàn. Vàng là thuận tay, xanh dương là trái tay, xanh lá là đã đứng đúng chỗ.",
+  "Run into the ring on the floor. On one side of the shuttle you play a forehand and the ring is yellow, on the other a backhand and it is blue.": "Chạy vào vòng tròn trên sàn. Đứng bên này quả cầu thì đánh thuận tay, vòng màu vàng. Đứng bên kia thì đánh trái tay, vòng màu xanh dương.",
   "Hold for a drop, or a net shot at the front. Against a smash, run to the flashing ring and tap or hold it to block. Let go on time to keep it tight.": "Giữ để bỏ nhỏ, hoặc gài lưới khi ở gần lưới. Khi bị đập, chạy tới vòng nhấp nháy rồi bấm hoặc giữ để đỡ. Thả đúng lúc thì cầu rơi sát lưới.",
   "Hold for a clear. Low shuttles become a lift.": "Giữ để phông cầu ra cuối sân. Cầu thấp thì thành hất cầu.",
   "Hold for a smash. Below smash height it is a flat drive, and against a smash a counter-drive: fast, but riskier than a block.": "Giữ để đập cầu. Cầu thấp quá thì thành tạt cầu. Khi bị đập thì là phản tạt: nhanh, nhưng dễ hỏng hơn đỡ.",
@@ -64,14 +64,14 @@ const VI = {
   "High serve": "Giao cao", "Short serve": "Giao ngắn", "Clear": "Phông cầu", "Drop": "Bỏ nhỏ", "Drive": "Tạt cầu", "Net shot": "Gài lưới", "Lift": "Hất cầu", "Block": "Đỡ cầu", "Net kill": "Chụp lưới", "Counter-drive": "Phản tạt",
   "Into the net": "Vướng lưới", "Service fault": "Lỗi giao cầu", "Out, {0} cm wide": "Ra biên dọc {0} cm", "Out, {0} cm long": "Ra biên ngang {0} cm", "In": "Trong sân",
   "Late": "Trễ", "Early": "Sớm", "Late by {0} ms": "Trễ {0} ms", "Early by {0} ms": "Sớm {0} ms", "backhand": "trái tay", "Badly placed": "Đứng sai chỗ", "badly placed": "đứng sai chỗ", "Stretched": "Với quá xa",
-  "Perfect": "Hoàn hảo", "Perfect backhand": "Trái tay hoàn hảo", "Perfect block": "Đỡ hoàn hảo", "Missed": "Đánh hụt", "On target": "Trúng đích", "Match point": "Điểm quyết định",
+  "Perfect": "Hoàn hảo", "Perfect backhand": "Trái tay hoàn hảo", "Backhand {0}": "{0} trái tay", "Perfect block": "Đỡ hoàn hảo", "Missed": "Đánh hụt", "On target": "Trúng đích", "Match point": "Điểm quyết định",
   "Your serve: [J] short, [K] high": "Bạn giao cầu: [J] ngắn, [K] cao", "[Shift] leaves a shuttle that is flying out": "[Shift] để bỏ quả cầu sắp ra ngoài", "[Space] jumps for a steeper smash": "[Space] để nhảy, đập sẽ cắm hơn",
   "Against a smash, run to the flashing ring and press [J] to block": "Bị đập thì chạy tới vòng nhấp nháy, bấm [J] để đỡ", "[L] sends a smash straight back, if you time it": "[L] trả thẳng cú đập, nếu canh đúng lúc",
   "run, aim": "chạy, ngắm", "drop, block": "bỏ nhỏ, đỡ", "clear, lift": "phông, hất", "smash, drive": "đập, tạt", "jump": "nhảy", "leave it": "bỏ cầu", "hide this": "ẩn bảng này",
 
   // The lesson
-  "Run to the ring": "Chạy tới vòng tròn", "The shuttle comes down there. The ring turns green when you stand right.": "Cầu sẽ rơi ở đó. Đứng đúng chỗ thì vòng chuyển sang xanh lá.",
-  "Hold a shot": "Giữ phím đánh", "Stand in the ring and hold [K]. Your player gets ready to hit.": "Đứng trong vòng và giữ [K]. Nhân vật sẽ vào thế đánh.",
+  "Run to the ring": "Chạy tới vòng tròn", "The shuttle comes down there. The ring turns green once you are in it.": "Cầu sẽ rơi ở đó. Vào trong vòng thì vòng chuyển sang xanh lá.",
+  "Hold a shot": "Giữ phím đánh", "Stop in the ring and hold [K]. Yellow is a forehand, blue a backhand: run round the shuttle to change it.": "Dừng trong vòng và giữ [K]. Vàng là thuận tay, xanh dương là trái tay: chạy vòng qua quả cầu để đổi.",
   "Let go on time": "Thả đúng lúc", "Keep [K] down. A white ring closes in: let go when it meets the circle.": "Giữ nguyên [K]. Một vòng trắng thu nhỏ dần: thả tay khi nó chạm vòng tròn.",
   "Aim": "Ngắm hướng", "While you hold [K], steer the mark onto the orange circle. Red means it will land out.": "Đang giữ [K] thì di chuyển dấu ngắm vào vòng cam bên kia sân. Dấu màu đỏ là cầu sẽ ra ngoài.",
   "Drop it short": "Bỏ nhỏ", "Same timing, with [J]. The shuttle falls just behind the net.": "Canh y như vậy, nhưng với [J]. Cầu sẽ rơi ngay sau lưới.",

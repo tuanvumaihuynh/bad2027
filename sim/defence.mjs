@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { STROKES } from "../web/src/sim.ts"
+import { PLAYERS } from "../web/src/roster.ts"
 import { sim, m, p, o, setP, setM, setS } from "./match.mjs"
 // The computer smashes; a scripted user answers with keys only.
 const SMASH = 5, J = 32, K = 16, L = 64
@@ -138,4 +139,19 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
     assert(m.hitter, "practice answered a feed by itself")
   }
   assert(late > 10)
+}
+// The legs start alike on both sides of the net: quicker against an attack than against a clear.
+{
+  const start = (i, last) => {
+    sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 }); for (const k of [0, 1]) sim.player(k, PLAYERS.wey)
+    const sd = i ? -1 : 1
+    setM({ phase: 1, hitter: 1 - i, served: 0, rally: 4, last_stroke: last }); setP(i, { x: -1.5, z: 3.4*sd, vx: 0, vz: 0, think: 0 })
+    setS({ x: 1.5, y: 2.6, z: -5*sd, vx: 0, vy: 0, vz: 28*sd })
+    const q = sim.players[i]; let most = 0
+    for (let k = 0; k < 20; k++) { const was = q.vx; sim.step(i ? 0 : 2); if (!q.stroke) most = Math.max(most, Math.abs(q.vx - was)*120) }
+    return most
+  }
+  const [me, foe] = [0, 1].map(i => [SMASH, 3].map(st => start(i, st)))
+  console.log("off the mark, m/s2, against a smash and a clear:", me.map(v => v.toFixed(1)), foe.map(v => v.toFixed(1)))
+  assert(me.every((v, k) => Math.abs(v - foe[k]) < .01) && me[0] > 1.5*me[1], "the two do not run by the same rules")
 }

@@ -158,6 +158,19 @@ function tags() {
   }
 }
 
+// The shot being held, over the player's head: its name, the hand that will play it and how far it is loaded.
+function loading() {
+  const l = menu.screen === "hud" ? play.loading : null, box = $("#loading")
+  box.hidden = !l
+  if (!l) return
+  const name = t(l.counter ? "Counter-drive" : NAMES[l.stroke]), said = l.back ? t("Backhand {0}", name.toLowerCase()) : name, load = Math.round(l.load * 100)
+  $("#loading-name").textContent = said[0].toUpperCase() + said.slice(1); $("#loading-val").textContent = `${load}%`
+  box.classList.toggle("is-back", l.back); box.style.setProperty("--load", `${load}%`)
+  // It clears the way for the shuttle, which must be seen all the way to the racket.
+  box.classList.toggle("is-faint", Math.abs(l.shuttle.x - l.at.x) < box.offsetWidth / 2 + 24 && l.shuttle.y < l.at.y + 24 && l.shuttle.y > l.at.y - box.offsetHeight - 24)
+  box.style.transform = `translate(${l.at.x.toFixed(1)}px, ${l.at.y.toFixed(1)}px) translate(-50%, -100%)`
+}
+
 // ---- A match against a friend ----
 const known = (id: string): id is PlayerId => Object.hasOwn(PLAYERS, id)
 const friend = (): Pick | null => { const p = online.lobby.peer?.pick; return p && known(p.player) && Object.hasOwn(RACKETS, p.racket) ? p as Pick : null }
@@ -238,7 +251,7 @@ function tick(real: number) {
     return
   }
   if (screen === "hud" || screen === "clips" || play.mode === "online") play.camera(real)
-  tags()
+  tags(); loading()
   $("#tension").classList.toggle("is-on", screen === "hud" && play.tense)
   replayer.update()
   if (screen === "clips") return
