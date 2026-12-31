@@ -1,4 +1,4 @@
-// Fails when the feet cannot keep up with the body, when shoes sound without coming down or twice for one
+// Fails when the feet cannot keep up with the body, when shoes sound at rest or twice for one
 // landing, or when the split step and the lean are missing. Usage: bun dev/stepcheck.ts [seed]
 import assert from "node:assert/strict"
 import * as THREE from "three"
@@ -48,6 +48,14 @@ for (const [id, facing, back] of RUNNERS) for (const [v, push] of [[3.4, 14], [4
   assert(most[0] > 5 && most[1] < -4, `${way}: leans into the start and against the stop, ${most.map(x => x.toFixed(1))} degrees`)
 }
 for (const [id, n] of squeaked) assert(n >= 4, `${id}: stopping squeaks, ${n} times`)
+
+// ---- A turn at an even pace squeaks too ----
+{
+  const a = body(), p = still(); settle(a, p)
+  let grips = 0
+  for (let i = 0; i < 90; i++) { p.vx = 4 * Math.cos(i * DT * 5); p.vz = 4 * Math.sin(i * DT * 5); p.x += p.vx * DT; p.z += p.vz * DT; a.update(DT, p, scene()); if (i > 20) grips += a.falls.filter(f => f.force > 0 && f.grip > 0.2).length }
+  assert(grips >= 3, `turning squeaks, ${grips} times`)
+}
 
 // ---- The split step: off the floor just before the hit, back just after it ----
 {

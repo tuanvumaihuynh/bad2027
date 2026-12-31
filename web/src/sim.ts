@@ -81,6 +81,10 @@ interface Exports {
   sim_two(p: number): void
   sim_versus(p: number, near: number, far: number): void
   sim_turn(p: number): void
+  sim_may_serve(p: number): number
+  sim_serve_x(p: number): number
+  sim_serve_depth(p: number, stroke: number): number
+  sim_serve_stray(p: number, stroke: number): number
 }
 
 // `level` is the place in SKILL, as the menu gives it.
@@ -137,6 +141,13 @@ export class Sim {
   versus(near: number, far: number) { this.e.sim_versus(this.ptr, near, far) }
   turn() { this.e.sim_turn(this.ptr) }
   auto() { this.e.sim_auto(this.ptr) }
+  /** Whether the near player may serve now. */
+  get serving() { return this.e.sim_may_serve(this.ptr) > 0 }
+  /** Where the near player's serve would land as it is aimed now, and how far it may stray each way. */
+  serve(stroke: "serveShort" | "serveHigh") {
+    const st = STROKES.indexOf(stroke)
+    return { x: this.e.sim_serve_x(this.ptr), z: -this.e.sim_serve_depth(this.ptr, st), stray: this.e.sim_serve_stray(this.ptr, st) }
+  }
   save(into: Float64Array) { into.set(this.raw()) }
   restore(from: Float64Array) { this.raw().set(from) }
 }
