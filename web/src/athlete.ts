@@ -391,6 +391,7 @@ export class Athlete {
   place(x: number, z: number) {
     this.taking = -1
     this.played = null; this.dive = null
+    this.wasHit = true   // a picture that cuts in after a hit does not show the hit
     this.turn = this.turnV = this.backed = this.loaded = 0
     this.carry(this.heading.clone().invert()); this.heading.identity()
     this.gaze = { yaw: 0, pitch: 0 }; this.look.set(0, 1.5, 4)
@@ -435,7 +436,7 @@ export class Athlete {
     const t = now ? 0 : p.t - p.lead
     this.wasHit = swinging && p.hit > 0.5
     this.falls.length = 0
-    const save = SAVES[Math.max(0, p.save || 0)], lie = this.throwDown(p, save === "dive", t, ahead)
+    const stood = !this.dive, save = SAVES[Math.max(0, p.save || 0)], lie = this.throwDown(p, save === "dive", t, ahead), cut = lie && stood && p.hit > 0.5   // the picture starts with them on the floor
     this.ease = 1 - Math.exp(-24 * dt)
     this.dt = dt
 
@@ -517,7 +518,7 @@ export class Athlete {
       this.offsetT = 0
       this.offsetFor = swinging ? clamp((p.lead - p.t) * 0.9, 0.05, 0.2) : 0.24
     }
-    this.offsetT += dt
+    this.offsetT = cut ? 9 : this.offsetT + dt
     const keep = now ? 0 : 1 - smooth(0, this.offsetFor, this.offsetT)
     if (keep > 0) blendOut(pose, this.offset, keep)
     mix(this.stroke, pose, pose, 0)
@@ -639,9 +640,10 @@ export class Athlete {
     trunk(pose, low, new V().addVectors(this.pelvis, this.give), grip)
     // The last rally can leave the arm in an answer with the elbow above the shoulder. So start
     // afresh from the perfect racket until the server has come out of the rest and changed grip.
-    // A walk starts like that too.
-    if (sc.walk ? this.weight < 0.9 : sc.phase === PHASE.SERVE && sc.serving && !swinging && (this.weight > 0.05 || this.changed < 1)) {
-      this.now.q.copy(frame(new Q(), dir, sc.walk ? faceOf(pose) : fromAuthor(new V(), SERVE.face).negate())).multiply(new Q().copy(this.grip.q).invert())
+    // A walk starts like that too, and a picture of somebody on the floor.
+    if (cut) { this.joints = null; this.last.clear() }
+    if (cut || (sc.walk ? this.weight < 0.9 : sc.phase === PHASE.SERVE && sc.serving && !swinging && (this.weight > 0.05 || this.changed < 1))) {
+      this.now.q.copy(frame(new Q(), dir, sc.walk || cut ? faceOf(pose) : fromAuthor(new V(), SERVE.face).negate())).multiply(new Q().copy(this.grip.q).invert())
       this.now.swing = this.now.roll = 0; this.asked.copy(dir)
     }
     const left = new V()
@@ -765,12 +767,13 @@ export class Athlete {
       return null
     }
     if (!this.dive) {
-      // Towards the shuttle, or, for a picture that cuts in later, the way they slide.
+      // Towards the shuttle, or, for a picture that cuts in later, the way they slide. That one has to work out the
+      // time on the floor for itself, like `recovery` in the match.
       let x = before ? p.cx - p.x : p.vx, z = before ? p.cz - p.z : p.vz
       const long = Math.hypot(x, z)
       if (long < 0.05) { x = 0; z = this.facing === 0 ? -1 : 1 } else { x /= long; z /= long }
       let turn = Math.atan2(x, z) - base; turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI))
-      this.dive = { rows: dive(p.cy / size, p.backhand > 0.5, Math.hypot(p.cx - p.want_x, p.cz - p.want_z) / size), turn, x, z, whole: p.down, hips: this.pelvis.y + this.give.y, feet: this.feet.map(f => f.pos.clone()), from: before ? -p.lead : -1, down: !before }
+      this.dive = { rows: dive(p.cy / size, p.backhand > 0.5, Math.hypot(p.cx - p.want_x, p.cz - p.want_z) / size), turn, x, z, whole: before ? 0 : 1.15 + 0.35 * clamp(1 - p.stam / 0.5, 0, 1), hips: this.pelvis.y + this.give.y, feet: this.feet.map(f => f.pos.clone()), from: before ? -p.lead : -1, down: !before }
       lying(this.landing, this.dive.rows, 0, p.lead)
     }
     const d = this.dive, whole = d.rows[d.rows.length - 1].key.t

@@ -617,6 +617,25 @@ fn in_reach(m: Match, i: f64) -> bool {
     false
 }
 
+// Whether a fresh press, on either hand, would still block an attack whose ring has closed.
+fn blocks(m: Match, i: f64) -> bool {
+    let p = get(m, i)
+    let vmax = top_speed(m, i)
+    let far = lunge(p) * reach(p)
+    let s = m.s
+    let t: f64 = 0.0
+    while t < 0.6 && s.y > 0.1 {
+        s = shuttle.step(s)
+        t += DT
+        if t < 0.09 || s.z * side(i) < 0.04 { continue }
+        for j in 0..2 {
+            let st = stance(i, p, p.x + p.vx * t * 0.4, s.x, s.y, s.z, 1.0 - 2.0 * j.to_f64())
+            if after_run(m, i, st.x - p.x, st.z - p.z, std.f64.max(0.0, t - 0.09)) < far { return true }
+        }
+    }
+    false
+}
+
 // The save that meets the shuttle from here, under way at once, or none if there is none yet.
 fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     let p = get(m, i)
@@ -625,7 +644,7 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     let vmax = top_speed(m, i)
     let none = Swing { ok: false, p: p }
     // Smashes are worth little enough against the computer: it never saves one like this.
-    if cpu && rapid(m) || p.y > 0.0 || p.down > 0.0 || p.stam < 0.1 { return none }
+    if cpu && rapid(m) || p.y > 0.0 || p.vy > 0.0 || p.down > 0.0 || p.stam < 0.1 { return none }
     let pace = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz)
     let span = SPAN + 0.6 * (p.height - 1.78)
     let s = m.s
@@ -684,7 +703,7 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     }
     // Not yet: a little later it is lower, or an ordinary stroke will do after all.
     if best > 999.0 || out.lead > (if out.save == THROUGH { 0.5 } else { LEAP }) { return none }
-    if !cpu && p.save == 0.0 && in_reach(m, i) { return none }
+    if !cpu && (if p.save < 0.0 { blocks(m, i) } else { in_reach(m, i) }) { return none }
     out.backhand = if out.save == DIVE && (out.cx - p.x) * cross < 0.0 { 1.0 } else { 0.0 }
     out.stroke = pick(button, out.cy, out.cz * sd, swift_in(m))
     if out.stroke == DRIVE && rapid(m) { out.stroke = BLOCK }   // nobody counter-attacks from there
@@ -1065,6 +1084,21 @@ fn gets_to(m: Match, i: f64, p: Player, x: f64, z: f64, t: f64) -> bool {
     gap - 0.95 * vmax * t + slack * slack / (2.0 * PUSH) < 0.6 * reach(p)
 }
 
+// Whether the computer, left to run on, lets the shuttle drop. Played ahead on a copy.
+fn misses(m: Match, i: f64) -> bool {
+    let a = m
+    let p = get(a, i)
+    p.save = 0.0 - 1.0
+    put(mut a, i, p)
+    while a.s.y > 0.1 {
+        bot(mut a, i)
+        if get(a, i).stroke != NONE { return false }
+        move_player(mut a, i, 0.0, 0.0, true, false)
+        a.s = shuttle.step(a.s)
+    }
+    true
+}
+
 fn bot(mut m: Match, i: f64) {
     let p = get(m, i)
     let sd = side(i)
@@ -1170,11 +1204,10 @@ fn bot(mut m: Match, i: f64) {
     let lead = clamp(due - p.err, 0.09, 0.32)
     if p.shown <= 0.0 && bt < lead + POISE && !hard { pretend(mut m, i, by, bt - lead) }
     // A last resort, now and then, more the better it plays. A smash never gets one: see `rescue`.
-    // It is due when the shuttle is only met just above the floor: its swing mostly comes too late for that.
     if p.save == 0.0 && bt < LEAP && by < 0.35 {
         let r = rescue(m, i, if m.s.x * sd > 0.0 { B_DROP } else { B_CLEAR }, true)
         if r.ok {
-            if rand(mut m) < m.level { put(mut m, i, r.p) } else { p.save = 0.0 - 1.0; put(mut m, i, p) }
+            if misses(m, i) && rand(mut m) < 2.0 * m.level { put(mut m, i, r.p) } else { p.save = 0.0 - 1.0; put(mut m, i, p) }
             return
         }
     }
@@ -1665,10 +1698,17 @@ fn human(mut m: Match, input: u32) {
                 m.clean = 0.0
             }
         }
-        if p.save != 0.0 {
+        // Once up again, nothing is left of a save but the end of its swing.
+        if p.save < 0.0 || is_save(p) && (p.hit < 0.5 || p.down > 0.0) {
             m.cue = 9.0
             m.lock = 0.0
-            if beaten { p.hold = 0.0 }
+            // A key that comes up on the floor plays nothing.
+            if beaten || p.hold > 0.0 && !bit(input, key_of(p.hold)) { p.hold = 0.0; p.charge = 0.0 }
+            if p.save < 0.0 && (m.s.y < 0.16 || (input & 112) == 0) {
+                p.save = 0.0
+                p.slow = 0.3
+                m.whiffs += 1.0
+            }
             m.p0 = p
             move_player(mut m, 0.0, mx, 0.0 - up, false, false)
             return
@@ -1886,6 +1926,7 @@ fn feed_hit(mut m: Match) {
     }
     m.tell = 0.0
     m.rally = 0.0   // every feed is a new rally
+    if m.p0.save < 0.0 { m.p0.save = 0.0 }
     m.hits += 1.0
     m.last_stroke = f.stroke
     m.last_speed = l.speed

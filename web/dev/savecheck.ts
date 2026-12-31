@@ -28,7 +28,7 @@ for (const id of ids) for (const what in MOMENTS) for (const seed of [1, 2, 3]) 
   a.place(me.x, me.z)
   let body!: THREE.SkinnedMesh; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh })
   const was = new Map<string, THREE.Quaternion>(), spots = [new V(), new V()], still = [false, false], hips = new V(), head = new V(), v = new V()
-  let hits = sim.m.hits, since = 0, name = "", after = 0
+  let hits = sim.m.hits, since = 0, name = "", after = 0, cut: Athlete | null = null   // the same dive in a replay that begins on the floor
   for (let i = 0; i < 600 && sim.m.phase === PHASE.RALLY || after && after < 220; i++) {
     let struck = false
     for (let k = 0; k < EVERY; k++) { sim.step(keys()); if (sim.m.hits !== hits) { hits = sim.m.hits; struck = sim.m.hitter === 0 } }
@@ -49,6 +49,11 @@ for (const id of ids) for (const what in MOMENTS) for (const seed of [1, 2, 3]) 
         note("trunk above the floor", Math.min(joint("hips").y, joint("spine003").y) * 100, at)
         note("head above the floor", joint("head").y * 100, at)
         note("body and racket on their side of the net", Math.min(tip.z, joint("head").z, joint("handR").z, joint("handL").z), at)
+      }
+      if (kind === "dive" && seed === 1 && !late && since > 0.35 && since < 0.6) {
+        if (!cut) { cut = new Athlete(clone(model), id, 0); cut.place(me.x, me.z) }
+        cut.update(STEP * EVERY, me, ownScene(sim)); cut.root.updateMatrixWorld(true)
+        for (const n of ["hips", "head", "handR", "footL", "footR"]) note("a replay that begins on the floor, off by", cut.root.localToWorld(cut.g(n).p.clone()).distanceTo(joint(n)) * 100, `${n} ${at}`)
       }
       const [low, high] = [joint("hips"), joint("spine003")]
       if (kind === "legs") low.lerp(high, 0.4)   // the racket has to pass right under the hips
@@ -80,7 +85,7 @@ range("rim of the racket above the floor", -0.5, 400, "cm"); range("hands above 
 range("skin above the floor", -3, 300, "cm"); range("shorts and skirts above the floor", -12, 300, "cm")   // the floor hides a hem that hangs
  range("body and racket on their side of the net", 0, 9, "m")
 range("shaft and strings from the middle of the trunk", 8, 400, "cm"); range("hands and elbows from the middle of the trunk", 9, 400, "cm")
-range("wrist bend", 0, 65, "deg"); range("forearm turn", 0, 110, "deg"); range("knees bend", 0, 165, "deg")
+range("a replay that begins on the floor, off by", 0, 15, "cm"); range("wrist bend", 0, 65, "deg"); range("forearm turn", 0, 110, "deg"); range("knees bend", 0, 165, "deg")
 range("turn rate of the arms", 0, 6000, "deg/s"); range("turn rate of trunk, head and legs", 0, 3000, "deg/s"); range("speed of the hips", 0, 12, "m/s"); range("speed of the head", 0, 16, "m/s"); range("feet slide while getting up", 0, 60, "cm/s")
 console.log(bad ? `${bad} checks failed` : "all checks passed")
 process.exit(bad ? 1 : 0)
