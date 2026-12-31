@@ -718,7 +718,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         o.err *= 1.0 - 0.55 * easy
         o.think *= 1.0 - 0.4 * easy
     }
-    o.leave = 0.0
+    if !told { o.leave = 0.0 }   // an attack the swing showed has been run for already
     put(mut m, 1.0 - i, o)
     let me = get(m, i)
     me.leave = 0.0
@@ -1460,6 +1460,7 @@ fn feed_hit(mut m: Match) {
     m.hitter = 1.0
     m.p0.think = 0.0
     m.p0.button = 0.0
+    m.p0.leave = 0.0
     m.p0.buffer = 0.0   // a shot let go before the last shuttle fell is not meant for this one
     m.served = 0.0
     m.duel = 0.0

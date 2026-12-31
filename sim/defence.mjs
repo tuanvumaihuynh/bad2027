@@ -24,12 +24,20 @@ const WAYS = {
     if (Math.hypot(m.spot_x - p.x, m.spot_z - p.z) < .7) w.in ||= t
     return w.in ? t > w.in + .08 ? w.key : 0 : steer()
   },
+  // The same by someone who reads the swing: a few steps, a stop before the hit, and the racket up after it.
+  early: (t, w) => {
+    const gap = Math.hypot(m.spot_x - p.x, m.spot_z - p.z)
+    if (m.tell && !w.in && gap > .7) { w.ran = true; return steer() }
+    if (m.tell) w.in = w.ran
+    else if (w.in && w.gap === undefined) w.gap = gap
+    return m.tell || !w.in ? 0 : w.key
+  },
   // One press, let go long before the shuttle comes.
   once: (t, w) => (t > w.react ? steer() | (t < w.react + .05 ? w.key : 0) : 0),
   none: () => 0,
 }
 function rally(way, key, level, n, anywhere = false) {
-  const r = { n, hit: 0, back: 0, strokes: {}, height: 0, depth: 0, timed: 0, speed: 0, told: 0, shown: 0, after: 0, gone: 0, moved: 0 }
+  const r = { n, hit: 0, back: 0, strokes: {}, height: 0, depth: 0, timed: 0, speed: 0, told: 0, shown: 0, read: 0, saved: 0, after: 0, gone: 0, moved: 0 }
   for (let k = 0; k < n; k++) {
     seed = 1000 + 7919*k + 1; rnd(); rnd()
     sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 })
@@ -47,6 +55,7 @@ function rally(way, key, level, n, anywhere = false) {
       // The hit itself neither hides nor moves the spot of a player who stands still,
       // except when the contact changes between overhead and body height.
       else if (way === "none" && spot && m.hitter === 1 && ++since <= 10) { r.after++; r.gone += m.cue < 8 ? 0 : 1; r.moved += spot[2] === p.cy > 1.75 && Math.hypot(m.spot_x - spot[0], m.spot_z - spot[1]) > .2 ? 1 : 0 } }
+    if (w.gap > .5 && w.gap < .8) { r.read++; r.saved += m.phase === 1 && m.hitter === 0 ? 1 : 0 }
     if (m.phase === 1 && m.hitter === 0) {
       r.hit++; const st = STROKES[m.last_stroke]; r.strokes[st] = (r.strokes[st] || 0) + 1; r.speed += m.last_speed*3.6
       r.timed += m.guard === -1 ? 1 : 0
@@ -64,7 +73,7 @@ const pc = (a, n) => Math.round(a/n*100)
 for (const level of [0, 1, 2]) {
   const got = {}
   for (const [name, key] of [["J", J], ["K", K], ["L", L]]) for (const way of Object.keys(WAYS)) {
-    if (["none", "once", "stops"].includes(way) && key !== J) continue
+    if (["none", "once", "stops", "early"].includes(way) && key !== J) continue
     const r = got[name + " " + way] = rally(way, key, level, 300)
     console.log(level, name, way.padEnd(6), "met", `${pc(r.hit, r.n)}%`.padStart(4), "returned", `${pc(r.back, r.n)}%`.padStart(4), "| over the net at", (r.height/r.back).toFixed(2), "m, lands", (r.depth/r.back).toFixed(2), "m, timed", `${pc(r.timed, r.n)}%,`, (r.speed/r.hit).toFixed(0), "km/h", JSON.stringify(r.strokes))
   }
@@ -74,6 +83,8 @@ for (const level of [0, 1, 2]) {
   assert(back("J mash") > back("J still") + .3, "the feet must matter")
   assert(back("J still") > .1 && back("J still") < .5)
   assert(back("J stops") > .6, "whoever runs into the ring and stops there may still block")
+  const { read, saved } = got["J early"]
+  assert(read > 10 && saved > .85*read, `whoever ran before the hit saves only ${saved} of ${read}`)
   assert.equal(got["J none"].hit, 0, "nothing defends itself")
   assert(back("J timed") >= back("J mash") - .03)
   assert(got["J timed"].timed > .7*got["J timed"].hit && got["J mash"].timed < .1*got["J mash"].hit, "timing is a skill, not luck")
@@ -133,6 +144,10 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
   let told = 0
   for (let k = 0; k < 28; k++) { sim.step(J); if (m.tell) { told++; assert(m.mark_z > -2 && Math.abs(m.mark_x) < .1, "an old aim shows") } }
   assert(told > 10)
+  // Running before the machine feeds is not running since the attack: practice reaches as far as a match.
+  sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 })
+  for (let k = 0; !m.hits; k++) sim.feed(k < 20 ? 1 : 0, 4)
+  assert.equal(p.leave, 0)
   // In practice a shot let go before the last shuttle fell must not answer the next feed.
   let late = 0
   for (let at = 10; at < 120; at += 2) {
