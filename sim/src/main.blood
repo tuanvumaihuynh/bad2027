@@ -1116,8 +1116,9 @@ fn hand_for(m: Match, i: f64, p: Player, left: f64, hard: bool, was: f64) -> f64
 }
 
 // Marks where to stand for a contact, picks the hand, and lets the feet finish the last stride.
-// In the ring that starts with a freshly pressed direction key, with a high forehand close by,
-// or when time runs out. Until then whoever keeps running can still get round to the other hand.
+// In the ring that starts once the direction keys are let go or one is pressed afresh, with a
+// high forehand close by, or when time runs out. Until then whoever keeps running can still get
+// round to the other hand.
 // Against an attack there is one good spot, and only a user who is running gets that help.
 fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32, fresh_bits: u32) {
     p.cx = at.cx
@@ -1183,7 +1184,8 @@ fn human(mut m: Match, input: u32) {
     p.prev = input.to_f64()
     // Whoever runs after a shot chooses their own place to wait. A key still down from aiming is not a choice yet.
     if (input & 256) != 0 || (fresh_bits & 15) != 0 || (input & 15) != 0 && p.t > p.lead + 0.25 { p.leave = 1.0 }
-    // A smash on its way down the racket ends the drift: it is time to set the feet. Otherwise the hit does.
+    // The rival's smash ends the drift as the racket comes down: it is time to set the feet.
+    // Any other stroke ends it with the hit.
     let ease = m.phase != SERVE && m.hitter < 0.5 && m.served < 0.5 && p.leave < 0.5 && (input & 15) == 0 && !telling(m)
     let mx = axis(input, 1, 2)
     let up = axis(input, 8, 4)

@@ -34,20 +34,21 @@ for (const [marks, i] of [[out, 0], [deep, 1], [over, 0], [drop, 0]]) {
 
 // A natural hold of a direction key is safe with every shot played from a good spot, and only insisting puts it out.
 {
-  const LOW = { last: 7, z: 2.4, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }, FLAT = { last: 4, z: 3.6, s: { y: 2.4, z: -4, vy: 3, vz: 17 } }, n = 120, row = []
-  const outs = (from, shot, key, hold) => {
+  const LOW = { last: 7, z: 2.4, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }, HIGH = { last: 4, z: 3.6, s: { y: 2.4, z: -4, vy: 3, vz: 17 } }, n = 120, row = []
+  const outs = (name, from, shot, key, hold) => {
     let out = 0
     for (let k = 0; k < n; k++) {
       feed(from, key === UP ? (k*.618 % 1 - .5)*2.4 : 0, undefined, 1 + 7919*k); const err = (k*.414 % 1 - .5)*.08; let t = 0, done = false
       while (m.phase === 1 && m.hitter) { if (m.cue < 8 && !m.lock) setP(0, { x: m.spot_x, z: m.spot_z }); t += m.lock > 0; done ||= p.hold && m.cue <= err; sim.step((done ? 0 : shot) | (m.lock && t <= hold*120 ? key : 0)) }
+      assert(m.hitter || name.startsWith(STROKES[m.last_stroke]), `${name}: played a ${STROKES[m.last_stroke]}`)
       out += !m.hitter && !m.land_in && m.land_z < -.3
     }
     return out/n
   }
   for (const [name, from, shot, key, safe, most] of [["clear long", BACKCOURT, CLEAR, UP, .6, .03], ["smash long", BACKCOURT, SMASH, UP, .6, .03], ["lift long", LOW, CLEAR, UP, .6, .03],
-    ["clear wide", BACKCOURT, CLEAR, RIGHT, .55, .08], ["smash wide", BACKCOURT, SMASH, RIGHT, .55, .08], ["drop wide", BACKCOURT, DROP, RIGHT, .55, .08], ["net shot wide", LOW, DROP, RIGHT, .55, .08], ["lift wide", LOW, CLEAR, RIGHT, .55, .08],
-    ["kill long", LOW, SMASH, UP, .6, .03], ["kill wide", LOW, SMASH, RIGHT, .55, .08], ["drive long", FLAT, SMASH, UP, .6, .03], ["drive wide", FLAT, SMASH, RIGHT, .55, .08]]) {
-    const held = outs(from, shot, key, safe), on = from === BACKCOURT ? outs(from, shot, key, 1.05) : 1
+    ["clear wide", BACKCOURT, CLEAR, RIGHT, .55, .08], ["smash wide", BACKCOURT, SMASH, RIGHT, .55, .08], ["drop wide", BACKCOURT, DROP, RIGHT, .55, .08], ["net wide", LOW, DROP, RIGHT, .55, .08], ["lift wide", LOW, CLEAR, RIGHT, .55, .08],
+    ["drive long", LOW, SMASH, UP, .6, .03], ["drive wide", LOW, SMASH, RIGHT, .55, .08], ["kill long", HIGH, SMASH, UP, .6, .03], ["kill wide", HIGH, SMASH, RIGHT, .55, .08]]) {
+    const held = outs(name, from, shot, key, safe), on = from === BACKCOURT ? outs(name, from, shot, key, 1.05) : 1
     row.push(`${name} ${Math.round(held*100)}%${from === BACKCOURT ? " then " + Math.round(on*100) + "%" : ""}`)
     assert(held <= most, `${name}: ${Math.round(held*100)}% out after ${safe} s`); assert(on > .15, `${name}: insisting must stay a risk`)
   }
