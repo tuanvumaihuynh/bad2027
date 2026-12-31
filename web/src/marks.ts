@@ -9,7 +9,7 @@ const ATTACKS: Stroke[] = ["smash", "kill"]
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 
 /** How far from the good spot a block still works at this speed: `lunge` times `reach` in main.blood. */
-const lunge = (p: PlayerState, speed = Math.hypot(p.vx, p.vz)) => (0.35 + 0.28 * speed) * (1 + 0.3 * (p.height - 1.78) + 0.024 * (p.defence - 5))
+const lunge = (p: PlayerState, speed = Math.hypot(p.vx, p.vz)) => (0.35 + 0.22 * speed) * (1 + 0.3 * (p.height - 1.78) + 0.024 * (p.defence - 5))
 
 export class Marks {
   readonly target: Flat

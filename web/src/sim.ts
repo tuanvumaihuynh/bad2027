@@ -22,7 +22,7 @@ export const PHASE = { SERVE: 0, RALLY: 1, DEAD: 2, OVER: 3 } as const
 export const LEAVE = 256
 // How well the computer plays at each level of the menu: Rookie, Pro, Ace. This is the
 // only way from a level to the number the match uses, for the game and for every check.
-export const SKILL = [0.05, 0.2, 0.34] as const
+export const SKILL = [0.06, 0.175, 0.285] as const
 export const LONG = 10   // the shot of a rally from which strokes cost more, as in main.blood
 export const RING = 0.9  // radius of the ring to stand in, as in main.blood
 export const STEP = 1 / 120

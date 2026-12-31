@@ -65,7 +65,7 @@ const VI = {
   "Into the net": "Vướng lưới", "Service fault": "Lỗi giao cầu", "Out, {0} cm wide": "Ra biên dọc {0} cm", "Out, {0} cm long": "Ra biên ngang {0} cm", "In": "Trong sân",
   "Late": "Trễ", "Early": "Sớm", "Late by {0} ms": "Trễ {0} ms", "Early by {0} ms": "Sớm {0} ms", "backhand": "trái tay", "Badly placed": "Đứng sai chỗ", "badly placed": "đứng sai chỗ", "Stretched": "Với quá xa",
   "Perfect": "Hoàn hảo", "Perfect backhand": "Trái tay hoàn hảo", "Backhand {0}": "{0} trái tay", "Perfect block": "Đỡ hoàn hảo", "Missed": "Đánh hụt", "On target": "Trúng đích", "Match point": "Điểm quyết định",
-  "Your serve: [J] short, [K] high": "Bạn giao cầu: [J] ngắn, [K] cao", "[Shift] leaves a shuttle that is flying out": "[Shift] để bỏ quả cầu sắp ra ngoài", "[Space] jumps for a steeper smash": "[Space] để nhảy, đập sẽ cắm hơn",
+  "Your serve: [J] short, [K] high": "Bạn giao cầu: [J] ngắn, [K] cao", "[Shift] leaves a shuttle that is flying out": "[Shift] để bỏ quả cầu sắp ra ngoài", "Press [W] as you let go of a smash to follow it to the net": "Vừa thả phím đập vừa bấm [W] để lao theo lên lưới", "[Space] jumps for a steeper smash": "[Space] để nhảy, đập sẽ cắm hơn",
   "[K] aimed long with [W] clears fast over a rival at the net": "[K] rồi ngắm xa bằng [W]: phông nhanh qua đầu đối thủ đang ở gần lưới",
   "Against a smash, run into the ring and press [J] to block": "Bị đập thì chạy vào vòng, bấm [J] để đỡ", "[L] sends a smash straight back, if you time it": "[L] trả thẳng cú đập, nếu canh đúng lúc",
   "run, aim": "chạy, ngắm", "drop, block": "bỏ nhỏ, đỡ", "clear, lift": "phông, hất", "smash, drive": "đập, tạt", "jump": "nhảy", "leave it": "bỏ cầu", "hide this": "ẩn bảng này",

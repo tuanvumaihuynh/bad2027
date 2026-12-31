@@ -32,6 +32,11 @@ assert.throws(() => init(5, .5), "only levels of the menu can be played")
   assert(start.includes("this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, style: 0, target, "))
   assert.equal(start.match(/\blevel\b/g).length, 2, "nothing else touches the level")
 }
+// The ring turns green by the same reach as the block has.
+{
+  const read = f => readFile(new URL(f, import.meta.url), "utf8"), numbers = (s, from) => s.slice(s.indexOf(from)).match(/0\.35 \+ ([\d.]+)/)[1]
+  assert.equal(numbers(await read("../web/src/marks.ts"), "const lunge"), numbers(await read("src/main.blood"), "fn lunge"))
+}
 done("one table of levels")
 
 // ---- The same seed and keys give the same match, tick by tick ----
@@ -151,7 +156,7 @@ function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina
   setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: n - 1, last_stroke: CLEAR, timer: 0 })
   setS({ x: c.cx, y: c.cy, z: c.cz, vx: 0, vy: 0, vz: 0 })
   setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge, stam, cap, stamina })
-  sim.step(0)
+  sim.step(stroke === SMASH ? KEYS.KeyW : 0)   // the computer goes in with a smash from here, so the user does too
   const a = sim.players[i]
   assert.equal(m.hitter, i, "the shot was played")
   assert.equal(m.rally, n)

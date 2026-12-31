@@ -1,0 +1,132 @@
+// Where the aim of a shot starts and how fast the keys move it. Keys only, through the built wasm.
+import assert from "node:assert/strict"
+import { STROKES } from "../web/src/sim.ts"
+import { sim, m, p, play, setP, setM, setS } from "./match.mjs"
+const LEFT = 1, RIGHT = 2, UP = 4, CLEAR = 16, DROP = 32, SMASH = 64, LINE = 2.59, BACK = 6.7
+// A high shuttle to the back, or one that drops short at `x`. `aim` puts the user in the ring.
+const BACKCOURT = { last: 3, z: 5.6, s: { y: 2.4, z: -5, vy: 16, vz: 23 } }, NET = { last: 7, z: 2, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }
+function feed({ last, z, s }, x = 0, at = x, seed = 5) {
+  sim.init({ seed, level: 1, style: 0, target: 11, need: 1 })
+  setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: last, timer: 0 }); setS({ x, vx: 0, ...s }); setP(0, { x: at, z, think: 0 }); setP(1, { x: 0, z: -4 })
+}
+// Loads a shot, waits for the lock and returns the mark after every step of `keys(k)`.
+function aim(from, shot, keys, x = 0, secs = .8) {
+  feed(from, x); let i = 0
+  while (!m.lock) { sim.step(shot); if (m.cue < 8) setP(0, { x: m.spot_x, z: m.spot_z }); assert(++i < 200, "the aim never unlocks") }
+  const marks = [[m.mark_x, m.mark_z]]
+  for (let k = 0; k < secs*120 && !p.stroke && m.hitter; k++) { sim.step(shot | keys(k)); marks.push([m.mark_x, m.mark_z]) }
+  return marks
+}
+const reach = (marks, i, test) => { const k = marks.findIndex(a => test(a[i])); assert(k >= 0, "the aim never gets there"); return k/120 }
+const out = aim(BACKCOURT, CLEAR, () => RIGHT, 0, 1), deep = aim(BACKCOURT, CLEAR, () => UP, 0, 1), drop = aim(NET, DROP, () => RIGHT, 0, .5)
+// To a good width or length, short of the lines, and from one side to the other.
+const WIDE = 2.25, LONG = 6.45
+let there = 0
+const over = aim(BACKCOURT, CLEAR, () => { if (!there && m.mark_x > -WIDE) return LEFT; there ||= 1; return RIGHT }, 0, 1), left = over.findIndex(a => a[0] <= -WIDE), across = (over.findIndex((a, k) => k > left && a[0] >= WIDE) - left)/120
+const t = { wide: reach(out, 0, v => v >= WIDE), across, long: reach(deep, 1, v => v <= -LONG), line: reach(deep, 1, v => v <= -BACK), net: reach(drop, 0, v => v >= WIDE) }
+console.log("aim, seconds:", Object.entries(t).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", "))
+assert(t.wide < .42 && t.across < .6 && t.long > .15 && t.long < .32 && t.net < .6*t.wide, "the aim is too slow")
+assert(t.line > .7, "the aim runs on to the back line")
+for (const [marks, i] of [[out, 0], [deep, 1], [over, 0], [drop, 0]]) {
+  const v = marks.map((a, k) => k ? Math.abs(a[i] - marks[k-1][i])*120 : 0).slice(1, -1)
+  assert(v.every((x, k) => !k || k === left || x === 0 || !v[k+1] || Math.abs(x - v[k-1]) < 5), "the aim changes pace in steps")
+}
+
+// A natural hold of a direction key is safe with every shot played from a good spot, and only insisting puts it out.
+{
+  const LOW = { last: 7, z: 2.4, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }, HIGH = { last: 4, z: 3.6, s: { y: 2.4, z: -4, vy: 3, vz: 17 } }, n = 120, row = []
+  const outs = (name, from, shot, key, hold) => {
+    let out = 0
+    for (let k = 0; k < n; k++) {
+      feed(from, key === UP ? (k*.618 % 1 - .5)*2.4 : 0, undefined, 1 + 7919*k); const err = (k*.414 % 1 - .5)*.08; let t = 0, done = false
+      while (m.phase === 1 && m.hitter) { if (m.cue < 8 && !m.lock) setP(0, { x: m.spot_x, z: m.spot_z }); t += m.lock > 0; done ||= p.hold && m.cue <= err; sim.step((done ? 0 : shot) | (m.lock && t <= hold*120 ? key : 0)) }
+      assert(m.hitter || name.startsWith(STROKES[m.last_stroke]), `${name}: played a ${STROKES[m.last_stroke]}`)
+      out += !m.hitter && !m.land_in && m.land_z < -.3
+    }
+    return out/n
+  }
+  for (const [name, from, shot, key, safe, most] of [["clear long", BACKCOURT, CLEAR, UP, .6, .03], ["smash long", BACKCOURT, SMASH, UP, .6, .03], ["lift long", LOW, CLEAR, UP, .6, .03],
+    ["clear wide", BACKCOURT, CLEAR, RIGHT, .55, .08], ["smash wide", BACKCOURT, SMASH, RIGHT, .55, .08], ["drop wide", BACKCOURT, DROP, RIGHT, .55, .08], ["net wide", LOW, DROP, RIGHT, .55, .08], ["lift wide", LOW, CLEAR, RIGHT, .55, .08],
+    ["drive long", LOW, SMASH, UP, .6, .03], ["drive wide", LOW, SMASH, RIGHT, .55, .08], ["kill long", HIGH, SMASH, UP, .6, .03], ["kill wide", HIGH, SMASH, RIGHT, .55, .08]]) {
+    const held = outs(name, from, shot, key, safe), on = from === BACKCOURT ? outs(name, from, shot, key, 1.05) : 1
+    row.push(`${name} ${Math.round(held*100)}%${from === BACKCOURT ? " then " + Math.round(on*100) + "%" : ""}`)
+    assert(held <= most, `${name}: ${Math.round(held*100)}% out after ${safe} s`); assert(on > .15, `${name}: insisting must stay a risk`)
+  }
+  console.log("out after a natural hold, and after a second:", row.join(", "))
+}
+
+// At the net a shot without a direction goes straight ahead, inside the line. From the back it starts in the middle.
+for (const [from, shot] of [[NET, DROP], [NET, CLEAR], [NET, SMASH], [BACKCOURT, DROP], [BACKCOURT, CLEAR], [BACKCOURT, SMASH]]) for (const x of [-2.5, -1.6, 0, 1.2, 2.5]) {
+  const marks = aim(from, shot, () => 0, x, .2), want = from === NET ? Math.max(.35 - LINE, Math.min(LINE - .35, p.cx)) : 0
+  assert(Math.abs(marks.at(-1)[0] - want) < 1e-6, `from ${x} the aim starts at ${marks.at(-1)[0].toFixed(2)}`)
+}
+// Rolling onto another button keeps the aim, and a contact that moves does not drag an aim that has begun.
+{
+  feed(NET, 1.5); while (!m.lock) sim.step(DROP)
+  for (let k = 0; k < 6; k++) sim.step(DROP | LEFT)
+  const mark = m.mark_x
+  assert(mark < .9); sim.step(CLEAR); assert.equal(p.hold, 1); assert.equal(m.mark_x, mark); setP(0, { x: .8 }); sim.step(CLEAR); assert.equal(m.mark_x, mark)
+}
+// Forward in the middle of a smash is the step in, not a longer smash.
+{
+  feed(BACKCOURT); while (!p.stroke) { if (m.cue < 8) setP(0, { x: m.spot_x, z: m.spot_z }); sim.step(m.cue > 0 ? SMASH : 0) }
+  assert.equal(p.stroke, 5)
+  const mark = m.mark_z; while (m.hitter) sim.step(UP); assert.equal(m.mark_z, mark); assert(p.vz < -1)
+}
+// Ordinary scatter keeps such a net shot in, also after a run and right beside the line.
+{
+  let good = 0, off = 0; const n = 400
+  for (let k = 0; k < n; k++) {
+    const x = (k*.618 % 1 - .5)*5, at = x + (k*.414 % 1 - .5)*2.4; feed(NET, x, at, 1 + 7919*k); let done = false
+    const err = ((k*.732 % 1) - .5)*.12
+    while (m.phase === 1 && m.hitter) { const run = !m.lock && m.cue < 8 ? m.spot_x < p.x - .12 ? LEFT : m.spot_x > p.x + .12 ? RIGHT : 0 : 0; done ||= p.hold && m.cue <= err; sim.step(run | (done ? 0 : DROP)) }
+    if (!m.hitter) { good += m.land_in; off += Math.abs(m.land_x - p.cx) }
+  }
+  console.log(`straight net shots: ${(100*good/n).toFixed(1)}% in, ${(off/n).toFixed(2)} m off the straight line`)
+  assert(good > .97*n && off/n < .4)
+}
+
+// Someone who runs up with the keys down and needs a tenth of a second to change over still has time to aim, both ways.
+{
+  const rows = { drop: [], clear: [], net: [], lift: [] }, mid = a => a.sort((x, y) => x - y)[a.length >> 1]
+  let shots = 0, missed = 0, turned = 0
+  for (let g = 1; g <= 36; g++) {
+    let hits = -1, wait = 0, to = 1, from = 0, near = 0, held = 0, done = false, t = 0, side = 0
+    play(g*7919, 1, () => {
+      t++
+      if (!m.phase) return !m.server && m.timer > .5 && m.timer < .6 ? DROP : 0
+      if (m.phase !== 1) return 0
+      if (hits !== m.hits) { hits = m.hits; wait = .24; to = (g + hits) % 4 < 2 ? 1 : -1; from = near = held = side = 0; done = false }
+      const go = (x, z) => (x < p.x - .12 ? LEFT : x > p.x + .12 ? RIGHT : 0) | (z < p.z - .12 ? UP : z > p.z + .12 ? 8 : 0)
+      if (!m.hitter) return m.tell ? 0 : go(0, 3.4)
+      if ((wait -= 1/120) > 0 || done) return 0
+      if (m.lock && !from) { from = t; side = m.side }
+      if (Math.hypot(m.spot_x - p.x, m.spot_z - p.z) < .3 && !near) near = t
+      if (m.cue < .7 && !held) held = hits % 4 < 2 ? DROP : CLEAR
+      const at = Math.min(from || Infinity, near || Infinity), k = t - at > 12 ? Math.abs(m.mark_x) > 2.3 && Math.sign(m.mark_x) === to ? 0 : to > 0 ? RIGHT : LEFT : go(m.spot_x, m.spot_z)
+      if (held && m.cue <= 0) done = true
+      return done ? k : k | held
+    }, ["dang", "wey"], { reset() {}, point() {}, observe() {
+      if (m.hits === hits || m.hitter || m.served || hits < 0 || !from) return
+      shots++; turned += side && (p.backhand ? -1 : 1) !== side; rows[STROKES[m.last_stroke]]?.push([(t - from)/120, m.mark_x*to])
+    } })
+    missed += m.whiffs
+  }
+  const time = Object.fromEntries(Object.entries(rows).map(([k, a]) => [k, mid(a.map(r => r[0]))])), out = Object.fromEntries(Object.entries(rows).map(([k, a]) => [k, a.filter(r => r[1] > 2).length/a.length]))
+  console.log("running with the keys down, seconds to aim:", Object.entries(time).map(([k, v]) => `${k} ${v.toFixed(2)} (${Math.round(out[k]*100)}% reach the side)`).join(", "), `| ${turned} other hands than shown, ${missed} missed in ${shots}`)
+  assert(time.drop >= .8 && time.clear >= .8 && time.net >= .4 && time.lift >= .4, "the keys go over to aiming too late")
+  // Some low shuttles come too fast for the far line. Everything else leaves time for both.
+  assert(out.drop > .75 && out.clear > .9 && out.net > .8 && out.lift > .5, "a side line is out of reach in time")
+  assert(!turned && missed < .04*shots, "taking over early costs the hand or the shuttle")
+}
+// Keys that never come up do not aim at first. Then a sideways one joins in, but not one along the court.
+for (const [key, moves] of [[RIGHT, true], [LEFT, true], [UP, false], [8, false]]) {
+  feed(BACKCOURT); while (m.cue > 8) sim.step(0)
+  setP(0, { x: m.spot_x + (key === RIGHT ? -1.8 : key === LEFT ? 1.8 : 0), z: m.spot_z + (key === UP ? 1.8 : key === 8 ? -1.8 : 0) })
+  while (!m.lock) sim.step(CLEAR | key)
+  const x = m.mark_x, z = m.mark_z; for (let k = 0; k < 26; k++) sim.step(CLEAR | key)
+  assert(m.mark_x === x && m.mark_z === z, "a key still down aims by accident")
+  for (let k = 0; k < 12; k++) sim.step(CLEAR | key)
+  assert(moves ? (m.mark_x - x)*(key === RIGHT ? 1 : -1) > .3 : m.mark_z === z, "a kept key does the wrong thing")
+}
+console.log("ok where the aim starts and how fast it moves")
