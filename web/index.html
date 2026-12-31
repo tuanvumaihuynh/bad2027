@@ -31,7 +31,8 @@
   </style>
   <script>
     // Whatever stops the start is told, in both languages since neither is chosen yet, instead of a bar that never ends.
-    for (const what of ["error", "unhandledrejection"]) addEventListener(what, () => document.getElementById("boot")?.classList.add("is-broken"), true)
+    // Only the page's own files count: an extension may fail here too.
+    addEventListener("error", e => { if ((e.filename || e.target.src || e.target.href || "").startsWith(location.origin)) document.getElementById("boot")?.classList.add("is-broken") }, true)
   </script>
 </head>
 <body data-screen="loading">

@@ -17,18 +17,19 @@ import { LONG, NONE, PHASE, Sim, type Stroke } from "./sim"
 import { Stage } from "./stage"
 import { caps, t, type Key } from "./words"
 
-// On touch screens the notice goes when a key is let go. Keys pressed while it shows, and their repeats, stay out of the game.
-const kept = new Set<string>()
-addEventListener("keydown", e => {
-  if ($("#no-keys").getClientRects().length) kept.add(e.code); else if (!e.repeat) kept.delete(e.code)
-  if (kept.has(e.code)) { e.preventDefault(); e.stopImmediatePropagation() }
-})
-addEventListener("keyup", () => document.body.classList.add("has-keys"), { once: true })
-
 // The picture that covers the page until the hall and both players are there. Its bar counts what has come.
 const boot = $("#boot"), PARTS = 7
 let come = 0
-const part = <T>(p: T | Promise<T>) => Promise.resolve(p).then(v => { boot.style.setProperty("--at", String((1 + ++come) / (1 + PARTS))); return v })
+const part = <T>(p: T | Promise<T>) => Promise.resolve(p).then(v => { boot.style.setProperty("--at", String((1 + ++come) / (1 + PARTS))); return v }, e => { boot.classList.add("is-broken"); throw e })
+
+// On touch screens the notice goes when a key is let go. Keys pressed while it or the cover shows, and their repeats, stay out of the game.
+const kept = new Set<string>()
+addEventListener("keydown", e => {
+  const covered = boot.isConnected && !boot.classList.contains("is-over")
+  if (covered || $("#no-keys").getClientRects().length) kept.add(e.code); else if (!e.repeat) kept.delete(e.code)
+  if (kept.has(e.code)) { if (!covered) e.preventDefault(); e.stopImmediatePropagation() }
+})
+addEventListener("keyup", () => document.body.classList.add("has-keys"), { once: true })
 
 const stage = new Stage($<HTMLCanvasElement>("#view"))
 const [sim, cast] = await Promise.all([part(Sim.load("/sim.wasm")), part(Cast.load(stage)), part(document.fonts.load("800 62px 'Archivo Variable'", "aế"))])
@@ -288,6 +289,6 @@ menu.keysShown = read("bad2027.keys") !== "0"
 if (read("bad2027.learned") !== "1") { menu.awaited = !!invited; menu.show("welcome") } else { menu.show("home"); if (invited) menu.invited() }
 requestAnimationFrame(t => { last = t; frame(t) })
 // The first frames send every picture to the graphics card, which takes a moment nobody needs to see.
-void part(new Promise(ok => { let n = 0; const wait = () => ++n < 4 ? requestAnimationFrame(wait) : ok(0); wait() })).then(() => { boot.classList.add("is-over"); setTimeout(() => boot.remove(), 500) })
+void part(new Promise(ok => { let n = 0; const wait = () => ++n < 4 ? requestAnimationFrame(wait) : ok(0); wait() })).then(() => { if (boot.classList.contains("is-broken")) return; boot.classList.add("is-over"); setTimeout(() => boot.remove(), 500) })
 void cast.ready(menu.choice.player).then(() => cast.warm())
 if (import.meta.env.DEV) Object.assign(window, { game: { sim, play, menu, stage, input, showcase, cast, lesson, tick, online } })
