@@ -1,10 +1,11 @@
 // Asserts the rules through the built wasm: keys, stamina, and the same treatment at both ends.
 import assert from "node:assert/strict"
 import { KEYS } from "../web/src/input.ts"
-import { atMatchPoint, isClean, keyOf, LONG, onTarget, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
+import { atMatchPoint, BREAK, dip, isClean, keyOf, LONG, onTarget, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
 import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
 import { sim, m, p, o, setP, setM, setS } from "./match.mjs"
+import { usual } from "./usual.mjs"
 const FLOOR = .45, CLEAR = 3, SMASH = 5, DRIVE = 6, LIFT = 8, KILL = 10
 const init = (seed = 5, level = 1) => sim.init({ seed, level, style: 0, target: 11, need: 1 })
 const near = (a, b, what, eps = 1e-9) => assert(Math.abs(a - b) < eps, `${what}: ${a} against ${b}`)
@@ -254,6 +255,40 @@ for (const [target, a, b, want] of [[11, 10, 3, 1], [11, 9, 3, 0], [11, 10, 10, 
   assert(!at({ hitter: 1 }) && !at({ served: 1 }) && !at({}, { grade: .06 }) && !at({}, { err: .5 }) && !at({ clean: 0, guard: 0 }))
 }
 done("match points and clean hits")
+
+// ---- Between points both are on their marks at once, and nobody moves until the serve is hit ----
+{
+  const hands = usual(41), ways = {
+    computer: [() => sim.auto(), .9], user: [() => sim.step(hands()), .35],
+    // Both hold keys down all the time, and tap to serve.
+    friends: [() => { const tap = Math.floor(m.time*8) % 2 ? KEYS.KeyJ : 0; sim.versus(KEYS.KeyA | KEYS.KeyW | tap, KEYS.KeyD | KEYS.KeyS | tap) }, .9],
+  }
+  for (const [way, [step, soonest]] of Object.entries(ways)) {
+    let serves = 0
+    for (let g = 0; g < 12; g++) {
+      sim.init({ seed: 40 + g*31, level: 1, style: 0, target: 11, need: 1 }); if (way === "friends") sim.two()
+      for (let was = m.phase, swung = 0; m.phase !== PHASE.OVER; was = m.phase) {
+        const over = m.timer, dark = dip(m), server = sim.players[m.server]
+        if (was === PHASE.SERVE) {
+          const right = (m.server ? m.score1 : m.score0) % 2 ? -1 : 1, sd = m.server ? -1 : 1, other = sim.players[1 - m.server]
+          assert.deepEqual([server.x, server.z, other.x, other.z].map(v => +v.toFixed(9)), [.62*right*sd, 2.55*sd, -.93*right*sd, -3.6*sd], `${way}: on the marks`)
+          for (const a of sim.players) assert(!a.vx && !a.vz && !a.y, `${way}: nobody moves before the serve is hit`)
+          if (server.stroke && !swung) { swung = 1; assert(m.timer > soonest, `${way}: a serve ${m.timer.toFixed(2)} s after the cut comes too soon`) }
+        } else swung = 0
+        if (!m.hits) assert.equal(dark, 0, "the first serve does not start in the dark")
+        step()
+        if (was === PHASE.SERVE && m.phase === PHASE.RALLY) { serves++; for (const a of sim.players) assert(Math.hypot(a.vx, a.vz) < .3, `${way}: still at the hit`) }
+        if (was === PHASE.DEAD && m.phase !== was) { assert(over > BREAK - .01); assert.equal(dark > .9, m.phase === PHASE.SERVE, "dark round the cut, and not after the last point") }
+      }
+    }
+    assert(serves > 130, `${way}: ${serves} serves`)
+  }
+  // A key still down from the rally does not serve. Pressed again, it does.
+  init(); setM({ phase: PHASE.DEAD, timer: 0, server: 0 })
+  while (m.phase !== PHASE.SERVE || m.timer < 1.5) sim.step(KEYS.KeyK)
+  assert.equal(p.stroke, 0); sim.step(0); sim.step(KEYS.KeyK); sim.step(0); assert(p.stroke > 0)
+  done("on the marks, and still until the serve is hit")
+}
 
 // ---- A target counts only inside the lines ----
 assert(onTarget({ land_in: 1, land_x: .1, land_z: -6.6 }, 0, -5.9))

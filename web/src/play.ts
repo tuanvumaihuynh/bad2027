@@ -14,7 +14,7 @@ import { Fresh } from "./net/fresh"
 import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { Run } from "./run"
 import { Shuttle } from "./shuttle"
-import { atMatchPoint, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type Stroke } from "./sim"
+import { atMatchPoint, dip, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
@@ -73,7 +73,9 @@ export class Play {
   private want = -1           // the step of the replay to go to
   private look = { yaw: 0, pitch: 0, zoom: 1 }
   private drawn = 0
-  private seen = { lands: 0, phase: -1, swing: [0, 0], locked: false, mine: false }
+  private time = 0            // of the match in the last frame, and for how long it has stood still
+  private stalled = 0
+  private seen = { lands: 0, phase: -1, serve: true, swing: [0, 0], locked: false, mine: false }
 
   constructor(private sim: Sim, private stage: Stage, private cast: Cast, private sound: Sound, private input: Input, private hooks: Hooks) {
     this.m = sim.m; this.me = sim.players[0]; this.sure = sim
@@ -102,26 +104,22 @@ export class Play {
     this.athletes = [this.cast.get(picks[0].player, 0, picks[0].racket), this.cast.get(picks[1].player, 1, picks[1].racket)]
     this.cast.show(...(mode === "practice" ? [this.athletes[0]] : this.athletes))
     this.machine.root.visible = mode === "practice"
-    this.seen = { lands: 0, phase: -1, swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
+    this.seen = { lands: 0, phase: -1, serve: true, swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
     this.acc = this.slow = this.drawn = this.row = this.stage.punch = 0; this.run = new Run(); this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 }); this.drill = new Drill(this.drill.place)
     this.tape.clear(); this.fooled = -1; this.seat(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
-    if (mode === "practice") { this.newTarget([1.5, 4.4, 5.9]); this.aims() }
+    if (mode === "practice") { this.sim.feed(0, this.feed); this.newTarget([1.5, 4.4, 5.9]); this.aims() }
     this.place(); this.input.clear(); this.hooks.replay()
   }
   // Clears the court for a menu that shows players of its own.
   leave() { this.layer.visible = false; this.tape.stop(true); this.seat(); this.cast.show(); this.hooks.replay() }
   // Nobody sits between the camera of a replay and the play. Everyone is back when it ends.
   private seat(umpire = true, judge = true) { this.stage.arena.umpire.visible = umpire; this.stage.arena.judge.visible = judge }
-  // From the walk-on to the court. Unseen, both take their places for the serve, and then the view cuts to them.
-  take() {
-    this.place()
-    for (let i = 1; i <= 132; i++) { this.sim.step(0); this.tape.record(); if (i % 4 === 0) this.draw(4 * STEP, 0, true) }
-    this.snap = true; this.camera(STEP); this.input.clear()
-  }
+  // From the walk-on to the court: the view cuts to both on their marks.
+  take() { this.place(); this.snap = true; this.camera(STEP); this.input.clear() }
   // Brings it back after such a menu.
   resume() { if (!this.layer.visible) { this.layer.visible = true; this.cast.show(...this.athletes); this.place() } }
-  private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle, true); this.shuttle.shine(this.golden); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
+  private place() { this.sim.players.forEach((p, i) => { const a = this.athletes[i]; if (this.m.phase === PHASE.SERVE) a.arrive(p, sceneFor(this.sim, i as 0 | 1)); else a.place(p.x, p.z) }); this.shuttle.reset(this.sim.shuttle, true); this.shuttle.shine(this.golden); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
 
   // ---- Replays ----
   watch(clip: Clip, hold: boolean, asked = true) {
@@ -251,7 +249,10 @@ export class Play {
   }
 
   private events() {
-    const m = this.m, seen = this.seen, sim = this.sim, active = this.mode === "practice" ? 1 : 2
+    const m = this.m, seen = this.seen, sim = this.sim, active = this.mode === "practice" ? 1 : 2, serve = m.phase === PHASE.SERVE
+    // The next serve is set up while the picture is dark.
+    if (serve && !seen.serve) { this.place(); this.snap = this.mode !== "demo" }
+    seen.serve = serve
     for (let i = 0; i < active; i++) {
       const p = sim.players[i], free = p.stroke === 0 || p.hit === 1
       if (!free && !seen.swing[i] && p.lead - p.t < 0.07) { seen.swing[i] = 1; this.sound.swish(BIG.includes(STROKES[p.stroke]) ? 1 : 0.3, p.x) }
@@ -370,6 +371,9 @@ export class Play {
       if (rally && h.hit > 0.5 && h.t - h.lead < 0.03 && !(this.mode === "practice" && m.hitter === 1)) this.burst.fire(h.cx, h.cy, h.cz, b.vx, b.vy, b.vz, m.last_speed, clean)
     }
     this.burst.update(dt, this.stage.camera)
+    // A match that waits for a friend does not wait in the dark.
+    this.stalled = m.time === this.time ? this.stalled + dt : 0; this.time = m.time
+    if (!tape.playing && this.stalled < 0.1) this.stage.dip = dip(m)
   }
 
   private tag = new THREE.Vector3()

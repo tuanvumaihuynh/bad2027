@@ -22,6 +22,7 @@ export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash
 export type Stroke = (typeof STROKES)[number]
 export const PHASE = { SERVE: 0, RALLY: 1, DEAD: 2, OVER: 3 } as const
 export const LEAVE = 256
+export const BREAK = 2.1   // seconds from a point to the next serve, as in main.blood
 // How well the computer plays at each level of the menu: Rookie, Pro, Ace. This is the
 // only way from a level to the number the match uses, for the game and for every check.
 export const SKILL = [0.06, 0.175, 0.285] as const
@@ -46,10 +47,16 @@ export const keyOf = (p: PlayerState, before: number) => p.hold || p.button || b
 export const isClean = (m: MatchState, me: PlayerState) => m.hitter === 0 && m.served < 0.5 && (m.clean === 0 ? m.guard < 0 : Math.abs(me.grade) <= m.clean && me.err <= 0.45)
 /** Whether the machine is getting ready to smash. The rally is on by then, but nobody has hit anything. */
 export const winding = (p: PlayerState) => p.button === SMASHES && p.stroke > 0 && p.hit < 0.5
+const cap = (m: MatchState) => m.target > 15 ? 30 : m.target + 4   // the point that ends a game whatever the lead
 /** Whether one more point may end the match. */
 export const atMatchPoint = (m: MatchState) => {
-  const lead = Math.max(m.score0, m.score1), cap = m.target > 15 ? 30 : m.target + 4
-  return lead >= m.target - 1 && m.score0 !== m.score1 || lead === cap - 1
+  const lead = Math.max(m.score0, m.score1)
+  return lead >= m.target - 1 && m.score0 !== m.score1 || lead === cap(m) - 1
+}
+/** How dark the picture is, 0 to 1, round the cut from a point to the next serve. None before the first serve, nor after the last point. */
+export const dip = (m: MatchState) => {
+  const lead = Math.max(m.score0, m.score1), won = lead >= m.target && Math.abs(m.score0 - m.score1) > 1 || lead >= cap(m)
+  return m.phase === PHASE.SERVE && m.hits > 0 ? Math.max(0, 1 - m.timer / 0.2) : m.phase === PHASE.DEAD && !won ? Math.max(0, 1 - (BREAK - m.timer) / 0.14) : 0
 }
 /** Whether the shuttle came down on a target of the practice court. The deep ones reach past the line, and out is out. */
 export const onTarget = (m: MatchState, x: number, z: number) => m.land_in > 0.5 && Math.hypot(m.land_x - x, m.land_z - z) < 0.95

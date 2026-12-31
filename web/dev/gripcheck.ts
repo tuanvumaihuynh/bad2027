@@ -141,16 +141,17 @@ for (const [every, level] of [[2, 1], [1, 1], [2, 2]]) for (let n = 0; n < ids.l
   for (let i = 0; i < 130 * 120; i += every) {
     let by = -1
     for (let k = 0; k < every; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
-    as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match"); if (level < 2) minds[k](a, sim.players[k], sim.m.phase === 1 && sim.m.hitter !== k, by === k) })
-    // The free hand outside the rallies, on top of the body's own travel: from a cheer to the shuttle without a jump.
-    as.forEach((a, k) => { const tip = a.g("f_index03L").bone.getWorldPosition(new V()).sub(a.g("hips").bone.getWorldPosition(new V())); if (i > 60 && sim.m.phase !== 1) free.push(tips[k]!.distanceTo(tip) / STEP / every); tips[k] = tip })
+    const cut = sim.m.phase === 0 && sim.m.timer < STEP * (every - 0.5)
+    as.forEach((a, k) => { const sc = sceneFor(sim, k as 0 | 1); if (cut) { a.arrive(sim.players[k], sc); eyes[k] = watch(pair[k]); tips[k] = undefined } a.update(STEP * every, sim.players[k], sc); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match"); if (level < 2) minds[k](a, sim.players[k], sim.m.phase === 1 && sim.m.hitter !== k, by === k) })
+    // The free hand outside the rallies, on top of the body's own travel: a cheer, and still round the shuttle.
+    as.forEach((a, k) => { const tip = a.g("f_index03L").bone.getWorldPosition(new V()).sub(a.g("hips").bone.getWorldPosition(new V())); if (i > 60 && tips[k] && sim.m.phase !== 1) free.push(tips[k].distanceTo(tip) / STEP / every); tips[k] = tip })
     // An overhead backhand: the back to the net at contact, well turned a tenth of a second before, and only deep in the court.
     as.forEach((a, k) => {
       const p = sim.players[k], yaw = facing(a)
       if (!(p.stroke > 0 && p.backhand && p.cy > 1.75)) return
       if (by === k && !sim.m.served) { turned.push(yaw); depth.push(Math.abs(p.cz)) } else if (!p.hit && Math.abs(p.t - p.lead + 0.1) < STEP * every / 2 + 1e-6) early.push(yaw)
     })
-    // The server, from a second into the wait up to and with the contact. The elbow comes down on the way to the mark.
+    // The server, from a second into the wait up to and with the contact. The view cuts to them on the mark.
     const m = sim.m, a = as[m.server], swings = sim.players[m.server].stroke > 0, up = (a.g("forearmR").p.y - a.g("upper_armR").p.y) * 100 * a.root.scale.y
     if (m.phase === 0) { if (!swings && waited > 1) elbow.push(up); if (swings && waited) { pinch(a, sim.shuttle); waited = 0 } if (swings) swung.push(up); else waited += STEP * every }
     else if (by === m.server && m.served) swung.push(up)
@@ -160,10 +161,11 @@ for (const [every, level] of [[2, 1], [1, 1], [2, 2]]) for (let n = 0; n < ids.l
 for (const [n, id] of ids.entries()) {
   const sim = played, a = athlete(id, 0), mind = turner(`user ${id}`)
   sim.init({ seed: 5 + n, level: 1, style: 0, target: 21, need: 9 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS[ids[(n + 1) % ids.length]]); a.place(sim.players[0].x, sim.players[0].z)
-  const keys = (n % 2 ? feinter(1) : usual)(325 + 123 * n), eye = watch(id); let hits = 0
+  const keys = (n % 2 ? feinter(1) : usual)(325 + 123 * n); let hits = 0, eye = watch(id)
   for (let i = 0; i < 130 * 60; i++) {
     let by = -1
     for (let k = 0; k < 2; k++) { sim.step(keys()); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
+    if (sim.m.phase === 0 && sim.m.timer < STEP * 1.5) { a.arrive(sim.players[0], ownScene(sim)); eye = watch(id) }
     a.update(STEP * 2, sim.players[0], ownScene(sim)); if (i > 60) eye(a, sim.players[0], STEP * 2, by === 0, "user"); mind(a, sim.players[0], sim.m.phase === 1 && sim.m.hitter === 1, by === 0)
   }
 }
