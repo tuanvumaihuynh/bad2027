@@ -63,7 +63,7 @@ function board() {
     $(`#hud-row-${who}`).classList.toggle("is-serving", m.server === i)
   }
 }
-const NAMES: Record<Stroke, Key> = { [NONE]: "None", serveHigh: "High serve", serveShort: "Short serve", clear: "Clear", drop: "Drop", smash: "Smash", drive: "Drive", net: "Net shot", lift: "Lift", block: "Block", kill: "Net kill" }
+const NAMES: Record<Stroke, Key> = { [NONE]: "None", serveHigh: "High serve", serveShort: "Short serve", clear: "Clear", drop: "Drop", smash: "Smash", drive: "Drive", net: "Net shot", lift: "Lift", block: "Block", kill: "Net kill", chop: "Chop" }
 const play: Play = new Play(sim, stage, cast, sound, input, {
   say, board,
   speed(kmh, stroke, mine, counter) {
@@ -92,7 +92,7 @@ function press() {
 const lesson = new Lesson(play, card, () => learned())
 $("#lesson-next").onclick = () => lesson.next()
 const replayer: Replayer = new Replayer(play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
-const TIPS: Key[] = ["Your serve: [W][A][S][D] aim, [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "Hold [L] and press [J] as the rings meet: a smash that turns into a drop", "Press [W] as you let go of a smash to follow it to the net", "[K] aimed long with [W] clears fast over a rival at the net", "Against a smash, run into the ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
+const TIPS: Key[] = ["Your serve: [W][A][S][D] aim, [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "[Space] with [J] chops: it looks like a jump smash and falls short", "Hold [L] and press [J] as the rings meet: a smash that turns into a drop", "Press [W] as you let go of a smash to follow it to the net", "[K] aimed long with [W] clears fast over a rival at the net", "Against a smash, run into the ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
 
 // ---- Screens ----

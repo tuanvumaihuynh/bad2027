@@ -22,16 +22,16 @@ const cam = new THREE.PerspectiveCamera(num("fov", 27), W / H, 0.1, 60)
 const sim = await Sim.load("/sim.wasm"), m = sim.m
 const other: PlayerId = id === "dang" ? "wey" : "dang"
 
-const KEY: Partial<Record<Stroke, number>> = { smash: 64, drive: 64, kill: 64, drop: 32, net: 32 }, show = q.get("show") as Stroke | null
+const KEY: Partial<Record<Stroke, number>> = { smash: 64, drive: 64, kill: 64, drop: 32, net: 32, chop: 32 }, show = q.get("show") as Stroke | null
 // The keys of someone who runs to the ring and holds the wanted shot.
 let wait = 0
 function keys() {
   const me = sim.players[0], go = (x: number, z: number, near: number) => (x < me.x - near ? 1 : x > me.x + near ? 2 : 0) | (z < me.z - near ? 4 : z > me.z + near ? 8 : 0)
   wait -= STEP
-  // &jump=0.2 jumps so long before the swing at a shuttle that was going to be a backhand.
-  const jump = m.side < 0 && me.cy > 1.75 && m.cue < num("jump", -1) ? 128 : 0
+  // &jump=0.2 jumps so long before the swing: at a shuttle that was going to be a backhand, or at any high one with &hand=0.
+  const jump = (m.side < 0 || !hand) && me.cy > 1.75 && m.cue < num("jump", -1) ? 128 : 0, aim = m.lock ? num("aim", 0) : 0   // &aim=1 aims left, 2 right
   if (show && me.stroke && me.hit < 0.5) return me.lead - me.t <= num("left", 0.2) ? KEY[stroke] ?? 16 : 0
-  if (m.phase === 1 && m.hitter === 1 && m.cue < 8 && wait < 0) return jump | (m.lock < 0.5 ? go(m.spot_x, m.spot_z, 0.12) : 0) | (show && m.cue + 0.18 > num("left", 0.2) && !me.show ? m.cue > 0.01 ? KEY[show] ?? 16 : 0 : m.cue > 0.01 || show && num("left", 0.2) > 0.18 ? KEY[stroke] ?? 16 : 0)
+  if (m.phase === 1 && m.hitter === 1 && m.cue < 8 && wait < 0) return jump | aim | (m.lock < 0.5 ? go(m.spot_x, m.spot_z, 0.12) : 0) | (show && m.cue + 0.18 > num("left", 0.2) && !me.show ? m.cue > 0.01 ? KEY[show] ?? 16 : 0 : m.cue > 0.01 || show && num("left", 0.2) > 0.18 ? KEY[stroke] ?? 16 : 0)
   return m.hitter === 0 && !q.has("drift") ? go(num("runx", 0), num("runz", 3.4), 0.15) : 0
 }
 function begin() {
