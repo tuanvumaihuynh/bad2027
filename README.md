@@ -89,6 +89,7 @@ In `web/src`:
 - `words.ts` holds every text in both languages. The English one is the key, so a text without a translation does not compile. Texts in `index.html` are looked up there too.
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
+- `walkon.ts` holds the walk-on before a match against the computer: how each player walks, the tunnel and the camera. It plays while one of the two has not been seen yet since the page opened, and any key of the game skips it.
 - `roster.ts` lists players and rackets with their stats.
 - `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
 - `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` has everyone ready about a second after the page opens.
@@ -102,6 +103,7 @@ cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
+bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor or a joint snaps or shakes
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
 bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the shuttle turns over wrongly or a replay runs at the wrong pace
 bun dev/netplay.ts            # two sides on made-up networks: they must stay the same
