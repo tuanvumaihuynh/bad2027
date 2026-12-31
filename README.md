@@ -6,7 +6,7 @@ BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
 singles against the computer or a friend, or practise against a shuttle machine. There are
 11 players, each with their own look, build and strengths, and 8 rackets.
 
-The match runs in [Blood](https://blood-lang.org), compiled to 57 KB of
+The match runs in [Blood](https://blood-lang.org), compiled to 60 KB of
 WebAssembly. Three.js draws it. There are no animation or audio files: strokes
 are posed in code and solved with inverse kinematics, and sounds are synthesised.
 
@@ -49,6 +49,12 @@ When the rival smashes, a small spot flashes as the racket comes down. Run to it
 and hold or tap J: the racket blocks by itself, better the closer you stand, and
 not at all from far away. One press let go as the rings meet is a perfect block,
 tighter to the net. L sends the smash straight back: faster, and riskier.
+K lifts it to the back line if you load it and let go on time; tapped, it falls short and is smashed again.
+
+A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
+hangs. Aim a clear long and it flies low and fast: worth most when the rival is near the net. The
+computer plays by the same rules. It reads your smash from the swing, more of it the better the level, so
+at Ace a smash at the side line comes back almost half the time, often weakly.
 
 The bar at each player's feet is stamina. From the tenth shot of a rally every stroke
 costs more. Tired players run slower, hit softer and miss more, the computer

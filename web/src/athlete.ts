@@ -504,7 +504,8 @@ export class Athlete {
       // The hips travel at an even speed that brings them there on time.
       const time = Math.min(0.2, p.lead), go = smooth(-time - dt, -time * 0.75, t) * dt / (dt - t)
       this.give.add(from.add(this.spot).sub(this.pelvis).sub(this.give).multiplyScalar(go))
-    } else this.give.multiplyScalar(Math.exp(-14 * dt))
+    // From a long lunge the body takes its time to come back.
+    } else this.give.multiplyScalar(Math.max(Math.exp(-14 * dt), 1 - 9 * dt / Math.max(this.give.length(), 1e-6)))
     this.met = swinging
     this.rest = swinging || sc.incoming ? 0 : damp(this.rest, 1, 5, dt)
     // At contact the sweet spot is on the shuttle; then the hand drifts back.

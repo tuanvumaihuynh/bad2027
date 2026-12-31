@@ -1,40 +1,81 @@
+// Smashes at the side lines and what a clear is worth: how the computer copes with each.
+import assert from "node:assert/strict"
 import { STROKES } from "../web/src/sim.ts"
 import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
 import { sim, play, m, p, o, setP, setM, setS } from "./match.mjs"
 import { usual } from "./usual.mjs"
-const SMASH = 64, DROP = 32, CLEAR = 16
-// One clean smash by the user at the computer waiting at its base.
-export function smashes(level, wide, n = 400, habit = 0, len = 0) {
-  let seed = 77; const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
-  let met = 0, back = 0, inn = 0, x0 = 0; const st = {}
-  const ids = PLAYER_IDS.filter(i => PLAYERS[i].sex === "m")
+const SMASH = 64, CLEAR = 16, UP = 4, AIM = 15, MEN = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m"), LEVELS = ["Rookie", "Pro", "Ace"]
+const pc = v => Math.round(v*100) + "%"
+// One overhead stroke by the user, then whatever the computer makes of it. `make` sets it up for the k-th try.
+function answers(level, n, make) {
+  const r = { met: 0, back: 0, wide: 0, out: 0, quality: 0, kmh: 0, strokes: {} }
   for (let k = 0; k < n; k++) {
-    sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 }); sim.player(1, PLAYERS[ids[k % ids.length]])
-    const x = (rnd()*2 - 1)*1.8, z = 3.8 + 1.6*rnd(), s = rnd() < .5 ? -1 : 1
-    setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 8, timer: 0, habit_x: habit*s, habit_s: habit })
-    setS({ x, y: 2.6, z, vx: 0, vy: 0, vz: 0 })
-    setP(0, { x: x - .15, z: z + .38, y: 0, cx: x, cy: 2.6, cz: z, stroke: 5, lead: .12, t: 0, hit: 0, quality: .85 + .15*rnd(), charge: 1, aim_x: s*wide/2.8, aim_z: len })
-    setP(1, { x: (rnd() - .5)*.7, z: -3.45 + (rnd() - .5)*.4 })
-    const h = m.hits; let c = false
-    while (m.phase === 1 && (m.hits < h + 2)) { sim.step(0); if (!c && m.hits === h + 1) { c = true; inn += m.land_in; x0 += Math.abs(m.land_x) } }
-    if (m.hits >= h + 2) { met++; const q = STROKES[m.last_stroke]; st[q] = (st[q] || 0) + 1; back += m.land_in }
+    const { shot, foe, x, z, match = {} } = make(k)
+    sim.init({ seed: 1 + k*7919, level, style: 0, target: 11, need: 1 }); sim.player(1, PLAYERS[MEN[k % MEN.length]])
+    setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 8, timer: 0, ...match }); setS({ x, y: 2.6, z, vx: 0, vy: 0, vz: 0 })
+    setP(0, { x: x - .15, z: z + .38, cx: x, cy: 2.6, cz: z, lead: .12, t: 0, hit: 0, charge: 1, ...shot }); setP(1, foe)
+    const hits = m.hits
+    while (m.phase === 1 && m.hits === hits) sim.step(0)
+    r.wide += Math.abs(m.land_x)/n; r.out += 1 - m.land_in
+    while (m.phase === 1 && m.hits === hits + 1) sim.step(0)
+    if (m.hits < hits + 2) continue
+    const st = STROKES[m.last_stroke]
+    r.met++; r.back += m.land_in/n; r.quality += m.last_quality; r.strokes[st] = (r.strokes[st] || 0) + 1
+    if (st === "smash") r.kmh += m.last_speed*3.6
   }
-  return `in ${(inn/n*100).toFixed(0)}% at ${(x0/n).toFixed(2)} | met ${(met/n*100).toFixed(0)}% back ${(back/n*100).toFixed(0)}% ${JSON.stringify(st)}`
+  r.quality /= r.met; r.kmh /= r.strokes.smash; r.smashed = (r.strokes.smash || 0)/r.met
+  return r
 }
-// The usual user, but every smash goes for a side line.
-export function liner(seed, at = 2.25) {
+// Clean smashes from around the user's service line and further back, at the computer near its base.
+const smashes = (level, wide, habit = 0) => answers(level, 300, k => {
+  const s = k % 2 ? 1 : -1, r = k*.618 % 1, q = k*.414 % 1
+  return { shot: { stroke: 5, quality: .85 + .15*r, aim_x: s*wide/2.8 }, foe: { x: q*.7 - .35, z: -3.25 - .4*r }, x: 1.8*(2*r - 1), z: 3.8 + 1.6*q, match: { habit_x: habit*s, habit_s: habit } }
+})
+const back = LEVELS.map((name, level) => {
+  const [middle, line, same] = [smashes(level, .6), smashes(level, 2.3), smashes(level, 2.3, .8)]
+  console.log(name.padEnd(6), `returns a smash in the middle ${pc(middle.back)}, at the line ${pc(line.back)} (${line.wide.toFixed(2)} m wide), always the same line ${pc(same.back)}`, JSON.stringify(line.strokes))
+  assert(line.wide > 2.2 && line.out < 9, "these must be good smashes")
+  assert(same.back > line.back, "repeating yourself must help it")
+  assert(middle.back > line.back + .1, "the line must stay the better place to smash at")
+  return line.back
+})
+for (const [level, [lo, hi]] of [[0, .1], [.08, .28], [.32, .52]].entries()) assert(back[level] >= lo && back[level] <= hi, `${LEVELS[level]} returns ${pc(back[level])} of the smashes at the line`)
+
+// Clears from the back at Ace. A clean one takes the force out of its smash, a fast one catches it at the net.
+const clears = (quality, aim_z, z = -3.4) => answers(2, 400, k => ({ shot: { stroke: 3, quality, aim_z, aim_x: k % 2 ? .6 : -.6 }, foe: { x: 0, z }, x: .5*(k % 7 - 3), z: 5 }))
+const kinds = { poor: clears(.55, 0), clean: clears(1, 0), "fast, rival back": clears(1, .55), "fast, rival at the net": clears(1, .55, -2) }
+for (const [name, r] of Object.entries(kinds)) console.log(`${name} clear:`.padEnd(30), `smashed ${pc(r.smashed)} at ${r.kmh.toFixed(0)} km/h, its reply ${pc(r.quality)} clean`)
+const { poor, clean, "fast, rival back": fast, "fast, rival at the net": caught } = kinds
+assert(clean.smashed < poor.smashed - .05 && clean.kmh < .88*poor.kmh, "a clean clear must blunt the smash")
+assert(fast.quality < clean.quality - .1 && caught.quality < fast.quality - .05, "a fast clear must hurry it, most of all from the net")
+assert(caught.smashed < .7*clean.smashed)
+
+// The usual user with one idea: every smash at a side line, or nothing but fast clears.
+function liner(seed) {
   const base = usual(seed); let side = 1, hits = -1
-  return () => { let k = base(); if (hits !== m.hits) { hits = m.hits; side = (seed + hits*7) % 3 ? -Math.sign(o.x || 1) : Math.sign(o.x || 1) }
-    if (m.shot === 5 && m.lock && !m.stale && (k & (SMASH | 15))) { k &= ~15; k |= m.mark_x < side*at - .12 ? 2 : m.mark_x > side*at + .12 ? 1 : 0 } return k }
+  return () => {
+    let k = base()
+    if (hits !== m.hits) { hits = m.hits; side = Math.sign(o.x || 1)*((seed + hits*7) % 3 ? -1 : 1) }
+    if (m.shot === 5 && m.lock && !m.stale && k & (SMASH | AIM)) k = k & ~AIM | (m.mark_x < side*2.25 - .12 ? 2 : m.mark_x > side*2.25 + .12 ? 1 : 0)
+    return k
+  }
 }
-export function match(level, n, who) {
-  const ids = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m"), mix = {}, r = { sm: 0, won: 0 }; let wins = 0, hits = 0, last = false, pts = 0, w = 0, len = 0
-  const st = { reset() { hits = 0 }, observe() { if (m.hits !== hits && m.hits) { hits = m.hits; const q = STROKES[m.last_stroke]; if (m.hitter === 1) { if (!m.served) mix[q] = (mix[q] || 0) + 1; last = false } else { last = q === "smash"; r.sm += last } } }, point() { if (last && m.winner === 0) r.won++; last = false; pts++; w += m.winner === 0; len += m.rally } }
-  for (let g = 0; g < n; g++) wins += play(87 + 47*g, level, who(325 + 123*g), [ids[g % ids.length], ids[(g*3 + 1 + Math.floor(g/8)) % ids.length]], st)
-  const t = Object.values(mix).reduce((a, b) => a + b)
-  return `wins ${wins}/${n} points ${(w/pts*100).toFixed(0)}% rally ${(len/pts).toFixed(1)} | smash ${(r.won/r.sm*100).toFixed(0)}% win outright of ${r.sm} | ` + Object.entries(mix).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v/t*100).toFixed(0)}`).join(" ")
+function clearer(seed) {
+  const base = usual(seed)
+  return () => { let k = base(); if (k & (SMASH | 32)) k = k & ~(SMASH | 32) | CLEAR; return m.shot === 3 && m.lock && !m.stale ? k & ~12 | (m.mark_z > -6.45 ? UP : 0) : k }
 }
-if (import.meta.main) for (const level of process.argv[2] ? [+process.argv[2]] : [0, 1, 2]) {
-  for (const w of [0, 1.2, 1.8, 2.2, 2.4]) console.log(level, "smash aimed at", w, smashes(level, w), "| habit .8:", smashes(level, w, 400, .8))
-  console.log(level, "usual", match(level, 100, usual)); console.log(level, "liner", match(level, 100, liner))
+function games(level, n, player) {
+  const mix = {}; let wins = 0, hits = 0, all = 0
+  const watch = { reset() { hits = 0 }, point() {}, observe() { if (m.hits === hits) return; hits = m.hits; if (m.hitter && !m.served) { const st = STROKES[m.last_stroke]; mix[st] = (mix[st] || 0) + 1; all++ } } }
+  for (let g = 0; g < n; g++) wins += play(87 + 47*g, level, player(325 + 123*g), [MEN[g % MEN.length], MEN[(g*3 + 1 + Math.floor(g/8)) % MEN.length]], watch)
+  return { won: wins/n, share: (...names) => names.reduce((a, st) => a + (mix[st] || 0), 0)/all }
 }
+for (const [level, lo, hi] of [[1, .6, .9], [2, .18, .48]]) {
+  const r = games(level, 80, liner), drives = r.share("drive"), high = r.share("lift", "clear")
+  console.log(LEVELS[level], `loses ${pc(r.won)} of its matches to smashes at the lines; it drives ${pc(drives)} and lifts or clears ${pc(high)}`)
+  assert(r.won >= lo && r.won <= hi, `smashing at the lines wins ${pc(r.won)} at ${LEVELS[level]}`)
+  if (level === 2) assert(drives > .11 && high < .36, "Ace must drive, not lift everything")
+}
+const only = games(1, 30, clearer)
+console.log("Pro loses", pc(only.won), "to nothing but fast clears")
+assert(only.won < .3, "one stroke is not a plan")

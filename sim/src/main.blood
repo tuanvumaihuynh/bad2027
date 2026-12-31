@@ -655,7 +655,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     o.think += 0.09 * (o.height - 1.78)
     // The swing gives a smash away, to the computer as to the user in `telling`: the better it
     // plays, the more of that moment it uses. Its legs still wait for the hit.
-    if st == SMASH || st == KILL { o.think = std.f64.max(0.03, o.think - 1.5 * m.level * (0.22 - 0.016 * (p.guile - 5.0))) }
+    if st == SMASH || st == KILL { o.think = std.f64.max(0.03, o.think - 1.55 * m.level * (0.22 - 0.016 * (p.guile - 5.0))) }
     // Delay the visual cue for a disguised shot, unless the swing has already shown it.
     // Manual movement stays live.
     if i > 0.5 && !auto { o.think = if told { 0.0 } else { 0.009 * (p.guile - 5.0) } }
@@ -674,7 +674,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         if p.cy > 1.75 { m.habit_s += (sm - m.habit_s) * 0.25 }
     }
     o.buffer = 0.0
-    o.err = spread(mut m) * (0.34 - 0.24 * m.level)
+    o.err = spread(mut m) * std.f64.min(0.31, 0.34 - 0.24 * m.level)
     // Turning the racket in front of the body is harder for a tall defender.
     if st == DRIVE || st == SMASH || st == KILL {
         o.err *= 1.0 + 0.8 * (o.height - 1.78)

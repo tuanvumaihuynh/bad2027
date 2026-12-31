@@ -21,7 +21,7 @@ const VI = {
   // How to play
   "Run into the ring on the floor. A yellow ring is a forehand, a blue one a backhand. A high shuttle is a backhand only deep in the corner, when you stop short of running round it.": "Chạy vào vòng tròn trên sàn. Vòng vàng là thuận tay, vòng xanh dương là trái tay. Cầu cao chỉ phải ve trái tay ở góc cuối sân, khi bạn không kịp chạy vòng qua quả cầu.",
   "Hold for a drop, or a net shot at the front. Against a smash, run to the flashing ring and tap or hold it to block. Let go on time to keep it tight.": "Giữ để bỏ nhỏ, hoặc gài lưới khi ở gần lưới. Khi bị đập, chạy tới vòng nhấp nháy rồi bấm hoặc giữ để đỡ. Thả đúng lúc thì cầu rơi sát lưới.",
-  "Hold for a clear. Low shuttles become a lift.": "Giữ để phông cầu ra cuối sân. Cầu thấp thì thành hất cầu.",
+  "Hold for a clear. A clean one pins your rival to the back line, where a smash loses its force. Aim it long, with W, and it flies fast and low: use it when they stand near the net. Low shuttles become a lift; against a smash, load it and let go on time or it falls short.": "Giữ để phông cầu ra cuối sân. Phông chuẩn thì đối thủ bị dồn về vạch cuối, đập yếu hẳn. Ngắm xa bằng W thì cầu bay nhanh và thấp: dùng khi đối thủ đang ở gần lưới. Cầu thấp thì thành hất cầu; khi bị đập, giữ đủ lực rồi thả đúng lúc, không thì cầu rơi ngắn.",
   "Hold for a smash. Below smash height it is a flat drive, and against a smash a counter-drive: fast, but riskier than a block.": "Giữ để đập cầu. Cầu thấp quá thì thành tạt cầu. Khi bị đập thì là phản tạt: nhanh, nhưng dễ hỏng hơn đỡ.",
   "While you hold a shot, steer where it goes. Orange is risky, red will land out.": "Đang giữ phím đánh thì dùng để chỉnh hướng cầu. Cam là dễ ra ngoài, đỏ là chắc chắn ra ngoài.",
   "Let go": "Thả phím", "When the closing ring meets the circle. That is the whole timing.": "Khi vòng thu nhỏ chạm vào vòng tròn. Canh đúng lúc đó là được.",
@@ -66,6 +66,7 @@ const VI = {
   "Late": "Trễ", "Early": "Sớm", "Late by {0} ms": "Trễ {0} ms", "Early by {0} ms": "Sớm {0} ms", "backhand": "trái tay", "Badly placed": "Đứng sai chỗ", "badly placed": "đứng sai chỗ", "Stretched": "Với quá xa",
   "Perfect": "Hoàn hảo", "Perfect backhand": "Trái tay hoàn hảo", "Backhand {0}": "{0} trái tay", "Perfect block": "Đỡ hoàn hảo", "Missed": "Đánh hụt", "On target": "Trúng đích", "Match point": "Điểm quyết định",
   "Your serve: [J] short, [K] high": "Bạn giao cầu: [J] ngắn, [K] cao", "[Shift] leaves a shuttle that is flying out": "[Shift] để bỏ quả cầu sắp ra ngoài", "[Space] jumps for a steeper smash": "[Space] để nhảy, đập sẽ cắm hơn",
+  "[K] aimed long with [W] clears fast over a rival at the net": "[K] rồi ngắm xa bằng [W]: phông nhanh qua đầu đối thủ đang ở gần lưới",
   "Against a smash, run to the flashing ring and press [J] to block": "Bị đập thì chạy tới vòng nhấp nháy, bấm [J] để đỡ", "[L] sends a smash straight back, if you time it": "[L] trả thẳng cú đập, nếu canh đúng lúc",
   "run, aim": "chạy, ngắm", "drop, block": "bỏ nhỏ, đỡ", "clear, lift": "phông, hất", "smash, drive": "đập, tạt", "jump": "nhảy", "leave it": "bỏ cầu", "hide this": "ẩn bảng này",
 
