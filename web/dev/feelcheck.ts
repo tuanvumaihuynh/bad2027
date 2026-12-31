@@ -1,5 +1,5 @@
 // Checks what makes a hit felt: the row of clean hits, the applause that is over before the serve and the
-// view that closes in and the shuttle that turns over. Usage: bun dev/feelcheck.ts
+// view that closes in, the shuttle that turns over and the pace of a replay. Usage: bun dev/feelcheck.ts
 import assert from "node:assert/strict"
 import * as THREE from "three"
 import { Sound } from "../src/audio"
@@ -7,6 +7,7 @@ import { Run } from "../src/run"
 import { Shuttle } from "../src/shuttle"
 import { PHASE, Sim, STEP, STROKES } from "../src/sim"
 import { Stage } from "../src/stage"
+import { Tape } from "../src/tape"
 
 // ---- The row of clean hits ----
 const hit = (hits: number, hitter: number, more = {}) => [{ phase: PHASE.RALLY, hits, hitter, served: 0, clean: 0.05, guard: 0, whiffs: 0, last_stroke: 0, last_speed: 0, ...more }, { grade: 0, err: 0 }] as unknown as Parameters<Run["strike"]>
@@ -92,4 +93,18 @@ for (let i = 0; i < 120 * 90; i++) {
   if (since > 0.2) assert(back.cork.angleTo(straight.cork) < 0.12, "going back does not turn it over again")
 }
 assert(turned > 30, `the racket sends it off feathers first: ${turned} of ${hits} hits`)
+
+// ---- A replay slows down round the hit, and is no longer than it was ----
+{
+  const tape = new Tape(sim), end = states.findIndex((s, i) => i > 300 && (sim.restore(s), m.phase === PHASE.DEAD)) + 100
+  tape.play({ steps: states.slice(end - 250, end), side: 1, stroke: "smash", kmh: 0, shots: 9, good: true, score: [1, 0] })
+  let real = 0, at = 0, seenHits = m.hits, before = sim.raw().slice(0, 3), slowest = 1
+  while (tape.step(1 / 60) >= 0) {
+    real += 1 / 60; at = Math.max(at, tape.rate); slowest = Math.min(slowest, tape.rate)
+    if (m.hits !== seenHits) { seenHits = m.hits; assert(tape.rate < 0.15, "a hit is shown at the slowest"); assert(v.fromArray(sim.raw()).distanceTo(new THREE.Vector3(...before)) < 0.25, "the shuttle does not jump at a hit") }
+    before = sim.raw().slice(0, 3)
+  }
+  assert(slowest < 0.15 && at > 0.6, "slow at the hit, quick elsewhere")
+  assert(real > 3 && real < 7.5, `a replay takes a few seconds, not ${real.toFixed(1)}`)
+}
 console.log("all checks passed")
