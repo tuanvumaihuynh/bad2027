@@ -2022,7 +2022,12 @@ body[data-screen="clips"] #view {
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
+  transition: opacity .05s;
   --hand: #ffe14d;
+}
+
+.loading.is-faint {
+  opacity: .15;
 }
 
 .loading[hidden] {

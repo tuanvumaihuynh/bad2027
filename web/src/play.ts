@@ -30,6 +30,7 @@ export interface Hooks {
 }
 export const FEEDS = ["Mixed", "High", "Short", "Flat", "Smash", "Backhand"] as const, SPEEDS = [1, 0.75, 0.5]
 const BIG = ["smash", "clear", "kill"]
+const FLAT: Stroke[] = ["smash", "kill", "drive"]
 const BEAT = 1.05   // seconds between two beats of the heart
 
 export class Play {
@@ -354,8 +355,10 @@ export class Play {
     // A shuttle out of reach has no stroke to name.
     const on = swing || m.cue < 8 && (me.hold > 0 || me.buffer > 0)
     if (!on || this.mode === "demo" || this.tape.playing || m.phase !== PHASE.RALLY) return null
-    const v = this.tag.set(me.x, me.y + 2.35, me.z).project(this.stage.camera)
-    return { stroke: STROKES[swing ? me.stroke : m.shot], back: me.backhand > 0.5, load: me.charge, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }
+    const stroke = STROKES[swing ? me.stroke : m.shot], px = (v: THREE.Vector3) => ({ x: (v.project(this.stage.camera).x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight })
+    // A drive that meets an attack or another drive sends its speed back.
+    const counter = stroke === "drive" && (m.tell > 0.5 || FLAT.includes(STROKES[m.last_stroke]))
+    return { stroke, counter, back: me.backhand > 0.5, load: me.charge, at: px(this.tag.set(me.x, me.y + 2.35, me.z)), shuttle: px(this.tag.copy(this.shuttle.group.position)) }
   }
 
   private eye = new THREE.Vector3()

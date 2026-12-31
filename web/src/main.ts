@@ -163,10 +163,12 @@ function loading() {
   const l = menu.screen === "hud" ? play.loading : null, box = $("#loading")
   box.hidden = !l
   if (!l) return
-  const name = t(NAMES[l.stroke]), said = l.back ? t("Backhand {0}", name.toLowerCase()) : name, load = Math.round(l.load * 100)
+  const name = t(l.counter ? "Counter-drive" : NAMES[l.stroke]), said = l.back ? t("Backhand {0}", name.toLowerCase()) : name, load = Math.round(l.load * 100)
   $("#loading-name").textContent = said[0].toUpperCase() + said.slice(1); $("#loading-val").textContent = `${load}%`
   box.classList.toggle("is-back", l.back); box.style.setProperty("--load", `${load}%`)
-  box.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`
+  // It clears the way for the shuttle, which must be seen all the way to the racket.
+  box.classList.toggle("is-faint", Math.abs(l.shuttle.x - l.at.x) < box.offsetWidth / 2 + 24 && l.shuttle.y < l.at.y + 24 && l.shuttle.y > l.at.y - box.offsetHeight - 24)
+  box.style.transform = `translate(${l.at.x.toFixed(1)}px, ${l.at.y.toFixed(1)}px) translate(-50%, -100%)`
 }
 
 // ---- A match against a friend ----
