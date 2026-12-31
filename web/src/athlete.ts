@@ -127,6 +127,8 @@ export class Athlete {
   private swayV = new V()
   private lastV = new V()
   private free = fromAuthor(new V(), READY.off)
+  private pinch = new V()  // where the free hand holds the shuttle before a serve
+  private pinched = 0
   private bends = new Map<string, Vec>()   // last bend direction of each limb
   private ease = 1
   private dt = 0.01
@@ -489,6 +491,11 @@ export class Athlete {
     off.addScaledVector(reachOut.clampLength(0, 8 * dt), 1)
     // It travels with the body, and never folds into the shoulder.
     const hold = new V().addVectors(this.pelvis, this.give).setY(clamp(this.pelvis.y + this.give.y - this.hips + 0.09, -0.4, 0.1)).multiplyScalar(0.9).add(off)
+    // Before a serve it holds the shuttle by the feathers, at a height that is the same for tall and short.
+    const holding = sc.phase === PHASE.SERVE && sc.serving && p.hit < 0.5
+    this.pinched = damp(this.pinched, holding ? 1 : 0, 14, dt)
+    if (holding) this.toLocal(this.pinch, sc.shuttle).add(this.t5.set(0.14, 0.09, -0.09))
+    if (this.pinched > 0.01) hold.lerp(this.pinch, this.pinched)
     const la = this.g("upper_armL"); la.p.copy(la.len).applyQuaternion(la.parent!.q).add(la.parent!.p)
     const gapL = new V().subVectors(hold, la.p), room = 0.26 - gapL.length()
     if (room > 0) hold.add(new V(0.3, -0.5, 0.8).multiplyScalar(room * 1.3))
