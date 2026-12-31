@@ -110,6 +110,26 @@ for (const [codes, want] of [["JZ", "serveShort"], ["KX", "serveHigh"]]) for (co
   }
   assert(seen.drive > 5, JSON.stringify(seen))
 }
+// In the backhand corner: from the floor a backhand, and in the air always a forehand.
+{
+  let jumped = 0
+  for (const left of [0, 1]) for (let ahead = 0; ahead <= .6; ahead += .02) {
+    const sg = left ? -1 : 1
+    init(); setM({ phase: PHASE.RALLY, hitter: 1, last_stroke: CLEAR, served: 0, timer: 0 })
+    setS({ x: -.4*sg, y: 2.4, z: -5, vx: -4*sg, vy: 14, vz: 30 }); setP(0, { x: -1*sg, z: 5, think: 0, left })
+    let held = false
+    while (m.phase === PHASE.RALLY && m.hitter === 1) {
+      const on = m.cue < 8 && m.cue > 0 && m.cue < .5
+      held ||= on
+      sim.step((on ? KEYS.KeyL : 0) | (ahead && held && m.cue < ahead ? 128 : 0))
+    }
+    assert.equal(m.hitter, 0, `a jump ${ahead.toFixed(2)} s ahead still hits`)
+    if (!ahead) assert.equal(p.backhand, 1, "a backhand from the floor")
+    assert(!(p.backhand && p.y > 0), `a backhand in the air, jumped ${ahead.toFixed(2)} s ahead`)
+    jumped += p.y > 0
+  }
+  assert(jumped > 20, `only ${jumped} jumps`)
+}
 done("J K L and Z X C in the back court, at the net, against a smash and on serve")
 
 // ---- Stamina ----

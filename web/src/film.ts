@@ -1,0 +1,72 @@
+// Film strips for development: overhead backhands from real play, one row per view.
+// film.html?id=wey&stroke=clear&n=2&views=behind,side&from=-0.6&to=0.5&cols=12
+// The player drills on the practice court; ?match=1 lets the computer play itself instead, seen from &far=1 too.
+import * as THREE from "three"
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { Athlete, ownScene, sceneFor } from "./athlete"
+import { PLAYERS, type PlayerId } from "./roster"
+import { Shuttle } from "./shuttle"
+import { Sim, STEP, STROKES, type Stroke } from "./sim"
+import { Stage } from "./stage"
+
+const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d)
+const id = (q.get("id") ?? "wey") as PlayerId, stroke = (q.get("stroke") ?? "clear") as Stroke, match = q.has("match"), hand = num("hand", 1)
+const views = (q.get("views") ?? "behind,side").split(","), W = num("w", 260), H = num("h", 380), cols = num("cols", 12), from = num("from", -0.6), to = num("to", 0.5)
+Math.random = () => 0.37
+const canvas = document.createElement("canvas"), out = document.createElement("canvas"), g = out.getContext("2d")!
+out.width = W * cols; out.height = H * views.length
+const stage = new Stage(canvas), r = stage.renderer; r.setPixelRatio(1); r.setSize(W, H, false)
+const cam = new THREE.PerspectiveCamera(num("fov", 27), W / H, 0.1, 60)
+const sim = await Sim.load("/sim.wasm"), m = sim.m
+const other: PlayerId = id === "dang" ? "wey" : "dang"
+
+// The keys of someone who runs to the ring and holds the wanted shot.
+let wait = 0
+function keys() {
+  const me = sim.players[0], go = (x: number, z: number, near: number) => (x < me.x - near ? 1 : x > me.x + near ? 2 : 0) | (z < me.z - near ? 4 : z > me.z + near ? 8 : 0)
+  wait -= STEP
+  // &jump=0.2 jumps so long before the swing at a shuttle that was going to be a backhand.
+  const jump = m.side < 0 && me.cy > 1.75 && m.cue < num("jump", -1) ? 128 : 0
+  if (m.phase === 1 && m.hitter === 1 && m.cue < 8 && wait < 0) return jump | (m.lock < 0.5 ? go(m.spot_x, m.spot_z, 0.12) : 0) | (m.cue > 0.01 ? me.cy > 1.75 ? { smash: 64, drop: 32 }[stroke as string] ?? 16 : 16 : 0)
+  return m.hitter === 0 ? go(0, 3.4, 0.15) : 0
+}
+function begin() {
+  sim.init({ seed: num("seed", 5), level: 1, style: 0, target: 21, need: 9 }); (num("far", 0) ? [other, id] : [id, other]).forEach((p, i) => sim.player(i, PLAYERS[p])); wait = 0
+}
+let hits = 0
+function step() {
+  if (match) sim.auto(); else sim.feed(keys(), 5)
+  if (m.hits === hits) return -1
+  hits = m.hits; if (m.hitter === 1) wait = 0.22
+  return m.hitter
+}
+// First find the stroke, then play up to it again with a body.
+begin(); hits = m.hits
+let at = -1, who = 0
+for (let i = 0, n = num("n", 1); i < 120 * 1200 && at < 0; i++) {
+  const by = step(); if (by !== num("far", 0)) continue
+  const p = sim.players[by]
+  if (p.cy > 1.75 && p.backhand === hand && p.y > 0 === q.has("jump") && STROKES[p.stroke] === stroke && --n === 0) { at = i; who = by }
+}
+if (at < 0) throw new Error("no such stroke")
+begin(); hits = m.hits
+const a = new Athlete((await new GLTFLoader().loadAsync("/models/athlete.glb")).scene, id, who as 0 | 1), layer = new THREE.Group(), shuttle = new Shuttle(layer), p = sim.players[who]
+stage.scene.add(a.root, layer); a.place(p.x, p.z)
+await document.fonts.ready
+const sd = who ? -1 : 1, near = views.map(() => new THREE.Vector3())
+let shot = 0
+for (let i = 0; shot < cols && i < at + 300; i++) {
+  step()
+  a.update(STEP, p, who || match ? sceneFor(sim, who as 0 | 1) : ownScene(sim)); shuttle.update(STEP, sim.shuttle, 0, m.phase === 1, false, cam, null)
+  if (i < at + Math.round((from + (to - from) * shot / (cols - 1)) * 120)) continue
+  views.forEach((view, k) => {
+    const dir = { behind: [0.25, 0.3, 1], side: [-1, 0.1, 0.1], front: [0.1, 0.12, -1], other: [1, 0.1, 0.1], top: [0, 1, 0.01], game: [0, 0.62, 1] }[view]!
+    const eye = near[k].set(p.x, num("eye", 1.3) + p.y / 2, p.z)
+    cam.position.copy(eye).add(new THREE.Vector3(dir[0] * sd, dir[1], dir[2] * sd).normalize().multiplyScalar(num("dist", 5.6))); cam.lookAt(eye)
+    r.render(stage.scene, cam); g.drawImage(canvas, shot * W, k * H)
+    if (!k) { g.fillStyle = "#fff"; g.font = "600 17px sans-serif"; g.fillText(((i - at) / 120).toFixed(2) + " s", shot * W + 8, 22) }
+  })
+  if (i === at) console.log(`contact ${(p.cx - p.x).toFixed(2)} ${p.cy.toFixed(2)} ${(p.cz - p.z).toFixed(2)}, lead ${p.lead.toFixed(2)}`)
+  shot++
+}
+out.id = "strip"; document.body.append(out); document.title = "ready"

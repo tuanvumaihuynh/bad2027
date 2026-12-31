@@ -7,6 +7,7 @@ import { NONE, type Stroke } from "./sim"
 export type V3 = [number, number, number]
 export interface Key {
   t: number
+  turn: number     // where the whole body faces; everything below is in that frame
   hip: number      // hip yaw
   chest: number    // chest yaw
   lean: number     // chest pitch, positive forward
@@ -20,7 +21,7 @@ export interface Key {
 }
 
 const k = (t: number, hip: number, chest: number, lean: number, roll: number, sink: number,
-  grip: V3, dir: V3, face: V3, elbow: V3, off: V3): Key => ({ t, hip, chest, lean, roll, sink, grip, dir, face, elbow, off })
+  grip: V3, dir: V3, face: V3, elbow: V3, off: V3): Key => ({ t, turn: 0, hip, chest, lean, roll, sink, grip, dir, face, elbow, off })
 
 export const READY: Key = k(0, 0, 4, 24, 0, 0.13, [0.24, 1.08, 0.42], [-0.22, 0.62, 0.75], [0.3, -0.7, 0.65], [0.45, -0.85, -0.3], [-0.26, 1.10, 0.40])
 
@@ -39,22 +40,26 @@ const overhead = (power: number, end: V3, through: number): Key[] => [
   { ...READY, t: 0.5 },
 ]
 
-// Waiting for a high shuttle in the backhand corner: the back to the net, elbow leading.
-export const BACK_LOADED: Key = k(0, -118, -148, 4, -4, 0.1, [-0.23, 1.27, -0.16], [0.32, 0.62, -0.53], [-0.94, 0.1, -0.03], [-0.63, -0.06, 0.71], [-0.07, 1.12, -0.44])
+// The overhead backhand is posed facing away from the net: the whole body has turned by AWAY, to the
+// left of a right-hander, and the lengths are in that turned frame. So the shuttle is in front of the chest.
+const AWAY = -155
+const away = (...of: Parameters<typeof k>): Key => ({ ...k(...of), turn: AWAY })
 
-// The overhead backhand: the back faces the net, the elbow goes up first and the
-// forearm whips the racket over it. It stops short instead of swinging through, and
-// the body turns back to the court only when the shuttle is gone.
+// Waiting for it: the racket shoulder towards the corner, the racket up in front of the chest.
+export const BACK_LOADED: Key = away(0, -8, -28, 7, 0, 0.13, [-0.02, 1.36, 0.36], [-0.66, 0.62, 0.05], [0.3, 0.1, -0.9], [0.8, 0.15, 0.45], [-0.34, 1.10, 0.20])
+
+// The elbow goes up first, the racket head drops behind it, and the forearm whips it up to a contact high
+// above the racket shoulder. The arm stops there; only then do the feet bring the body round to the net.
 // `low` runs to 1 for a shuttle at head height: the racket then lies flatter, out to the side, and the knees need not fold.
-const overBack = (end: V3, through: number, low: number): Key[] => [
+const overBack = (end: V3, through: number, low: number, crouch: number): Key[] => [
   { ...BACK_LOADED, t: -0.32 },
-  k(-0.19, -120, -154, 6, -4, 0.12, [-0.28, 1.4, -0.06], [0.89, -0.1, -0.75], [-0.85, 0.2, -0.01], [-0.23, 0.09, 0.54], [-0.13, 1.1, -0.43]),
-  k(-0.1, -122, -156, 0, -3, 0.07, [-0.31, 1.62, -0.14], [0.17, -0.39, -0.82], [-0.85, 0.3, 0.01], [-0.42, 0.9, 0.38], [-0.09, 1.06, -0.42]),
-  k(-0.045, -120, -152, -4, -2, 0.03, [-0.33, 1.82 - 0.38 * low, -0.15], [0.42, 0.18, -0.84], [-0.64, 0.7, 0.08], [-0.19, 0.64, 0.67], [-0.05, 1.02, -0.41]),
-  k(0, -116, -146, -6, 0, 0, [-0.35, 1.94 - 0.38 * low, -0.11], [end[0] - 0.42 * low, end[1] - 0.42 * low, end[2]], [0, -0.2, 0.97], [-0.51, -0.15, 0.66], [-0.02, 1, -0.4]),
-  k(0.05, -110, -136, -3, 0, 0.02, [-0.4, 1.88 - 0.38 * low, 0.04], [-0.25, 0.77 - 0.35 * through, 0.35], [0, -0.75, 0.6], [-0.21, -0.11, 0.94], [-0.05, 1.02, -0.4]),
-  k(0.13, -94, -114, 5, 0, 0.07, [-0.39, 1.66, 0.22], [0.1, 1.00 - 0.6 * through, 0.45], [0.1, -0.8, 0.4], [-0.32, -0.7, -0.34], [-0.17, 1.08, -0.36]),
-  k(0.3, -50, -56, 15, 0, 0.12, [-0.1, 1.3, 0.46], [0.05, 0.61, 0.35], [0.2, -0.7, 0.6], [0.59, -0.49, -0.19], [-0.4, 1.12, -0.04]),
+  away(-0.19, -10, -36, 9, 2, 0.12 + crouch, [0.00, 1.50 - 0.15 * low, 0.40], [-0.90, -0.20, 0.15], [0.3, 0.5, -0.7], [0.8, 0.50, 0.45], [-0.34, 1.06, 0.18]),
+  away(-0.1, -8, -28, 4, 0, 0.07 + crouch * 0.6, [0.08, 1.64 - 0.22 * low, 0.42], [-0.80, -0.50, 0.20], [0.3, 0.5, -0.7], [0.75, 0.70, 0.4], [-0.38, 1.02, 0.06]),
+  away(-0.045, -3, -12, -2, -2, 0.02, [0.18, 1.80 - 0.34 * low, 0.38], [-0.80, 0.15, 0.40], [0.3, 0.3, -0.8], [0.8, 0.3, 0.3], [-0.40, 1.00, -0.04]),
+  away(0, 2, 2, -5, -3, 0, [0.26, 1.95 - 0.38 * low, 0.24], [end[0] + 0.42 * low, end[1] - 0.42 * low, end[2]], [0.34, -0.2, -0.94], [0.8, -0.1, 0.3], [-0.40, 0.98, -0.10]),
+  away(0.05, 4, 8, -4, -3, 0.02, [0.32, 1.90 - 0.38 * low, 0.18], [0.30, 0.85 - 0.45 * through, -0.35 - 0.35 * through], [0.4, -0.6, -0.6], [0.8, -0.2, 0.2], [-0.40, 0.98, -0.10]),
+  away(0.14, 4, 10, 2, 0, 0.08, [0.40, 1.72 - 0.26 * through - 0.2 * low, 0.20], [0.42, 0.85 - 0.75 * through, -0.35 - 0.4 * through], [0.5, -0.5, -0.5], [0.7, -0.5, 0.1], [-0.38, 1.02, 0.00]),
+  { ...k(0.33, 0, 4, 14, 0, 0.13, [0.32, 1.22, 0.36], [0.10, 0.85, 0.20], [0.4, -0.5, 0.2], [0.6, -0.7, -0.1], [-0.34, 1.08, 0.26]), turn: AWAY * 0.42 },
   { ...READY, t: 0.55 },
 ]
 
@@ -99,7 +104,8 @@ const serveShort: Key[] = [
 
 const smash = overhead(1, [-0.22, 0.92, 0.32], 1), clear = overhead(0.8, [-0.24, 0.96, 0.12], 0.75)
 const drop = overhead(0.55, [-0.22, 0.90, 0.38], 0.45), kill = overhead(0.5, [-0.22, 0.84, 0.50], 0.5)
-const backs: Partial<Record<Stroke, [end: V3, through: number]>> = { smash: [[-0.14, 0.92, 0.32], 1], clear: [[-0.14, 0.98, 0.08], 0.7], drop: [[-0.14, 0.92, 0.34], 0.3] }
+// The racket at contact, how far it swings through, and how deep the knees load it.
+const backs: Partial<Record<Stroke, [end: V3, through: number, crouch: number]>> = { smash: [[0.10, 0.94, -0.28], 1, 0.06], clear: [[0.06, 0.99, -0.04], 0.6, 0.03], drop: [[0.08, 0.95, -0.24], 0.15, 0] }
 // Underarm strokes adapt to the height of the shuttle: the lower it is, the
 // more the racket hangs. The second number is how far the racket swings through.
 const SWING: Partial<Record<Stroke, number>> = { drive: 1, net: 0.1, lift: 1, block: 0.15 }
@@ -108,7 +114,7 @@ const twentieth = (x: number, a: number, b: number) => Math.round(Math.max(a, Ma
 function backhandOver(stroke: Stroke, height: number): Key[] {
   const low = twentieth((2.4 - height) / 0.6, 0, 1), id = stroke + "over" + low
   let keys = made.get(id)
-  if (!keys) made.set(id, keys = overBack(...backs[stroke]!, low))
+  if (!keys) made.set(id, keys = overBack(backs[stroke]![0], backs[stroke]![1], low, backs[stroke]![2]))
   return keys
 }
 function underarm(stroke: Stroke, backhand: boolean, height: number): Key[] {
@@ -133,7 +139,7 @@ export function keysFor(stroke: Stroke, backhand: boolean, height: number): Key[
   }
 }
 
-const NUM = ["hip", "chest", "lean", "roll", "sink"] as const
+const NUM = ["turn", "hip", "chest", "lean", "roll", "sink"] as const
 const VEC = ["grip", "dir", "face", "elbow", "off"] as const
 
 export const clone = (a: Key): Key => ({ ...a, grip: [...a.grip], dir: [...a.dir], face: [...a.face], elbow: [...a.elbow], off: [...a.off] })
@@ -200,7 +206,7 @@ const pumps = (t: number, gap = 0.5, n = 3) => { const i = Math.floor(max(0, t -
 const ready = (o: Partial<Key>): Key => ({ ...clone(READY), ...o })
 // The racket hangs from a loose arm.
 const HANG: Pick<Key, "grip" | "dir" | "face" | "elbow"> = { grip: [0.31, 0.86, 0.10], dir: [0.12, -0.72, 0.62], face: [0.9, 0.1, 0.2], elbow: [0.6, -0.2, -0.8] }
-const stand = (o: Partial<Key>): Key => ({ t: 0, hip: 0, chest: 0, lean: 4, roll: 0, sink: 0.02, ...HANG, off: [-0.28, 0.90, 0.08], ...o })
+const stand = (o: Partial<Key>): Key => ({ t: 0, turn: 0, hip: 0, chest: 0, lean: 4, roll: 0, sink: 0.02, ...HANG, off: [-0.28, 0.90, 0.08], ...o })
 
 // The plain player of the first version.
 export const PLAIN: Manner = {

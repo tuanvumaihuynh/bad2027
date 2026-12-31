@@ -166,6 +166,18 @@ for (const [n, id] of ids.entries()) {
     a.update(STEP * 2, sim.players[0], ownScene(sim)); mind(a, sim.players[0], sim.m.phase === 1 && sim.m.hitter === 1, by === 0)
   }
 }
+// Between two people, each sees the other shape up just as they do themselves, also when they let a shuttle go.
+{
+  const sim = await Sim.from(wasm), over = await Sim.from(wasm), hands = [usual(155), usual(385)]; let differ = 0, backs = 0
+  sim.init({ seed: 5, level: 0, style: 0, target: 21, need: 9 }); sim.two()
+  const keys = (i: number) => { played.restore(sim.raw()); if (i) played.turn(); return hands[i]() }
+  for (let i = 0; i < 120 * 600; i++) {
+    sim.versus(keys(0), keys(1)); over.restore(sim.raw()); over.turn()
+    const a = ownScene(sim, 1), b = ownScene(over, 0); backs += Number(a.back === 1)
+    differ += Number(a.back !== b.back || a.highFor !== b.highFor || Math.abs(a.reach - b.reach) > 1e-9)
+  }
+  range(`pictures that differ between two ends, with ${backs} of a turned back`, [differ, backs ? 0 : 1], 0, 0, "steps")
+}
 // Back from a replay into a serve: the first picture already shows the shuttle in the hand.
 for (const id of ids) for (const won of [0, 1]) {
   const sim = await Sim.from(wasm), a = athlete(id, 0), me = sim.players[0]; sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); sim.step(0); a.place(me.x, me.z)
@@ -193,7 +205,7 @@ for (const id of ids) {
 range(`racket to shuttle in ${miss.length} contacts`, miss, 0, 0.5, "cm")
 range("wrist bend", wrist, 0, 65, "deg"); range("forearm turn", roll, 0, 110, "deg")
 range(`elbow over the shoulder in ${elbow.length} moments before serves`, elbow, -28, -12, "cm"); range("elbow over the shoulder in a serve", swung, -28, 0, "cm")
-range(`finger and thumb to the feathers at ${sunk.length} moments of serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg"); range(`chest turned from the net in ${turned.length} overhead backhands`, turned, 130, 175, "deg"); range("the same a tenth of a second before", early, 90, 175, "deg"); range("their distance from the net", depth, 4.4, 8, "m"); range("free hand between rallies", free, 0, 9, "m/s")
+range(`finger and thumb to the feathers at ${sunk.length} moments of serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg"); range(`chest turned from the net in ${turned.length} overhead backhands`, turned, 130, 175, "deg"); range("the same a tenth of a second before", early, 130, 180, "deg"); range("their distance from the net", depth, 4.4, 8, "m"); range("free hand between rallies", free, 0, 9, "m/s")
 if (undone.length) console.log("     undone:", undone.slice(0, 8).join("; "))
 range(`backs turned for nothing, next to ${turns} for a backhand`, [undone.length], 0, 0, "times")
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")

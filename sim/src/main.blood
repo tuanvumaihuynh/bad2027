@@ -379,8 +379,8 @@ fn stance(i: f64, p: Player, px: f64, cx: f64, cy: f64, cz: f64, hand: f64) -> S
     let cross = sd * hand_sign(p)
     let r = (cx - px) * cross
     if cy > 1.75 && hand < 0.0 {
-        // Overhead backhand: back to the net, the shuttle level with the body on the non-racket side.
-        return Stance { x: cx - cross * clamp(r, -0.62, -0.36), z: cz + sd * BEHIND, backhand: 1.0 }
+        // Overhead backhand: nearer the net than the shuttle, which is in front of the chest once the back is turned.
+        return Stance { x: cx - cross * clamp(r, -0.4, -0.26), z: cz - sd * PAST, backhand: 1.0 }
     }
     if cy > 1.75 {
         // Overhead: under and slightly behind the shuttle.
@@ -397,12 +397,12 @@ fn stance(i: f64, p: Player, px: f64, cx: f64, cy: f64, cz: f64, hand: f64) -> S
 // round. Everywhere else a high shuttle is taken on the forehand, round the head if need be.
 const DEEP: f64 = 4.7
 const WIDE_LEFT: f64 = 0.6
-const BEHIND: f64 = 0.04
-// `was` is the hand chosen before: a backhand stays one a little further out.
+const PAST: f64 = 0.32
+// Nobody jumps with the back to the net. `was` is the hand chosen before: a backhand stays one a little further out.
 fn cornered(p: Player, was: f64) -> bool {
     let sd = if p.cz > 0.0 { 1.0 } else { -1.0 }
     let keep = if was < 0.0 { 0.2 } else { 0.0 }
-    p.cz * sd > DEEP - keep && p.cx * sd * hand_sign(p) < keep - WIDE_LEFT
+    p.y <= 0.0 && p.vy <= 0.0 && p.cz * sd > DEEP - keep && p.cx * sd * hand_sign(p) < keep - WIDE_LEFT
 }
 
 fn hop_at(p: Player, t: f64) -> f64 {
@@ -1016,15 +1016,15 @@ fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32) {
     p.cx = at.cx
     p.cy = at.cy
     p.cz = at.cz
-    if m.lock < 0.5 { m.side = if hard { hand_for(m, 0.0, p, at.lead, hard, m.side) } else { own_hand(p, m.side) } }
+    if m.lock < 0.5 || m.side < 0.0 && p.cy > 1.75 && p.y > 0.0 { m.side = if hard { hand_for(m, 0.0, p, at.lead, hard, m.side) } else { own_hand(p, m.side) } }
     p.backhand = if m.side < 0.0 { 1.0 } else { 0.0 }
     if !hard {
         // The middle of all the places from which either hand reaches it.
         m.spot_x = p.cx + (if p.cy > 1.75 { 0.12 * hand_sign(p) } else { 0.0 })
         m.spot_z = p.cz + (if p.cy > 1.75 { 0.38 } else { 0.55 })
     } else if p.cy > 1.75 {
-        m.spot_x = if m.side < 0.0 { p.cx + 0.52 * hand_sign(p) } else { p.cx - 0.15 * hand_sign(p) }
-        m.spot_z = p.cz + (if m.side < 0.0 { BEHIND } else { 0.38 })
+        m.spot_x = if m.side < 0.0 { p.cx + 0.33 * hand_sign(p) } else { p.cx - 0.15 * hand_sign(p) }
+        m.spot_z = p.cz + (if m.side < 0.0 { 0.0 - PAST } else { 0.38 })
     } else {
         m.spot_x = p.cx - 0.62 * m.side * hand_sign(p)
         m.spot_z = p.cz + 0.55
@@ -1133,8 +1133,19 @@ fn human(mut m: Match, input: u32) {
         p.aim_z = clamp(p.aim_z + axis(keys, 8, 4) * AIM * DT, -1.0, 1.0)
     }
     if bit(fresh_bits, 128) && p.y <= 0.0 && p.vy <= 0.0 && p.stam > 0.05 {
-        p.vy = 3.35
-        spend(mut p, 0.025)
+        // A jump asks for the forehand. Too late for that, with the back already at the net or the
+        // shuttle too far round, the feet stay on the floor for the backhand.
+        let turned_back = p.cy > 1.75 && (if swinging { p.backhand > 0.5 } else { known && m.side < 0.0 })
+        let air = m
+        air.p0 = p
+        air.p0.vy = 3.35
+        air.side = 1.0
+        let round = plan(air, 0.0, B_SMASH, lead, 2.4, was, 1.2, false)
+        if !turned_back || !swinging && was > 0.25 && round.ok && round.p.cy > 1.75 {
+            if turned_back { m.side = 1.0 }
+            p.vy = 3.35
+            spend(mut p, 0.025)
+        }
     }
     m.p0 = p
     // A block that began with the key down is still timed if the key comes up now.
