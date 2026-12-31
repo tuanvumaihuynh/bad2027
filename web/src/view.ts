@@ -2,7 +2,8 @@
 import * as THREE from "three"
 import { PHASE, type Body, type MatchState, type PlayerState } from "./sim"
 
-// At rest the picture ends this high over the net, and so much higher for every metre nearer the camera.
+// Over this height at the net, and so much more for every metre nearer the camera, a shuttle draws the view back. At rest the
+// picture ends about 0.9 m higher: the camera takes a moment to get going, so it has to start before it is needed.
 const EDGE = 4.5, SLOPE = 0.26
 // A metre over that edge counts GAIN steps, up to MOST. Each step moves the camera back and its aim up, in metres.
 const GAIN = 1.2, MOST = 4, BACK = 1.5, UP = 0.6

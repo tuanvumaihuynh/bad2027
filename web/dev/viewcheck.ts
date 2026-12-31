@@ -24,7 +24,10 @@ for (let g = 0; g < count; g++) {
     reset() {}, point() {},
     observe() {
       const s = sim.shuttle, rally = m.phase === PHASE.RALLY
-      if (rally && m.hits !== hits) { hits = m.hits; shots++; gone = timed = false; still = far() }
+      if (rally && m.hits !== hits) {
+        if (m.hitter === 0 && !m.served) note("met", far())
+        hits = m.hits; shots++; gone = timed = false; still = far()
+      }
       if (rally && m.hitter === 1 && m.cue < 0.2 && !timed) { timed = true; note("back", far()) }
       if (m.phase === PHASE.SERVE && !serve) cut = true   // as in Play, which sets up the next serve in the dark
       serve = m.phase === PHASE.SERVE
@@ -48,10 +51,10 @@ for (let g = 0; g < count; g++) {
 }
 const pc = (x: number) => (100 * x).toFixed(1) + "%", n = (k: string) => [0.5, 0.95, 1].map(q => at(k, q).toFixed(1)).join(" / ")
 console.log(`${shots} shots: ${pc(lost / shots)} leave the picture, ${pc(out / frames)} of the time; the near player is at most ${pc(at("small", 1))} smaller`)
-console.log(`median / 95% / most: speed ${n("speed")} m/s, acceleration ${n("push")} m/s2, jerk ${n("jerk")} m/s3, still away 0.2 s before my hit ${n("back")} m, drawn back by a flat or short shot ${n("drawn")} m`)
+console.log(`median / 95% / most: speed ${n("speed")} m/s, acceleration ${n("push")} m/s2, jerk ${n("jerk")} m/s3, still away 0.2 s before my hit ${n("back")} m and at it ${n("met")} m, drawn back by a flat or short shot ${n("drawn")} m`)
 assert(lost / shots < 0.1 && out / frames < 0.08, "the shuttle stays in the picture")
 assert(at("small", 1) < 0.25, "the near player stays large")
 assert(at("push", 1) < 100, "no jerk")
-assert(at("back", 0.95) < 3, "it is back, or nearly, when a shot is to be timed")
+assert(at("back", 0.95) < 3 && at("met", 0.95) < 1.2, "it is well on its way 0.2 s before a hit of the user, and back, or nearly, at the hit")
 assert(at("drawn", 0.95) < 0.3, "smashes, drives, drops and net shots leave it alone")
 console.log("all checks passed")
