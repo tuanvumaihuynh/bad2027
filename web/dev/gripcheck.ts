@@ -128,7 +128,7 @@ for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
     for (let k = 0; k < every; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
     as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match") })
     // The free hand outside the rallies, on top of the body's own travel: from a cheer to the shuttle without a jump.
-    as.forEach((a, k) => { const tip = a.g("f_index03L").p.clone().sub(a.g("hips").p); if (i > 60 && sim.m.phase !== 1) free.push(tips[k]!.distanceTo(tip) / STEP / every); tips[k] = tip })
+    as.forEach((a, k) => { const tip = a.g("f_index03L").bone.getWorldPosition(new V()).sub(a.g("hips").bone.getWorldPosition(new V())); if (i > 60 && sim.m.phase !== 1) free.push(tips[k]!.distanceTo(tip) / STEP / every); tips[k] = tip })
     // The server, from a second into the wait up to and with the contact. The elbow comes down on the way to the mark.
     const m = sim.m, a = as[m.server], swings = sim.players[m.server].stroke > 0, up = (a.g("forearmR").p.y - a.g("upper_armR").p.y) * 100 * a.root.scale.y
     if (m.phase === 0) { if (!swings && waited > 1) elbow.push(up); if (swings && waited) { pinch(a, sim.shuttle); waited = 0 } if (swings) swung.push(up); else waited += STEP * every }
