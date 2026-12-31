@@ -767,9 +767,9 @@ export class Athlete {
       return null
     }
     if (!this.dive) {
-      // Towards the shuttle, or, for a picture that cuts in later, the way they slide. That one has to work out the
-      // time on the floor for itself, like `recovery` in the match.
-      let x = before ? p.cx - p.x : p.vx, z = before ? p.cz - p.z : p.vz
+      // Towards where they meet the shuttle. A picture that cuts in later has to work out the time on the floor
+      // for itself, like `recovery` in the match.
+      let x = p.cx - p.x, z = p.cz - p.z
       const long = Math.hypot(x, z)
       if (long < 0.05) { x = 0; z = this.facing === 0 ? -1 : 1 } else { x /= long; z /= long }
       let turn = Math.atan2(x, z) - base; turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI))
