@@ -29,7 +29,7 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v))
 // No two hits are alike: a factor of up to `by` either way.
 const vary = (by: number) => 1 + (Math.random() * 2 - 1) * by
 const MURMUR = 0.05
-const SCALE = [0, 2, 4, 7, 9, 12]   // semitones: every clean hit in a row rings one step higher
+const SCALE = [0, 2, 4, 7, 9]   // semitones: every clean hit in a row rings one step higher, for two octaves
 
 export class Sound {
   private c: AudioContext | null = null
@@ -39,7 +39,7 @@ export class Sound {
   private room!: ConvolverNode
   volume = 0.8
   private murmur = MURMUR
-  private busy = 0            // until then a cheer or a gasp has the crowd
+  private loud = 0            // until then a cheer or a gasp has the crowd
 
   start() {
     if (this.c) { void this.c.resume(); return }
@@ -130,7 +130,7 @@ export class Sound {
   // The middle of the strings: a brighter crack on top of the hit, and a note that
   // climbs with `run`, the clean hits in a row.
   sweet(stroke: Stroke, x: number, run: number) {
-    const v = VOICES[stroke], g = 0.35 + 0.65 * v.level, hz = 1180 * 2 ** (SCALE[Math.min(run, SCALE.length) - 1] / 12), pan = x / 5
+    const v = VOICES[stroke], g = 0.35 + 0.65 * v.level, up = Math.min(run - 1, SCALE.length * 2), hz = 940 * 2 ** (Math.floor(up / SCALE.length) + SCALE[up % SCALE.length] / 12), pan = x / 5
     this.burst(7400, 0.7, g * 0.5, 0.02, "highpass", pan, 0, 0.3)
     this.tone(hz, hz, g * 0.17, 0.34, "sine", pan, 0.004, 0.5)
     this.tone(hz * 2.76, hz * 2.74, g * 0.06, 0.16, "sine", pan, 0.004, 0.3)
@@ -169,18 +169,18 @@ export class Sound {
   // Raises the murmur by `by` within `rise` seconds, and lets it fall back from `hold` on.
   private swell(by: number, rise: number, hold: number, fall: number) {
     const t = this.c!.currentTime, g = this.crowd.gain
-    this.murmur = MURMUR
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t)
-    g.linearRampToValueAtTime(MURMUR + by, t + rise); g.setTargetAtTime(MURMUR, t + hold, fall)
-    this.busy = t + hold + fall * 2
+    g.linearRampToValueAtTime(MURMUR + by, t + rise); g.setTargetAtTime(this.murmur, t + hold, fall)
+    this.loud = t + hold
     return t
   }
-  /** How loud the hall murmurs between its cheers: 0 holds its breath, 1 is as usual, more is excitement. Asked every frame. */
+  /** How loud the hall murmurs between its cheers: 0 holds its breath, 1 is as usual, more is excitement. A cheer then falls to that. Asked every frame. */
   mood(level: number) {
     const c = this.c, to = MURMUR * level
-    if (!c || c.currentTime < this.busy || Math.abs(to - this.murmur) < MURMUR * 0.15) return
+    if (!c || Math.abs(to - this.murmur) < MURMUR * 0.15) return
     this.murmur = to
-    this.crowd.gain.cancelScheduledValues(c.currentTime); this.crowd.gain.setTargetAtTime(this.murmur, c.currentTime, 0.7)
+    const g = this.crowd.gain, from = Math.max(c.currentTime, this.loud)
+    g.cancelScheduledValues(from); g.setTargetAtTime(to, from, 0.5)
   }
   // Hundreds of open mouths: "ooh" rises, "aww" sinks.
   gasp(power: number, up: boolean) {
