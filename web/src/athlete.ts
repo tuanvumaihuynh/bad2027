@@ -392,6 +392,13 @@ export class Athlete {
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
 
+  /** Puts the player on their mark for a serve as if they had stood there for a while: the pose, both feet and the free hand are settled before anyone looks. */
+  arrive(p: PlayerState, sc: Scene) {
+    this.place(p.x, p.z); this.weight = 0
+    for (let i = 0; i < 24; i++) this.update(1 / 30, p, sc)
+    this.falls.length = 0
+  }
+
   private t1 = new V(); private t2 = new V(); private t3 = new V(); private t4 = new V(); private t5 = new V()
   private q3 = new Q(); private q4 = new Q()
 

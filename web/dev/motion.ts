@@ -7,7 +7,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete, sceneFor } from "../src/athlete"
 import { KITS } from "../src/kit"
 import { PLAYERS, type PlayerId } from "../src/roster"
-import { Sim, STROKES, STEP } from "../src/sim"
+import { PHASE, Sim, STROKES, STEP } from "../src/sim"
 ;(globalThis as any).self = globalThis
 const secs = Number(process.argv[2] ?? 240), seed = Number(process.argv[3] ?? 5)
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
@@ -30,7 +30,10 @@ for (let i = 0; i < secs * 120; i += 2) {
   const before = [sim.shuttle.x, sim.shuttle.y, sim.shuttle.z]
   for (let k = 0; k < 2; k++) { sim.auto(); if (sim.m.hits !== last) { last = sim.m.hits; struck = sim.m.hitter } }
   A.forEach((a, n) => {
-    const p = sim.players[n], sc = sceneFor(sim, n as 0 | 1), from = performance.now()
+    const p = sim.players[n], sc = sceneFor(sim, n as 0 | 1)
+    // The cut to the next serve is a jump nobody sees.
+    if (sim.m.phase === PHASE.SERVE && sim.m.timer < STEP * 1.5) { a.arrive(p, sc); prev[n].clear(); planted[n] = [false, false] }
+    const from = performance.now()
     a.update(STEP * 2, p, sc); cost.push(performance.now() - from)
     a.root.updateMatrixWorld(true)
     const name = STROKES[p.stroke] + (p.backhand ? "-bh" : "") + (p.y > 0.05 ? "^" : "")

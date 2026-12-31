@@ -5,7 +5,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete, sceneFor, type Scene } from "../src/athlete"
-import { PLAYERS, type PlayerId } from "../src/roster"
+import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
 import { PHASE, Sim, STEP, type PlayerState } from "../src/sim"
 ;(globalThis as any).self = globalThis
 let dice = Number(process.argv[2] ?? 1); Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
@@ -98,5 +98,31 @@ for (const [slow, fps] of [[0.12, 60], [0.12, 120], [0.12, 240]]) {
   console.log(`a minute of play, ${rally.toFixed(0)} s of it rallies: ${steps} steps, ${grips} of them braking or turning`)
   assert(deep > -0.006, `shoes stay on the floor in the deepest lunges, not ${(-deep * 100).toFixed(1)} cm in it`)
   assert(grips > 5 && grips < steps * 0.6, "shoes grip in some steps, not in most")
+}
+// ---- The cut to a serve: from any end of a rally both stand there at once, as they go on standing ----
+{
+  const sim = await Sim.from(await buf("../public/sim.wasm")), JOINTS = ["hips", "spine003", "head", "upper_armR", "forearmR", "handR", "upper_armL", "forearmL", "handL", "thighL", "shinL", "footL", "thighR", "shinR", "footR"]
+  let cuts = 0, most = 0, where = "", cost = 0
+  for (const [n, id] of PLAYER_IDS.entries()) {
+    const pair = [id, PLAYER_IDS[(n + 1) % PLAYER_IDS.length]], a = pair.map((id, i) => body(id, i as 0 | 1)), first: THREE.Quaternion[][] = [], feet: THREE.Vector3[][] = []
+    sim.init({ seed: 9 + n, level: 1, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id])); a.forEach((b, i) => b.place(sim.players[i].x, sim.players[i].z))
+    for (let i = 0, was = -1; i < 60 * 180; i++) {
+      sim.auto(); sim.auto()
+      const { phase, timer } = sim.m, cut = phase === PHASE.SERVE && was === PHASE.DEAD; was = phase
+      if (cut) cuts++
+      if (phase === PHASE.RALLY) continue   // the poses of the end of a point are odd enough
+      a.forEach((b, k) => {
+        const p = sim.players[k], sc = sceneFor(sim, k as 0 | 1), from = performance.now()
+        if (cut) { b.arrive(p, sc); cost = Math.max(cost, performance.now() - from) }
+        b.update(DT, p, sc)
+        if (cut) { first[k] = JOINTS.map(j => b.g(j).q.clone()); feet[k] = b.feet.map(f => f.pos.clone()) }
+        if (phase !== PHASE.SERVE || !first[k] || timer > 0.8) return
+        assert(!b.falls.length && b.feet.every((f, i) => f.t < 0 && f.pos.distanceTo(feet[k][i]) < 1e-6), `${pair[k]}: nobody steps after the cut`)
+        JOINTS.forEach((j, i) => { const by = first[k][i].angleTo(b.g(j).q) * 180 / Math.PI; if (by > most) { most = by; where = `${pair[k]} ${j} ${timer.toFixed(2)} s after it` } })
+      })
+    }
+  }
+  console.log(`${cuts} cuts: a joint moves ${most.toFixed(0)} degrees at most, ${where}; settling one player takes ${cost.toFixed(1)} ms at most`)
+  assert(cuts > 60 && most < 20, "nothing swings across after the cut")
 }
 console.log("all checks passed")
