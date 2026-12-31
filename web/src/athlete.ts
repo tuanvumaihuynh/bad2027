@@ -20,6 +20,8 @@ const X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1)
 const rad = Math.PI / 180
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+// `x`, bending over so that it never gets past `most`.
+const soft = (x: number, most: number) => most * Math.tanh(x / most)
 const damp = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt)
 const fromAuthor = (out: Vec, v: V3) => out.set(-v[0], v[1], v[2])
 
@@ -173,7 +175,8 @@ export class Athlete {
   private foreRest = frame(new Q(), new V(-1, 0, 0), new V(0, 0, -1)).invert()
   private sway: Vec          // how far loose cloth trails the body
   private swayV = new V()
-  private lastV = new V()
+  private lastV: Vec | null = new V()   // none after a cut, which is no change of speed
+  private push = new V()   // the smoothed acceleration, m/s², to the left and forwards
   private free = fromAuthor(new V(), READY.off)
   private pinch = new V()  // where the wrist of the free hand is when it holds the shuttle
   private pinched = 0      // how far it has taken hold
@@ -355,6 +358,7 @@ export class Athlete {
     this.turn = this.turnV = this.backed = this.loaded = 0
     this.carry(this.heading.clone().invert()); this.heading.identity()
     this.gaze = { yaw: 0, pitch: 0 }; this.look.set(0, 1.5, 4)
+    this.lastV = null; this.push.set(0, 0, 0);
     this.root.position.set(x, 0, z)
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
@@ -390,9 +394,12 @@ export class Athlete {
     this.ease = 1 - Math.exp(-24 * dt)
     this.dt = dt
 
+    const v = new V(vx, 0, vz), gain = v.clone().sub(this.lastV ?? v).divideScalar(dt)
+    this.lastV = v
     // Cloth is a soft spring pushed by the body's speed and changes of speed.
-    const pushX = clamp(-vx * 0.007 - (vx - this.lastV.x) / dt * 0.0006, -0.05, 0.05), pushZ = clamp(-vz * 0.007 - (vz - this.lastV.z) / dt * 0.0006, -0.05, 0.05)
-    this.lastV.set(vx, 0, vz)
+    const pushX = clamp(-vx * 0.007 - gain.x * 0.0006, -0.05, 0.05), pushZ = clamp(-vz * 0.007 - gain.z * 0.0006, -0.05, 0.05)
+    // In the air there is nothing to push against.
+    this.push.lerp(up ? gain.set(0, 0, 0) : gain.clampLength(0, 40), 1 - Math.exp(-11 * dt))
     this.swayV.x += ((pushX - this.sway.x) * 260 - this.swayV.x * 13) * dt
     this.swayV.z += ((pushZ - this.sway.z) * 260 - this.swayV.z * 13) * dt
     this.swayV.y += ((clamp(-p.vy * 0.012, -0.03, 0.045) - this.sway.y) * 260 - this.swayV.y * 13) * dt
@@ -490,7 +497,8 @@ export class Athlete {
     if (this.wasUp && !up) this.sinkV += 1.7
     this.wasUp = up
     const air = up ? -0.05 : 0
-    const wantSink = pose.sink + split + air + run * 0.02
+    // Braking and turning sit the body lower.
+    const wantSink = pose.sink + split + air + run * 0.02 + 0.045 * smooth(4, 14, this.push.length()) * (1 - swingW)
     this.sinkV += ((wantSink - this.sink) * 190 - this.sinkV * 21) * dt
     this.sink += this.sinkV * dt
     const low = swinging ? clamp(-shift.y, 0, 0.8) * pull : 0
@@ -502,9 +510,11 @@ export class Athlete {
     this.pelvis.z = damp(this.pelvis.z, target.z, 18, dt)
     this.pelvis.y = damp(this.pelvis.y, target.y, 34, dt)
 
-    const bank = clamp(-vx * 1.6, -9, 9) * rad, chestQ = new Q(), hipQ = new Q(), turnQ = new Q(), front = new V()
+    // The body leans where it pushes: into a start, back against a stop, inwards in a turn. A stroke needs it straight.
+    const free = 1 - 0.8 * swingW, bank = -(soft(vx * 0.8, 4) + soft(this.push.x, 12) * free) * rad, tilt = soft(this.push.z, this.push.z > 0 ? 14 : 11) * free * rad
+    const chestQ = new Q(), hipQ = new Q(), turnQ = new Q(), front = new V()
     const trunk = (k: Key, low: number, at: Vec, grip: Vec) => {
-      const way = -k.turn * rad, over = bank * Math.cos(way), lean = (k.lean + low * 26) * rad - bank * Math.sin(way), q = new Q()
+      const way = -k.turn * rad, over = bank * Math.cos(way) + tilt * Math.sin(way), lean = (k.lean + low * 26) * rad - bank * Math.sin(way) + tilt * Math.cos(way), q = new Q()
       turnQ.setFromAxisAngle(Y, way); front.copy(Z).applyQuaternion(turnQ)
       chestQ.setFromAxisAngle(X, lean).multiply(q.setFromAxisAngle(Z, k.roll * rad + over)).multiply(q.setFromAxisAngle(Y, -k.chest * rad)).premultiply(turnQ)
       hipQ.setFromAxisAngle(X, lean * 0.42).multiply(q.setFromAxisAngle(Z, over * 0.6)).multiply(q.setFromAxisAngle(Y, -k.hip * rad)).premultiply(turnQ)
