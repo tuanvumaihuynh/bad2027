@@ -1844,6 +1844,52 @@ body:has(#replay:not([hidden])) .keys {
   border-top: 1px solid var(--rule);
 }
 
+.drill-run {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.drill-run dd {
+  font-size: 22px;
+  font-weight: 780;
+  font-variant-numeric: tabular-nums;
+}
+
+.drill-run dt {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.drill-run .is-up {
+  color: var(--accent);
+}
+
+.drill-places {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 2px 10px;
+  margin: 6px 0 4px;
+}
+
+.drill-feeds .drill-places li {
+  padding: 1px 0;
+  border: 0;
+  font-size: 13px;
+}
+
+.drill-feeds .drill-places li.on {
+  color: var(--accent);
+}
+
+.drill-feeds small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-dim);
+}
+
 .hud-call.is-small {
   font-size: clamp(22px, 2.5vw, 36px);
   font-stretch: 108%;

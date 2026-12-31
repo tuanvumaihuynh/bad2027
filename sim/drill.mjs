@@ -1,0 +1,105 @@
+// The machine's smashes: where they go, whether a ready player can reach each of them, and how saves are counted.
+import assert from "node:assert/strict"
+import { Drill } from "../web/src/drill.ts"
+import { Fresh } from "../web/src/net/fresh.ts"
+import { PLAYERS, RACKETS } from "../web/src/roster.ts"
+import { pace, PLACES, SMASHES, STROKES } from "../web/src/sim.ts"
+import { sim, m, p, o, setP } from "./match.mjs"
+const J = 32, K = 16, L = 64, FASTEST = pace(1e3)
+let seed = 1
+const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
+const steer = () => (m.spot_x < p.x-.12 ? 1 : m.spot_x > p.x+.12 ? 2 : 0) | (m.spot_z < p.z-.12 ? 4 : m.spot_z > p.z+.12 ? 8 : 0)
+const start = who => { sim.init({ seed: 77, level: 1, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[who]); sim.racket(0, RACKETS[PLAYERS[who].racket]) }
+// Someone who waits where the feet go by themselves, reads the ring `react` seconds after it shows, runs in and plays `key`.
+// J is tapped, the others are let go up to `off` seconds from the best moment.
+function drill(who, place, speed, n, key = J, react = .25, tap = key === J, off = .03) {
+  start(who); seed = 5
+  const r = { n, met: 0, saved: 0, x: [], past: 0, air: 0, told: 0, depth: 0 }, d = new Drill(place)
+  let since = 0, hits = 0, lands = 0, err = 0, done = false, held = false
+  while (m.lands < n) {
+    const on = m.tell || m.hitter === 1 && m.phase === 1
+    if (on) since += 1/120; else { since = 0; done = held = false; err = (rnd() + rnd() - 1)*off }
+    let keys = 0
+    if (on && since > react) {
+      if (held && (tap || m.cue <= err)) done = true
+      if (p.hold) held = true
+      keys = (m.lock ? 0 : steer()) | (done ? 0 : key)
+    }
+    r.told += m.tell
+    sim.feed(keys, SMASHES, place, speed)
+    if (m.hits !== hits) {
+      hits = m.hits
+      if (!m.hitter) { r.met++; continue }
+      assert(m.land_in && Math.abs(m.last_speed - speed) < .01, `fed at ${m.last_speed}, not ${speed} m/s`)
+      const wide = Math.abs(o.cx + (m.land_x - o.cx)*(p.z - o.cz)/(m.land_z - o.cz) - p.x)
+      r.x.push(m.land_x); r.air += m.land_t/n; r.past += wide/n
+    }
+    if (m.lands !== lands) { lands = m.lands; if (d.landed(m, o).ok) { r.saved++; r.depth -= m.land_z } }
+  }
+  return r
+}
+const pc = (a, n) => `${Math.round(a/n*100)}%`.padStart(4)
+// The quickest, the slowest and the tallest, who needs longest to bend.
+for (const who of ["wey", "hidaya", "axelson"]) for (let place = 1; place < PLACES.length; place++) {
+  const [j, k, l] = [J, K, L].map(key => drill(who, place, pace(0), 40, key)), top = drill(who, place, FASTEST, 40, J, .2)
+  console.log(who.padEnd(8), PLACES[place].padEnd(7), `in the air ${j.air.toFixed(2)} s, x ${Math.min(...j.x).toFixed(1)} to ${Math.max(...j.x).toFixed(1)}, ${j.past.toFixed(2)} m from the player | reached J`, pc(j.met, j.n), "K", pc(k.met, k.n), "L", pc(l.met, l.n), "| saved J", pc(j.saved, j.n), "K", pc(k.saved, k.n), "L", pc(l.saved, l.n), "| at the fastest, reached", pc(top.met, top.n))
+  for (const r of [j, k, l]) assert.equal(r.met, r.n, `${who} cannot reach every smash: ${PLACES[place]}`)
+  assert(top.met > .85*top.n, "the fastest must still be within reach of a quick eye")
+  assert(j.saved > .9*j.n && k.saved > .9*k.n && l.saved > .5*l.n && l.saved <= j.saved, "all three save, the counter-drive at a risk")
+  assert(Math.abs(j.told/j.n/120 - .22) < .02, "it is given away as early as by a player in a match")
+  const right = { Left: x => x < -1 && x > -2, Right: x => x > 1 && x < 2, Middle: x => Math.abs(x) < .4, Body: () => j.past < .1, Lines: x => Math.abs(x) > 2 && Math.abs(x) < 2.4 }[PLACES[place]]
+  assert(j.x.every(right), PLACES[place] + " goes elsewhere")
+  if (PLACES[place] === "Lines") assert(j.x.some(x => x < 0) && j.x.some(x => x > 0))
+}
+{
+  // The rules of a match: a tapped lift falls short.
+  const full = drill("wey", 3, pace(0), 40, K), tapped = drill("wey", 3, pace(0), 40, K, .25, true), deep = r => r.depth/r.saved
+  console.log("lifts land at", deep(full).toFixed(2), "m, tapped", deep(tapped).toFixed(2), "m")
+  assert(deep(full) > 5.3 && deep(tapped) < 4.4)
+}
+{
+  // The mix goes everywhere about as often. At the body it follows someone who stands elsewhere.
+  const seen = PLACES.map(() => 0)
+  start("wey")
+  for (let was = 0; m.lands < 300;) { sim.feed(0, SMASHES, 0); if (m.hits !== was) { was = m.hits; seen[o.grade]++ } }
+  console.log("the mix:", PLACES.slice(1).map((n, i) => `${n} ${seen[i + 1]}`).join(", "))
+  assert(seen.slice(1).every(n => n > 40 && n < 80))
+  start("wey")
+  for (let was = 0; m.lands < 20;) {
+    setP(0, { x: 1.4, z: 4, vx: 0, vz: 0 }); sim.feed(0, SMASHES, 4)
+    if (m.hits !== was) { was = m.hits; const x = o.cx + (m.land_x - o.cx)*(4 - o.cz)/(m.land_z - o.cz); assert(Math.abs(x - 1.4) < .1, `at the body, but ${(x - 1.4).toFixed(2)} m off`) }
+  }
+}
+{
+  // Saves, against a count of its own: only what comes down in on the far side. The run sets the speed, and a miss sets it back.
+  start("yong"); seed = 9
+  const d = new Drill(0), fresh = new Fresh(), want = PLACES.map(() => ({ shots: 0, on: 0, streak: 0, best: 0 }))
+  let lands = 0, hits = 0, heard = 0, place = 0, key = J, out = 0, untouched = 0, fastest = 0, late = 0, side = 0
+  while (m.lands < 250) {
+    const raw = m.tell || m.hitter === 1 && m.phase === 1
+    // Some hold a side for too long and hit it out.
+    sim.feed(!raw ? 0 : m.lock ? side | (Math.round(m.time*120) % 60 < 50 ? key : 0) : steer() | key, SMASHES, d.place, d.speed)
+    heard += fresh.of(sim).filter(k => k.startsWith("hit")).length
+    if (m.hits !== hits) {
+      hits = m.hits
+      if (m.hitter) { place = o.aim_z; fastest = Math.max(fastest, m.last_speed); assert(Math.abs(m.last_speed - pace(want[place].streak)) < .01) }
+      // Now and then the next place is chosen with a shuttle in the air.
+      if (!m.hitter && rnd() < .04) { d.turn(rnd() < .5 ? 1 : -1); late++ }
+    }
+    if (m.lands !== lands) {
+      lands = m.lands; const w = want[place], ok = m.land_z < 0 && m.land_z > -6.73 && Math.abs(m.land_x) < 2.62 && m.hitter === 0
+      w.shots++; w.streak = ok ? w.streak + 1 : 0; w.on += ok; w.best = Math.max(w.best, w.streak)
+      if (!ok) { if (m.hitter) untouched++; else out++ }
+      const said = d.landed(m, o); assert.equal(said.ok, ok); if (ok) assert.equal(said.run, w.streak)
+      key = rnd() < .12 ? 0 : rnd() < .6 ? J : rnd() < .5 ? L : K; side = rnd() < .3 ? 2 : 0
+    }
+  }
+  const got = PLACES.map((_, i) => { d.place = i; return { ...d.score } })
+  assert.deepEqual(got, want)
+  console.log(`counted ${got.reduce((n, s) => n + s.on, 0)} saves of 250, best run ${Math.max(...got.map(s => s.best))}, fastest ${Math.round(fastest*3.6)} km/h; ${untouched} not touched, ${out} out or in the net, ${late} changes of place in the air`)
+  assert(out > 3 && untouched > 10 && late > 3 && fastest > pace(0))
+  assert.equal(heard, m.hits, "the machine getting ready is not a hit")
+  // Other shuttles leave the saves alone, a smash in the mixed feed too.
+  for (let kind = 0, n = 0; kind < 4; kind++) for (const to = m.lands + 12; m.lands < to;) { sim.feed(0, kind); if (m.lands !== n) { n = m.lands; if (m.lands > lands + 1) assert.equal(d.landed(m, o), null) } }
+}
+assert.deepEqual([0, 2, 3, 21, 99].map(n => Math.round(pace(n)*3.6)), [209, 209, 216, 259, 259])
