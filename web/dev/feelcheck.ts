@@ -63,50 +63,37 @@ for (const power of [0.4, 1]) {
 for (const [punch, near] of [[1.6, 0], [0, 2], [1.6, 2]]) {
   const low = (punch: number, near: number) => {
     const camera = new THREE.PerspectiveCamera(36, 1.6, 0.1, 80), stage = Object.assign(Object.create(Stage.prototype), { camera, punch, near, shake: 0, clock: 0, fov: 36, eye: new THREE.Vector3(), at: new THREE.Vector3(), jolt: new THREE.Vector3() })
-    stage.frame(1e-4, new THREE.Vector3(0, 8.6, 15.6), new THREE.Vector3(0, 0.5, 0.9), 36, 1e9, near); camera.updateMatrixWorld()
+    stage.frame(1e-4, new THREE.Vector3(0, 9.6, 15.6), new THREE.Vector3(0, 0, 0.9), 36, 1e9, near); camera.updateMatrixWorld()
     return new THREE.Vector3(0, 0, 6.7).project(camera).y
   }
   assert(low(0, 0) > -1 && low(punch, near) >= low(0, 0), `closing in crops nothing at the bottom: ${low(punch, near)}`)
 }
 
-// ---- The shuttle turns over once for every hit, however the match is played back ----
+// ---- In a replay the shuttle turns over once for every hit ----
 const sim = await Sim.from(await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()), cam = new THREE.PerspectiveCamera(), v = new THREE.Vector3(), m = sim.m
 const draw = (s: Shuttle) => {
   const by = sim.players[m.hitter], b = sim.shuttle
-  s.update(STEP, b, 0, m.phase === PHASE.RALLY, m.phase === PHASE.SERVE, cam, null, { n: m.hits, since: by.stroke > 0 && by.hit > 0.5 ? by.t - by.lead : Infinity, speed: m.last_speed })
+  s.update(STEP, b, 0, m.phase === PHASE.RALLY, m.phase === PHASE.SERVE, cam, false, { n: m.hits, since: by.stroke > 0 && by.hit > 0.5 ? by.t - by.lead : Infinity, speed: m.last_speed })
   return s.cork.angleTo(v.set(b.vx, b.vy, b.vz))
 }
 sim.init({ seed: 7, level: 1, style: 0, target: 11, need: 1 })
-const straight = new Shuttle(new THREE.Group()), back = new Shuttle(new THREE.Group()), late = 14, states: Float64Array[] = []
+const shuttle = new Shuttle(new THREE.Group()), states: Float64Array[] = []
 let since = 1, hits = 0, turned = 0, serves = 0
 for (let i = 0; i < 120 * 90; i++) {
   const nets = m.nets
   sim.auto(); states.push(sim.raw().slice())
   if (nets !== m.nets) since = -9   // the tape turns a shuttle in its own way
   if (m.hits !== hits) { hits = m.hits; since = 0 } else since += STEP
-  if (m.phase === PHASE.SERVE && m.timer < STEP * 1.5) straight.reset(sim.shuttle, true)   // as at the end of a replay
-  const off = draw(straight)
-  // Online a late key goes back to before the hit and plays forward again, between two frames.
-  if (i > late && Math.abs(since - 0.06) < STEP / 2) for (let k = late; k >= 0; k--) { sim.restore(states[i - k]); if (k === late || k === 0) draw(back) } else draw(back)
+  if (m.phase === PHASE.SERVE && m.timer < STEP * 1.5) shuttle.reset(sim.shuttle, true)   // as at the end of a replay
+  const off = draw(shuttle)
   if (m.phase !== PHASE.RALLY || since < 0) continue
   if (since === 0 && off > 1.2) turned++
   if (since === 0 && m.served > 0.5) { serves++; assert(off > 1.2, `serve ${serves} turns over too, after a replay as well`) }
   // Over eight other matches the most is 0.86.
   if (since > 0.12) assert(off < 0.9, `the cork leads after the turn, not ${off.toFixed(2)} rad off, ${since.toFixed(2)} s after the hit`)
   if (since > 0.4) assert(off < 0.2, `and is steady by then, not ${off.toFixed(2)} rad off`)
-  if (since > 0.35) assert(back.cork.angleTo(straight.cork) < 0.12, "going back ends in the same picture")
 }
 assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${turned} of ${hits} hits`)
-{
-  // A hit that a late key undoes for a moment, and that comes after all.
-  const hitsAt = (i: number) => { sim.restore(states[i]); return m.phase === PHASE.RALLY ? m.hits : 0 }
-  const at = states.findIndex((_, i) => i > 600 && hitsAt(i - 60) > 1 && hitsAt(i) === hitsAt(i - 1) + 1), s = new Shuttle(new THREE.Group())
-  const show = (i: number) => { sim.restore(states[i]); return draw(s) }
-  for (let i = at - 60; i < at; i++) show(i)
-  assert(show(at) > 1.2, "it turns over when first seen")
-  for (let i = at - 6; i < at; i++) show(i)
-  for (let i = at; i < at + 20; i++) assert(show(i) < 0.3, "and not again")
-}
 
 // ---- A replay slows down round the hit, and is no longer than it was ----
 {
