@@ -16,6 +16,7 @@ const STEPS: Step[] = [
   { title: "Aim", text: "While you hold [K], steer the mark onto the orange circle. Red means it will land out.", keys: ["KeyK", ...RUN], feed: 1, pace: 1, done: l => l.down && l.onTarget && l.play.by === K },
   { title: "Drop it short", text: "Same timing, with [J]. The shuttle falls just behind the net.", keys: ["KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop", "net") },
   { title: "Smash", text: "Same timing, with [L], while the shuttle is high. [Space] first makes you jump.", keys: ["KeyL", "Space"], feed: 1, pace: 1, done: l => landed(l, "smash", "kill") },
+  { title: "Fool them", text: "Hold [L] as for a smash. Just as the white ring meets the circle, press [J]: it drops instead. Changing later fools better, sooner is safer.", keys: ["KeyL", "KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop") && l.play.me.trick > 0 },
   { title: "Block a smash", text: "Now it comes fast. Run into the ring and hold [J]. The racket blocks by itself, best in the middle.", keys: ["KeyJ", ...RUN], feed: 4, pace: 2, done: l => landed(l, "block") },
   { title: "You are ready", text: "In a match, [J] serves short and [K] serves high. Win a rally, win a point. The bar at your feet is stamina: it runs down in long rallies.", keys: [], feed: 0, pace: 1, done: () => false },
 ]

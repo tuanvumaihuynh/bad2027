@@ -6,7 +6,9 @@ const BODY = ["x", "y", "z", "vx", "vy", "vz"] as const
 const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "cy", "cz", "aim_x", "aim_z", "backhand", "quality", "hit",
   "button", "buffer", "slow", "prev", "think", "want_x", "want_z", "err", "leave",
   // `bh` is the rating, `backhand` the stroke being played. `stam` runs down, `cap` is its ceiling, `stamina` the rating.
-  "hold", "charge", "stam", "cap", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina", "height", "weight", "left",
+  "hold", "charge", "stam", "cap", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina",
+  // Feints: the button the body shows, for how long, how late it was changed, the same for the shot just hit, seconds on the wrong foot, and how little each button is believed.
+  "show", "shown", "late", "trick", "fooled", "wary_k", "wary_j", "wary_l", "height", "weight", "left",
   "power", "swing", "control", "touch", "forgive"] as const
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",

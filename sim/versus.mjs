@@ -5,16 +5,17 @@ import { readFile } from "node:fs/promises"
 import { PLAYER_IDS, PLAYERS, RACKETS } from "../web/src/roster.ts"
 import { PHASE, Sim, STROKES } from "../web/src/sim.ts"
 import { pct, sim } from "./match.mjs"
+import { feinter } from "./feints.mjs"
 import { usual } from "./usual.mjs"
 
 const bytes = await readFile(new URL("../web/public/sim.wasm", import.meta.url))
 const [a, b, back] = [await Sim.from(bytes), await Sim.from(bytes), await Sim.from(bytes)]
 const same = (x, y) => x.every((v, i) => v === y[i])   // 0 and -0 are the same place
 const count = Number(process.argv[2] || 40), served = [0, 0], won = [0, 0], rallies = [], mix = {}
-let steps = 0, faced = 0, met = 0
+let steps = 0, faced = 0, met = 0, feints = 0
 
-// `usual` reads the match in `sim`, so each of the two gets it from their own end.
-const keysOf = seeds => { const hands = seeds.map(usual); return (world, i) => { sim.restore(world.raw()); if (i) sim.turn(); return hands[i]() } }
+// The hands read the match in `sim`, so each of the two gets it from their own end. The far one feints.
+const keysOf = seeds => { const hands = [usual(seeds[0]), feinter(.5)(seeds[1])]; return (world, i) => { sim.restore(world.raw()); if (i) sim.turn(); return hands[i]() } }
 
 for (let g = 0; g < count; g++) {
   const pair = [PLAYER_IDS[g % PLAYER_IDS.length], PLAYER_IDS[(g * 3 + 1) % PLAYER_IDS.length]]
@@ -36,6 +37,8 @@ for (let g = 0; g < count; g++) {
       hits = a.m.hits
       const st = STROKES[a.m.last_stroke]
       mix[st] = (mix[st] || 0) + 1
+      feints += a.players[a.m.hitter].trick > 0
+      assert.equal(a.players[0].fooled + a.players[1].fooled, 0, "nobody makes a person stumble")
       if (attack) met++
       if (attack = st === "smash" || st === "kill") faced++
     }
@@ -44,7 +47,8 @@ for (let g = 0; g < count; g++) {
   won[a.m.winner]++
 }
 rallies.sort((x, y) => x - y)
-console.log(`two people: ${count} matches, near end wins ${won[0]}, serves first ${served[0]} | points ${rallies.length}, rally median ${rallies[rallies.length >> 1]} longest ${rallies.at(-1)} | attacks met ${pct(met, faced)} | ${JSON.stringify(mix)}`)
+console.log(`two people: ${count} matches, near end wins ${won[0]}, serves first ${served[0]} | points ${rallies.length}, rally median ${rallies[rallies.length >> 1]} longest ${rallies.at(-1)} | feints ${feints} | attacks met ${pct(met, faced)} | ${JSON.stringify(mix)}`)
+assert(feints > count, `only ${feints} feints`)
 assert(served[0] > count * 0.25 && served[1] > count * 0.25, "either end may serve first")
 assert(rallies[rallies.length >> 1] >= 3 && rallies.at(-1) < 400, "rallies are neither over at once nor endless")
 

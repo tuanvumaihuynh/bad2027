@@ -36,10 +36,10 @@ export function usual(seed) {
   }
 }
 const pc = (a, b) => (b ? Math.round(a/b*100) + "%" : "-").padStart(4)
-export function measure(level, count, player = usual) {
+export function measure(level, count, player = usual, from = 0) {
   const ids = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
   const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, counters: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0, high: 0, back: 0, corner: 0, cornered: 0, wrong: 0, swings: 0, misnamed: 0 }
-  for (let g = 0; g < count; g++) {
+  for (let g = from; g < from + count; g++) {
     let hits = 0, last = null, shown = 0
     const settle = won => { if (last?.kind === "soft") { if (m.phase === 2 && m.hitter === 0) { if (won) r.softIn++; else if (m.land_z > -.3) r.softNet++; else r.softOut++ } if (won) r.softWon++ } if (last?.kind === "smash" && won && m.hitter === 0) { r.smashWon++; r.bestWon += last.good } }
     const watch = {

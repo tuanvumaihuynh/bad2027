@@ -28,15 +28,29 @@ export const READY: Key = k(0, 0, 4, 24, 0, 0.13, [0.24, 1.08, 0.42], [-0.22, 0.
 // Side-on with the racket up: the player waits like this under a high shuttle.
 export const LOADED: Key = k(0, 58, 74, -7, 4, 0.09, [0.36, 1.50, -0.12], [-0.12, 0.93, 0.34], [0.9, 0.1, 0.4], [0.75, -0.35, -0.55], [-0.12, 1.86, 0.42])
 
-const overhead = (power: number, end: V3, through: number): Key[] => [
-  { ...LOADED, t: -0.32 },
-  k(-0.19, 50, 72, -13 * power, 8, 0.11, [0.44, 1.57, -0.25], [0.05, 0.62, -0.78], [0.9, 0.2, 0.2], [0.71, 0.01, 0.17], [-0.16, 1.90, 0.46]),
-  k(-0.10, 26, 46, -12 * power, 6, 0.06, [0.43, 1.64, -0.24], [0.00, -0.22, -0.97], [0.9, -0.2, 0.1], [0.52, 0.58, 0.48], [-0.26, 1.62, 0.46]),
+// Once a shot is chosen the body says which. A smash coils: deep knees, the chest back, the racket behind the
+// head and the free arm high. A clear stands tall. A drop is almost square to the net with the racket up already.
+const SMASH_LOADED: Key = k(0, 62, 84, -15, 11, 0.17, [0.47, 1.50, -0.20], [0.02, 0.72, -0.62], [0.9, 0.2, 0.2], [0.80, 0.05, -0.20], [-0.14, 1.96, 0.44])
+const DROP_LOADED: Key = k(0, 34, 42, -1, 1, 0.05, [0.38, 1.66, 0.04], [-0.06, 0.97, 0.16], [0.6, 0.1, 0.8], [0.85, -0.25, 0.05], [-0.28, 1.56, 0.44])
+const CLEAR_LOADED: Key = k(0, 58, 70, -9, 3, 0.03, [0.42, 1.60, -0.12], [-0.02, 0.99, -0.06], [0.9, 0.1, 0.4], [0.85, -0.05, -0.45], [-0.22, 1.70, 0.40])
+const RAISED: Partial<Record<Stroke, Key>> = { smash: SMASH_LOADED, drop: DROP_LOADED, clear: CLEAR_LOADED }
+export const raised = (stroke?: Stroke): Key => stroke && RAISED[stroke] || LOADED
+
+// `coil` is how far the racket drops behind the back, and `stop` how soon it is held back after the hit.
+const overhead = (power: number, end: V3, through: number, from = LOADED, coil = 1, stop = 0): Key[] => [
+  { ...from, t: -0.32 },
+  k(-0.19, 32 + 18 * coil, 42 + 30 * coil, -13 * power, 8, 0.11, [0.44, 1.57, -0.25 + 0.14 * (1 - coil)], [0.05, 0.62 + 0.25 * (1 - coil), -0.78 + 0.3 * (1 - coil)], [0.9, 0.2, 0.2], [0.71, 0.01, 0.17], [-0.16, 1.90 - 0.25 * (1 - coil), 0.46]),
+  k(-0.10, 26, 46, -12 * power, 6, 0.06, [0.43, 1.64, -0.24], [0.00, -0.22 + 0.5 * (1 - coil), -0.97], [0.9, -0.2, 0.1], [0.52, 0.58, 0.48], [-0.26, 1.62, 0.46]),
   k(-0.045, 8, 16, -3, -4, 0.02, [0.38, 1.90, -0.02], [-0.02, 0.30, -0.97], [0.5, 0.8, 0.1], [0.60, 0.62, 0.51], [-0.32, 1.34, 0.36]),
   k(0, -4, -8, 8 * power, -9, 0, [0.28, 2.01, 0.32], end, [0, -0.25, 0.97], [0.97, 0.06, 0.34], [-0.28, 1.18, 0.20]),
-  k(0.05, -14, -30, 19 * power, -8, 0.03, [0.20, 1.80, 0.60], [-0.30, 0.23 - 0.25 * through, 0.92], [0, -0.95, 0.2], [0.39, 0.47, -0.15], [-0.30, 1.08, 0.08]),
-  k(0.13, -24, -44 * through, 27 * power, -4, 0.10, [-0.02, 1.32, 0.64], [-0.50, -0.70, 0.23], [0.2, -0.5, -0.8], [0.51, 0.44, -0.44], [-0.36, 1.12, 0.02]),
-  k(0.27, -20, -36 * through, 22 * power, 0, 0.13, [-0.20, 1.02, 0.46], [-0.70, -0.15, -0.05], [0.3, -0.6, -0.6], [1.30, 0.42, -0.27], [-0.38, 1.14, 0.14]),
+  k(0.05, -14, -30, 19 * power, -8, 0.03, [0.20, 1.80 + 0.10 * stop, 0.60 - 0.06 * stop], [-0.30, 0.23 - 0.25 * through + 0.35 * stop, 0.92], [0, -0.95, 0.2], [0.39, 0.47, -0.15], [-0.30, 1.08, 0.08]),
+  ...stop ? [
+    k(0.13, -14, -20, 27 * power, -4, 0.07, [0.18, 1.68, 0.60], [-0.24, 0.16, 0.95], [0, -0.95, 0.2], [0.50, 0.10, -0.20], [-0.34, 1.10, 0.10]),
+    k(0.27, -10, -12, 24 * power, 0, 0.11, [0.20, 1.34, 0.54], [-0.22, 0.34, 0.90], [0.1, -0.9, 0.3], [0.50, -0.45, -0.25], [-0.34, 1.12, 0.22]),
+  ] : [
+    k(0.13, -24, -44 * through, 27 * power, -4, 0.10, [-0.02, 1.32, 0.64], [-0.50, -0.70, 0.23], [0.2, -0.5, -0.8], [0.51, 0.44, -0.44], [-0.36, 1.12, 0.02]),
+    k(0.27, -20, -36 * through, 22 * power, 0, 0.13, [-0.20, 1.02, 0.46], [-0.70, -0.15, -0.05], [0.3, -0.6, -0.6], [1.30, 0.42, -0.27], [-0.38, 1.14, 0.14]),
+  ],
   { ...READY, t: 0.5 },
 ]
 
@@ -81,6 +95,18 @@ const back = (low: number, swing: number): Key[] => [
   { ...READY, t: 0.5 },
 ]
 
+// A net shot reaches out early, the strings already up behind the tape: there is no backswing.
+const foreNet = (low: number): Key[] => [
+  k(-0.26, 6, 18, 22, 6, 0.16 + 0.12 * low, [0.40, 1.20 - 0.22 * low, 0.50], [0.10, 0.62 - 0.40 * low, 0.78], [-0.1, 0.5, 0.8], [0.69, -0.45, -0.35], [-0.48, 1.26, 0.00]),
+  k(-0.10, 5, 16, 25, 9, 0.2 + 0.15 * low, [0.42, 1.13 - 0.30 * low, 0.52], [0.16, 0.62 - 0.54 * low, 0.80], [-0.2, 0.4 + 0.2 * low, 0.85], [0.69, -0.36, -0.40], [-0.50, 1.29, -0.04]),
+  ...fore(low, 0.1).slice(2),
+]
+const backNet = (low: number): Key[] => [
+  k(-0.26, -12, -28, 22, -6, 0.16 + 0.12 * low, [-0.18, 1.22 - 0.22 * low, 0.50], [-0.52, 0.66 - 0.40 * low, 0.40], [0.1, 0.5, 0.8], [0.60, -0.28, 0.30], [-0.24, 1.06, -0.12]),
+  k(-0.10, -14, -32, 25, -8, 0.2 + 0.15 * low, [-0.22, 1.15 - 0.30 * low, 0.52], [-0.66, 0.56 - 0.52 * low, 0.26], [0.2, 0.4 + 0.2 * low, 0.85], [0.59, -0.25, 0.27], [-0.21, 1.03, -0.18]),
+  ...back(low, 0.1).slice(2),
+]
+
 // The elbow hangs, the racket points down across the body, and the free hand holds the shuttle by the feathers.
 export const SERVE: Key = k(0, 0, -10, 12, 0, 0.05, [0.08, 1.13, 0.42], [-0.68, -0.60, 0.02], [0.1, 0.3, 0.9], [0.75, -0.60, -0.35], [-0.27, 1.15, 0.36])
 
@@ -102,8 +128,8 @@ const serveShort: Key[] = [
   { ...READY, t: 0.42 },
 ]
 
-const smash = overhead(1, [-0.22, 0.92, 0.32], 1), clear = overhead(0.8, [-0.24, 0.96, 0.12], 0.75)
-const drop = overhead(0.55, [-0.22, 0.90, 0.38], 0.45), kill = overhead(0.5, [-0.22, 0.84, 0.50], 0.5)
+const smash = overhead(1, [-0.22, 0.92, 0.32], 1, SMASH_LOADED), clear = overhead(0.8, [-0.24, 0.96, 0.12], 0.75, CLEAR_LOADED)
+const drop = overhead(0.55, [-0.22, 0.90, 0.38], 0.45, DROP_LOADED, 0.45, 1), kill = overhead(0.5, [-0.22, 0.84, 0.50], 0.5)
 // The racket at contact, how far it swings through, and how deep the knees load it.
 const backs: Partial<Record<Stroke, [end: V3, through: number, crouch: number]>> = { smash: [[0.10, 0.94, -0.28], 1, 0.06], clear: [[0.06, 0.99, -0.04], 0.6, 0.03], drop: [[0.08, 0.95, -0.24], 0.15, 0] }
 // Underarm strokes adapt to the height of the shuttle: the lower it is, the
@@ -120,7 +146,7 @@ function backhandOver(stroke: Stroke, height: number): Key[] {
 function underarm(stroke: Stroke, backhand: boolean, height: number): Key[] {
   const low = twentieth((1.3 - height) / 0.8, -0.2, 1.1), id = stroke + backhand + low
   let keys = made.get(id)
-  if (!keys) made.set(id, keys = (backhand ? back : fore)(low, SWING[stroke]!))
+  if (!keys) made.set(id, keys = stroke === "net" ? (backhand ? backNet : foreNet)(low) : (backhand ? back : fore)(low, SWING[stroke]!))
   return keys
 }
 
@@ -137,6 +163,27 @@ export function keysFor(stroke: Stroke, backhand: boolean, height: number): Key[
     case "serveShort": return serveShort
     case NONE: return [READY]
   }
+}
+
+// A feint: the wind-up of the shot that is shown, and the hit of the one that is played. The body has done its part by
+// then. What still changes is late and small: forearm, wrist and racket. A net shot turned into a lift is held out
+// there until the last moment; then the racket head drops under the shuttle and whips up.
+const feints = new WeakMap<Key[], Map<Key[], Key[]>>()
+export function feintKeys(shown: Stroke, stroke: Stroke, backhand: boolean, height: number): Key[] {
+  const a = keysFor(shown, backhand, height), b = keysFor(stroke, backhand, height), hit = b.findIndex(k => k.t === 0)
+  if (a.findIndex(k => k.t === 0) !== hit || a.some((k, i) => i < hit && k.t !== b[i].t)) return b   // strokes of another kind have nothing to share
+  let made = feints.get(a), keys = made?.get(b)
+  if (!made) feints.set(a, made = new Map())
+  if (keys) return keys
+  if (stroke === "lift") {
+    const held = a[hit - 1], c = b[hit], under = clone(c)
+    under.t = -0.07; under.grip = [held.grip[0] * 0.5 + c.grip[0] * 0.5, c.grip[1] - 0.03, 0.44]; under.dir = [held.dir[0] + 0.12 * Math.sign(held.dir[0]), -0.55, 0.50]; under.face = [0, 0.7, 0.7]
+    keys = [a[0], { ...held, t: -0.17 }, under, ...b.slice(hit)]
+  } else keys = [...a.slice(0, hit), ...b.slice(hit)]
+  // Overhead the arm comes up as for the first shot, and only at the top is it held back or let go.
+  if (hit > 3) keys[hit - 1] = mix(clone(a[hit - 1]), a[hit - 1], b[hit - 1], 0.5)
+  made.set(b, keys)
+  return keys
 }
 
 const NUM = ["turn", "hip", "chest", "lean", "roll", "sink"] as const
@@ -189,7 +236,13 @@ export function blendOut(out: Key, b: Key, w?: number): Key {
 const prep = clone(READY)
 const FORE_PREP: Key = { ...fore(0, 1)[0], hip: 8, chest: 22, grip: [0.44, 1.10, 0.30], dir: [0.42, 0.55, 0.45] }
 const BACK_PREP: Key = { ...back(0, 1)[0], hip: -10, chest: -26, grip: [0.04, 1.16, 0.40], dir: [-0.62, 0.55, 0.25] }
-export const prepFor = (side: number) => mix(prep, BACK_PREP, FORE_PREP, (side + 1) / 2)
+// Which shot it will be shows here as well: a net shot reaches out, a lift hangs low, a drive is drawn back at the shoulder.
+const SHAPES: Partial<Record<Stroke, [back: Key, fore: Key]>> = {
+  net: [{ ...backNet(0)[0], t: 0 }, { ...foreNet(0)[0], t: 0 }],
+  lift: [{ ...BACK_PREP, lean: 25, sink: 0.2, grip: [-0.02, 0.98, 0.36], dir: [-0.62, -0.42, 0.30] }, { ...FORE_PREP, lean: 25, sink: 0.2, grip: [0.50, 0.94, 0.28], dir: [0.48, -0.42, 0.34] }],
+  drive: [{ ...BACK_PREP, chest: -46, grip: [-0.08, 1.26, 0.30], dir: [-0.62, 0.62, -0.30] }, { ...FORE_PREP, chest: 42, hip: 18, grip: [0.52, 1.26, 0.06], dir: [0.46, 0.70, -0.40] }],
+}
+export const prepFor = (side: number, stroke?: Stroke) => { const [b, f] = stroke && SHAPES[stroke] || [BACK_PREP, FORE_PREP]; return mix(prep, b, f, (side + 1) / 2) }
 
 // ---- Manner: how each player stands ready, waits and celebrates ----
 // `t` is the time since the point ended. `eye` is where they look, in their own

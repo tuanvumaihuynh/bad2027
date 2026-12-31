@@ -278,7 +278,8 @@ done("targets")
   // A step left while its shot is in the air: that shot hits the target, the next one misses it.
   lesson.start(); lesson.next(); lesson.next(); hit("clear"); lesson.next(); land(1); at("Aim"); hit("clear"); land(); at("Aim", "only its own shot counts"); hit("clear"); land(1); at("Drop it short")
   hit("clear"); land(); at("Drop it short", "another stroke"); hit("drop"); land(0, 0); at("Drop it short", "in the net or out")
-  hit("drop"); land(); at("Smash"); hit("smash"); land(); at("Block a smash"); assert.equal(play.feed, 4)
+  hit("drop"); land(); at("Smash"); hit("smash"); land(); at("Fool them")
+  hit("drop"); land(); at("Fool them", "a drop that looked like one"); play.me.trick = .9; hit("smash"); land(); at("Fool them", "the smash itself"); hit("drop"); land(); at("Block a smash"); assert.equal(play.feed, 4)
   hit("block"); lesson.next(); at("You are ready", "a step can be left"); land(); at("You are ready")
   lesson.next(); assert.equal(over, 1); lesson.stop(); assert(!lesson.on && card === null && play.feed === 0 && play.pace === 0)
   // The real match: K is held, then J or L tapped for a single step.

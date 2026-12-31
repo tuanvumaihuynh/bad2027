@@ -2,8 +2,8 @@
 // The stroke poses say where the hands, racket and trunk go; two-bone IK
 // solves the limbs, and a step planner keeps the feet planted on the floor.
 import * as THREE from "three"
-import { blendOut, clone, keysFor, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, READY, sample, SERVE, type Act, type Key, type Manner, type V3 } from "./poses"
-import { PHASE, STEP, STROKES, type PlayerState, type Sim } from "./sim"
+import { blendOut, clone, feintKeys, keysFor, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, raised, READY, sample, SERVE, type Act, type Key, type Manner, type V3 } from "./poses"
+import { PHASE, STEP, STROKES, type PlayerState, type Sim, type Stroke } from "./sim"
 import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
 import { gripsFor, type Grip } from "./grip"
@@ -95,7 +95,7 @@ export interface Foot { pos: Vec, yaw: number, t: number, dur: number, goal: Vec
 /** A shoe that has just come down: where, how hard from 0 to 1, and how far it had to brake or turn the body, which makes it squeak. */
 export interface Fall { x: number, force: number, grip: number }
 
-export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number, walk?: Walk }   // `back`: 1 once an overhead backhand is certain, 0.5 while it is only likely
+export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number, walk?: Walk, shape?: Stroke }   // `shape`: the shot the body shows before the swing. `back`: 1 once an overhead backhand is certain, 0.5 while it is only likely
 
 /** A walk made elsewhere: what the upper body does, how far the hips lean over the standing leg, and both feet, left first, in the player's own frame. */
 export interface Walk { act: Act, sway: number, feet: { x: number, y: number, z: number, yaw: number, pitch: number }[] }
@@ -111,14 +111,21 @@ const PINCH = {
 // The same hand closed: three bends of a finger, and the thumb across them like in PINCH.
 const FIST = { finger: [85, 95, 60], thumb: [20, 10, -3, 42, 58] }
 
+// The shot a button promises, as the body shows it. A feint goes on showing the first one.
+const PROMISE: Stroke[][] = [[], ["clear", "lift"], ["drop", "net"], ["smash", "drive"]]
+const promised = (p: PlayerState, button = p.show || p.hold): Stroke | undefined => PROMISE[button][p.cy > 1.75 ? 0 : 1]
+
 // What player i needs to know about the match to pick a pose. `mind` tells whether the user means to hit
 // an overhead backhand; the computer shows it in its own state.
 export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1, mind?: boolean): Scene {
   const m = sim.m, o = sim.players[1 - i], s = sim.shuttle, live = m.phase === PHASE.RALLY, incoming = live && m.hitter !== i
-  const high = ["clear", "lift", "serveHigh"].includes(STROKES[m.last_stroke]), p = sim.players[i]
+  const high = ["clear", "lift", "serveHigh"].includes(STROKES[m.last_stroke]) && !(sim.players[i].fooled > 0 && sim.players[i].think > 0), p = sim.players[i]   // whoever was fooled has not seen it yet
+  // Against an attack the racket only comes up to block.
+  const pressed = m.counter > 0.5 || m.tell > 0.5 || ["smash", "kill"].includes(STROKES[m.last_stroke])
   const back = p.y > 0 || p.cy <= 1.75 || !(mind ?? (incoming && p.stroke === 0 && p.think <= 0 && p.leave < 0.5 && p.backhand > 0.5)) ? 0 : firm(s, p) ? 1 : 0.5
   return {
     phase: m.phase, serving: m.phase === PHASE.SERVE && m.server === i, incoming,
+    shape: incoming && !pressed ? promised(p) : undefined,
     highFor: back || incoming && high && s.y > 1.9 && Math.abs(m.land_z) > 3 ? 1 : 0, back,
     opponentContact: (live || m.phase === PHASE.SERVE) && o.stroke > 0 ? o.t - o.lead : 1,
     shuttle: new V(s.x, s.y, s.z), won: m.winner === i ? 1 : 0, ...(incoming ? passing(s, sim.players[i], i) : { reach: 0, reachIn: 9 }),
@@ -221,6 +228,10 @@ export class Athlete {
   private turnV = 0
   private heading = new Q()   // the same as a rotation, with what the stroke adds
   private away = clone(LOADED)
+  private raised = clone(LOADED)       // how the racket waits for a high shuttle, and for a low one
+  private lowered = clone(prepFor(1))
+  private guise: Stroke | null = null  // what this swing pretended to be
+  private swung = 0                    // the stroke of the last frame, which a late feint changes in mid-swing
   private weight = 0
   private rest = 0         // 1 while the racket arm has nothing to do
   private idle = clone(READY)
@@ -430,7 +441,9 @@ export class Athlete {
     this.loaded = damp(this.loaded, wantLoad, 9, dt)
     const pose = this.pose
     if (!swinging) this.backed = this.loaded < 0.05 ? Number(!!sc.back) : damp(this.backed, Number(!!sc.back), 12, dt)
-    mix(pose, stance, mix(this.away, LOADED, BACK_LOADED, this.backed), this.loaded)
+    const settle = 1 - Math.exp(-13 * dt)
+    mix(this.raised, this.raised, raised(sc.shape), settle)
+    mix(pose, stance, mix(this.away, this.raised, BACK_LOADED, this.backed), this.loaded)
     // The whole body turns as one, from side-on to the back at the net, and without hurry once the point is over.
     const calm = sc.phase === PHASE.DEAD || sc.phase === PHASE.OVER ? 1 : 0, rate = calm ? 6 : 12
     const turnTo = sc.back === 1 ? BACK_LOADED.turn : likely ? -25 - 40 * still : 0
@@ -450,30 +463,41 @@ export class Athlete {
     const act = sc.walk ? sc.walk.act : calm ? sc.won > 0.5 ? this.manner.cheer(this.calmT) : this.manner.wait(this.calmT) : null
     if (act) mix(this.idle, act.key, act.key, 0)
     if (this.weight > 0.01) mix(pose, pose, this.idle, this.weight)
+    // Sent the wrong way: as the legs brake, the body goes on over them and the free arm flies out.
+    if (!swinging && p.fooled > 0) {
+      const trip = smooth(0, 0.2, p.fooled) * smooth(0.6, 0.36, p.fooled), far = Math.max(speed, 1)
+      pose.lean += 17 * trip * vz / far; pose.roll -= 15 * trip * vx / far; pose.sink += 0.07 * trip
+      pose.off[0] -= 0.30 * trip; pose.off[1] += 0.24 * trip; pose.off[2] -= 0.36 * trip; pose.grip[0] += 0.12 * trip
+    }
     const fist = damp(this.fist, act?.fist ?? 0, 12, dt)
     const holding = sc.phase === PHASE.SERVE && sc.serving && p.hit < 0.5
     this.taking = this.taking < 0 ? Number(holding) : clamp(this.taking + (holding ? dt : -dt) / 0.35, 0, 1)
     const pinched = smooth(0, 1, this.taking)
     if (Math.abs(fist - this.fist) > 1e-3 || pinched !== this.pinched) { this.fist = fist; this.pinched = pinched; this.curl(fist) }
     // Shape up early for a low shuttle: the racket goes out to the side it will pass.
-    const near = !swinging && sc.reachIn < 0.5 ? smooth(0.5, 0.2, sc.reachIn) * 0.7 : 0
+    const near = !swinging && sc.reachIn < 0.5 ? smooth(0.5, 0.2, sc.reachIn) * (sc.shape ? 0.9 : 0.7) : 0
     this.prep = damp(this.prep, near, 14, dt)
     if (near > 0) this.prepSide = damp(this.prepSide, sc.reach * this.hand < -0.12 ? -1 : 1, 14, dt)
-    if (this.prep > 0.01) mix(pose, pose, prepFor(this.prepSide), this.prep)
+    mix(this.lowered, this.lowered, prepFor(this.prepSide, sc.shape), this.prep > 0.01 ? settle : 1)
+    if (this.prep > 0.01) mix(pose, pose, this.lowered, this.prep)
     let swingW = 0
+    const turned = swinging && p.hit < 0.5 && p.t >= this.swingT && p.stroke !== this.swung   // the feint of the last moment
+    if (!swinging || p.t < this.swingT) this.guise = null
+    if (swinging && p.hit < 0.5 && p.show) this.guise = promised(p, p.show)!
+    this.swung = p.stroke
     if (swinging) {
-      sample(pose, keysFor(name, p.backhand > 0.5, tall), t, clamp(p.lead / 0.32, 0.4, 1), smooth(0.03, 0.24, p.lead))
+      sample(pose, this.guise ? feintKeys(this.guise, name, p.backhand > 0.5, tall) : keysFor(name, p.backhand > 0.5, tall), t, clamp(p.lead / 0.32, 0.4, 1), smooth(0.03, 0.24, p.lead))
       swingW = Math.min(smooth(0, Math.min(0.12, p.lead * 0.55), p.t), 1 - smooth(0.34, 0.5, t))
     }
     // When another motion takes over, carry the old pose into it and let the difference fade.
-    const fresh = swinging && p.t < this.swingT, source = swinging ? (fresh || !this.source ? this.source + 1 : this.source) : 0
+    const fresh = swinging && (p.t < this.swingT || turned), source = swinging ? (fresh || !this.source ? this.source + 1 : this.source) : 0
     this.swingT = swinging ? p.t : 1e9
     if (source !== this.source) {
       this.source = source
       mix(this.offset, this.stroke, this.stroke, 0)
       blendOut(this.offset, pose)
       this.offsetT = 0
-      this.offsetFor = swinging ? clamp(p.lead * 0.9, 0.05, 0.2) : 0.24
+      this.offsetFor = swinging ? clamp((p.lead - p.t) * 0.9, 0.05, 0.2) : 0.24
     }
     this.offsetT += dt
     const keep = now ? 0 : 1 - smooth(0, this.offsetFor, this.offsetT)

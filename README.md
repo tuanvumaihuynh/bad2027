@@ -6,7 +6,7 @@ BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
 singles against the computer or a friend, or practise against a shuttle machine. There are
 11 players, each with their own look, build and strengths, and 8 rackets.
 
-The match runs in [Blood](https://blood-lang.org), compiled to 67 KB of
+The match runs in [Blood](https://blood-lang.org), compiled to 73 KB of
 WebAssembly. Three.js draws it. There are no animation or audio files: strokes
 are posed in code and solved with inverse kinematics, and sounds are synthesised.
 
@@ -63,6 +63,15 @@ have run into the ring your feet do the rest, also after you stop; if you only s
 from the disc. One press let go as the rings meet is a perfect block, tighter to the net. L sends the smash straight back: faster, and riskier.
 K lifts it to the back line if you load it and let go on time; tapped, it falls short and is smashed again.
 
+Changing the button is the feint. Your body shows the shot you hold first: a smash coils, a clear stands tall, a drop
+faces the net, a net shot reaches out, a lift hangs low. Press another button and it keeps that shape, and the other
+shot comes: L to J is a smash that drops, J to K a drop or net shot that goes long, K to L a clear that comes down. Change early and
+nothing much happens, but the shot is safe. Press the second button as the rings meet, or up to a tenth of a second before the
+hit, and the rival believes the first shot most often; the second is then harder to place and now and then dies in the net.
+A rival sent the wrong way needs a moment to turn. The same trick again soon is hardly believed; other shots
+in between make it work again. Guile says how well a player does all this. At Ace the computer feints back now and then. Watch its racket: for a false
+shot it goes up a moment early and waits. Against a friend nobody is made to stumble: they only see what you show.
+
 A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
 hangs. Aim a clear long and it flies low and fast: worth most when the rival is near the net. The
 computer plays by the same rules. It reads your smash from the swing, more of it the better the level, so
@@ -117,7 +126,7 @@ In `web/src`:
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, stamina, difficulty, balance and the defence drill, about a minute
+sh sim/check.sh               # rules, stamina, difficulty, balance, the defence drill and feints, about a minute
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
