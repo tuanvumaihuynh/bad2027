@@ -163,11 +163,11 @@ export class Sound {
   }
   // A shoe comes down, `force` from a light step to a landing. Under `grip` the sole sometimes squeaks.
   step(x: number, force: number, grip: number, far: boolean) {
-    const g = (0.06 + 0.24 * force * force) * (far ? 0.6 : 1) * vary(0.25), hz = vary(0.12), pan = x / 5
+    const g = (0.04 + 0.26 * force ** 3) * (far ? 0.6 : 1) * vary(0.25), hz = vary(0.12), pan = x / 5
     this.tone(135 * hz, 58, g, 0.05 + 0.04 * force, "sine", pan)
     this.burst(620 * hz, 0.8, g * 1.1, 0.05, "bandpass", pan, 0, 0.1)   // what a small speaker still plays of it
     const c = this.c
-    if (c && c.currentTime > this.quiet && Math.random() < grip * 0.7) { this.quiet = c.currentTime + 0.3 + Math.random() * 0.5; this.squeak(pan, (0.02 + 0.03 * grip) * (far ? 0.6 : 1)) }
+    if (c && c.currentTime > this.quiet && Math.random() < grip * 0.7) { this.quiet = c.currentTime + 0.3 + Math.random() * 0.5; this.squeak(pan, (0.014 + 0.021 * grip) * (far ? 0.6 : 1)) }
   }
   // Rubber that catches and slips: a chirp whose pitch trembles, and rises or falls as the foot turns.
   private squeak(pan: number, gain: number) {
