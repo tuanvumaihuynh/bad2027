@@ -89,8 +89,8 @@ for (let i = 0; i < 120 * 90; i++) {
   if (m.phase !== PHASE.RALLY || since < 0) continue
   if (since === 0 && off > 1.2) turned++
   if (since === 0 && m.served > 0.5) { serves++; assert(off > 1.2, `serve ${serves} turns over too, after a replay as well`) }
-  // Over other matches the most is 0.92.
-  if (since > 0.12) assert(off < 0.95, `the cork leads after the turn, not ${off.toFixed(2)} rad off, ${since.toFixed(2)} s after the hit`)
+  // Over eight other matches the most is 0.86.
+  if (since > 0.12) assert(off < 0.9, `the cork leads after the turn, not ${off.toFixed(2)} rad off, ${since.toFixed(2)} s after the hit`)
   if (since > 0.4) assert(off < 0.2, `and is steady by then, not ${off.toFixed(2)} rad off`)
 }
 assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${turned} of ${hits} hits`)
