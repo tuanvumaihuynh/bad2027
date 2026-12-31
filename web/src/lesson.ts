@@ -13,7 +13,7 @@ const STEPS: Step[] = [
   { title: "Hold a shot", text: "Stop in the ring and hold [K]. Yellow is a forehand, blue a backhand.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.held > 0.2 },
   // Ends once that shot has landed, so nobody misses where it went.
   { title: "Let go on time", text: "Keep [K] down. A white ring closes in: let go when it meets the circle.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.down && l.play.timed && l.play.by === K },
-  { title: "Aim", text: "While you hold [K], steer the mark onto the orange circle. Red means it will land out.", keys: ["KeyK", ...RUN], feed: 1, pace: 1, done: l => l.down && l.onTarget && l.play.by === K },
+  { title: "Aim", text: "While you hold [K], steer the mark onto the orange circle. Hold a direction for far, tap it for a little.", keys: ["KeyK", ...RUN], feed: 1, pace: 1, done: l => l.down && l.onTarget && l.play.by === K },
   { title: "Drop it short", text: "Same timing, with [J]. The shuttle falls just behind the net.", keys: ["KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop", "net") },
   { title: "Smash", text: "Same timing, with [L], while the shuttle is high. [Space] first makes you jump.", keys: ["KeyL", "Space"], feed: 1, pace: 1, done: l => landed(l, "smash", "kill") },
   { title: "Fool them", text: "Hold [L] as for a smash. Just as the white ring meets the circle, press [J]: it drops instead. Changing later fools better, sooner is safer.", keys: ["KeyL", "KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop") && l.play.me.trick > 0 },

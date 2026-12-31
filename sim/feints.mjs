@@ -1,12 +1,12 @@
 // What a feint is worth against the computer: by kind, moment, player, level and habit, and in whole matches.
 // Usage: node sim/feints.mjs [shuttles] [matches]
 import assert from "node:assert/strict"
-import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"
 import { PLAYERS } from "../web/src/roster.ts"
 import { SKILL, STROKES } from "../web/src/sim.ts"
 import { sim, m, p, o, setM, setP, setS } from "./match.mjs"
+import { done, jobOf, pool, total } from "./pool.mjs"
 import { measure, usual } from "./usual.mjs"
-const J = 32, K = 16, L = 64, NONE = 0, SWING = .18
+const job = jobOf(import.meta.url), J = 32, K = 16, L = 64, NONE = 0, SWING = .18
 const KINDS = { "smash > drop": [L, J, "high"], "drop > clear": [J, K, "high"], "clear > smash": [K, L, "high"], "smash > clear": [L, K, "high"], "net > lift": [J, K, "net"] }
 let seed = 1
 const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
@@ -20,7 +20,7 @@ function one(k, [a, b, feed], left, level, guile, wary = 0) {
   sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS.dang)
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: f.last, timer: 0 }); setS(f.s)
   setP(0, { x: 0, z: f.z, think: 0, guile, wary_k: wary, wary_j: wary, wary_l: wary }); setP(1, { x: 0, z: -3.7, want_x: 0, want_z: -3.7 })
-  let done = false, t = 0
+  let over = false, t = 0
   while (m.phase === 1 && m.hitter === 1) {
     t += 1/120; let key = 0
     const to = p.stroke ? p.lead - p.t : m.cue + SWING
@@ -28,7 +28,7 @@ function one(k, [a, b, feed], left, level, guile, wary = 0) {
     if (m.lock && !m.stale) key |= m.mark_x < aim-.12 ? 2 : m.mark_x > aim+.12 ? 1 : 0
     // With a change after the letting go, the first key comes up on time and the second goes down.
     const change = a && to <= left + wrong
-    if (t > .2 && !p.stroke && !done) { if (m.cue <= err && (p.hold || p.button)) done = true; else if (m.cue < .6) key |= !a || change ? b : a }
+    if (t > .2 && !p.stroke && !over) { if (m.cue <= err && (p.hold || p.button)) over = true; else if (m.cue < .6) key |= !a || change ? b : a }
     if (change && p.stroke) key |= b
     sim.step(key)
   }
@@ -78,12 +78,12 @@ const row = (name, r) => console.log(name.padEnd(34), "in", pc(r.inn, r.n), "foo
 const TIMES = [.6, .45, .35, .25, .18, .13], n = Number(process.argv[2] || 300), games = Number(process.argv[3] || 96), PARTS = 4
 // Each job runs in a thread of its own; matches are split over several.
 const WAYS = { none: usual, mixed: feinter(.3), "only smash > drop": feinter(1, [L, J]) }
-if (!isMainThread) {
+if (job) {
   // Its own feints are counted on the way.
   let hits = 0, shots = 0, feints = 0
   const counted = seed => { const hands = WAYS[way](seed); return () => { if (m.hits !== hits) { hits = m.hits; if (hits && m.hitter === 1 && !m.served) { shots++; feints += o.trick > 0 } } return hands() } }
-  const { way, level, from } = workerData, w = measure(level, games/PARTS, counted, from)
-  parentPort.postMessage({ way, level, wins: w.wins, points: w.points, total: w.total, shots, feints })
+  const { way, level, from } = job, w = measure(level, games/PARTS, counted, from)
+  done({ wins: w.wins, points: w.points, total: w.total, shots, feints })
 } else if (import.meta.main) {
   const table = {}
   for (const [name, kind] of Object.entries(KINDS)) {
@@ -94,12 +94,8 @@ if (!isMainThread) {
   for (const guile of [5, 7, 9, 10]) row(`smash > drop with guile ${guile}`, table["guile" + guile] = cell(n, KINDS["smash > drop"], .2, 1, guile))
   for (const wary of [0, .3, .6, .85]) row(`smash > drop, known ${wary}`, table["wary" + wary] = cell(n, KINDS["smash > drop"], .2, 1, 7, wary))
   const jobs = Object.keys(WAYS).flatMap(way => [...SKILL.keys()].flatMap(level => Array.from({ length: PARTS }, (_, i) => ({ way, level, from: i*games/PARTS })))), sum = {}
-  await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let job; job = jobs.shift();) {
-      const r = await new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: job, argv: process.argv.slice(2) }).on("message", ok).on("error", no)), s = sum[r.way + r.level] ??= { wins: 0, points: 0, total: 0, shots: 0, feints: 0 }
-      for (const f in s) s[f] += r[f]
-    }
-  }))
+  const got = await pool(import.meta.url, jobs)
+  for (const way in WAYS) for (const level of SKILL.keys()) sum[way + level] = total(got.filter((_, i) => jobs[i].way === way && jobs[i].level === level))
   for (const way in WAYS) console.log(`ordinary user, feints: ${way}`.padEnd(42), [...SKILL.keys()].map(l => { const s = sum[way + l]; return `wins ${pc(s.wins, games)} points ${(s.points/s.total*100).toFixed(1)}%` }).join(" | "))
   const own = [...SKILL.keys()].map(l => sum["none" + l].feints/sum["none" + l].shots)
   console.log("feints of the computer, share of its shots:", own.map(x => (x*100).toFixed(1) + "%").join(" | "))

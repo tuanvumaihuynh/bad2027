@@ -79,7 +79,8 @@ for (const who of Object.keys(PLAYERS)) for (let place = 1; place < PLACES.lengt
   let lands = 0, hits = 0, heard = 0, place = 0, key = J, out = 0, untouched = 0, fastest = 0, late = 0, side = 0
   while (m.lands < 250) {
     const raw = m.tell || m.hitter === 1 && m.phase === 1
-    // Some hold a side for too long and hit it out.
+    // Now and then one is hit so late that it goes out or into the net.
+    if (p.stroke && !p.hit && p.t < .01 && rnd() < .3) setP(0, { grade: rnd() < .5 ? .3 : -.3, quality: .1 })
     sim.feed(!raw ? 0 : m.lock ? side | (Math.round(m.time*120) % 60 < 50 ? key : 0) : steer() | key, SMASHES, d.place, d.speed(SMASHES))
     heard += fresh.of(sim).filter(k => k.startsWith("hit")).length
     if (m.hits !== hits) {
