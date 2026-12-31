@@ -85,7 +85,7 @@ function press() {
 const lesson = new Lesson(play, card, () => learned())
 $("#lesson-next").onclick = () => lesson.next()
 const replayer: Replayer = new Replayer(play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
-const TIPS: Key[] = ["Your serve: [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "Press [W] as you let go of a smash to follow it to the net", "[K] aimed long with [W] clears fast over a rival at the net", "Against a smash, run to the flashing ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
+const TIPS: Key[] = ["Your serve: [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "Press [W] as you let go of a smash to follow it to the net", "[K] aimed long with [W] clears fast over a rival at the net", "Against a smash, run into the ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
 
 // ---- Screens ----

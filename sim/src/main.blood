@@ -333,7 +333,7 @@ const LOW: f64 = 0.7
 
 // How far a player gets to an attack beyond the good spot. Running into it carries on
 // as a lunge; from a standstill there is little more than an arm.
-fn lunge(p: Player) -> f64 { 0.35 + 0.95 * std.f64.sqrt(p.vx * p.vx + p.vz * p.vz) / LEGS }
+fn lunge(p: Player) -> f64 { 0.35 + 0.22 * std.f64.sqrt(p.vx * p.vx + p.vz * p.vz) }
 
 // The stroke a button gives depends on where the shuttle is met.
 fn pick(button: f64, cy: f64, depth: f64, fast: bool) -> f64 {
@@ -457,7 +457,8 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
     while t < tmax {
         s = shuttle.step(s)
         t += DT
-        if s.y < 0.1 { break }
+        // The computer looks no lower than this for a shuttle to run to either.
+        if s.y < (if cpu { 0.18 } else { 0.1 }) { break }
         if s.z * sd < 0.04 { continue }
         if t < tmin { continue }
         let hop = hop_at(p, t)
@@ -696,7 +697,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     }
     if st == SMASH || st == KILL {
         // No time to set the racket either, least of all against a hard one.
-        o.err *= std.f64.max(1.0, 3.0 + 0.45 * (p.smash - 8.0))
+        o.err *= std.f64.max(1.0, 3.0 + 0.55 * (p.smash - 8.0))
     }
     // A fast clear is over the head of one drawn to the net before the feet have turned.
     let fast = if st == CLEAR { swift(az, hop, free) } else { 0.0 }
@@ -1030,7 +1031,7 @@ fn move_player(mut m: Match, i: f64, mx: f64, mz: f64, seek: bool, ease: bool) {
     p.slow = std.f64.max(0.0, p.slow - DT)
     let pace = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz) / (LEGS * rating(p.speed))
     let rest = if m.phase == RALLY { 0.03 } else { 0.06 }
-    p.stam = clamp(p.stam + (rest * rating(p.stamina) - 0.10 * pace * pace / rating(p.stamina)) * DT, 0.0, p.cap)
+    p.stam = clamp(p.stam + (rest * rating(p.stamina) - 0.09 * pace * pace / rating(p.stamina)) * DT, 0.0, p.cap)
     put(mut m, i, p)
 }
 

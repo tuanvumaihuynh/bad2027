@@ -32,6 +32,11 @@ assert.throws(() => init(5, .5), "only levels of the menu can be played")
   assert(start.includes("this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, style: 0, target, "))
   assert.equal(start.match(/\blevel\b/g).length, 2, "nothing else touches the level")
 }
+// The ring turns green by the same reach as the block has.
+{
+  const read = f => readFile(new URL(f, import.meta.url), "utf8"), numbers = (s, from) => s.slice(s.indexOf(from)).match(/0\.35 \+ ([\d.]+)/)[1]
+  assert.equal(numbers(await read("../web/src/marks.ts"), "const lunge"), numbers(await read("src/main.blood"), "fn lunge"))
+}
 done("one table of levels")
 
 // ---- The same seed and keys give the same match, tick by tick ----

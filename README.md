@@ -52,9 +52,9 @@ is already moving. Press W as you let go of a smash to fall into it and follow i
 after a stroke the player walks back to a waiting place by themselves: nearer the net after a net shot, further
 back after a clear. Any direction key takes over at once, and the place you run to is where you stay.
 
-When the rival smashes, a small spot flashes as the racket comes down. Run to it
-and hold or tap J: the racket blocks by itself, better the closer you stand, and
-not at all from far away. One press let go as the rings meet is a perfect block,
+When the rival smashes, the ring shows as the racket comes down, with a disc in the middle. Run into
+the ring and hold or tap J: the racket blocks by itself, better the closer you are to the middle. On the
+run you lunge the last bit; standing still you only reach it from the disc. One press let go as the rings meet is a perfect block,
 tighter to the net. L sends the smash straight back: faster, and riskier.
 K lifts it to the back line if you load it and let go on time; tapped, it falls short and is smashed again.
 
@@ -110,7 +110,7 @@ bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint sp
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
-bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the shuttle turns over wrongly or a replay runs at the wrong pace
+bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the ring lies about where a block works, the shuttle turns over wrongly or a replay runs at the wrong pace
 bun dev/netplay.ts            # two sides on made-up networks: they must stay the same
 bun dev/body.ts               # fails on holes, bad bone weights, skin through cloth or slow builds
 ```
