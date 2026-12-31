@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 446" role="img">
 <title>BAD2027 online</title>
-<desc>Two browsers each run the same match and send each other only the keys, through Cloudflare. Vercel serves the page.</desc>
+<desc>Two browsers each run the same match and send each other their keys, through Cloudflare. Vercel serves the page.</desc>
 <style>
 svg{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;--bg:#FFFFFF;--p:#3D3D3A;--s:#73726C;--t:#9C9A92;--b:#D3D1C7;--bf:#F1EFE8;--bs:#B4B2A9}
 @media (prefers-color-scheme:dark){svg{--bg:#262624;--p:#E8E6DC;--s:#C2C0B6;--t:#9C9A92;--b:#444441;--bf:#30302E;--bs:#5F5E5A}}
@@ -32,13 +32,13 @@ svg{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sa
 <path d="M250 48 L120 48 L120 116" class="arr" fill="none" marker-end="url(#arrow)"/>
 <path d="M430 48 L560 48 L560 116" class="arr" fill="none" marker-end="url(#arrow)"/>
 <rect class="cell" x="40" y="120" width="160" height="278" rx="12" stroke-width="0.5"/><text class="ts" x="120" y="139" text-anchor="middle">You</text>
-<g class="c-teal"><rect x="52" y="152" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="120" y="170" text-anchor="middle" dominant-baseline="central">Picture, sound</text><text class="ts" x="120" y="190" text-anchor="middle" dominant-baseline="central">three.js</text></g>
+<g class="c-teal"><rect x="52" y="152" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="120" y="170" text-anchor="middle" dominant-baseline="central">Picture, sound</text><text class="ts" x="120" y="190" text-anchor="middle" dominant-baseline="central">three.js, Web Audio</text></g>
 <g class="c-teal"><rect x="52" y="236" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="120" y="254" text-anchor="middle" dominant-baseline="central">Keep in step</text><text class="ts" x="120" y="274" text-anchor="middle" dominant-baseline="central">Guess, then correct</text></g>
 <g class="c-teal"><rect x="52" y="320" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="120" y="338" text-anchor="middle" dominant-baseline="central">The match</text><text class="ts" x="120" y="358" text-anchor="middle" dominant-baseline="central">sim.wasm</text></g>
 <path d="M120 212 L120 232" class="arr" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
 <path d="M120 296 L120 316" class="arr" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
 <rect class="cell" x="480" y="120" width="160" height="278" rx="12" stroke-width="0.5"/><text class="ts" x="560" y="139" text-anchor="middle">Your friend</text>
-<g class="c-teal"><rect x="492" y="152" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="560" y="170" text-anchor="middle" dominant-baseline="central">Picture, sound</text><text class="ts" x="560" y="190" text-anchor="middle" dominant-baseline="central">three.js</text></g>
+<g class="c-teal"><rect x="492" y="152" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="560" y="170" text-anchor="middle" dominant-baseline="central">Picture, sound</text><text class="ts" x="560" y="190" text-anchor="middle" dominant-baseline="central">three.js, Web Audio</text></g>
 <g class="c-teal"><rect x="492" y="236" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="560" y="254" text-anchor="middle" dominant-baseline="central">Keep in step</text><text class="ts" x="560" y="274" text-anchor="middle" dominant-baseline="central">Guess, then correct</text></g>
 <g class="c-teal"><rect x="492" y="320" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="560" y="338" text-anchor="middle" dominant-baseline="central">The match</text><text class="ts" x="560" y="358" text-anchor="middle" dominant-baseline="central">sim.wasm</text></g>
 <path d="M560 212 L560 232" class="arr" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
