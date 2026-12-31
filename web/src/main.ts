@@ -92,7 +92,7 @@ function press() {
 const lesson = new Lesson(play, card, () => learned())
 $("#lesson-next").onclick = () => lesson.next()
 const replayer: Replayer = new Replayer(play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
-const TIPS: Key[] = ["Your serve: [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "Hold [L] and press [J] as the rings meet: a smash that turns into a drop", "Press [W] as you let go of a smash to follow it to the net", "[K] aimed long with [W] clears fast over a rival at the net", "Against a smash, run into the ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
+const TIPS: Key[] = ["Your serve: [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "Just out of reach? Keep running at it with a shot held: you may still save it", "Hold [L] and press [J] as the rings meet: a smash that turns into a drop", "Press [W] as you let go of a smash to follow it to the net", "[K] aimed long with [W] clears fast over a rival at the net", "Against a smash, run into the ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
 
 // ---- Screens ----
@@ -177,12 +177,13 @@ function tags() {
   }
 }
 
+const LAST: Key[] = ["Dive", "Between the legs", "Behind the back"]   // by the number of the save, from 1
 // The shot being held, over the player's head: its name, the hand that will play it and how far it is loaded.
 function loading() {
   const l = menu.screen === "hud" ? play.loading : null, box = $("#loading")
   box.hidden = !l
   if (!l) return
-  const name = t(l.counter ? "Counter-drive" : NAMES[l.stroke]), said = l.back ? t("Backhand {0}", name.toLowerCase()) : name, load = Math.round(l.load * 100)
+  const name = t(l.save ? LAST[l.save - 1] : l.counter ? "Counter-drive" : NAMES[l.stroke]), said = l.back && !l.save ? t("Backhand {0}", name.toLowerCase()) : name, load = Math.round(l.load * 100)
   $("#loading-name").textContent = said[0].toUpperCase() + said.slice(1); $("#loading-val").textContent = `${load}%`
   box.classList.toggle("is-back", l.back); box.style.setProperty("--load", `${load}%`)
   // It clears the way for the shuttle, which must be seen all the way to the racket.

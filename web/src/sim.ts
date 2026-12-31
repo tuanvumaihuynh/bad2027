@@ -8,7 +8,9 @@ const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "c
   // `bh` is the rating, `backhand` the stroke being played. `stam` runs down, `cap` is its ceiling, `stamina` the rating.
   "hold", "charge", "stam", "cap", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina",
   // Feints: the button the body shows, for how long, how late it was changed, the same for the shot just hit, seconds on the wrong foot, and how little each button is believed.
-  "show", "shown", "late", "trick", "fooled", "wary_k", "wary_j", "wary_l", "height", "weight", "left",
+  "show", "shown", "late", "trick", "fooled", "wary_k", "wary_j", "wary_l",
+  // Which of SAVES is being played, and seconds until the body is up again after it.
+  "save", "down", "height", "weight", "left",
   "power", "swing", "control", "touch", "forgive"] as const
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
@@ -41,10 +43,12 @@ type Rec<T extends readonly string[]> = { [K in T[number]]: number }
 export type Body = Rec<typeof BODY>
 export type PlayerState = Rec<typeof PLAYER>
 export type MatchState = Rec<typeof MATCH>
+/** The last resorts, in the order of main.blood. */
+export const SAVES = ["", "dive", "legs", "behind"] as const
 /** The key behind a player's next shot: 1 is K, 2 is J, 3 is L. Asked after every step, as a tap may be over within a frame. */
 export const keyOf = (p: PlayerState, before: number) => p.hold || p.button || before
 /** Whether the near player's last shot was let go on time and from the right place. A raised racket has nothing to time, so only one let go on time counts. */
-export const isClean = (m: MatchState, me: PlayerState) => m.hitter === 0 && m.served < 0.5 && (m.clean === 0 ? m.guard < 0 : Math.abs(me.grade) <= m.clean && me.err <= 0.45)
+export const isClean = (m: MatchState, me: PlayerState) => m.hitter === 0 && m.served < 0.5 && !(me.save > 0) && (m.clean === 0 ? m.guard < 0 : Math.abs(me.grade) <= m.clean && me.err <= 0.45)
 /** Whether the machine is getting ready to smash. The rally is on by then, but nobody has hit anything. */
 export const winding = (p: PlayerState) => p.button === SMASHES && p.stroke > 0 && p.hit < 0.5
 const cap = (m: MatchState) => m.target > 15 ? 30 : m.target + 4   // the point that ends a game whatever the lead

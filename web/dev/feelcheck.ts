@@ -100,7 +100,7 @@ assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${tur
   const tape = new Tape(sim), read = (i: number) => { sim.restore(states[i]); return { phase: m.phase, hits: m.hits } }
   // A point that ends less than a second after its last hit, so that the hit is on the tape.
   const end = states.findIndex((_, i) => i > 300 && read(i).phase === PHASE.DEAD && read(i).hits > read(i - 110).hits) + 100
-  tape.play({ steps: states.slice(end - 250, end), side: 1, stroke: "smash", kmh: 0, shots: 9, good: true, score: [1, 0] })
+  tape.play({ steps: states.slice(end - 250, end), side: 1, stroke: "smash", kmh: 0, shots: 9, good: true, trick: "", score: [1, 0] })
   let real = 0, at = 0, seenHits = m.hits, before = sim.raw().slice(0, 3), slowest = 1
   while (tape.step(1 / 60) >= 0) {
     real += 1 / 60; at = Math.max(at, tape.rate); slowest = Math.min(slowest, tape.rate)
