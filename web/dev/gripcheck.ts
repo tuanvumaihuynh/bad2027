@@ -105,7 +105,7 @@ for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
     as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match") })
     // How the server stood just before the serve.
     const a = as[sim.m.server]
-    if (sim.m.phase === 0 && sim.players[sim.m.server].stroke === 0) high = (a.g("forearmR").p.y - a.g("upper_armR").p.y) * 100
+    if (sim.m.phase === 0 && sim.players[sim.m.server].stroke === 0) high = (a.g("forearmR").p.y - a.g("upper_armR").p.y) * 100 * a.root.scale.y
     else if (!Number.isNaN(high)) { elbow.push(high); high = NaN }
   }
 }
