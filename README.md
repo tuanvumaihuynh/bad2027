@@ -45,6 +45,11 @@ there and you turn your back to the net for an overhead backhand. In the air it 
 player names the stroke and how far it is loaded. The aim mark turns orange when the
 shot may land out and red when it will.
 
+After a stroke the legs push less for a moment, most of all after a smash, but nothing brakes a player who
+is already moving. Hold W during a smash to fall into it and follow it to the net, also out of a jump. With no direction key held
+after a stroke the player walks back to a waiting place by themselves: nearer the net after a net shot, further
+back after a clear. Any direction key takes over at once, and the place you run to is where you stay.
+
 When the rival smashes, a small spot flashes as the racket comes down. Run to it
 and hold or tap J: the racket blocks by itself, better the closer you stand, and
 not at all from far away. One press let go as the rings meet is a perfect block,
@@ -97,7 +102,7 @@ In `web/src`:
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, stamina, difficulty and balance, under a minute
+sh sim/check.sh               # rules, stamina, difficulty and balance, about a minute
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps

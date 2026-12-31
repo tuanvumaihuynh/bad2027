@@ -151,7 +151,7 @@ function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina
   setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: n - 1, last_stroke: CLEAR, timer: 0 })
   setS({ x: c.cx, y: c.cy, z: c.cz, vx: 0, vy: 0, vz: 0 })
   setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge, stam, cap, stamina })
-  sim.step(0)
+  sim.step(stroke === SMASH ? KEYS.KeyW : 0)   // the computer goes in with a smash from here, so the user does too
   const a = sim.players[i]
   assert.equal(m.hitter, i, "the shot was played")
   assert.equal(m.rally, n)
