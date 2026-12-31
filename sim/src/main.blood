@@ -654,8 +654,8 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     // Taller players need a longer split step before changing direction.
     o.think += 0.09 * (o.height - 1.78)
     // The swing gives a smash away, to the computer as to the user in `telling`: the better it
-    // plays, the more of that moment it uses. Its legs still wait for the hit.
-    if st == SMASH || st == KILL { o.think = std.f64.max(0.03, o.think - 1.55 * m.level * (0.22 - 0.016 * (p.guile - 5.0))) }
+    // plays, the more of that moment it uses. Its legs still wait for the hit. A jump says it sooner.
+    if st == SMASH || st == KILL { o.think = std.f64.max(0.03, o.think - (1.55 * m.level + (if hop > 0.1 { 0.3 + 0.4 * m.level } else { 0.0 })) * (0.22 - 0.016 * (p.guile - 5.0))) }
     // Delay the visual cue for a disguised shot, unless the swing has already shown it.
     // Manual movement stays live.
     if i > 0.5 && !auto { o.think = if told { 0.0 } else { 0.009 * (p.guile - 5.0) } }

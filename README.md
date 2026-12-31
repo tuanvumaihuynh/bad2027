@@ -54,7 +54,8 @@ K lifts it to the back line if you load it and let go on time; tapped, it falls 
 A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
 hangs. Aim a clear long and it flies low and fast: worth most when the rival is near the net. The
 computer plays by the same rules. It reads your smash from the swing, more of it the better the level, so
-at Ace a smash at the side line comes back almost half the time, often weakly.
+at Ace a smash at the side line comes back almost half the time, often weakly. A jump makes the smash
+faster and steeper, but gives it away sooner.
 
 The bar at each player's feet is stamina. From the tenth shot of a rally every stroke
 costs more. Tired players run slower, hit softer and miss more, the computer

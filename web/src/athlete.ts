@@ -539,7 +539,7 @@ export class Athlete {
 
     // ---- Free arm ----
     const off = this.free, reachOut = fromAuthor(new V(), pose.off).sub(off)
-    off.addScaledVector(reachOut.clampLength(0, 8 * dt), 1)
+    off.addScaledVector(reachOut.clampLength(0, (calm ? 5 : 8) * dt), 1)   // no hurry once the point is over
     // It travels with the body, and never folds into the shoulder.
     const hold = new V().addVectors(this.pelvis, this.give).setY(clamp(this.pelvis.y + this.give.y - this.hips + 0.09, -0.4, 0.1)).multiplyScalar(0.9).add(off)
     // Before a serve it holds the shuttle, which hangs at the same height for tall and short.
