@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 446" role="img">
+<title>BAD2027 online</title>
+<desc>Two browsers each run the same match and send each other their keys, through Cloudflare. Vercel serves the page.</desc>
+<style>
+svg{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;--bg:#FFFFFF;--p:#3D3D3A;--s:#73726C;--t:#9C9A92;--b:#D3D1C7;--bf:#F1EFE8;--bs:#B4B2A9}
+@media (prefers-color-scheme:dark){svg{--bg:#262624;--p:#E8E6DC;--s:#C2C0B6;--t:#9C9A92;--b:#444441;--bf:#30302E;--bs:#5F5E5A}}
+.bg{fill:var(--bg)}
+.t{font-size:14px;fill:var(--p)}
+.ts{font-size:12px;fill:var(--s)}
+.th{font-size:14px;font-weight:500;fill:var(--p)}
+.box{fill:var(--bf);stroke:var(--bs)}
+.arr{stroke:var(--s);stroke-width:1.5;fill:none}
+.leader{stroke:var(--t);stroke-width:.5;stroke-dasharray:3 3;fill:none}
+.cell{fill:none;stroke:var(--b);stroke-dasharray:4 4}
+.c-purple{--f:#EEEDFE;--k:#534AB7;--h:#3C3489;--u:#534AB7;--F:#3C3489;--K:#AFA9EC;--H:#CECBF6;--U:#AFA9EC}
+.c-teal{--f:#E1F5EE;--k:#0F6E56;--h:#085041;--u:#0F6E56;--F:#085041;--K:#5DCAA5;--H:#9FE1CB;--U:#5DCAA5}
+.c-coral{--f:#FAECE7;--k:#993C1D;--h:#712B13;--u:#993C1D;--F:#712B13;--K:#F0997B;--H:#F5C4B3;--U:#F0997B}
+.c-pink{--f:#FBEAF0;--k:#993556;--h:#72243E;--u:#993556;--F:#72243E;--K:#ED93B1;--H:#F4C0D1;--U:#ED93B1}
+.c-gray{--f:#F1EFE8;--k:#5F5E5A;--h:#444441;--u:#5F5E5A;--F:#444441;--K:#B4B2A9;--H:#D3D1C7;--U:#B4B2A9}
+.c-blue{--f:#E6F1FB;--k:#185FA5;--h:#0C447C;--u:#185FA5;--F:#0C447C;--K:#85B7EB;--H:#B5D4F4;--U:#85B7EB}
+.c-green{--f:#EAF3DE;--k:#3B6D11;--h:#27500A;--u:#3B6D11;--F:#27500A;--K:#97C459;--H:#C0DD97;--U:#97C459}
+.c-amber{--f:#FAEEDA;--k:#854F0B;--h:#633806;--u:#854F0B;--F:#633806;--K:#EF9F27;--H:#FAC775;--U:#EF9F27}
+.c-red{--f:#FCEBEB;--k:#A32D2D;--h:#791F1F;--u:#A32D2D;--F:#791F1F;--K:#F09595;--H:#F7C1C1;--U:#F09595}
+@media (prefers-color-scheme:dark){[class*="c-"]{--f:var(--F);--k:var(--K);--h:var(--H);--u:var(--U)}}
+[class*="c-"]>rect,[class*="c-"]>circle,[class*="c-"]>ellipse,rect[class*="c-"],circle[class*="c-"],ellipse[class*="c-"]{fill:var(--f);stroke:var(--k)}
+[class*="c-"]>.t,[class*="c-"]>.th{fill:var(--h)}
+[class*="c-"]>.ts{fill:var(--u)}
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect class="bg" width="680" height="446"/>
+<g class="c-gray"><rect x="250" y="20" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="38" text-anchor="middle" dominant-baseline="central">Vercel</text><text class="ts" x="340" y="58" text-anchor="middle" dominant-baseline="central">Serves the page</text></g>
+<path d="M250 48 L120 48 L120 116" class="arr" fill="none" marker-end="url(#arrow)"/>
+<path d="M430 48 L560 48 L560 116" class="arr" fill="none" marker-end="url(#arrow)"/>
+<rect class="cell" x="40" y="120" width="160" height="278" rx="12" stroke-width="0.5"/><text class="ts" x="120" y="139" text-anchor="middle">You</text>
+<g class="c-teal"><rect x="52" y="152" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="120" y="170" text-anchor="middle" dominant-baseline="central">Picture, sound</text><text class="ts" x="120" y="190" text-anchor="middle" dominant-baseline="central">three.js, Web Audio</text></g>
+<g class="c-teal"><rect x="52" y="236" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="120" y="254" text-anchor="middle" dominant-baseline="central">Keep in step</text><text class="ts" x="120" y="274" text-anchor="middle" dominant-baseline="central">Guess, then correct</text></g>
+<g class="c-teal"><rect x="52" y="320" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="120" y="338" text-anchor="middle" dominant-baseline="central">The match</text><text class="ts" x="120" y="358" text-anchor="middle" dominant-baseline="central">sim.wasm</text></g>
+<path d="M120 212 L120 232" class="arr" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M120 296 L120 316" class="arr" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<rect class="cell" x="480" y="120" width="160" height="278" rx="12" stroke-width="0.5"/><text class="ts" x="560" y="139" text-anchor="middle">Your friend</text>
+<g class="c-teal"><rect x="492" y="152" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="560" y="170" text-anchor="middle" dominant-baseline="central">Picture, sound</text><text class="ts" x="560" y="190" text-anchor="middle" dominant-baseline="central">three.js, Web Audio</text></g>
+<g class="c-teal"><rect x="492" y="236" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="560" y="254" text-anchor="middle" dominant-baseline="central">Keep in step</text><text class="ts" x="560" y="274" text-anchor="middle" dominant-baseline="central">Guess, then correct</text></g>
+<g class="c-teal"><rect x="492" y="320" width="136" height="56" rx="8" stroke-width="0.5"/><text class="th" x="560" y="338" text-anchor="middle" dominant-baseline="central">The match</text><text class="ts" x="560" y="358" text-anchor="middle" dominant-baseline="central">sim.wasm</text></g>
+<path d="M560 212 L560 232" class="arr" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M560 296 L560 316" class="arr" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<rect class="cell" x="250" y="120" width="180" height="278" rx="12" stroke-width="0.5"/><text class="ts" x="340" y="139" text-anchor="middle">Cloudflare</text>
+<g class="c-purple"><rect x="264" y="152" width="152" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="170" text-anchor="middle" dominant-baseline="central">Realtime SFU</text><text class="ts" x="340" y="190" text-anchor="middle" dominant-baseline="central">Passes the keys on</text></g>
+<g class="c-purple"><rect x="264" y="236" width="152" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="254" text-anchor="middle" dominant-baseline="central">Room</text><text class="ts" x="340" y="274" text-anchor="middle" dominant-baseline="central">Durable Object</text></g>
+<g class="c-purple"><rect x="264" y="320" width="152" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="338" text-anchor="middle" dominant-baseline="central">Lobby</text><text class="ts" x="340" y="358" text-anchor="middle" dominant-baseline="central">Hands out codes</text></g>
+<path d="M340 232 L340 212" class="arr" fill="none" marker-end="url(#arrow)"/>
+<path d="M340 296 L340 316" class="arr" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M192 254 L226 254 L226 180 L260 180" stroke="#D85A30" stroke-width="1.5" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M488 254 L454 254 L454 180 L420 180" stroke="#D85A30" stroke-width="1.5" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M192 274 L260 274" stroke="#7F77DD" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M488 274 L420 274" stroke="#7F77DD" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<line x1="60" y1="424" x2="92" y2="424" stroke="#D85A30" stroke-width="1.5"/><text class="ts" x="100" y="424" dominant-baseline="central">Keys, over WebRTC</text><line x1="310" y1="424" x2="342" y2="424" stroke="#7F77DD" stroke-width="1.5" stroke-dasharray="5 4"/><text class="ts" x="350" y="424" dominant-baseline="central">WebSocket: the room, and a spare way for keys</text>
+</svg>
