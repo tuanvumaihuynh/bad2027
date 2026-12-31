@@ -32,9 +32,9 @@ for (const [marks, i] of [[out, 0], [deep, 1], [over, 0], [drop, 0]]) {
   assert(v.every((x, k) => !k || k === left || x === 0 || !v[k+1] || Math.abs(x - v[k-1]) < 5), "the aim changes pace in steps")
 }
 
-// A natural hold of a direction key is safe with every shot, and only insisting puts it out.
+// A natural hold of a direction key is safe with every shot played from a good spot, and only insisting puts it out.
 {
-  const LOW = { last: 7, z: 2.4, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }, n = 120, row = []
+  const LOW = { last: 7, z: 2.4, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }, FLAT = { last: 4, z: 3.6, s: { y: 2.4, z: -4, vy: 3, vz: 17 } }, n = 120, row = []
   const outs = (from, shot, key, hold) => {
     let out = 0
     for (let k = 0; k < n; k++) {
@@ -45,7 +45,8 @@ for (const [marks, i] of [[out, 0], [deep, 1], [over, 0], [drop, 0]]) {
     return out/n
   }
   for (const [name, from, shot, key, safe, most] of [["clear long", BACKCOURT, CLEAR, UP, .6, .03], ["smash long", BACKCOURT, SMASH, UP, .6, .03], ["lift long", LOW, CLEAR, UP, .6, .03],
-    ["clear wide", BACKCOURT, CLEAR, RIGHT, .55, .08], ["smash wide", BACKCOURT, SMASH, RIGHT, .55, .08], ["drop wide", BACKCOURT, DROP, RIGHT, .55, .08], ["net shot wide", LOW, DROP, RIGHT, .55, .08], ["lift wide", LOW, CLEAR, RIGHT, .55, .08]]) {
+    ["clear wide", BACKCOURT, CLEAR, RIGHT, .55, .08], ["smash wide", BACKCOURT, SMASH, RIGHT, .55, .08], ["drop wide", BACKCOURT, DROP, RIGHT, .55, .08], ["net shot wide", LOW, DROP, RIGHT, .55, .08], ["lift wide", LOW, CLEAR, RIGHT, .55, .08],
+    ["kill long", LOW, SMASH, UP, .6, .03], ["kill wide", LOW, SMASH, RIGHT, .55, .08], ["drive long", FLAT, SMASH, UP, .6, .03], ["drive wide", FLAT, SMASH, RIGHT, .55, .08]]) {
     const held = outs(from, shot, key, safe), on = from === BACKCOURT ? outs(from, shot, key, 1.05) : 1
     row.push(`${name} ${Math.round(held*100)}%${from === BACKCOURT ? " then " + Math.round(on*100) + "%" : ""}`)
     assert(held <= most, `${name}: ${Math.round(held*100)}% out after ${safe} s`); assert(on > .15, `${name}: insisting must stay a risk`)

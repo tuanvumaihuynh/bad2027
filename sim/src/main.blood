@@ -975,9 +975,6 @@ fn move_player(mut m: Match, i: f64, mx: f64, mz: f64, seek: bool, ease: bool) {
     let p = get(m, i)
     let sd = side(i)
     let vmax = top_speed(m, i)
-    // Against an attack there is no time to choose: the legs go at full speed, and the split
-    // step has them loaded. The same for both players.
-    let hard = i < 0.5 && m.tell > 0.5 || m.phase == RALLY && m.hitter != i && (rapid(m) || m.last_stroke == DRIVE)
     let grip: f64 = if p.y > 0.0 { AIR } else { PUSH * spring(p) }
     if p.stroke != NONE && p.hit < 0.5 && m.phase == RALLY {
         // The swing carries the player onto the shuttle.
@@ -997,7 +994,9 @@ fn move_player(mut m: Match, i: f64, mx: f64, mz: f64, seek: bool, ease: bool) {
         let k = if d > 0.02 { v / d } else { 0.0 }
         drive(mut p, dx * k, dz * k, grip)
     } else if i < 0.5 && (p.hold > 0.0 || m.guard > 0.0) && m.lock > 0.5 {
-        // In the ring: the feet finish the job while the keys aim.
+        // In the ring: the feet finish the job while the keys aim. Against an attack there is no
+        // time to choose a side, so they go straight for the good spot and stop later.
+        let hard = m.tell > 0.5 || m.phase == RALLY && m.hitter > 0.5 && (rapid(m) || m.last_stroke == DRIVE)
         let st = stance(i, p, p.x, p.cx, p.cy, p.cz, m.side)
         let dx = (if hard { m.spot_x } else { st.x }) - p.x
         let dz = (if hard { m.spot_z } else { st.z }) - p.z
@@ -1045,8 +1044,10 @@ const SWING: f64 = 0.18
 // Anywhere in a ring of this radius will do to play the shuttle; RING in web/src/sim.ts is the same.
 // Which hand plays it depends on where in the ring the player stands.
 const RING: f64 = 0.9
-// In the ring a direction key pressed afresh aims at once, and close to it the keys go over
-// at once when a high shuttle leaves no choice of hand. Whoever keeps running elsewhere is taken over so many seconds before the release: enough to let go of one key and find another. The net leaves less time.
+// In the ring a direction key pressed afresh aims at once, and close to it the keys go over at
+// once when a high shuttle leaves no choice of hand. Whoever keeps running elsewhere is taken
+// over so many seconds before the release: enough to let go of one key and find another. The
+// net leaves less time.
 const TAKE: f64 = 0.45
 const NET_TAKE: f64 = 0.55
 // Someone still running round the shuttle in the backhand corner is let go on for longer.
@@ -1058,11 +1059,11 @@ const STRIDE: f64 = 0.8
 // At the net there is less time: the aim is so much quicker.
 const NET_AIM: f64 = 1.92
 
-// How fast the aim moves, in units of the aim a second. `out` is how far it is out along the way it
-// moves, negative on the way back to the middle, `room` how many metres are left to the line ahead
-// `unit` how many metres one unit is
-// and `pace` how much quicker it is than usual. It comes back quickly and goes out at a pace up to a good
-// length or width. From there it only creeps, so a natural hold is safe and insisting is the risk.
+// How fast the aim moves, in units of the aim a second. `out` is how far out it is along the way
+// it moves, negative on the way back to the middle. `room` is how many metres are left to the
+// line ahead, `unit` how many metres one unit is, and `pace` how much quicker than usual it goes.
+// It comes back quickly, and goes out quickly up to a good length or width. From there it only
+// creeps, so a natural hold is safe and insisting is the risk.
 const SAFE: f64 = 0.24
 const CREEP: f64 = 0.5
 fn aim_speed(out: f64, room: f64, unit: f64, pace: f64) -> f64 {
@@ -1114,10 +1115,10 @@ fn hand_for(m: Match, i: f64, p: Player, left: f64, hard: bool, was: f64) -> f64
     if r < edge - 0.18 { -1.0 } else if r > edge + 0.18 { 1.0 } else { was }
 }
 
-// Marks where to stand for a contact, picks the hand, and lets the feet finish the
-// last stride: in the ring once the direction keys are let go or time runs out, so that whoever
-// keeps running can still get round to the other hand. Against an attack there is one
-// good spot, and only a user who is running gets that help.
+// Marks where to stand for a contact, picks the hand, and lets the feet finish the last stride.
+// In the ring that starts with a freshly pressed direction key, with a high forehand close by,
+// or when time runs out. Until then whoever keeps running can still get round to the other hand.
+// Against an attack there is one good spot, and only a user who is running gets that help.
 fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32, fresh_bits: u32) {
     p.cx = at.cx
     p.cy = at.cy
@@ -1182,7 +1183,7 @@ fn human(mut m: Match, input: u32) {
     p.prev = input.to_f64()
     // Whoever runs after a shot chooses their own place to wait. A key still down from aiming is not a choice yet.
     if (input & 256) != 0 || (fresh_bits & 15) != 0 || (input & 15) != 0 && p.t > p.lead + 0.25 { p.leave = 1.0 }
-    // The rival's swing ends the drift: it is time to set the feet.
+    // A smash on its way down the racket ends the drift: it is time to set the feet. Otherwise the hit does.
     let ease = m.phase != SERVE && m.hitter < 0.5 && m.served < 0.5 && p.leave < 0.5 && (input & 15) == 0 && !telling(m)
     let mx = axis(input, 1, 2)
     let up = axis(input, 8, 4)

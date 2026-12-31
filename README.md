@@ -37,20 +37,25 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 | R | See the last point again |
 | H | Show or hide the list of keys |
 
-Hold a shot, aim, and let go when the closing ring meets the circle. Near the ring the direction keys go over from running to aiming, and your
-feet finish the way by themselves. A key you press there aims at once; one still down from running sideways joins in a moment later. Anywhere in
-the ring will do. A yellow ring means a forehand, a blue one a backhand. The side of a
-low shuttle on which you stand decides. A high one is taken on the forehand, round the
-head if need be, except deep in the backhand corner: stop short of running round it
-there and you turn your back to the net for an overhead backhand. In the air it is always a forehand. A label over the
-player names the stroke and how far it is loaded. The aim mark turns orange when the
-shot may land out and red when it will. It goes quickly to a good length or width, only creeps on
-to the line from there, and comes back quickly: a natural hold is safe, holding on is the risk. At the net it starts straight ahead: a net shot without a direction goes straight, a held key takes it across.
+Hold a shot, aim, and let go when the closing ring meets the circle. Near the ring the
+direction keys go over from running to aiming, and your feet finish the way by themselves. A
+key you press there aims at once; one still down from running sideways joins in a moment
+later. Anywhere in the ring will do. A yellow ring means a forehand, a blue one a backhand.
+The side of a low shuttle on which you stand decides. A high one is taken on the forehand,
+round the head if need be, except deep in the backhand corner: stop short of running round
+it there and you turn your back to the net for an overhead backhand. In the air it is always
+a forehand. A label over the player names the stroke and how far it is loaded. The aim mark
+turns orange when the shot may land out and red when it will. It goes quickly to a good
+length or width, only creeps on to the line from there, and comes back quickly: a natural
+hold is safe, holding on is the risk. At the net it starts straight ahead: a net shot
+without a direction goes straight, a held key takes it across.
 
-After a stroke the legs push less for a moment, most of all after a smash, but nothing brakes a player who
-is already moving. Press W as you let go of a smash to fall into it and follow it to the net, also out of a jump: before that W still aims it longer. With no direction key held
-after a stroke the player walks back to a waiting place by themselves: nearer the net after a net shot, further
-back after a clear. Any direction key takes over at once, and the place you run to is where you stay.
+After a stroke the legs push less for a moment, most of all after a smash, but nothing
+brakes a player who is already moving. Press W as you let go of a smash to fall into it and
+follow it to the net, also out of a jump: before that W still aims it longer. With no
+direction key held after a stroke the player walks back to a waiting place by themselves:
+nearer the net after a net shot, further back after a clear. Any direction key takes over at
+once, and the place you run to is where you stay.
 
 When the rival smashes, the ring shows as the racket comes down, with a disc in the middle. Run into
 the ring and hold or tap J: the racket blocks by itself, better the closer you are to the middle. On the
