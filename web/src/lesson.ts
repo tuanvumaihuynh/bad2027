@@ -6,13 +6,14 @@ import type { Key } from "./words"
 const RUN = ["KeyW", "KeyA", "KeyS", "KeyD"]
 // `feed` and `pace` are places in FEEDS and SPEEDS. `done` is asked once a frame.
 interface Step { title: Key, text: Key, keys: string[], feed: number, pace: number, done(l: Lesson): boolean }
+const CLEARS: Stroke[] = ["clear", "lift"], K = 1   // `hold` while K is down
 const landed = (l: Lesson, ...strokes: Stroke[]) => l.down && l.play.m.land_in > 0.5 && strokes.includes(l.shot)
 const STEPS: Step[] = [
   { title: "Run to the ring", text: "The shuttle comes down there. The ring turns green when you stand right.", keys: RUN, feed: 1, pace: 2, done: ({ play: { m } }) => m.hitter === 1 && m.cue < 0.5 && m.fit > 0.9 },
   { title: "Hold a shot", text: "Stand in the ring and hold [K]. Your player gets ready to hit.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.held > 0.2 },
   // Ends once that shot has landed, so nobody misses where it went.
-  { title: "Let go on time", text: "Keep [K] down. A white ring closes in: let go when it meets the circle.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.down && l.play.timed },
-  { title: "Aim", text: "While you hold [K], steer the mark onto the orange circle. Red means it will land out.", keys: ["KeyK", ...RUN], feed: 1, pace: 1, done: l => l.down && l.play.score.on > l.on0 },
+  { title: "Let go on time", text: "Keep [K] down. A white ring closes in: let go when it meets the circle.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.down && l.play.timed && CLEARS.includes(l.shot) },
+  { title: "Aim", text: "While you hold [K], steer the mark onto the orange circle. Red means it will land out.", keys: ["KeyK", ...RUN], feed: 1, pace: 1, done: l => l.onTarget && landed(l, ...CLEARS) },
   { title: "Drop it short", text: "Same timing, with [J]. The shuttle falls just behind the net.", keys: ["KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop", "net") },
   { title: "Smash", text: "Same timing, with [L], while the shuttle is high. [Space] first makes you jump.", keys: ["KeyL", "Space"], feed: 1, pace: 1, done: l => landed(l, "smash", "kill") },
   { title: "Block a smash", text: "Now it comes fast. Run to the flashing ring and hold [J]. The racket blocks by itself.", keys: ["KeyJ", ...RUN], feed: 4, pace: 2, done: l => landed(l, "block") },
@@ -26,10 +27,11 @@ export class Lesson {
   private step = -1
   private hits = 0
   private lands = 0
-  held = 0                // seconds a shot has been held
+  private on0 = 0
+  held = 0                // seconds K has been held
   shot: Stroke = NONE     // my last one since this step began
   down = false            // it has just landed
-  on0 = 0                 // targets hit before this step
+  onTarget = false        // and on the target
   readonly play: Play
   private show: (card: Card | null) => void
   private over: () => void
@@ -50,10 +52,11 @@ export class Lesson {
   }
 
   update(dt: number) {
-    const { m, me } = this.play
+    const { m, me, score } = this.play
     if (m.hits !== this.hits) { this.hits = m.hits; this.shot = m.hitter === 0 ? STROKES[m.last_stroke] : NONE }
     this.down = m.lands !== this.lands && this.shot !== NONE; this.lands = m.lands
-    this.held = me.hold > 0 ? this.held + dt : 0
+    this.onTarget = score.on > this.on0; this.on0 = score.on
+    this.held = me.hold === K ? this.held + dt : 0
     if (STEPS[this.step].done(this)) this.next()
   }
 }

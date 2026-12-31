@@ -242,7 +242,7 @@ function tick(real: number) {
   replayer.update()
   if (screen === "clips") return
   if (speedFor > 0 && (speedFor -= real) <= 0) $("#hud-speed").classList.remove("is-visible")
-  if (lesson.on) { press(); lesson.update(real) }
+  if (lesson.on) { if (screen === "hud") { press(); lesson.update(real) } }
   else if (play.mode !== "practice") {
     if (m.rally !== rally) {
       rally = m.rally; $("#hud-rally-val").textContent = String(rally)

@@ -62,7 +62,7 @@ const VI = {
   "on target": "trúng đích", "on target, best run {0}": "trúng đích, liên tiếp {0}", "Speed {0}%": "Tốc độ {0}%", "Mixed": "Trộn", "High": "Cầu cao", "Short": "Cầu ngắn", "Flat": "Cầu tạt",
   "Rally": "Đường cầu", "Shots cost more": "Tốn sức hơn", "You, {0}": "Bạn, {0}",
   "High serve": "Giao cao", "Short serve": "Giao ngắn", "Clear": "Phông cầu", "Drop": "Bỏ nhỏ", "Drive": "Tạt cầu", "Net shot": "Gài lưới", "Lift": "Hất cầu", "Block": "Đỡ cầu", "Net kill": "Chụp lưới", "Counter-drive": "Phản tạt",
-  "Into the net": "Vướng lưới", "Service fault": "Lỗi giao cầu", "Out, {0} cm wide": "Ra biên ngang {0} cm", "Out, {0} cm long": "Ra cuối sân {0} cm", "In": "Trong sân",
+  "Into the net": "Vướng lưới", "Service fault": "Lỗi giao cầu", "Out, {0} cm wide": "Ra biên dọc {0} cm", "Out, {0} cm long": "Ra biên ngang {0} cm", "In": "Trong sân",
   "Late": "Trễ", "Early": "Sớm", "Late by {0} ms": "Trễ {0} ms", "Early by {0} ms": "Sớm {0} ms", "backhand": "trái tay", "Badly placed": "Đứng sai chỗ", "badly placed": "đứng sai chỗ", "Stretched": "Với quá xa",
   "Perfect": "Hoàn hảo", "Perfect backhand": "Trái tay hoàn hảo", "Perfect block": "Đỡ hoàn hảo", "Missed": "Đánh hụt", "On target": "Trúng đích", "Match point": "Điểm quyết định",
   "Your serve: [J] short, [K] high": "Bạn giao cầu: [J] ngắn, [K] cao", "[Shift] leaves a shuttle that is flying out": "[Shift] để bỏ quả cầu sắp ra ngoài", "[Space] jumps for a steeper smash": "[Space] để nhảy, đập sẽ cắm hơn",
@@ -104,6 +104,7 @@ const VI = {
   // What the server says when it closes a room
   "You have made many rooms. Wait a minute.": "Bạn đã mở nhiều phòng rồi. Hãy đợi một phút.", "No rooms left today. They reset at 00:00 UTC.": "Hôm nay đã hết phòng. 7 giờ sáng (giờ Việt Nam) sẽ có lại.", "All rooms are in use. Try again in a few minutes.": "Các phòng đều đang có người. Hãy thử lại sau vài phút.",
   "This room has reached its time limit.": "Phòng này đã hết thời gian.", "The room closed because nothing happened for a while.": "Phòng đã đóng vì lâu không có hoạt động.", "This room is no longer open. Ask for a new link.": "Phòng này không còn mở. Hãy xin link mới.",
+  "Your browser sent more than a match needs.": "Trình duyệt của bạn gửi quá nhiều dữ liệu nên bị ngắt.", "Your browser sent something this room does not know.": "Trình duyệt của bạn gửi dữ liệu mà phòng này không hiểu.",
   "Two players are already in this room.": "Phòng này đã đủ hai người.", "You two have different versions of the game. Reload the page on both computers.": "Hai máy đang chạy hai phiên bản khác nhau. Hãy tải lại trang trên cả hai máy.",
 } as const
 

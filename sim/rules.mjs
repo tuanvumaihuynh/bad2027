@@ -211,11 +211,14 @@ done("rest, ceiling and a new match")
   const hit = (stroke, timed = true) => { play.m.hits++; play.m.hitter = 0; play.m.last_stroke = STROKES.indexOf(stroke); play.timed = timed; tick() }
   const land = (on = 0, inside = 1) => { play.m.lands++; play.m.land_in = inside; play.score.on += on; tick() }
   play.m.fit = 0; lesson.start(); tick(); at("Run to the ring", "not there yet"); play.m.fit = 1; tick(); at("Hold a shot"); tick(); at("Hold a shot", "nothing is held")
-  play.me.hold = 1; tick(); at("Let go on time")
+  play.me.hold = 2; tick(); at("Hold a shot", "J is not K"); play.me.hold = 1; tick(); at("Let go on time")
+  hit("drop"); land(); at("Let go on time", "a drop is not a clear")
   hit("clear", false); land(); at("Let go on time", "a badly timed shot does not count")
   hit("clear"); at("Let go on time", "still in the air"); land(1); at("Aim", "that shot must not finish the aiming step")
   assert.deepEqual(targets, [[5.9]], "a clear can reach the target")
   hit("clear"); land(); at("Aim"); hit("clear"); land(1); at("Drop it short")
+  // A step left while its shot is in the air: that shot hits the target, the next one misses it.
+  lesson.start(); lesson.next(); lesson.next(); hit("clear"); lesson.next(); land(1); at("Aim"); hit("clear"); land(); at("Aim", "only its own shot counts"); hit("clear"); land(1); at("Drop it short")
   hit("clear"); land(); at("Drop it short", "another stroke"); hit("drop"); land(0, 0); at("Drop it short", "in the net or out")
   hit("drop"); land(); at("Smash"); hit("smash"); land(); at("Block a smash"); assert.equal(play.feed, 4)
   hit("block"); lesson.next(); at("You are ready", "a step can be left"); land(); at("You are ready")
