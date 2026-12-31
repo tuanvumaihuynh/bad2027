@@ -69,6 +69,12 @@ computer plays by the same rules. It reads your smash from the swing, more of it
 at Ace a smash at the side line comes back almost half the time, often weakly. A jump makes the smash
 faster and steeper, but gives it away sooner.
 
+To train that, choose Smash (5) in Practice. The machine smashes to a mix of places, or, with 5 pressed
+again, only to the left, the right, the middle, your body or the lines; the pause menu sets it too. It
+starts at the pace of an ordinary smash and gives itself away as early as a rival does, and the rules are those of a match.
+Every return that lands in is a save. Every third save in a row makes it faster, up to 259 km/h, and a miss
+ends the run.
+
 The bar at each player's feet is stamina. From the tenth shot of a rally every stroke
 costs more. Tired players run slower, hit softer and miss more, the computer
 too. A long rally also lowers the most you can recover for the rest of the match:
@@ -102,6 +108,7 @@ In `web/src`:
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `walkon.ts` holds the walk-on before a match against the computer: how each player walks, the tunnel and the camera. It plays while one of the two has not been seen yet since the page opened, and any key of the game skips it.
+- `drill.ts` counts the saves against the machine's smashes.
 - `roster.ts` lists players and rackets with their stats.
 - `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
 - `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` has everyone ready about a second after the page opens.
@@ -110,7 +117,7 @@ In `web/src`:
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, stamina, difficulty and balance, about a minute
+sh sim/check.sh               # rules, stamina, difficulty, balance and the defence drill, about a minute
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
