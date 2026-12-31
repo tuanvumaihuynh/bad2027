@@ -2,7 +2,7 @@
 // The stroke poses say where the hands, racket and trunk go; two-bone IK
 // solves the limbs, and a step planner keeps the feet planted on the floor.
 import * as THREE from "three"
-import { blendOut, clone, keysFor, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, READY, sample, SERVE, type Key, type Manner, type V3 } from "./poses"
+import { blendOut, clone, keysFor, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, READY, sample, SERVE, type Act, type Key, type Manner, type V3 } from "./poses"
 import { PHASE, STROKES, type PlayerState, type Sim } from "./sim"
 import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
@@ -90,7 +90,10 @@ interface Arm { upper: Quat, elbow: Quat, turns: number[] }
 
 export interface Foot { pos: Vec, yaw: number, t: number, dur: number, goal: Vec, lift: number, side: number, air: Vec, pitch: number, drag: boolean }
 
-export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number }   // `back`: 1 once an overhead backhand is certain, 0.5 while it is only likely
+export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number, walk?: Walk }   // `back`: 1 once an overhead backhand is certain, 0.5 while it is only likely
+
+/** A walk made elsewhere: what the upper body does, how far the hips lean over the standing leg, and both feet, left first, in the player's own frame. */
+export interface Walk { act: Act, sway: number, feet: { x: number, y: number, z: number, yaw: number, pitch: number }[] }
 
 // The free hand before a serve: thumb and first finger pinch a feather near its tip. Fitted to the skin of
 // a man's and a woman's hand. `rim` is that place on the shuttle: out from its axis, and up from its middle.
@@ -99,6 +102,9 @@ const PINCH = {
   hand: new Q().setFromEuler(new THREE.Euler(-50.6 * rad, 238.7 * rad, -5.9 * rad, "YZX")),
   rim: [0.0325, 0.046], round: 274.8 * rad, wrist: new V(0.138, 0.063, -0.044),
 }
+
+// The same hand closed: three bends of a finger, and the thumb across them like in PINCH.
+const FIST = { finger: [85, 95, 60], thumb: [20, 10, -3, 42, 58] }
 
 // What player i needs to know about the match to pick a pose. `mind` tells whether the user means to hit
 // an overhead backhand; the computer shows it in its own state.
@@ -264,7 +270,7 @@ export class Athlete {
     this.leg = [d("thighR", "shinR"), d("shinR", "footR")]
     this.footBase = this.g("footR").restPos.y
     this.feet = [1, -1].map(side => ({ pos: new V(), yaw: 0, t: -1, dur: 0.2, goal: new V(), lift: 0, side, air: new V(side * 0.14, 0.1, 0), pitch: 0, drag: false }))
-    this.curl(0.42)
+    this.curl()
     const hj = this.g("head"), dressed = dress(model, hj.bone, hj.rest, hj.restPos, outfit, warp, rests, this.hand < 0, !this.id)
     this.sway = dressed.sway
     let body!: THREE.SkinnedMesh
@@ -294,19 +300,18 @@ export class Athlete {
     return j
   }
 
-  // Closes the free hand by `amount`, or as far as `pinched` says round a feather, with the other fingers at ease.
-  private curl(amount: number) {
-    const w = this.pinched, turn = new Q(), { index, thumb } = PINCH
-    amount += (0.42 - amount) * w
+  // Closes the free hand to a fist by the share `fist`, below 0 stretches it, or goes as far as `pinched` says round a feather, with the other fingers at ease.
+  private curl(fist = 0) {
+    const w = this.pinched, turn = new Q(), { index, thumb } = PINCH, shut = clamp(fist, 0, 1) * (1 - w), ease = 0.42 + Math.min(0, fist) * 0.95 * (1 - w)
     for (const f of ["index", "middle", "ring", "pinky"]) for (const n of [1, 2, 3]) {
-      const j = this.g(`f_${f}0${n}L`), own = f === "index" ? w : 0, bend = amount * (f === "pinky" ? 1.1 : 0.8) * (n === 1 ? 0.85 : 1)
+      const j = this.g(`f_${f}0${n}L`), own = f === "index" ? w : 0, soft = ease * (f === "pinky" ? 1.1 : 0.8) * (n === 1 ? 0.85 : 1), bend = soft + (FIST.finger[n - 1] * rad - soft) * shut
       j.bone.quaternion.copy(j.local)
       if (n === 1) j.bone.quaternion.multiply(turn.setFromAxisAngle(Z, index[0] * rad * own))
       j.bone.quaternion.multiply(turn.setFromAxisAngle(X, bend + (index[n] * rad - bend) * own))
     }
     for (const n of [1, 2, 3]) {
-      const j = this.g(`thumb0${n}L`), q = n === 1 ? new Q().setFromEuler(new THREE.Euler(thumb[0] * rad, thumb[1] * rad, thumb[2] * rad)) : new Q().setFromAxisAngle(X, thumb[n + 1] * rad)
-      j.bone.quaternion.copy(j.local).multiply(turn.identity().slerp(q, w))
+      const j = this.g(`thumb0${n}L`), at = (a: number[]) => n === 1 ? new Q().setFromEuler(new THREE.Euler(a[0] * rad, a[1] * rad, a[2] * rad)) : new Q().setFromAxisAngle(X, a[n + 1] * rad)
+      j.bone.quaternion.copy(j.local).multiply(turn.identity().slerp(at(FIST.thumb), shut * shut).slerp(at(thumb), w))
     }
   }
 
@@ -326,6 +331,10 @@ export class Athlete {
     this.racket.position.copy(this.grip.at).applyQuaternion(q).add(h.p)
     this.racket.quaternion.copy(q).multiply(this.grip.q)
   }
+  /** Length of a leg and height of the hips, on the standard figure. */
+  get legs() { return { long: this.leg[0] + this.leg[1], hips: this.hips } }
+  /** Looks towards the far end of the hall (0) or the near one (1), with nothing left of what the arms did before. Followed by `place`. */
+  toward(facing: 0 | 1) { this.facing = facing; this.weight = 0; this.root.rotation.y = facing === 0 ? Math.PI : 0 }
   get twist() { return this.now.roll }      // turn of the racket forearm
   get holding() { return this.hold }    // 0 forehand grip, 1 backhand grip
 
@@ -421,14 +430,14 @@ export class Athlete {
     this.weight = damp(this.weight, calm, 5, dt)
     this.calmT = calm ? this.calmT + dt : 0
     // Between points: wait, or celebrate, in their own way.
-    const act = calm ? sc.won > 0.5 ? this.manner.cheer(this.calmT) : this.manner.wait(this.calmT) : null
+    const act = sc.walk ? sc.walk.act : calm ? sc.won > 0.5 ? this.manner.cheer(this.calmT) : this.manner.wait(this.calmT) : null
     if (act) mix(this.idle, act.key, act.key, 0)
     if (this.weight > 0.01) mix(pose, pose, this.idle, this.weight)
     const fist = damp(this.fist, act?.fist ?? 0, 12, dt)
     const holding = sc.phase === PHASE.SERVE && sc.serving && p.hit < 0.5
     this.taking = this.taking < 0 ? Number(holding) : clamp(this.taking + (holding ? dt : -dt) / 0.35, 0, 1)
     const pinched = smooth(0, 1, this.taking)
-    if (Math.abs(fist - this.fist) > 1e-3 || pinched !== this.pinched) { this.fist = fist; this.pinched = pinched; this.curl(0.42 + fist * 0.95) }
+    if (Math.abs(fist - this.fist) > 1e-3 || pinched !== this.pinched) { this.fist = fist; this.pinched = pinched; this.curl(fist) }
     // Shape up early for a low shuttle: the racket goes out to the side it will pass.
     const near = !swinging && sc.reachIn < 0.5 ? smooth(0.5, 0.2, sc.reachIn) * 0.7 : 0
     this.prep = damp(this.prep, near, 14, dt)
@@ -501,6 +510,8 @@ export class Athlete {
     this.pelvis.x = damp(this.pelvis.x, target.x, 18, dt)
     this.pelvis.z = damp(this.pelvis.z, target.z, 18, dt)
     this.pelvis.y = damp(this.pelvis.y, target.y, 34, dt)
+    // A walk knows where its hips are.
+    if (sc.walk) { this.sink = pose.sink; this.sinkV = 0; this.pelvis.set(sc.walk.sway, this.hips - pose.sink, 0) }
 
     const bank = clamp(-vx * 1.6, -9, 9) * rad, chestQ = new Q(), hipQ = new Q(), turnQ = new Q(), front = new V()
     const trunk = (k: Key, low: number, at: Vec, grip: Vec) => {
@@ -555,8 +566,9 @@ export class Athlete {
     trunk(pose, low, new V().addVectors(this.pelvis, this.give), grip)
     // The last rally can leave the arm in an answer with the elbow above the shoulder. So start
     // afresh from the perfect racket until the server has come out of the rest and changed grip.
-    if (sc.phase === PHASE.SERVE && sc.serving && !swinging && (this.weight > 0.05 || this.changed < 1)) {
-      this.now.q.copy(frame(new Q(), dir, fromAuthor(new V(), SERVE.face).negate())).multiply(new Q().copy(this.grip.q).invert())
+    // A walk starts like that too.
+    if (sc.walk ? this.weight < 0.9 : sc.phase === PHASE.SERVE && sc.serving && !swinging && (this.weight > 0.05 || this.changed < 1)) {
+      this.now.q.copy(frame(new Q(), dir, sc.walk ? faceOf(pose) : fromAuthor(new V(), SERVE.face).negate())).multiply(new Q().copy(this.grip.q).invert())
       this.now.swing = this.now.roll = 0; this.asked.copy(dir)
     }
     const left = new V()
@@ -624,7 +636,8 @@ export class Athlete {
     }
 
     // ---- Legs ----
-    this.step(dt, p, pose, swingW, t, up, speed, name)
+    if (sc.walk) sc.walk.feet.forEach((w, i) => { const f = this.feet[i]; this.toWorld(f.pos, w.x, w.y, w.z); f.yaw = w.yaw; f.pitch = w.pitch; f.t = -1 })
+    else this.step(dt, p, pose, swingW, t, up, speed, name)
     const ankle = new V(), pole = new V(), footQ = new Q()
     for (const f of this.feet) {
       const S = f.side > 0 ? "L" : "R"
@@ -634,8 +647,8 @@ export class Athlete {
       const fwd = new V(Math.sin(f.yaw), 0, Math.cos(f.yaw))
       const long = Math.hypot(hipJ.p.x - ankle.x, hipJ.p.y - flat - this.footBase, hipJ.p.z - ankle.z)
       // A leg near full stretch rolls onto the ball of the foot.
-      let pitch = up ? f.pitch : Math.max(f.pitch, clamp((long - this.leg[0] - this.leg[1] + 0.07) / 0.16, 0, 1) * 0.95)
-      if (!up && f.t < 0 && this.sink < 0.02) pitch = Math.max(pitch, 0.25 * pull)
+      let pitch = up || sc.walk ? f.pitch : Math.max(f.pitch, clamp((long - this.leg[0] - this.leg[1] + 0.07) / 0.16, 0, 1) * 0.95)
+      if (!up && !sc.walk && f.t < 0 && this.sink < 0.02) pitch = Math.max(pitch, 0.25 * pull)
       const ball = 0.135
       ankle.addScaledVector(fwd, ball - Math.cos(pitch) * ball + Math.sin(pitch) * this.footBase)
       ankle.y = flat + Math.sin(pitch) * ball + Math.cos(pitch) * this.footBase
@@ -643,7 +656,7 @@ export class Athlete {
       const want = this.t1.copy(ankle)
       this.limb("thigh" + S, "shin" + S, ankle, pole, Z, this.leg, true)
       // A planted foot the leg can no longer reach lets go and steps.
-      f.drag = !up && f.t < 0 && want.distanceTo(ankle) > 0.004
+      f.drag = !up && !sc.walk && f.t < 0 && want.distanceTo(ankle) > 0.004
       footQ.setFromAxisAngle(Y, f.yaw).multiply(this.q3.setFromAxisAngle(X, pitch))
       this.put("foot" + S, new Q().copy(footQ).multiply(this.g("foot" + S).rest))
       footQ.setFromAxisAngle(Y, f.yaw).multiply(this.q3.setFromAxisAngle(X, up ? pitch * 0.7 : Math.min(pitch, 0) + pitch * 0.12))
