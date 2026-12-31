@@ -11,11 +11,15 @@ if ! cmp "$fresh/sim.wasm" ../web/public/sim.wasm; then
     exit 1
 fi
 pids=""
-for suite in check balance human roster rules tired usual defence lines touch net versus legs aim drill feints turned serves; do
+for suite in check balance rules tired defence touch net versus legs aim drill turned serves; do
     node "$suite.mjs" &
     pids="$pids $!"
 done
 status=0
+# These share their work over threads, so they take turns.
+for suite in usual person human roster lines feints; do
+    node "$suite.mjs" || status=1
+done
 for pid in $pids; do
     wait "$pid" || status=1
 done

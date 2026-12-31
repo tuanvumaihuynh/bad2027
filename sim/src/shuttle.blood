@@ -104,6 +104,51 @@ pub fn flat(from_y: f64, speed: f64, dist: f64, net: f64, margin: f64) -> Launch
     Launch { speed: speed, elev: e }
 }
 
+// The lowest angle that passes the net by `margin` at this speed.
+fn over(from_y: f64, speed: f64, net: f64, margin: f64) -> f64 {
+    let lo: f64 = -1.2
+    let hi: f64 = 0.7
+    for i in 0..13 {
+        let mid = (lo + hi) / 2.0
+        if height_at(from_y, speed, mid, net) > NET_TOP + margin { hi = mid } else { lo = mid }
+    }
+    hi
+}
+
+// How far from the racket the steepest shot of this speed comes down.
+pub fn nearest(from_y: f64, speed: f64, net: f64, margin: f64) -> f64 {
+    let e = over(from_y, speed, net, margin)
+    let s = Body { x: 0.0, y: from_y, z: 0.0, vx: speed * std.f64.cos(e), vy: speed * std.f64.sin(e), vz: 0.0 }
+    while s.y > 0.03 { s = step(s) }
+    s.x
+}
+
+// The most of `speed` that a shot can keep and still come down by `far`, with the net in the way.
+pub fn within(from_y: f64, speed: f64, far: f64, net: f64, margin: f64) -> f64 {
+    if height_at(from_y, speed, over(from_y, speed, net, margin), far) <= 0.0 { return speed }
+    let lo: f64 = 5.0
+    let hi = speed
+    for i in 0..10 {
+        let mid = (lo + hi) / 2.0
+        if height_at(from_y, mid, over(from_y, mid, net, margin), far) > 0.0 { hi = mid } else { lo = mid }
+    }
+    lo
+}
+
+// A person's smash. With the net in the way it takes off only as much speed as it must to come down
+// at `dist`, and never goes below `least`: then it lands deeper.
+pub fn steep(from_y: f64, speed: f64, least: f64, dist: f64, net: f64, margin: f64) -> Launch {
+    let e = elev_for(from_y, speed, dist)
+    if height_at(from_y, speed, e, net) >= NET_TOP + margin { return Launch { speed: speed, elev: e } }
+    let lo = least
+    let hi = speed
+    for i in 0..10 {
+        let mid = (lo + hi) / 2.0
+        if height_at(from_y, mid, over(from_y, mid, net, margin), dist) > 0.0 { hi = mid } else { lo = mid }
+    }
+    Launch { speed: lo, elev: over(from_y, lo, net, margin) }
+}
+
 test "a long fall settles at terminal velocity" {
     let s = Body { x: 0.0, y: 100.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0 }
     for i in 0..600 { s = step(s) }
@@ -128,4 +173,18 @@ test "a drive from hip height clears the net and stays in" {
 test "a net shot from below the tape still clears it" {
     let l = lofted(0.9, 0.6, 1.4, 0.7, 0.04)
     assert height_at(0.9, l.speed, l.elev, 0.7) > 1.55
+}
+
+test "a steep smash clears the net and gives up no more speed than it must" {
+    let short = steep(2.8, 66.0, 55.0, 8.0, 4.5, 0.08)
+    assert height_at(2.8, short.speed, short.elev, 4.5) > 1.62
+    assert short.speed == 55.0
+    let near = nearest(2.8, 55.0, 4.5, 0.08)
+    assert near > 8.0
+    let long = steep(2.8, 66.0, 55.0, 9.8, 4.5, 0.08)
+    assert long.speed == 66.0
+    let mid = steep(2.8, 66.0, 55.0, near + 0.1, 4.5, 0.08)
+    assert mid.speed > 55.0
+    assert mid.speed < 66.0
+    assert height_at(2.8, mid.speed, mid.elev, near + 0.1) < 0.1
 }

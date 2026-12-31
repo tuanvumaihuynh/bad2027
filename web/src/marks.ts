@@ -103,9 +103,8 @@ export class Marks {
     const aiming = live && m.lock > 0.5 && (me.hold > 0 || me.stroke > 0 && me.hit === 0 || me.buffer > 0)
     this.aim.dot.visible = this.aim.stray.visible = aiming
     if (!aiming) return
-    // Red means the aim itself is out.
-    const x = Math.abs(m.mark_x), z = -m.mark_z
-    this.put(this.aim, m.mark_x, m.mark_z, m.stray, x > SIDE || z > END ? 0xff4b3d : x + m.stray > SIDE || z + m.stray > END ? 0xffb03a : 0xffffff)
+    // The aim itself never leaves the court; orange means the shot still may.
+    this.put(this.aim, m.mark_x, m.mark_z, m.stray, Math.abs(m.mark_x) + m.stray > SIDE || m.stray - m.mark_z > END ? 0xffb03a : 0xffffff)
   }
 }
 

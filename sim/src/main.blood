@@ -60,6 +60,7 @@ pub struct Player {
     charge: f64        // 0..1, how loaded the shot is
     stam: f64          // 0..cap, stamina
     cap: f64           // the most stamina rest can bring back; long rallies lower it
+    pull_x: f64, pull_z: f64    // human: how fast the aim is moving, in units of the aim a second
     grade: f64         // timing of the last release: seconds late, negative when early
     // Raw ratings. bh is the skill, backhand is the current stroke.
     smash: f64, speed: f64, net: f64, defence: f64, bh: f64, guile: f64, stamina: f64
@@ -123,6 +124,7 @@ pub struct Match {
     counter: f64       // 1 when the last shot was a drive that sent an attack straight back
     clean: f64         // human: how far off the release of this shot could be and still be clean, 0 for a block that played itself
     shot: f64          // the stroke the held key would give
+    near: f64          // metres past the net, the shortest that shot can be aimed: a smash has to pass over the net
     two: f64           // 1 when player 1 is a person too
     // What the fields above hold for player 0, for that person, seen from their own end.
     far_cue: f64
@@ -140,6 +142,7 @@ pub struct Match {
     far_tell: f64
     far_clean: f64
     far_shot: f64
+    far_near: f64
     far_fastest: f64
 }
 
@@ -168,7 +171,7 @@ fn fresh(x: f64, z: f64) -> Player {
         aim_x: 0.0, aim_z: 0.0, backhand: 0.0, quality: 0.0, hit: 0.0,
         button: 0.0, buffer: 0.0, slow: 0.0, prev: 0.0,
         think: 0.0, want_x: x, want_z: z, err: 0.0, leave: 0.0,
-        hold: 0.0, charge: 0.0, stam: 1.0, cap: 1.0, grade: 0.0,
+        hold: 0.0, charge: 0.0, stam: 1.0, cap: 1.0, pull_x: 0.0, pull_z: 0.0, grade: 0.0,
         smash: 5.0, speed: 5.0, net: 5.0, defence: 5.0, bh: 6.0, guile: 5.0, stamina: 5.0,
         show: 0.0, shown: 0.0, late: 0.0, trick: 0.0, fooled: 0.0, wary_k: 0.0, wary_j: 0.0, wary_l: 0.0,
         height: 1.78, weight: 70.0, left: 0.0, power: 0.0, swing: 0.0, control: 0.0, touch: 0.0, forgive: 0.0,
@@ -316,9 +319,9 @@ pub fn sim_init(mut m: Match, seed: f64, level: f64, style: f64, target: f64, ne
         land_x: 0.0, land_z: 0.0, land_t: 0.0, land_in: 0.0,
         winner: 0.0, fastest: 0.0, longest: 0.0, style: style,
         cue: 9.0, mark_x: 0.0, mark_z: 0.0, chance: 0.0, habit_x: 0.0, habit_s: 0.0, habit_d: 0.3, duel: 0.0,
-        spot_x: 0.0, spot_z: 3.4, side: 0.0, lock: 0.0, stale: 0.0, fit: 0.0, stray: 0.0, guard: 0.0, tell: 0.0, counter: 0.0, clean: 0.0, shot: NONE,
+        spot_x: 0.0, spot_z: 3.4, side: 0.0, lock: 0.0, stale: 0.0, fit: 0.0, stray: 0.0, guard: 0.0, tell: 0.0, counter: 0.0, clean: 0.0, shot: NONE, near: 0.0,
         two: 0.0, far_cue: 9.0, far_mark_x: 0.0, far_mark_z: 0.0, far_chance: 0.0, far_spot_x: 0.0, far_spot_z: 3.4, far_side: 0.0,
-        far_lock: 0.0, far_stale: 0.0, far_fit: 0.0, far_stray: 0.0, far_guard: 0.0, far_tell: 0.0, far_clean: 0.0, far_shot: NONE, far_fastest: 0.0,
+        far_lock: 0.0, far_stale: 0.0, far_fit: 0.0, far_stray: 0.0, far_guard: 0.0, far_tell: 0.0, far_clean: 0.0, far_shot: NONE, far_near: 0.0, far_fastest: 0.0,
     }
     set_serve(mut m)
 }
@@ -414,8 +417,8 @@ fn mislead(mut o: Player, p: Player, seen: f64, st: f64, how: f64) {
 // 0..1, how low and fast a clear flies. Aiming long flattens it, all the way while it still lands
 // in; so does jumping.
 fn swift(az: f64, hop: f64, free: bool) -> f64 {
-    // A person's aim settles short of the line. That is long enough.
-    let aimed = clamp(az / (if free { 0.45 } else { 0.6 }), 0.0, 1.0)
+    // For a person that is where the aim begins to creep.
+    let aimed = clamp(az / (if free { 0.7 } else { 0.6 }), 0.0, 1.0)
     if hop > 0.1 { 0.875 + 0.125 * aimed } else { aimed }
 }
 
@@ -425,15 +428,23 @@ fn pinned(cz: f64) -> f64 { clamp((abs(cz) - 5.0) / 0.7, 0.0, 1.0) }
 // Metres a drop lands further from the net for it.
 fn hang(st: f64, cz: f64) -> f64 { if st == DROP { 0.6 * pinned(cz) } else { 0.0 } }
 
+// A person's aim never leaves the court: it stops for good this far inside the lines. A shuttle goes out
+// by the hand or the feet, not by the arrow.
+const STOP: f64 = 0.12
+const BACK: f64 = HALF_L - STOP
+const WIDE: f64 = HALF_W - STOP
+
+// Where the aim of a person's smash starts, if the net lets it.
+const SMASH_AT: f64 = 4.2
 // How far from the net a stroke is aimed. `az` is -1 (short, steep) to 1 (long, flat).
-// `free` is the human's range: it reaches past the back line, so aiming can miss.
+// `free` is a person's range, which goes on to the back line.
 fn depth_for(st: f64, az: f64, free: bool) -> f64 {
-    if free && az > 0.0 {
-        if st == SMASH || st == KILL { return (if st == SMASH { 4.6 } else { 3.6 }) + 2.3 * az }
-        if st == DRIVE { return 4.9 + 2.1 * az }
-        if st == CLEAR || st == LIFT { return 6.0 + 1.0 * az }
+    if free {
+        let from: f64 = if st == SMASH { SMASH_AT } else if st == KILL { 3.6 } else if st == DRIVE { 4.9 } else if st == CLEAR || st == LIFT { 6.0 } else { BACK }
+        if az > 0.0 && from < BACK { return from + (BACK - from) * az }
+        if st == SMASH { return from + 1.2 * az }
+        if st == CLEAR || st == LIFT { return from + 0.9 * az }
     }
-    if free && (st == CLEAR || st == LIFT) { return 6.0 + 0.9 * az }
     if st == DROP { return 1.75 + 0.45 * az }
     if st == NET || st == BLOCK { return 0.95 + 0.45 * az }
     if st == SMASH { return 4.6 + 1.2 * az }
@@ -495,6 +506,11 @@ fn air_time(p: Player) -> f64 {
     (p.vy + std.f64.sqrt(p.vy * p.vy + 2.0 * shuttle.G * p.y)) / shuttle.G
 }
 
+// How high an overhead shuttle is met, for someone of 1.78 m. People reach up for it. The computer meets it
+// lower, and that is what keeps its smashes slower than theirs: the net leaves it less speed.
+const HIGH: f64 = 2.68
+const HIGH_CPU: f64 = 2.5
+
 @derive(Copy)
 struct Swing { ok: bool, p: Player }
 
@@ -513,6 +529,7 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
     let best: f64 = 1000.0
     let out = p
     let aloft = air_time(p)
+    let high = if cpu || hard { HIGH_CPU } else { HIGH }   // under attack nobody reaches up
     let hand = if cpu { if p.backhand > 0.5 { -1.0 } else { 1.0 } } else { m.side }
     // The first choice allows the human time to react, so the good spot stays put.
     let idle = if weight < 0.1 { 0.25 } else { 0.0 }
@@ -524,7 +541,7 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
         if s.z * sd < 0.04 { continue }
         if t < tmin { continue }
         let hop = hop_at(p, t)
-        if s.y > 2.72 + hop + (p.height - 1.78) { continue }
+        if s.y > high + 0.22 + hop + (p.height - 1.78) { continue }
         if hand < 0.0 && s.y > 2.5 + (p.height - 1.78) { continue }
         // The computer has its back to the net already: it does not turn round again for a low one.
         if cpu && hand < 0.0 && p.cy > 1.75 && s.y <= 1.75 { continue }
@@ -539,11 +556,13 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
         if left > stretch { continue }
         // A smash is met late and low, in front of the body: that leaves time to react.
         // Driving it back means meeting it earlier and higher.
-        let want = if hard { if button > 2.5 { 1.25 } else { 0.95 } } else if s.y > 1.6 || button > 2.5 && s.z * sd > 1.5 { 2.5 + hop + (p.height - 1.78) } else if s.z * sd < 1.6 { 1.8 } else { 1.45 }
+        let want = if hard { if button > 2.5 { 1.25 } else { 0.95 } } else if s.y > 1.6 || button > 2.5 && s.z * sd > 1.5 { high + hop + (p.height - 1.78) } else if s.z * sd < 1.6 { 1.8 } else { 1.45 }
         // Given the choice, take a high shuttle overhead instead of letting it drop.
         let lofty = m.last_stroke == CLEAR || m.last_stroke == LIFT || m.last_stroke == SERVE_HIGH
         let wait = if lofty && s.y <= 1.6 { 0.2 } else { 0.0 }
-        let cost = wait + abs(want - s.y) + left * (if !hard { 5.0 } else { 1.6 }) + abs(t - pref) * weight
+        // Reaching up is a gain, not a reason to let a shuttle drop that never gets that high.
+        let up = if want >= high { high - HIGH_CPU } else { 0.0 }
+        let cost = wait + abs(want - s.y) - up + left * (if !hard { 5.0 } else { 1.6 }) + abs(t - pref) * weight
         if cost < best {
             best = cost
             out.cx = s.x
@@ -563,17 +582,17 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
     Swing { ok: true, p: out }
 }
 
-// Full aim lands this far from the middle; the side line is at 2.59.
-const WIDE: f64 = 2.8
+// 0..1, how much of a run is left at the hit. The last step onto the shuttle or into a smash is none.
+fn hurry(p: Player) -> f64 { smooth((std.f64.sqrt(p.vx * p.vx + p.vz * p.vz) - 1.2) / 1.5) }
 
 // The human's scatter. It grows with a poor hit, a run, a hard shot, a fast
 // shuttle and an overhead backhand.
 fn stray(p: Player, st: f64, q: f64, from: f64) -> f64 {
     let v = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz)
-    let base = 0.12 + 0.55 * (1.0 - q) + 0.12 * std.f64.min(1.0, v / LEGS)
+    let base = 0.09 + 0.55 * (1.0 - q) + 0.15 * std.f64.min(1.0, v / LEGS) * hurry(p)
         + (if p.backhand > 0.5 && p.cy > 1.75 { 0.13 * loss(p) } else { 0.0 })
-        + (if st == SMASH { 0.07 } else { 0.0 })
-        + (if from == SMASH || from == KILL { 0.08 } else { 0.0 })
+        + (if st == SMASH { 0.01 } else { 0.0 })
+        + (if from == SMASH || from == KILL { 0.05 } else { 0.0 })
         + (0.2 + 0.35 * fatigue(p)) * fatigue(p)   // a spent player misses, so no rally lasts for ever
     let touch = if st == DROP || st == NET || st == BLOCK { rating(p.net) + 0.09 * p.touch } else { 1.0 }
     base * (1.0 - 0.09 * p.control) / touch / (if from == SMASH || from == KILL { defence(p) } else { 1.0 })
@@ -597,6 +616,18 @@ fn flat_shot(p: Player, speed: f64, dist: f64, net: f64, margin: f64) -> shuttle
     let tired = fatigue(p)
     if tired > 0.0 { shuttle.flat(p.cy, l.speed * (1.0 - 0.14 * tired), dist, net, margin) } else { l }
 }
+
+// What a smash loses to the back line, and to a weak backhand.
+fn blunt(p: Player) -> f64 {
+    (if p.backhand > 0.5 && p.cy > 1.75 { 1.0 - 0.26 * loss(p) } else { 1.0 }) * (1.0 - 0.29 * pinned(p.cz) * (1.0 - 0.1 * (p.smash - 8.0)))
+}
+// Speed of a person's smash, m/s: some 240 km/h from the floor for a man with a good racket and 300 with a jump.
+fn force(p: Player, load: f64, q: f64) -> f64 {
+    (1.0 + 0.09 * p.power) * rating(p.smash) * (35.0 + 18.0 * load + 10.0 * q + 24.0 * std.f64.min(p.y, 0.5)) * blunt(p)
+}
+// Aimed shorter than the net allows, it gives up speed down to this share. No arm makes it steeper than that.
+const FLOOR: f64 = 0.9
+const LOW_OVER: f64 = 0.04   // m a person's smash passes lower over the tape than other shots
 
 // ---- Where a serve goes ----
 // The aim moves it about the diagonal service court, never closer to a line than 14 cm at the short
@@ -660,6 +691,8 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     m.duel = if st == NET || st == BLOCK || st == DROP { m.duel + 1.0 } else { 0.0 }
     let borrowed = carry(m, st)
     depth += borrowed
+    // The net can push a smash deep: aimed any shorter it would fly on past the mark, and wide of it.
+    if free { depth = clamp(depth, nearest(p, st), BACK) }
     let tx = ax * width * sd
     let serving = st == SERVE_HIGH || st == SERVE_SHORT
     // Loose timing and a long stretch cost accuracy.
@@ -678,7 +711,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
             if st == CLEAR || st == LIFT { depth += rushed * 1.5 + 0.7 * off }
         } else { tx -= out * 0.7 * off }
         if p.grade < 0.0 { early = off }
-        tx += p.vx * 0.10
+        tx += p.vx * 0.13 * hurry(p)
     }
     if serving {
         slack = serve_stray(p, st)
@@ -697,8 +730,14 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     // Poor contact clips the tape now and then.
     let safe = 0.10 - (1.0 - q) * 0.16 * rand(mut m) - early * (if soft(st) { 0.24 } else { 0.34 })
     let pace = (1.0 + 0.09 * p.power) * rating(p.smash)
-    let l = if st == SMASH {
-        flat_shot(p, pace * (36.0 + 19.0 * load + 7.0 * q + 14.0 * std.f64.min(hop, 0.6)) * (if weak { 1.0 - 0.26 * loss(p) } else { 1.0 }) * (1.0 - 0.29 * pinned(p.cz) * (1.0 - 0.1 * (p.smash - 8.0))), dist, net, safe)
+    let l = if st == SMASH && free {
+        let full = force(p, load, q)
+        let least = shuttle.within(p.cy, FLOOR * full, dist * (abs(p.cz) + BACK) / abs(dz), net, safe - LOW_OVER)
+        let first = shuttle.steep(p.cy, full, least, dist, net, safe - LOW_OVER)
+        let tired = first.speed * (1.0 - 0.14 * fatigue(p))
+        if tired < first.speed { shuttle.steep(p.cy, tired, tired, dist, net, safe - LOW_OVER) } else { first }
+    } else if st == SMASH {
+        flat_shot(p, pace * (36.0 + 19.0 * load + 7.0 * q + 14.0 * std.f64.min(hop, 0.6)) * blunt(p), dist, net, safe)
     } else if st == KILL {
         flat_shot(p, pace * (34.0 + 8.0 * q + 6.0 * load), dist, net, safe)
     } else if st == DRIVE {
@@ -708,7 +747,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else if st == LIFT {
         shuttle.lofted(p.cy, 0.98 - 0.14 * az, dist, net, 0.3)
     } else if st == DROP {
-        shuttle.lofted(p.cy, 0.04 + rushed * 0.45 + 0.12 * pinned(p.cz), dist, net, safe + 0.03)
+        shuttle.lofted(p.cy, 0.04 + rushed * 0.45 - 0.2 * std.f64.max(0.0, p.cy - 2.5) + 0.12 * pinned(p.cz), dist, net, safe + 0.03)
     } else if st == BLOCK {
         shuttle.lofted(p.cy, std.f64.min(STEEP, 0.3 + rushed * 0.75 + sit * 0.6), dist, net, safe + 0.06)
     } else if st == SERVE_HIGH {
@@ -729,10 +768,10 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
             l.elev -= (if soft(st) { 0.2 } else { 0.06 }) * botch * r * r
         }
         if st != CLEAR && st != LIFT { l.elev -= 0.10 * early * early * (if soft(st) { 0.4 } else { 1.0 }) }
-        // A flick against a steep smash needs a loaded wrist and clean timing: then it goes all
-        // the way back. A short lift gives the attacker the midcourt, or catches the tape.
+        // A flick against a steep smash needs a cocked wrist and fair timing: then it goes all
+        // the way back. Tapped or late, it gives the attacker the midcourt, or catches the tape.
         if st == LIFT && (m.last_stroke == SMASH || m.last_stroke == KILL) {
-            let short = clamp(1.2 * (0.55 - p.charge), 0.0, 1.0) + 1.2 * std.f64.max(0.0, rushed - 0.1)
+            let short = clamp(2.5 * (0.45 - p.charge), 0.0, 1.0) + 1.2 * std.f64.max(0.0, rushed - 0.22)
             l.speed *= 1.0 - 0.72 * std.f64.min(1.0, short) / defence(p)
         }
     }
@@ -765,11 +804,18 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     o.think = read + 0.06 * rand(mut m) + 0.006 * (p.guile - 5.0)
     // Taller players need a longer split step before changing direction.
     o.think += 0.09 * (o.height - 1.78)
-    // A flat shot shows its direction at once, a drive most of all.
-    o.think -= if st == DRIVE { 0.2 } else if st == SMASH || st == KILL { 0.045 } else { 0.0 }
-    // The swing gives a smash away, to the computer as to the user in `telling`: the better it
-    // plays, the more of that moment it uses. Its legs still wait for the hit. A jump says it sooner, the higher the more.
-    if st == SMASH || st == KILL { o.think = std.f64.max(0.03, o.think - (1.6 * m.level + (0.4 + 0.6 * m.level) * clamp(hop / 0.4, 0.0, 1.0)) * (0.22 - 0.016 * (p.guile - 5.0))) }
+    // A drive shows its direction at once.
+    if st == DRIVE { o.think -= 0.2 }
+    let hard = if st == SMASH || st == KILL { trouble(m, p, o, l.speed) } else { 0.0 }
+    if st == SMASH || st == KILL {
+        // The swing gives a smash away, to the computer as to the user in `telling`: the better it plays, the more of
+        // that moment it uses. Mostly it sees the smash early, and now and then it leans the wrong way first.
+        // Pace, the lines and a run the other way make that worse. A jump says it a little sooner.
+        let r = rand(mut m)
+        let lost = CAUGHT * hard * r * r * r
+        o.think += READ - 0.4 * m.level - read - 0.05 * clamp(hop / 0.4, 0.0, 1.0) + lost
+        if lost > 0.12 { o.want_x = o.x + (if m.land_x > o.x { -0.5 } else { 0.5 }) }
+    }
     // Delay the visual cue for a disguised shot, unless the swing has already shown it.
     // Manual movement stays live.
     if i > 0.5 && !auto { o.think = if told { 0.0 } else { 0.009 * (p.guile - 5.0) + (if trick > 0.0 && m.two < 0.5 { 0.07 } else { 0.0 }) } }
@@ -788,14 +834,11 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         if p.cy > 1.75 { m.habit_s += (sm - m.habit_s) * 0.25 }
     }
     o.buffer = 0.0
-    o.err = spread(mut m) * std.f64.min(0.275, 0.32 - 0.24 * m.level)
+    // Under a smash there is no time to set the racket either, however well one plays.
+    o.err = spread(mut m) * (if hard > 0.0 { 0.56 * hard } else { 0.27 - 0.3 * m.level })
     // Turning the racket in front of the body is harder for a tall defender.
     if st == DRIVE || st == SMASH || st == KILL {
         o.err *= 1.0 + 0.8 * (o.height - 1.78)
-    }
-    if st == SMASH || st == KILL {
-        // No time to set the racket either, least of all against a hard one.
-        o.err *= std.f64.max(1.0, 3.0 + 0.55 * (p.smash - 8.0))
     }
     // A fast clear is over the head of one drawn to the net before the feet have turned.
     let fast = if st == CLEAR { swift(az, hop, free) } else { 0.0 }
@@ -838,6 +881,17 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     put(mut m, i, me)
 }
 
+// What a smash costs the computer: seconds until it sees one, less the better it plays, and the most it loses
+// when it is caught.
+const READ: f64 = 0.20
+const CAUGHT: f64 = 0.62
+// How hard a smash is to defend, about 1 for an ordinary one: its pace and weight, how near a side line it comes and
+// whether the defender is running the other way.
+fn trouble(m: Match, p: Player, o: Player, speed: f64) -> f64 {
+    let way = if m.land_x > o.x { 1.0 } else { -1.0 }
+    0.8 + 0.05 * (p.smash - 8.0) + 0.4 * clamp((speed - 45.0) / 30.0, 0.0, 1.3) + 0.35 * smooth((abs(m.land_x) - 1.4) / 0.9) + 0.4 * clamp(0.0 - o.vx * way / LEGS, 0.0, 1.0)
+}
+
 fn is_in(m: Match, x: f64, z: f64) -> bool {
     let sd = 0.0 - side(m.hitter)
     if z * sd < 0.0 { return false }
@@ -873,7 +927,8 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     let o = get(m, 1.0 - i)
     let sd = side(i)
     let r = rand(mut m)
-    let smart = 0.31 + 0.69 * std.f64.min(0.5, m.level) + 0.25 * std.f64.max(0.0, m.level - 0.5)
+    let wit = clamp((m.level - 0.06) / 0.225, 0.0, 1.0)
+    let smart = 0.45 + 0.4 * wit
     // Aim away from the opponent, in the bot's own frame.
     let away = if o.x * sd > 0.0 { -1.0 } else { 1.0 }
     p.aim_x = if rand(mut m) < smart { away * (0.55 + 0.45 * rand(mut m)) } else { spread(mut m) }
@@ -890,18 +945,22 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     if rapid(m) && cy <= 1.95 {
         // Under attack: now and then drive it back, more often the better it plays and
         // while the rival is still close behind the shot. Otherwise block or lift.
-        let bold = 0.08 + 0.9 * std.f64.min(0.6, m.level) + (if abs(o.z) < 3.6 { 0.06 } else { 0.0 })
-        p.button = if cy > 0.75 && r < bold { B_SMASH } else if r < bold + (1.0 - bold) * 0.55 { B_DROP } else { B_CLEAR }
+        // Pressed, whoever defends just gets it up, and from there it comes back short and high.
+        let ease = 1.0 - clamp((std.f64.max(abs(p.err), abs(p.x - p.want_x) + abs(p.z - p.want_z) - 0.3) - 0.05) / 0.15, 0.0, 1.0)
+        let bold = (0.08 + 1.1 * std.f64.min(0.5, m.level) + (if abs(o.z) < 3.6 { 0.06 } else { 0.0 })) * (0.4 + 0.6 * ease)
+        p.button = if cy > 0.75 && r < bold { B_SMASH } else if r < bold + (1.0 - bold) * (0.2 + 0.38 * ease) { B_DROP } else { B_CLEAR }
         return p
     }
     let deep = abs(o.z) > 3.1
+    // The longer way for the rival, forward or back: 1 when they are at the back line, -1 at the net.
+    let front = clamp((abs(o.z) + 0.25 * o.vz * side(1.0 - i) - 3.4) / 1.6, -1.0, 1.0)
     // Still on the run when the shuttle is there: no time to load a smash.
     let late = clamp((abs(p.x - p.want_x) + abs(p.z - p.want_z) - 0.4) / 0.6, 0.0, 1.0)
     let hunger = 0.21 - 0.1 * std.f64.max(0.0, 1.0 - 2.0 * m.level) + 0.025 * (p.smash - p.net) + 0.45 * m.level + (if m.style == 1.0 { 0.22 } else if m.style == 3.0 { -0.25 } else { 0.0 })
         + 0.012 * m.rally - std.f64.max(0.0, 0.4 - p.stam) * 1.2
         // A short lift is an invitation.
         + (if depth < 4.6 { 0.35 } else { 0.0 })
-    let soft = 0.5 + 0.035 * (p.net - p.smash) + (if m.style == 2.0 { 0.25 } else if m.style == 3.0 { -0.2 } else { 0.0 }) - 0.10 * m.duel
+    let soft = 0.5 + 0.035 * (p.net - p.smash) + (if m.style == 2.0 { 0.25 } else if m.style == 3.0 { -0.2 } else { 0.0 }) - 0.10 * m.duel + wit * (0.08 + 0.35 * front)
     if cy > 1.62 && depth < 1.5 {
         // A novice often plays safe instead of putting away a loose net reply.
         p.button = if r < 0.35 - 0.7 * m.level { B_CLEAR } else { B_SMASH }
@@ -916,6 +975,8 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     } else if cy > 1.1 && depth > 1.2 && r < 0.35 + 0.8 * m.level + (if m.last_stroke == DRIVE { 0.2 } else { 0.0 }) {
         p.button = B_SMASH
     } else if r < soft + (if cy > 0.8 && depth < 2.0 { 0.2 } else { 0.0 }) { p.button = B_DROP } else { p.button = B_CLEAR }
+    // The better it plays, the closer to the net or the back line it puts the shuttle.
+    if p.button != B_SMASH { p.aim_z += ((if p.button == B_CLEAR { 0.7 } else { -0.6 }) - p.aim_z) * wit * rand(mut m) }
     p
 }
 
@@ -1201,6 +1262,8 @@ const RING: f64 = 0.9
 // net leaves less time.
 const TAKE: f64 = 0.45
 const NET_TAKE: f64 = 0.55
+// Placing a smash is worth more time still, and there is only one hand for it.
+const SMASH_TAKE: f64 = 0.6
 // Someone still running round the shuttle in the backhand corner is let go on for longer.
 const ROUND: f64 = 0.35
 // A sideways key that stays down after that begins to aim as well.
@@ -1210,19 +1273,24 @@ const KEPT: f64 = 0.25
 const STRIDE: f64 = 0.8
 const SHUFFLE: f64 = 0.5
 // At the net there is less time: the aim is so much quicker.
-const NET_AIM: f64 = 1.92
+const NET_AIM: f64 = 1.8
 
 // How fast the aim moves, in units of the aim a second. `out` is how far out it is along the way
 // it moves, negative on the way back to the middle. `room` is how many metres are left to the
 // line ahead, `unit` how many metres one unit is, and `pace` how much quicker than usual it goes.
-// It comes back quickly, and goes out quickly up to a good length or width. From there it only
-// creeps, so a natural hold is safe and insisting is the risk.
-const SAFE: f64 = 0.24
+// It runs quickly to a good length or width, and creeps from there to where it stops.
+const SAFE: f64 = 0.30
 const CREEP: f64 = 0.5
 fn aim_speed(out: f64, room: f64, unit: f64, pace: f64) -> f64 {
     let creep = CREEP / unit
-    let far = creep + (3.0 * pace - creep) * smooth((room - SAFE) / unit / 0.3)
+    let far = creep + (4.2 * pace - creep) * smooth((room - SAFE + 0.03) / unit / (0.12 + 0.08 * pace))
     far + (5.4 * pace - far) * smooth((0.15 - out) / 0.3)
+}
+// A key gets the aim going within a few hundredths of a second, so a tap moves it a little.
+const GATHER: f64 = 36.0
+fn pull(v: f64, key: f64, most: f64, pace: f64) -> f64 {
+    if key == 0.0 { return 0.0 }
+    key * std.f64.min(most, std.f64.max(0.0, v * key) + GATHER * pace * DT)
 }
 fn smooth(x: f64) -> f64 {
     let w = clamp(x, 0.0, 1.0)
@@ -1297,8 +1365,9 @@ fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32, fresh
     let away = std.f64.sqrt(ex * ex + ez * ez)
     m.fit = clamp(1.0 - (away - (if hard { 0.22 } else { RING })) / 0.8, 0.0, 1.0)
     let still = (input & 15) == 0
-    let take = if m.side < 0.0 && p.cy > 1.75 { ROUND } else if front(p) { NET_TAKE } else { TAKE }
-    let set = if hard { away < (if p.leave > 0.5 { STRIDE } else { SHUFFLE }) } else { m.fit >= 1.0 && (still || (fresh_bits & 15) != 0) || m.fit > 0.7 && m.side > 0.0 && p.cy > 1.75 || m.cue < take }
+    let above = m.side > 0.0 && p.cy > 1.75
+    let take = if m.side < 0.0 && p.cy > 1.75 { ROUND } else if front(p) { NET_TAKE } else if above && p.hold == B_SMASH { SMASH_TAKE } else { TAKE }
+    let set = if hard { away < (if p.leave > 0.5 { STRIDE } else { SHUFFLE }) } else { m.fit >= 1.0 && (still || (fresh_bits & 15) != 0) || above && m.fit > (if p.hold == B_SMASH { 0.5 } else { 0.7 }) || m.cue < take }
     if (p.hold > 0.0 || m.guard > 0.0) && m.lock < 0.5 && set {
         m.lock = 1.0
         m.stale = (input & 15 & (fresh_bits ^ 511)).to_f64()
@@ -1312,7 +1381,17 @@ fn preview(mut m: Match, from: Match, mut p: Player, st: f64) {
     m.shot = st
     m.stray = 1.2 * slack_for(from, p, st, 0.55 + 0.45 * m.fit)
     m.mark_x = p.aim_x * WIDE
-    m.mark_z = 0.0 - depth_for(st, p.aim_z, true) - hang(st, p.cz) - carry(from, st)
+    m.near = nearest(p, st)
+    m.mark_z = 0.0 - clamp(depth_for(st, p.aim_z, true) + hang(st, p.cz) + carry(from, st), m.near, BACK)
+}
+
+// Metres past the net, the shortest a stroke can be aimed.
+fn nearest(p: Player, st: f64) -> f64 {
+    if st != SMASH { return 0.0 }
+    let load = std.f64.max(p.charge, 0.7)   // the mark stands still while the shot loads
+    let net = abs(p.cz)
+    let least = shuttle.within(p.cy, FLOOR * force(p, load, 1.0), net + BACK, net, 0.1 - LOW_OVER)
+    std.f64.min(BACK, shuttle.nearest(p.cy, least, net, 0.1 - LOW_OVER) - net)
 }
 
 // A smash is given away by the swing: the spot shows a moment before the hit,
@@ -1329,6 +1408,9 @@ fn timed(mut m: Match, mut p: Player) {
     m.guard = -1.0
     p.quality = std.f64.min(1.0, p.quality + 0.28)
 }
+
+// Seconds to load a shot against an attack: it takes no more than a cocked wrist.
+const WRIST: f64 = 0.25
 
 fn key_of(button: f64) -> u32 { if button > 2.5 { 64 } else if button > 1.5 { 32 } else { 16 } }
 
@@ -1424,7 +1506,8 @@ fn human(mut m: Match, input: u32) {
                 p.late = lateness(left + SURE)
                 p.stroke = st
                 m.shot = st
-                m.mark_z = 0.0 - depth_for(st, p.aim_z, true) - hang(st, p.cz) - carry(m, st)
+                m.near = nearest(p, st)
+                m.mark_z = 0.0 - clamp(depth_for(st, p.aim_z, true) + hang(st, p.cz) + carry(m, st), m.near, BACK)
                 p.button = 0.0
             }
             if p.button == 0.0 { p.buffer = 0.0 }
@@ -1441,15 +1524,24 @@ fn human(mut m: Match, input: u32) {
     if m.lock > 0.5 && (swinging || p.hold > 0.0 || p.buffer > 0.0) {
         let kx = axis(keys, 1, 2)
         let kz = axis(keys, 8, 4)
-        let was_z = depth_for(m.shot, p.aim_z, true)
-        // The line ahead: the side line, or the back line as far as this stroke reaches beyond the mark.
-        let room = if kz > 0.0 { HALF_L + m.mark_z } else { HALF_L }
+        // The line ahead: the side line or the back line.
         let unit = depth_for(m.shot, 1.0, true) - depth_for(m.shot, 0.0, true)
-        p.aim_x = clamp(p.aim_x + kx * aim_speed(p.aim_x * kx, HALF_W - p.aim_x * kx * WIDE, WIDE, if front(p) { NET_AIM } else { 1.0 }) * DT, -1.0, 1.0)
-        p.aim_z = clamp(p.aim_z + kz * aim_speed(p.aim_z * kz, room, unit, 1.0) * DT, -1.0, 1.0)
+        let quick = if front(p) { NET_AIM } else { 1.0 }
+        p.pull_x = pull(p.pull_x, kx, aim_speed(p.aim_x * kx, HALF_W - p.aim_x * kx * WIDE, WIDE, quick), quick)
+        p.pull_z = pull(p.pull_z, kz, aim_speed(p.aim_z * kz, if kz > 0.0 { HALF_L + m.mark_z } else { HALF_L }, unit, 1.0), 1.0)
+        // At the shortest a smash can be, the aim stays where it is.
+        if kz < 0.0 && 0.0 - m.mark_z <= m.near { p.pull_z = 0.0 }
+        // And from there the first touch forward moves the mark, however far the net has pushed it.
+        if kz > 0.0 && m.shot == SMASH && m.near > SMASH_AT { p.aim_z = std.f64.max(p.aim_z, (m.near - SMASH_AT) / (BACK - SMASH_AT)) }
+        p.aim_x = clamp(p.aim_x + p.pull_x * DT, -1.0, 1.0)
+        let was_z = p.aim_z
+        p.aim_z = clamp(p.aim_z + p.pull_z * DT, -1.0, 1.0)
         // The mark goes along, also during the swing.
         m.mark_x = p.aim_x * WIDE
-        m.mark_z += was_z - depth_for(m.shot, p.aim_z, true)
+        m.mark_z = 0.0 - clamp(depth_for(m.shot, p.aim_z, true) - depth_for(m.shot, was_z, true) - m.mark_z, m.near, BACK)
+    } else {
+        p.pull_x = 0.0
+        p.pull_z = 0.0
     }
     if bit(fresh_bits, 128) && p.y <= 0.0 && p.vy <= 0.0 && p.stam > 0.05 {
         // A jump asks for the forehand. Too late for that, with the back already at the net or the
@@ -1499,7 +1591,7 @@ fn human(mut m: Match, input: u32) {
             preview(mut m, soon, mut p, best.p.stroke)
         }
         if p.hold > 0.0 {
-            p.charge = std.f64.min(1.0, p.charge + DT / 0.42)
+            p.charge = std.f64.min(1.0, p.charge + DT / (if hard { WRIST } else { 0.42 }))
             // Too soon for a full swing. A raised racket stays up.
             if !bit(input, key_of(p.hold)) { p.hold = 0.0; p.grade = 0.0 - m.cue }
         }
@@ -1519,7 +1611,7 @@ fn human(mut m: Match, input: u32) {
             preview(mut m, from, mut p, best.p.stroke)
         }
         if p.hold > 0.0 {
-            if best.ok || m.hitter > 0.5 { p.charge = std.f64.min(1.0, p.charge + DT / 0.42) }
+            if best.ok || m.hitter > 0.5 { p.charge = std.f64.min(1.0, p.charge + DT / (if hard { WRIST } else { 0.42 })) }
             p.shown += DT
             // Brushing another key does not cost the shot: let go of long before its time, the one still down goes on.
             if p.show > 0.0 && !bit(input, key_of(p.hold)) && bit(input, key_of(p.show)) && m.cue > 0.12 {
@@ -1579,6 +1671,11 @@ fn human(mut m: Match, input: u32) {
                 let q = n.p
                 q.quality = clamp(1.0 - std.f64.max(0.0, miss - m.clean) * strict(n.p.stroke, hard) - p.err * 0.45 - gap * 0.2, 0.15, 1.0)
                 p = q
+                // The last steps can turn a kill into a smash or a drive: the mark goes to where that one is aimed.
+                if m.lock > 0.5 && p.stroke != m.shot {
+                    let from = m
+                    preview(mut m, from, mut p, p.stroke)
+                }
             } else {
                 p.buffer -= DT
                 if p.buffer <= 0.0 {
@@ -1952,6 +2049,8 @@ fn turned(m: Match) -> Match {
     f.far_clean = m.clean
     f.shot = m.far_shot
     f.far_shot = m.shot
+    f.near = m.far_near
+    f.far_near = m.near
     f.fastest = m.far_fastest
     f.far_fastest = m.fastest
     f
@@ -2008,6 +2107,7 @@ pub fn sim_versus(mut m: Match, near: u32, far: u32) {
     m.far_tell = c.far_tell
     m.far_clean = c.far_clean
     m.far_shot = c.far_shot
+    m.far_near = c.far_near
     m.far_fastest = c.far_fastest
     if m.phase == OVER { return }
     if m.phase == SERVE { hold_shuttle(mut m) }

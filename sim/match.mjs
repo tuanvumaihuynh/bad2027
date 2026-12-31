@@ -46,9 +46,9 @@ export function report() {
     const end = !m.land_in ? m.nets > nets ? "net" : "out" : m.whiffs > whiffs ? "forced" : "winner"
     ends[end] = (ends[end] || 0) + 1
   }
-  function print() {
+  function line() {
     rallies.sort((a,b) => a-b)
-    console.log("points", rallies.length, "longest", rallies.at(-1), "median", rallies[rallies.length >> 1], "p90", rallies[Math.floor(.9*rallies.length)], "overhead BH", bh, JSON.stringify(mix), JSON.stringify(ends))
+    return ["points", rallies.length, "longest", rallies.at(-1), "median", rallies[rallies.length >> 1], "p90", rallies[Math.floor(.9*rallies.length)], "overhead BH", bh, JSON.stringify(mix), JSON.stringify(ends)].join(" ")
   }
-  return { rallies, observe, point, print, reset() { hits = 0 } }
+  return { rallies, observe, point, line, print: () => console.log(line()), reset() { hits = 0 } }
 }

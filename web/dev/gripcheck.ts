@@ -146,10 +146,12 @@ for (const [every, level] of [[2, 1], [1, 1], [2, 2]]) for (let n = 0; n < ids.l
     // The free hand outside the rallies, on top of the body's own travel: a cheer, and still round the shuttle.
     as.forEach((a, k) => { const tip = a.g("f_index03L").bone.getWorldPosition(new V()).sub(a.g("hips").bone.getWorldPosition(new V())); if (i > 60 && tips[k] && sim.m.phase !== 1) free.push(tips[k].distanceTo(tip) / STEP / every); tips[k] = tip })
     // An overhead backhand: the back to the net at contact, well turned a tenth of a second before, and only deep in the court.
+    // Now and then the computer waits for a low backhand and at the last moment takes it overhead, with a swing hardly longer
+    // than that tenth: then there is nothing to see yet, and only the contact counts.
     as.forEach((a, k) => {
       const p = sim.players[k], yaw = facing(a)
       if (!(p.stroke > 0 && p.backhand && p.cy > 1.75)) return
-      if (by === k && !sim.m.served) { turned.push(yaw); depth.push(Math.abs(p.cz)) } else if (!p.hit && Math.abs(p.t - p.lead + 0.1) < STEP * every / 2 + 1e-6) early.push(yaw)
+      if (by === k && !sim.m.served) { turned.push(yaw); depth.push(Math.abs(p.cz)) } else if (!p.hit && p.lead > 0.14 && Math.abs(p.t - p.lead + 0.1) < STEP * every / 2 + 1e-6) early.push(yaw)
     })
     // The server, from a second into the wait up to and with the contact. The view cuts to them on the mark.
     const m = sim.m, a = as[m.server], swings = sim.players[m.server].stroke > 0, up = (a.g("forearmR").p.y - a.g("upper_armR").p.y) * 100 * a.root.scale.y

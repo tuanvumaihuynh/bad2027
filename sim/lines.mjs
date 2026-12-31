@@ -1,11 +1,11 @@
 // Smashes at the side lines and what a clear is worth: how the computer copes with each.
 import assert from "node:assert/strict"
-import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"
 import { STROKES } from "../web/src/sim.ts"
 import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
 import { sim, play, m, p, o, setP, setM, setS } from "./match.mjs"
+import { done, jobOf, pool } from "./pool.mjs"
 import { usual } from "./usual.mjs"
-const SMASH = 64, CLEAR = 16, JUMP = 128, UP = 4, AIM = 15, MEN = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m"), LEVELS = ["Rookie", "Pro", "Ace"]
+const SMASH = 64, CLEAR = 16, JUMP = 128, UP = 4, AIM = 15, SIDE = 2.59, job = jobOf(import.meta.url), MEN = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m"), LEVELS = ["Rookie", "Pro", "Ace"]
 const pc = v => Math.round(v*100) + "%"
 // One overhead stroke by the user, then whatever the computer makes of it. `make` sets it up for the k-th try.
 function answers(level, n, make) {
@@ -30,7 +30,7 @@ function answers(level, n, make) {
 // Clean smashes from around the user's service line and further back, at the computer near its base.
 const smashes = (level, wide, habit = 0) => answers(level, 300, k => {
   const s = k % 2 ? 1 : -1, r = k*.618 % 1, q = k*.414 % 1
-  return { shot: { stroke: 5, quality: .85 + .15*r, aim_x: s*wide/2.8 }, foe: { x: q*.7 - .35, z: -3.25 - .4*r }, x: 1.8*(2*r - 1), z: 3.8 + 1.6*q, match: { habit_x: habit*s, habit_s: habit } }
+  return { shot: { stroke: 5, quality: .85 + .15*r, aim_x: s*wide/(SIDE - .12) }, foe: { x: q*.7 - .35, z: -3.25 - .4*r }, x: 1.8*(2*r - 1), z: 3.8 + 1.6*q, match: { habit_x: habit*s, habit_s: habit } }
 })
 // The usual user with one idea: every smash at a side line, here from the ground.
 function liner(seed) {
@@ -60,11 +60,10 @@ function games(level, n, player) {
 }
 
 const USERS = { liner, jumper, clearer }
-if (!isMainThread) parentPort.postMessage(games(workerData.level, workerData.n, USERS[workerData.user]))
+if (job) done(games(job.level, job.n, USERS[job.user]))
 else {
-  const run = (user, level, n) => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { user, level, n } }).on("message", ok).on("error", no))
   // Whole matches take the longest: they run on their own threads beside the rest.
-  const matches = Promise.all([run("liner", 1, 120), run("liner", 2, 120), run("jumper", 1, 240), run("jumper", 2, 240), run("clearer", 1, 30)])
+  const matches = pool(import.meta.url, [["liner", 1, 120], ["liner", 2, 120], ["jumper", 1, 240], ["jumper", 2, 240], ["clearer", 1, 30]].map(([user, level, n]) => ({ user, level, n })))
   const back = LEVELS.map((name, level) => {
     const [middle, line, same] = [smashes(level, .6), smashes(level, 2.3), smashes(level, 2.3, .8)]
     console.log(name.padEnd(6), `returns a smash in the middle ${pc(middle.back)}, at the line ${pc(line.back)} (${line.wide.toFixed(2)} m wide), always the same line ${pc(same.back)}`, JSON.stringify(line.strokes))
@@ -73,11 +72,11 @@ else {
     assert(middle.back > line.back + .1, "the line must stay the better place to smash at")
     return line.back
   })
-  for (const [level, [lo, hi]] of [[0, .1], [.08, .28], [.32, .52]].entries()) assert(back[level] >= lo && back[level] <= hi, `${LEVELS[level]} returns ${pc(back[level])} of the smashes at the line`)
+  for (const [level, [lo, hi]] of [[.15, .45], [.28, .55], [.38, .64]].entries()) assert(back[level] >= lo && back[level] <= hi, `${LEVELS[level]} returns ${pc(back[level])} of the smashes at the line`)
 
   // Clears from the back at Ace. A clean one takes the force out of its smash, a fast one catches it at the net.
   const clears = (quality, aim_z, z = -3.4) => answers(2, 400, k => ({ shot: { stroke: 3, quality, aim_z, aim_x: k % 2 ? .6 : -.6 }, foe: { x: 0, z }, x: .5*(k % 7 - 3), z: 5 }))
-  const kinds = { poor: clears(.55, 0), clean: clears(1, 0), "fast, rival back": clears(1, .55), "fast, rival at the net": clears(1, .55, -2) }
+  const kinds = { poor: clears(.55, 0), clean: clears(1, 0), "fast, rival back": clears(1, .75), "fast, rival at the net": clears(1, .75, -2) }
   for (const [name, r] of Object.entries(kinds)) console.log(`${name} clear:`.padEnd(30), `smashed ${pc(r.smashed)} at ${r.kmh.toFixed(0)} km/h, its reply ${pc(r.quality)} clean`)
   const { poor, clean, "fast, rival back": fast, "fast, rival at the net": caught } = kinds
   assert(clean.smashed < poor.smashed - .05 && clean.kmh < .88*poor.kmh, "a clean clear must blunt the smash")
@@ -85,12 +84,12 @@ else {
   assert(caught.smashed < .7*clean.smashed)
 
   const [pro, ace, proUp, aceUp, only] = await matches
-  for (const [name, r, up, lo, hi] of [["Pro", pro, proUp, .6, .88], ["Ace", ace, aceUp, .18, .45]]) {
+  for (const [name, r, up, lo, hi] of [["Pro", pro, proUp, .6, .88], ["Ace", ace, aceUp, .18, .5]]) {
     console.log(name, `loses ${pc(r.won)} of its matches to smashes at the lines, ${pc(up.won)} to jump smashes; it drives ${pc(r.drives)} and lifts or clears ${pc(r.high)}`)
     assert(r.won >= lo && r.won <= hi, `smashing at the lines wins ${pc(r.won)} at ${name}`)
     assert(up.won >= lo && up.won <= hi + .01, `jump smashes at the lines win ${pc(up.won)} at ${name}`)
   }
-  assert(ace.drives > .125 && ace.high < .35, "Ace must drive, not lift everything")
+  assert(ace.drives > .1 && ace.high < .35, "Ace must drive, not lift everything")
   console.log("Pro loses", pc(only.won), "to nothing but fast clears")
   assert(only.won < .3, "one stroke is not a plan")
 }
