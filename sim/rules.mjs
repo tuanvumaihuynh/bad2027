@@ -110,25 +110,35 @@ for (const [codes, want] of [["JZ", "serveShort"], ["KX", "serveHigh"]]) for (co
   }
   assert(seen.drive > 5, JSON.stringify(seen))
 }
-// In the backhand corner: from the floor a backhand, and in the air always a forehand.
+// In the backhand corner a jump turns a backhand into a forehand or leaves the feet on the floor. It never
+// makes a backhand in the air, nor loses a shuttle that would have been hit without it.
 {
-  let jumped = 0
-  for (const left of [0, 1]) for (let ahead = 0; ahead <= .6; ahead += .02) {
-    const sg = left ? -1 : 1
-    init(); setM({ phase: PHASE.RALLY, hitter: 1, last_stroke: CLEAR, served: 0, timer: 0 })
-    setS({ x: -.4*sg, y: 2.4, z: -5, vx: -4*sg, vy: 14, vz: 30 }); setP(0, { x: -1*sg, z: 5, think: 0, left })
-    let held = false
+  const rnd = (seed => () => (seed = seed*16807 % 2147483647)/2147483647)(7)
+  const play = (c, ahead) => {
+    init(); setM({ phase: PHASE.RALLY, hitter: 1, last_stroke: CLEAR, served: 0, timer: 0 }); setS(c.s); setP(0, { x: c.x, z: c.z, think: 0, left: c.left })
+    let side = 0
     while (m.phase === PHASE.RALLY && m.hitter === 1) {
-      const on = m.cue < 8 && m.cue > 0 && m.cue < .5
-      held ||= on
-      sim.step((on ? KEYS.KeyL : 0) | (ahead && held && m.cue < ahead ? 128 : 0))
+      const on = m.cue < .6 && m.cue > 0, jump = on && !side && m.cue < ahead
+      if (jump) side = p.cy > 1.75 && m.side < 0 ? -1 : 1
+      sim.step((on ? c.key : 0) | (jump ? 128 : 0))
     }
-    assert.equal(m.hitter, 0, `a jump ${ahead.toFixed(2)} s ahead still hits`)
-    if (!ahead) assert.equal(p.backhand, 1, "a backhand from the floor")
-    assert(!(p.backhand && p.y > 0), `a backhand in the air, jumped ${ahead.toFixed(2)} s ahead`)
-    jumped += p.y > 0
+    return { hit: m.hitter === 0, back: p.backhand && p.cy > 1.75, up: p.y > 0, side }
   }
-  assert(jumped > 20, `only ${jumped} jumps`)
+  let tried = 0, forehands = 0
+  for (let n = 0; n < 900; n++) {
+    const left = n % 2, sg = left ? -1 : 1
+    const c = { left, key: [16, 32, 64][n % 3], x: (rnd()*2.4 - 2)*sg, z: 4 + rnd()*2, s: { x: -.4*sg, y: 2.4, z: -5, vx: -(2.5 + rnd()*2.5)*sg, vy: 10 + rnd()*6, vz: 25 + rnd()*8 } }
+    const still = play(c, 0)
+    if (!still.hit || !still.back) continue
+    for (const ahead of [.5, .4, .3, .2, .1]) {
+      const r = play(c, ahead)
+      if (r.side >= 0) continue
+      tried++; forehands += r.up && !r.back
+      assert(r.hit, `a jump ${ahead} s ahead loses the shuttle: ${JSON.stringify(c)}`)
+      assert(!r.back || !r.up, `a backhand in the air: ${JSON.stringify(c)}`)
+    }
+  }
+  assert(tried > 300 && forehands > .3*tried && forehands < .9*tried, `${forehands} forehands from ${tried} jumps`)
 }
 done("J K L and Z X C in the back court, at the net, against a smash and on serve")
 

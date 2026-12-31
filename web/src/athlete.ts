@@ -350,6 +350,8 @@ export class Athlete {
   // Puts the player somewhere without a move: at the start, and when a replay cuts in or out.
   place(x: number, z: number) {
     this.taking = -1
+    this.turn = this.turnV = this.backed = this.loaded = 0
+    this.carry(this.heading.clone().invert()); this.heading.identity()
     this.root.position.set(x, 0, z)
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
@@ -595,7 +597,7 @@ export class Athlete {
     this.look.lerp(eye, 1 - Math.exp(-16 * dt))
     const neck = this.g("neck"); neck.p.copy(neck.len).applyQuaternion(neck.parent!.q).add(neck.parent!.p)
     const to = new V().subVectors(this.look, neck.p).normalize()
-    const cy = -pose.chest - pose.turn, yaw = clamp(wrap(Math.atan2(to.x, to.z) / rad - cy), -72, 72) + cy, pitch = clamp(-Math.asin(clamp(to.y, -1, 1)) / rad, -48, 38)
+    const cy = -pose.chest - pose.turn, from = this.gaze.yaw - cy, yaw = clamp(from + wrap(Math.atan2(to.x, to.z) / rad - cy - from), -72, 72) + cy, pitch = clamp(-Math.asin(clamp(to.y, -1, 1)) / rad, -48, 38)
     const g = this.gaze, turn = (a: number, b: number) => a + clamp((b - a) * (1 - Math.exp(-14 * dt)), -620 * dt, 620 * dt)
     g.yaw = turn(g.yaw, yaw); g.pitch = turn(g.pitch, pitch)
     const headQ = new Q().setFromAxisAngle(Y, g.yaw * rad).multiply(new Q().setFromAxisAngle(X, g.pitch * rad))

@@ -405,9 +405,18 @@ fn cornered(p: Player, was: f64) -> bool {
     p.y <= 0.0 && p.vy <= 0.0 && p.cz * sd > DEEP - keep && p.cx * sd * hand_sign(p) < keep - WIDE_LEFT
 }
 
+// A player who turns to the forehand in the air covers so many metres a second.
+const FLOAT: f64 = 2.0
+
 fn hop_at(p: Player, t: f64) -> f64 {
     if p.y <= 0.0 && p.vy <= 0.0 { return 0.0 }
     std.f64.max(0.0, p.y + p.vy * t - 0.5 * shuttle.G * t * t)
+}
+
+// How long until the feet are back on the floor.
+fn air_time(p: Player) -> f64 {
+    if p.y <= 0.0 && p.vy <= 0.0 { return 0.0 }
+    (p.vy + std.f64.sqrt(p.vy * p.vy + 2.0 * shuttle.G * p.y)) / shuttle.G
 }
 
 @derive(Copy)
@@ -427,6 +436,7 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
     let stretch = if hard && !cpu { 9.0 } else { (if hard { lunge(p) } else { 0.6 }) * reach(p) }
     let best: f64 = 1000.0
     let out = p
+    let aloft = air_time(p)
     let hand = if cpu { if p.backhand > 0.5 { -1.0 } else { 1.0 } } else { m.side }
     // The first choice allows the human time to react, so the good spot stays put.
     let idle = if weight < 0.1 { 0.25 } else { 0.0 }
@@ -445,8 +455,8 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
         let dx = st.x - p.x
         let dz = st.z - p.z
         let gap = std.f64.sqrt(dx * dx + dz * dz)
-        let air = if hop > 0.05 { 0.45 } else { 1.0 }
-        let left = std.f64.max(0.0, gap - vmax * air * std.f64.max(0.0, t - idle) * 0.95)
+        // In the air a player gets less than half as far.
+        let left = std.f64.max(0.0, gap - vmax * std.f64.max(0.0, t - idle - 0.55 * std.f64.min(t, aloft)) * 0.95)
         if left > stretch { continue }
         // A smash is met late and low, in front of the body: that leaves time to react.
         // Driving it back means meeting it earlier and higher.
@@ -1140,9 +1150,18 @@ fn human(mut m: Match, input: u32) {
         air.p0 = p
         air.p0.vy = 3.35
         air.side = 1.0
-        let round = plan(air, 0.0, B_SMASH, lead, 2.4, was, 1.2, false)
-        if !turned_back || !swinging && was > 0.25 && round.ok && round.p.cy > 1.75 {
-            if turned_back { m.side = 1.0 }
+        let round = plan(air, 0.0, if p.hold > 0.0 { p.hold } else { B_SMASH }, lead, 2.4, was, 1.2, false)
+        let st = stance(0.0, p, p.x, round.p.cx, round.p.cy, round.p.cz, 1.0)
+        let far = std.f64.sqrt((st.x - p.x) * (st.x - p.x) + (st.z - p.z) * (st.z - p.z))
+        if !turned_back || !swinging && was > 0.25 && round.ok && round.p.lead < air_time(air.p0) - 0.1 && far < FLOAT * round.p.lead {
+            if turned_back {
+                // There is no time to lose: the feet go at once, as if settled in the ring.
+                m.side = 1.0
+                if p.hold > 0.0 && m.lock < 0.5 {
+                    m.lock = 1.0
+                    m.stale = (input & 15).to_f64()
+                }
+            }
             p.vy = 3.35
             spend(mut p, 0.025)
         }
