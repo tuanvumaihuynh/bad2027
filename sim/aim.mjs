@@ -1,5 +1,6 @@
 // Where the aim of a shot starts and how fast the keys move it. Keys only, through the built wasm.
 import assert from "node:assert/strict"
+import { PLAYERS } from "../web/src/roster.ts"
 import { STROKES } from "../web/src/sim.ts"
 import { sim, m, p, play, setP, setM, setS } from "./match.mjs"
 const LEFT = 1, RIGHT = 2, UP = 4, CLEAR = 16, DROP = 32, SMASH = 64, LINE = 2.59, BACK = 6.7, STOP = .12
@@ -73,6 +74,28 @@ for (const key of [0, 8, UP, RIGHT]) for (const jump of [0, 128]) for (const vz 
   assert.equal(p.stroke, 5); const off = Math.hypot(m.land_x - m.mark_x, m.land_z - m.mark_z)
   assert(off < .3, `a smash marked ${(-m.mark_z).toFixed(2)} m lands ${off.toFixed(2)} m off`)
   assert(m.last_speed*3.6 > 170, `a clean smash of ${(m.last_speed*3.6).toFixed(0)} km/h`)
+}
+
+// Met low, the net pushes a smash deep, with a jump most of all: it still lands in the court, where the mark is, and
+// the first touch forward moves the mark.
+{
+  let low = 0, pushed = 0, longest = 0
+  for (const id of ["wey", "axelson", "yong", "marinn"]) for (const vy of [2.5, 3, 3.5, 4]) for (const vz of [18, 20, 22, 24]) for (const jump of [0, 128]) for (const key of [0, UP]) {
+    feed({ last: 3, z: 3, s: { y: 1.8, z: -2, vy, vz } }); sim.player(0, PLAYERS[id]); let i = 0, moved = -1, held = 0, from = 0
+    while (m.hitter && m.phase === 1 && ++i < 400) {
+      if (m.cue < 8 && !m.lock) setP(0, { x: m.spot_x, z: m.spot_z })
+      const aims = m.lock && STROKES[m.shot] === "smash" && key
+      if (aims && !held++) from = m.mark_z
+      sim.step((m.cue > 0 && !p.stroke ? SMASH : 0) | (aims ? key : 0) | (m.cue < .2 && m.cue > .18 ? jump : 0))
+      if (moved < 0 && held && m.mark_z < from - 1e-4) moved = held
+    }
+    if (m.hitter || STROKES[p.stroke] !== "smash" || p.cy > 2.4) continue
+    low++; longest = Math.max(longest, m.near); assert(-m.mark_z <= BACK - STOP + 1e-9, `${id}: a low smash is aimed ${(-m.mark_z).toFixed(2)} m deep`)
+    assert(m.land_z > -BACK && Math.abs(m.land_z - m.mark_z) < .35, `${id}: a low smash marked ${(-m.mark_z).toFixed(2)} m lands at ${(-m.land_z).toFixed(2)} m`)
+    if (key && m.near > 4.4 && from > .1 - BACK) { pushed++; assert(moved > 0 && moved < 4, `${id}: forward moves the mark only at step ${moved}`) }
+  }
+  console.log(`${low} smashes met low, pushed up to ${longest.toFixed(2)} m deep, ${pushed} of them aimed on from there`)
+  assert(low > 20 && pushed > 3)
 }
 
 // At the net a shot without a direction goes straight ahead, inside the line. From the back it starts in the middle.

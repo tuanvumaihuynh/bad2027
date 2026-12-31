@@ -436,9 +436,11 @@ const WIDE: f64 = HALF_W - STOP
 
 // How far from the net a stroke is aimed. `az` is -1 (short, steep) to 1 (long, flat).
 // `free` is a person's range, which goes on to the back line.
+// Where the aim of a person's smash starts, if the net lets it.
+const SMASH_AT: f64 = 4.2
 fn depth_for(st: f64, az: f64, free: bool) -> f64 {
     if free {
-        let from: f64 = if st == SMASH { 4.2 } else if st == KILL { 3.6 } else if st == DRIVE { 4.9 } else if st == CLEAR || st == LIFT { 6.0 } else { BACK }
+        let from: f64 = if st == SMASH { SMASH_AT } else if st == KILL { 3.6 } else if st == DRIVE { 4.9 } else if st == CLEAR || st == LIFT { 6.0 } else { BACK }
         if az > 0.0 && from < BACK { return from + (BACK - from) * az }
         if st == SMASH { return from + 1.2 * az }
         if st == CLEAR || st == LIFT { return from + 0.9 * az }
@@ -702,7 +704,8 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let pace = (1.0 + 0.09 * p.power) * rating(p.smash)
     let l = if st == SMASH && free {
         let full = force(p, load, q)
-        let first = shuttle.steep(p.cy, full, FLOOR * full, dist, net, safe - LOW_OVER)
+        let least = shuttle.within(p.cy, FLOOR * full, dist * (abs(p.cz) + BACK) / abs(dz), net, safe - LOW_OVER)
+        let first = shuttle.steep(p.cy, full, least, dist, net, safe - LOW_OVER)
         let tired = first.speed * (1.0 - 0.14 * fatigue(p))
         if tired < first.speed { shuttle.steep(p.cy, tired, tired, dist, net, safe - LOW_OVER) } else { first }
     } else if st == SMASH {
@@ -1356,7 +1359,9 @@ fn preview(mut m: Match, from: Match, mut p: Player, st: f64) {
 fn nearest(p: Player, st: f64) -> f64 {
     if st != SMASH { return 0.0 }
     let load = std.f64.max(p.charge, 0.7)   // the mark stands still while the shot loads
-    shuttle.nearest(p.cy, FLOOR * force(p, load, 1.0), abs(p.cz), 0.1 - LOW_OVER) - abs(p.cz)
+    let net = abs(p.cz)
+    let least = shuttle.within(p.cy, FLOOR * force(p, load, 1.0), net + BACK, net, 0.1 - LOW_OVER)
+    std.f64.min(BACK, shuttle.nearest(p.cy, least, net, 0.1 - LOW_OVER) - net)
 }
 
 // A smash is given away by the swing: the spot shows a moment before the hit,
@@ -1487,6 +1492,8 @@ fn human(mut m: Match, input: u32) {
         p.pull_z = pull(p.pull_z, kz, aim_speed(p.aim_z * kz, if kz > 0.0 { HALF_L + m.mark_z } else { HALF_L }, unit, 1.0), 1.0)
         // At the shortest a smash can be, the aim stays where it is.
         if kz < 0.0 && 0.0 - m.mark_z <= m.near { p.pull_z = 0.0 }
+        // And from there the first touch forward moves the mark, however far the net has pushed it.
+        if kz > 0.0 && m.shot == SMASH && m.near > SMASH_AT { p.aim_z = std.f64.max(p.aim_z, (m.near - SMASH_AT) / (BACK - SMASH_AT)) }
         p.aim_x = clamp(p.aim_x + p.pull_x * DT, -1.0, 1.0)
         let was_z = p.aim_z
         p.aim_z = clamp(p.aim_z + p.pull_z * DT, -1.0, 1.0)
@@ -1625,6 +1632,11 @@ fn human(mut m: Match, input: u32) {
                 let q = n.p
                 q.quality = clamp(1.0 - std.f64.max(0.0, miss - m.clean) * strict(n.p.stroke, hard) - p.err * 0.45 - gap * 0.2, 0.15, 1.0)
                 p = q
+                // The last steps can turn a kill into a smash or a drive: the mark goes to where that one is aimed.
+                if m.lock > 0.5 && p.stroke != m.shot {
+                    let from = m
+                    preview(mut m, from, mut p, p.stroke)
+                }
             } else {
                 p.buffer -= DT
                 if p.buffer <= 0.0 {

@@ -5,7 +5,7 @@ import { judge } from "./attack.mjs"
 import { m, p, o } from "./match.mjs"
 import { STROKES } from "../web/src/sim.ts"
 import { feinter } from "./feints.mjs"
-import { done, jobOf, pool, total } from "./pool.mjs"
+import { done, jobOf, part, pool, total } from "./pool.mjs"
 import { measure, usual } from "./usual.mjs"
 const JUMP = 128, UP = 4, DOWN = 8, J = 32, K = 16, L = 64, SHOTS = J | K | L, HARD = [5, 10]
 export function person(seed, { jumps = .3, lines = .5 } = {}) {
@@ -39,7 +39,7 @@ const USERS = { person, smasher, mixed: feinter(.3) }, PARTS = 5, job = jobOf(im
 if (job) done(measure(job.level, job.n, USERS[job.user], job.from))
 else if (import.meta.main) {
   const user = process.argv[2] || "person", n = +(process.argv[3] || 100)
-  const jobs = [0, 1, 2].flatMap(level => Array.from({ length: PARTS }, (_, i) => ({ user, level, n: n/PARTS, from: i*n/PARTS }))), got = await pool(import.meta.url, jobs)
+  const jobs = [0, 1, 2].flatMap(level => Array.from({ length: PARTS }, (_, i) => ({ user, level, ...part(n, PARTS, i) }))), got = await pool(import.meta.url, jobs)
   for (const level of [0, 1, 2]) {
     const r = total(got.filter((_, i) => jobs[i].level === level))
     console.log(`${user} at ${["Rookie", "Pro", "Ace"][level]} wins ${r.wins} of ${n}, ${Math.round(100*r.points/r.total)}% of the points`)

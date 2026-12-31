@@ -5,7 +5,7 @@ import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
 import { RING, SKILL, STROKES } from "../web/src/sim.ts"
 import { attacks, judge } from "./attack.mjs"
 import { play, m, p, o } from "./match.mjs"
-import { done, jobOf, pool, total } from "./pool.mjs"
+import { done, jobOf, part, pool, total } from "./pool.mjs"
 const SMASH = 64, DROP = 32, CLEAR = 16, HARD = [5, 10]
 export function usual(seed) {
   const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
@@ -85,7 +85,7 @@ export function measure(level, count, player = usual, from = 0) {
 export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest} | overhead backhands ${pc(r.back, r.high)}, in the corner ${pc(r.cornered, r.corner)} of ${r.corner} | misnamed ${r.misnamed} of ${r.swings}`
 if (job) done(measure(job.level, job.n, usual, job.from))
 else if (import.meta.main) {
-  const count = Number(process.argv[2] || 100), jobs = SKILL.flatMap((_, level) => Array.from({ length: PARTS }, (_, i) => ({ level, n: count/PARTS, from: i*count/PARTS }))), got = await pool(import.meta.url, jobs)
+  const count = Number(process.argv[2] || 100), jobs = SKILL.flatMap((_, level) => Array.from({ length: PARTS }, (_, i) => ({ level, ...part(count, PARTS, i) }))), got = await pool(import.meta.url, jobs)
   for (const [level, skill] of SKILL.entries()) {
     const parts = got.filter((_, i) => jobs[i].level === level), r = { ...total(parts), longest: Math.max(...parts.map(a => a.longest)) }
     // Wide enough for luck, tight enough that a level cannot quietly become another.

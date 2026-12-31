@@ -123,6 +123,18 @@ pub fn nearest(from_y: f64, speed: f64, net: f64, margin: f64) -> f64 {
     s.x
 }
 
+// The most of `speed` that a shot can keep and still come down by `far`, with the net in the way.
+pub fn within(from_y: f64, speed: f64, far: f64, net: f64, margin: f64) -> f64 {
+    if height_at(from_y, speed, over(from_y, speed, net, margin), far) <= 0.0 { return speed }
+    let lo: f64 = 5.0
+    let hi = speed
+    for i in 0..10 {
+        let mid = (lo + hi) / 2.0
+        if height_at(from_y, mid, over(from_y, mid, net, margin), far) > 0.0 { hi = mid } else { lo = mid }
+    }
+    lo
+}
+
 // A person's smash. With the net in the way it takes off only as much speed as it must to come down
 // at `dist`, and never goes below `least`: then it lands deeper.
 pub fn steep(from_y: f64, speed: f64, least: f64, dist: f64, net: f64, margin: f64) -> Launch {

@@ -17,3 +17,5 @@ export async function pool(file, jobs, size = Math.max(1, Math.min(6, availableP
 }
 /** Adds up results with the same shape: numbers are summed, lists joined. */
 export const total = all => all.reduce((a, b) => { for (const k in b) a[k] = typeof b[k] === "number" ? (a[k] || 0) + b[k] : Array.isArray(b[k]) ? [...(a[k] || []), ...b[k]] : total([a[k] || {}, b[k]]); return a }, {})
+/** The `i`th of `parts` shares of `n` matches: how many, and from which. */
+export const part = (n, parts, i) => { const from = Math.floor(i*n/parts); return { from, n: Math.floor((i + 1)*n/parts) - from } }
