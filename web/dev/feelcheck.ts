@@ -110,6 +110,27 @@ assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${tur
   assert(slowest < 0.15 && at > 0.6, "slow at the hit, quick elsewhere")
   assert(real > 3 && real < 5.5, `a replay takes a few seconds, not ${real.toFixed(1)}`)
 }
+// ---- The marks of a serve: both until a key is pressed, then the one it hits, and none for the rival's serve ----
+;(globalThis as any).document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) }   // the letters are drawn on a canvas
+{
+  const marks = new Marks(new THREE.Group()), { serves } = marks as unknown as { serves: { stroke: string, dot: Marks["spot"], key: THREE.Object3D }[] }
+  const seen = () => { marks.update(STEP, m, sim.players[0], m.phase === PHASE.RALLY); marks.serve(sim, true); return serves.filter(s => s.dot.visible).map(s => s.stroke) }
+  for (const [key, stroke] of [[32, "serveShort"], [16, "serveHigh"]] as const) {
+    sim.init({ seed: 3, level: 1, style: 0, target: 21, need: 1 })
+    assert.deepEqual(seen(), [], "none before one may serve")
+    while (m.timer < 0.6) sim.step(0)
+    assert.deepEqual(seen(), ["serveShort", "serveHigh"])
+    marks.serve(sim, false); assert(serves.every(s => !s.dot.visible && !s.key.visible), "a menu covers them")
+    let at = new THREE.Vector3(), swung = 0
+    while (m.phase === PHASE.SERVE) { sim.step(swung++ ? 2 : key); if (m.phase === PHASE.SERVE) { assert.deepEqual(seen(), [stroke]); at = serves.find(s => s.stroke === stroke)!.dot.position.clone() } }
+    assert(Math.abs(m.land_x - at.x) < 0.35 && Math.abs(m.land_z - at.z) < 0.35, `it lands on its mark: ${m.land_x}, ${m.land_z} for ${at.x}, ${at.z}`)
+    assert.deepEqual(seen(), [], "none once it is hit")
+  }
+  sim.init({ seed: 3, level: 1, style: 0, target: 21, need: 1 }); sim.two()
+  for (let i = 0; i < 160; i++) sim.versus(0, 0)
+  const mine = m.server === 0; assert.equal(seen().length, mine ? 2 : 0); sim.turn(); assert.equal(seen().length, mine ? 0 : 2, "online only the one who serves sees them")
+}
+
 // ---- Under attack the ring turns green exactly where a block works ----
 {
   const me = sim.players[0], marks = new Marks(new THREE.Group()), tried = [0, 0], green = (o: Marks["spot"]) => o.material.color.getHex() === 0x5dff9b
