@@ -460,6 +460,12 @@ export class Athlete {
 
     // ---- Racket arm ----
     trunk(pose, low, new V().addVectors(this.pelvis, this.give), grip)
+    // The last rally can leave the arm in an answer with the elbow above the shoulder. So start
+    // afresh from the perfect racket until the server has come out of the rest and changed grip.
+    if (sc.phase === PHASE.SERVE && sc.serving && !swinging && (this.weight > 0.05 || this.changed < 1)) {
+      this.now.q.copy(frame(new Q(), dir, fromAuthor(new V(), SERVE.face).negate())).multiply(new Q().copy(this.grip.q).invert())
+      this.now.swing = this.now.roll = 0; this.asked.copy(dir)
+    }
     const left = new V()
     this.hit(this.now, grip, dir, pose, faceOf(pose), square, pin, swinging && t <= 0 ? pull * pull : 0, left, -t)
     // Whatever the arm could not do in time, the whole body makes up for.

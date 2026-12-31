@@ -70,7 +70,7 @@ for (const n in between) range(`changing grip: ${n}`, between[n], -5, n === "dee
 ;[97, 110, 80].forEach((most, i) => range(`bend of finger joint ${i + 1}`, bends[i], -5, most, "deg")); range("bend of thumb joints", thumbs, -25, 80, "deg"); range("fingers spread sideways", spread, -20, 20, "deg")
 
 // ---- Rallies: joints within reach, no jumps, racket on the shuttle ----
-const wrist: number[] = [], roll: number[] = [], miss: number[] = [], still: number[] = [], swing: number[] = [], fingers: number[] = [], body: number[] = [], racket: number[] = [], held: number[][] = [[], []], where: { v: number, at: string }[] = []
+const wrist: number[] = [], roll: number[] = [], miss: number[] = [], still: number[] = [], swing: number[] = [], fingers: number[] = [], body: number[] = [], racket: number[] = [], held: number[][] = [[], []], elbow: number[] = [], where: { v: number, at: string }[] = []
 let changes = 0
 function watch(id: PlayerId) {
   const prev = new Map<string, THREE.Quaternion>(), fore = new V(), q = new Q()
@@ -98,11 +98,15 @@ for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
   const pair = [ids[n], ids[(n + 1) % ids.length]], sim = await Sim.from(wasm)
   sim.init({ seed: 5 + n, level: 1, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
   const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
-  let hits = sim.m.hits
+  let hits = sim.m.hits, high = NaN
   for (let i = 0; i < 130 * 120; i += every) {
     let by = -1
     for (let k = 0; k < every; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
     as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match") })
+    // How the server stood just before the serve.
+    const a = as[sim.m.server]
+    if (sim.m.phase === 0 && sim.players[sim.m.server].stroke === 0) high = (a.g("forearmR").p.y - a.g("upper_armR").p.y) * 100
+    else if (!Number.isNaN(high)) { elbow.push(high); high = NaN }
   }
 }
 // Practice feeds, which bring out the backhands and the waiting poses.
@@ -127,6 +131,7 @@ for (const id of ids) {
 }
 range(`racket to shuttle in ${miss.length} contacts`, miss, 0, 0.5, "cm")
 range("wrist bend", wrist, 0, 65, "deg"); range("forearm turn", roll, 0, 110, "deg")
+range(`elbow over the shoulder before ${elbow.length} serves`, elbow, -12, 3, "cm")
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
 // Before the hips were sent ahead they jumped at contact. The most is for a shuttle a metre from the pose, met in a tenth of a second.
 range("hips, on top of running", body, 0, 18, "m/s")
