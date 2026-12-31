@@ -909,6 +909,16 @@ fn pretend(mut m: Match, i: f64, cy: f64, left: f64) {
     put(mut m, i, p)
 }
 
+// Whether legs that still have to get going bring the computer, in `t` seconds, near enough to (x, z) to swing.
+fn gets_to(m: Match, i: f64, p: Player, x: f64, z: f64, t: f64) -> bool {
+    let vmax = top_speed(m, i)
+    let dx = x - p.x
+    let dz = z - p.z
+    let gap = std.f64.sqrt(dx * dx + dz * dz)
+    let slack = vmax - (p.vx * dx + p.vz * dz) / std.f64.max(0.01, gap)
+    gap - 0.95 * vmax * t + slack * slack / (2.0 * PUSH) < 0.6 * reach(p)
+}
+
 fn bot(mut m: Match, i: f64) {
     let p = get(m, i)
     let sd = side(i)
@@ -981,6 +991,8 @@ fn bot(mut m: Match, i: f64) {
         if hand < 0.0 && s.y > 1.75 && t < 0.35 && !turned_back { continue }
         if hand < 0.0 && s.y > 2.5 + (p.height - 1.78) { continue }
         let st = stance(i, p, p.x, s.x, s.y, s.z, hand)
+        // Beaten by a fast clear, it runs on facing the net: nobody turns their back for a stroke they cannot play.
+        if hand < 0.0 && s.y > 1.75 && !gets_to(m, i, p, st.x, st.z, t) { continue }
         let dx = st.x - p.x
         let dz = st.z - p.z
         let late = std.f64.max(0.0, std.f64.sqrt(dx * dx + dz * dz) - vmax * 0.85 * t)
@@ -1019,7 +1031,9 @@ fn bot(mut m: Match, i: f64) {
         c.late = 0.5   // it has had time to plan this
     }
     put(mut m, i, c)
-    let n = plan(m, i, c.button, 0.09, 0.32, due, 2.2, true)
+    // With its back to the net it plays nothing below head height, so there the swing may not come a step too late.
+    let soon = if p.backhand > 0.5 && by > 1.75 { std.f64.min(0.09, bt - 0.5 * DT) } else { 0.09 }
+    let n = plan(m, i, c.button, soon, 0.32, due, 2.2, true)
     if n.ok {
         let q = n.p
         q.grade = if p.err < 0.0 && bt >= due { p.err } else { std.f64.max(p.err, due - bt) }
