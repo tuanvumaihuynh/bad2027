@@ -89,14 +89,37 @@ const PINCH = {
 export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1): Scene {
   const m = sim.m, o = sim.players[1 - i], s = sim.shuttle, live = m.phase === PHASE.RALLY, incoming = live && m.hitter !== i
   const high = ["clear", "lift", "serveHigh"].includes(STROKES[m.last_stroke]), p = sim.players[i]
-  // On the way to an overhead backhand the back turns as soon as that is settled.
-  const back = incoming && p.stroke === 0 && p.think <= 0 && p.backhand > 0.5 && p.cy > 1.75 && s.y > 1.9 ? 1 : 0
+  const back = incoming && p.stroke === 0 && p.think <= 0 && p.leave < 0.5 && p.backhand > 0.5 && firm(s, p) ? 1 : 0
   return {
     phase: m.phase, serving: m.phase === PHASE.SERVE && m.server === i, incoming,
     highFor: back || incoming && high && s.y > 1.9 && Math.abs(m.land_z) > 3 ? 1 : 0, back,
     opponentContact: live && o.stroke > 0 ? o.t - o.lead : 1,
     shuttle: new V(s.x, s.y, s.z), won: m.winner === i ? 1 : 0, ...(incoming ? passing(s, sim.players[i], i) : { reach: 0, reachIn: 9 }),
   }
+}
+
+// The user shapes up for the stroke that is coming, and raises the racket when it is held.
+export function ownScene(sim: Pick<Sim, "m" | "players" | "shuttle">): Scene {
+  const sc = sceneFor(sim, 0), m = sim.m, me = sim.players[0]
+  if (m.phase !== PHASE.RALLY || m.hitter !== 1 && m.tell < 0.5 || m.cue >= 8) return sc
+  sc.back = m.side < 0 && firm(sim.shuttle, me) ? 1 : 0
+  if (sc.back) sc.highFor = 1
+  if (me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
+  return sc
+}
+
+// The back turns for an overhead backhand only this close to the hit. Earlier the feet may still get
+// round to the forehand, and nobody turns their back to the net and then changes their mind.
+const FIRM = 0.45
+function firm(b: Sim["shuttle"], p: PlayerState) {
+  if (p.cy <= 1.75) return false
+  const h = 0.02; let { y, vx, vy, vz } = b
+  for (let t = 0; t < FIRM; t += h) {
+    if (vy < 0 && y <= p.cy) return true
+    const drag = 9.81 * Math.hypot(vx, vy, vz) / 46.2
+    vx -= vx * drag * h; vy -= (9.81 + vy * drag) * h; vz -= vz * drag * h; y += vy * h
+  }
+  return false
 }
 
 // Where a low shuttle will pass this player: metres to the right, and when.

@@ -3,7 +3,7 @@
 // Usage: bun dev/practicemotion.ts [player]
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
-import { Athlete, sceneFor } from "../src/athlete"
+import { Athlete, ownScene } from "../src/athlete"
 import { KITS } from "../src/kit"
 import { PLAYERS, type PlayerId } from "../src/roster"
 import { Sim, STROKES, STEP } from "../src/sim"
@@ -27,9 +27,7 @@ for (let i = 0; i < 120 * 300; i++) {
   } else if (m.hitter === 0) { if (me.x > .15) key |= 1; if (me.x < -.15) key |= 2; if (me.z > 3.5) key |= 4; if (me.z < 3.3) key |= 8 }
   sim.feed(key, kind)
   const struck = m.hits !== hits; if (struck) { hits = m.hits; if (m.hitter === 1) wait = 0.22 }
-  const coming = m.phase === 1 && m.hitter === 1 && m.cue < 8, sc = sceneFor(sim, 0)
-  sc.back = coming && m.side < 0 && me.cy > 1.75 ? 1 : 0
-  if (me.hold > 0 && coming) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
+  const sc = ownScene(sim)
   a.update(STEP, me, sc)
   const name = STROKES[me.stroke] + (me.stroke && me.backhand ? "-bh" : "")
   if (struck && m.hitter === 0) { a.root.updateMatrixWorld(true); sweet.copy(a.racketHead).lerp(a.racketNeck, 0.11 / 0.23); (contact[name] ??= []).push(sweet.distanceTo(v.set(me.cx, me.cy, me.cz)) * 100) }
