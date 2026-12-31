@@ -58,9 +58,9 @@ nearer the net after a net shot, further back after a clear. Any direction key t
 once, and the place you run to is where you stay.
 
 When the rival smashes, the ring shows as the racket comes down, with a disc in the middle. Run into
-the ring and hold or tap J: the racket blocks by itself, better the closer you are to the middle. On the
-run you lunge the last bit; standing still you only reach it from the disc. One press let go as the rings meet is a perfect block,
-tighter to the net. L sends the smash straight back: faster, and riskier.
+the ring and hold or tap J: the racket blocks by itself, better the closer you are to the middle. Once you
+have run into the ring your feet do the rest, also after you stop; if you only stood there, you reach it
+from the disc. One press let go as the rings meet is a perfect block, tighter to the net. L sends the smash straight back: faster, and riskier.
 K lifts it to the back line if you load it and let go on time; tapped, it falls short and is smashed again.
 
 A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
