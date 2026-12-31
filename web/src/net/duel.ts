@@ -45,9 +45,10 @@ export class Duel {
     const step = p.getUint32(4), ack = p.getUint32(8), stamp = p.getUint16(24), echo = p.getUint16(26), hold = p.getUint16(28)
     if (ack > this.acked && ack <= this.back.step + DELAY) this.acked = ack
     this.back.hear(p.getUint32(12), Array.from({ length: count }, (_, i) => p.getUint16(HEAD + i * 2)))
-    // Packets may overtake each other: only the newest says when it was sent.
-    if (this.echo.at < 0 || ((stamp - this.echo.stamp) & 0xffff) < 0x8000) this.echo = { stamp, at: now }
-    if (hold !== 0xffff) {
+    // Packets may come twice or overtake each other: only the first of the newest tells the time.
+    const newer = this.echo.at < 0 || stamp !== this.echo.stamp && ((stamp - this.echo.stamp) & 0xffff) < 0x8000
+    if (newer) this.echo = { stamp, at: now }
+    if (newer && hold !== 0xffff) {
       const rtt = ((Math.round(now) - echo) & 0xffff) - hold
       if (rtt >= 0 && rtt < 5000) {
         this.rtt = this.rtt ? this.rtt + (rtt - this.rtt) * 0.05 : Math.max(1, rtt)

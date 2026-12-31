@@ -66,7 +66,7 @@ copies of it. A match between two people turns the court by half a circle, so on
 rules serves both ends. `web/src/sim.ts` lists its fields in the same order; the game
 refuses to start when the two differ in size.
 
-![Two browsers run the same match. The keys go through Cloudflare's Realtime SFU over WebRTC. A room on a Durable Object brings the two together and carries the keys when that way fails. Vercel serves the page.](docs/online.svg)
+![Two browsers run the same match. The keys go through Cloudflare's Realtime SFU over WebRTC. A room on a Durable Object brings the two together and carries the keys as well, and whichever copy comes first counts. Vercel serves the page.](docs/online.svg)
 
 Against a friend, both browsers run the same match and send only the keys. Each guesses that the
 other's keys stay as they were; when a late one shows otherwise, it goes back to that step and

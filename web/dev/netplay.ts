@@ -17,8 +17,9 @@ const quantile = (a: number[], q: number) => { const s = [...a].sort((x, y) => x
 const games = Number(process.argv[2] ?? 3), only = process.argv[3]
 const worlds = [await Sim.from(bytes), await Sim.from(bytes)], sure = [await Sim.from(bytes), await Sim.from(bytes)], picture = await Sim.from(bytes)
 
-// Delay one way, in ms. A burst is a moment in which nothing gets through.
-const NETS = [{ delay: 0, jitter: 0, loss: 0, burst: 0 }, { delay: 35, jitter: 15, loss: 0.01, burst: 0 }, ...[50, 100, 150, 200].map(delay => ({ delay, jitter: 20, loss: 0.03, burst: 120 }))]
+// Delay one way, in ms. A burst is a moment in which nothing gets through. `room` is the delay of the
+// second way, which every other packet takes as well.
+const NETS: { delay: number, jitter: number, loss: number, burst: number, room?: number }[] = [{ delay: 0, jitter: 0, loss: 0, burst: 0 }, { delay: 35, jitter: 15, loss: 0.01, burst: 0 }, ...[50, 100, 150, 200].map(delay => ({ delay, jitter: 20, loss: 0.03, burst: 120 })), { delay: 101, jitter: 20, loss: 0.03, burst: 120, room: 60 }, { delay: 61, jitter: 20, loss: 0.03, burst: 120, room: 100 }]
 
 for (const net of NETS) {
   if (only && net.delay !== Number(only)) continue
@@ -31,7 +32,8 @@ for (const net of NETS) {
     worlds.forEach(w => { w.init({ seed: 5 + g * 41, level: 0, style: 0, target: 11, need: 1 }); w.two(); pair.forEach((id, i) => { w.player(i, PLAYERS[id]); w.racket(i, RACKETS[PLAYERS[id].racket]) }) })
     const wires: { at: number, data: ArrayBuffer }[][] = [[], []], hands = [usual(325 + 123 * g), usual(991 + 77 * g)]
     let now = 0, dark = -1
-    const duels = [0, 1].map(i => new Duel(worlds[i], i, 7, data => {
+    const count = [0, 0], duels = [0, 1].map(i => new Duel(worlds[i], i, 7, data => {
+      if (net.room && count[i]++ % 2 === 0) wires[1 - i].push({ at: now + net.room + rnd() * net.jitter, data })
       if (now < dark || rnd() < net.loss) return
       wires[1 - i].push({ at: now + net.delay + rnd() * net.jitter, data })
     }, 0))

@@ -1,12 +1,11 @@
-// The browser's way to a friend: a room on the server, and a data channel through Cloudflare's
-// SFU once that is set up. Packets go over the room's WebSocket until then, and whenever the
-// channel falls silent.
+// The browser's ways to a friend: a room on the server, and a data channel through Cloudflare's
+// SFU once that is set up. Which of the two is quicker changes by the hour and by the provider, so
+// packets take both and whichever comes first counts. If one way fails the other goes on.
 import { AWAY_MS, CHANNEL, CODE, DELIVERY, type ToPlayer, type ToRoom } from "./protocol"
 import { t, told } from "../words"
 
 const SERVER = import.meta.env.VITE_ROOMS ?? "https://bad2027-online.vumht.workers.dev"
-const SILENT = 400          // ms without a packet before the WebSocket carries them as well
-const MATCH = 1, PING = 2, PONG = 3, AWAY = 4, DEAF = 5   // the first byte of a packet
+const MATCH = 1, PING = 2, PONG = 3, AWAY = 4   // the first byte of a packet
 const REST = 500            // ms between packets to someone who is away
 
 export interface Ears {
@@ -33,9 +32,9 @@ export class Link {
   private ws!: WebSocket
   private pc?: RTCPeerConnection
   private channel?: RTCDataChannel
-  private heard = -1e9      // when the channel last brought something
-  private spare = 0
-  private deaf = -1e9       // when the friend last said that the channel brings them nothing
+  private count = 0
+  private pinged = -1       // the last ping answered, and the last answer taken: each comes both ways
+  private ponged = -1
   private lost = 0          // when the WebSocket broke, 0 while it works
   private known = false     // the room has let us in
   private done = false
@@ -90,14 +89,9 @@ export class Link {
     const now = performance.now()
     if (this.resting && now - this.sent < REST) return
     this.sent = now
-    const silent = now - this.heard >= SILENT
-    // The channel may fail one way only, and whoever is not heard cannot know that by themselves.
-    if (this.direct) { this.channel!.send(data); if (!silent && now - this.deaf >= SILENT * 3) return }
-    if (this.ws.readyState !== WebSocket.OPEN) return
+    if (this.direct) this.channel!.send(data)
     // The server counts these, so only every other one goes this way. Each repeats what is missing.
-    if (this.spare % 2 === 0) this.ws.send(data)
-    if (this.playing && this.direct && silent && this.spare % 16 === 0) this.ws.send(new Uint8Array([DEAF]))
-    this.spare++
+    if (this.count++ % 2 === 0 && this.ws.readyState === WebSocket.OPEN) this.ws.send(data)
   }
 
   close() { this.done = true; clearInterval(this.timer); removeEventListener("pagehide", this.hide); this.hangUp(); this.ws.close() }
@@ -108,7 +102,7 @@ export class Link {
     if (this.playing) return
     const p = new DataView(new ArrayBuffer(3))
     p.setUint8(0, PING); p.setUint16(1, Math.round(performance.now()) & 0xffff)
-    this.spare = 0; this.send(p.buffer)
+    this.count = 0; this.send(p.buffer)
     void this.pc?.getStats().then(all => all.forEach(s => { if (s.type === "candidate-pair" && s.nominated && s.currentRoundTripTime) this.own = s.currentRoundTripTime * 1000 }))
   }
   private hear(data: ArrayBuffer) {
@@ -118,9 +112,9 @@ export class Link {
       if (p.getUint8(1) & 2) this.sayAway(document.hidden)
       this.on.away((p.getUint8(1) & 1) === 1)
     }
-    else if (kind === DEAF) this.deaf = now
-    else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.spare = 0; this.send(data) }
-    else if (kind === PONG && p.byteLength === 3) {
+    else if (kind === PING && p.byteLength === 3 && p.getUint16(1) !== this.pinged) { this.pinged = p.getUint16(1); p.setUint8(0, PONG); this.count = 0; this.send(data) }
+    else if (kind === PONG && p.byteLength === 3 && p.getUint16(1) !== this.ponged) {
+      this.ponged = p.getUint16(1)
       const rtt = (Math.round(now) - p.getUint16(1)) & 0xffff
       if (rtt < 5000) this.rtt = this.rtt ? this.rtt + (rtt - this.rtt) * 0.3 : Math.max(1, rtt)
     }
@@ -148,7 +142,7 @@ export class Link {
     const channel = this.channel = this.pc?.createDataChannel(CHANNEL, { negotiated: true, id, ...DELIVERY })
     if (!channel) return
     channel.binaryType = "arraybuffer"
-    channel.onmessage = ev => { if (channel === this.channel) { this.heard = performance.now(); this.hear(ev.data) } }
+    channel.onmessage = ev => { if (channel === this.channel) this.hear(ev.data) }
     channel.onopen = () => { this.rtt = 0; this.say({ t: "open", e }) }
   }
 }
