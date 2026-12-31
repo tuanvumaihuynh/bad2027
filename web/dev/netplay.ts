@@ -5,6 +5,7 @@ import { Duel } from "../src/net/duel"
 import { Fresh } from "../src/net/fresh"
 import { print } from "../src/net/rollback"
 import { PLAYER_IDS, PLAYERS, RACKETS } from "../src/roster"
+import { Run } from "../src/run"
 import { PHASE, Sim, STROKES } from "../src/sim"
 // @ts-expect-error the harness of the simulation is plain JavaScript
 import { sim as eyes } from "../../sim/match.mjs"
@@ -34,7 +35,7 @@ for (const net of NETS) {
       if (now < dark || rnd() < net.loss) return
       wires[1 - i].push({ at: now + net.delay + rnd() * net.jitter, data })
     }, 0))
-    const prints: number[][] = [[], []], heard = [new Fresh(), new Fresh()], struck: string[][] = [[], []], real = new Set<string>()
+    const prints: number[][] = [[], []], heard = [new Fresh(), new Fresh()], runs = [new Run(), new Run()], truths = [new Run(), new Run()], struck: string[][] = [[], []], real = new Set<string>()
     let hits = 0, attack = false, seen = [0, 0]
     // The second side starts late and draws at another rate.
     const start = [0, 60 + rnd() * 60], next = [...start], every = [1000 / 60, 1000 / 75]
@@ -60,13 +61,15 @@ for (const net of NETS) {
         if (!played && now > 1500 && !d.back.free) waiting += every[i]
         // What this side hears.
         d.show(picture)
-        for (const key of heard[i].of(picture)) if (key.startsWith("hit")) struck[i].push(key)
-        d.showSure(sure[i])
+        d.showSure(sure[i]); runs[i].settle(sure[i].m, sure[i].players[0])
+        for (const key of heard[i].of(picture)) if (key.startsWith("hit")) { struck[i].push(key); runs[i].strike(picture.m, picture.players[0]) }
         for (; seen[i] <= d.back.sure; seen[i]++) {
           const state = d.back.state(seen[i])
           prints[i].push(print(state))
-          if (i) continue
           eyes.restore(state)
+          if (i) eyes.turn()
+          truths[i].settle(eyes.m, eyes.players[0])
+          if (i) continue
           const m = eyes.m
           if (m.hits !== hits) {
             hits = m.hits; real.add(`hit ${m.hits} ${m.hitter}`)
@@ -81,6 +84,7 @@ for (const net of NETS) {
     }
     const both = Math.min(prints[0].length, prints[1].length)
     for (let s = 0; s < both; s++) if (prints[0][s] !== prints[1][s]) assert.fail(`the two sides differ at step ${s} of ${both}`)
+    for (const i of [0, 1]) for (let n = 1; n <= hits; n++) assert.equal(runs[i].upTo(n), truths[i].upTo(n), `side ${i} counts its clean hits up to ${n} right`)
     truth += real.size * 2
     for (const [i, list] of struck.entries()) {
       sounds += list.length

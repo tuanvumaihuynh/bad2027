@@ -1,7 +1,7 @@
 // Asserts the rules through the built wasm: keys, stamina, and the same treatment at both ends.
 import assert from "node:assert/strict"
 import { KEYS } from "../web/src/input.ts"
-import { keyOf, LONG, onTarget, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
+import { atMatchPoint, isClean, keyOf, LONG, onTarget, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
 import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
 import { sim, m, p, o, setP, setM, setS } from "./match.mjs"
@@ -202,6 +202,21 @@ for (let g = 0; g < 12; g++) {
   }
 }
 done("rest, ceiling and a new match")
+
+// ---- What the hall reacts to: the point that may end a match, and a clean hit ----
+for (const target of [11, 21]) for (let g = 0; g < 12; g++) {
+  sim.init({ seed: 900 + g*13, level: 1, style: 0, target, need: 1 })
+  let tense = false
+  while (m.phase !== PHASE.OVER) { if (m.phase === PHASE.SERVE) tense = atMatchPoint(m); sim.auto() }
+  assert(tense, "a match ends on a match point")
+}
+for (const [target, a, b, want] of [[11, 10, 3, 1], [11, 9, 3, 0], [11, 10, 10, 0], [11, 11, 10, 1], [11, 14, 14, 1], [21, 20, 20, 0], [21, 29, 29, 1]]) assert.equal(atMatchPoint({ target, score0: a, score1: b }), !!want, `${a}:${b}`)
+{
+  const at = (match, me) => isClean({ hitter: 0, served: 0, clean: .05, guard: 0, ...match }, { grade: 0, err: 0, ...me })
+  assert(at() && at({}, { grade: -.05 }) && at({ clean: 0, guard: -1 }))
+  assert(!at({ hitter: 1 }) && !at({ served: 1 }) && !at({}, { grade: .06 }) && !at({}, { err: .5 }) && !at({ clean: 0, guard: 0 }))
+}
+done("match points and clean hits")
 
 // ---- A target counts only inside the lines ----
 assert(onTarget({ land_in: 1, land_x: .1, land_z: -6.6 }, 0, -5.9))

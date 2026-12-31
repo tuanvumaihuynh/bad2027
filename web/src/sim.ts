@@ -32,6 +32,13 @@ export type PlayerState = Rec<typeof PLAYER>
 export type MatchState = Rec<typeof MATCH>
 /** The key behind a player's next shot: 1 is K, 2 is J, 3 is L. Asked after every step, as a tap may be over within a frame. */
 export const keyOf = (p: PlayerState, before: number) => p.hold || p.button || before
+/** Whether the near player's last shot was let go on time and from the right place. A raised racket has nothing to time, so only one let go on time counts. */
+export const isClean = (m: MatchState, me: PlayerState) => m.hitter === 0 && m.served < 0.5 && (m.clean === 0 ? m.guard < 0 : Math.abs(me.grade) <= m.clean && me.err <= 0.45)
+/** Whether one more point may end the match. */
+export const atMatchPoint = (m: MatchState) => {
+  const lead = Math.max(m.score0, m.score1), cap = m.target > 15 ? 30 : m.target + 4
+  return lead >= m.target - 1 && m.score0 !== m.score1 || lead === cap - 1
+}
 /** Whether the shuttle came down on a target of the practice court. The deep ones reach past the line, and out is out. */
 export const onTarget = (m: MatchState, x: number, z: number) => m.land_in > 0.5 && Math.hypot(m.land_x - x, m.land_z - z) < 0.95
 

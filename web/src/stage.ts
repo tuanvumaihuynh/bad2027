@@ -9,6 +9,9 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 80)
   readonly arena
   shake = 0
+  punch = 0   // degrees the view is narrower for a moment
+  private near = 0
+  private fov = 40
   private eye = new THREE.Vector3(0, 4.4, 11.6)
   private at = new THREE.Vector3(0, 1, -1)
   private jolt = new THREE.Vector3()
@@ -39,15 +42,19 @@ export class Stage {
   // Extra distance for narrow windows, so both side lines stay in the picture.
   get back() { return Math.max(0, 1.6 - this.camera.aspect) * 5 }
 
-  // Eases the camera towards a shot. A high rate cuts to it.
-  frame(dt: number, eye: THREE.Vector3, at: THREE.Vector3, fov: number, rate: number) {
+  // Eases the camera towards a shot. A high rate cuts to it. `near` narrows the view by so many
+  // degrees, like `punch`, but from the top: the near baseline stays where it is.
+  frame(dt: number, eye: THREE.Vector3, at: THREE.Vector3, fov: number, rate: number, near = 0) {
     const k = 1 - Math.exp(-rate * dt), c = this.camera
     this.clock += dt
     this.eye.lerp(eye, k); this.at.lerp(at, k)
     this.shake *= Math.exp(-9 * dt)
     c.position.copy(this.eye).add(this.jolt.set(Math.sin(this.clock * 71) * 0.05, Math.cos(this.clock * 83) * 0.05, 0).multiplyScalar(this.shake))
     c.lookAt(this.at)
-    if (Math.abs(c.fov - fov) > 0.05) { c.fov += (fov - c.fov) * k; c.updateProjectionMatrix() }
+    this.fov += (fov - this.fov) * k; this.near += (near - this.near) * k; this.punch *= Math.exp(-11 * dt)
+    const less = this.punch + this.near, now = this.fov - less
+    c.rotateX(-less / 2 * Math.PI / 180)
+    if (Math.abs(c.fov - now) > 0.02) { c.fov = now; c.updateProjectionMatrix() }
   }
 
   // Lowers the resolution when the machine cannot hold 60 frames a second.

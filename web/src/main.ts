@@ -239,6 +239,7 @@ function tick(real: number) {
   }
   if (screen === "hud" || screen === "clips" || play.mode === "online") play.camera(real)
   tags()
+  $("#tension").classList.toggle("is-on", screen === "hud" && play.tense)
   replayer.update()
   if (screen === "clips") return
   if (speedFor > 0 && (speedFor -= real) <= 0) $("#hud-speed").classList.remove("is-visible")
