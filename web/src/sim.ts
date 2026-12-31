@@ -6,7 +6,7 @@ const BODY = ["x", "y", "z", "vx", "vy", "vz"] as const
 const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "cy", "cz", "aim_x", "aim_z", "backhand", "quality", "hit",
   "button", "buffer", "slow", "prev", "think", "want_x", "want_z", "err", "leave",
   // `bh` is the rating, `backhand` the stroke being played. `stam` runs down, `cap` is its ceiling, `stamina` the rating.
-  "hold", "charge", "stam", "cap", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina", "height", "weight", "left",
+  "hold", "charge", "stam", "cap", "aimed", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina", "height", "weight", "left",
   "power", "swing", "control", "touch", "forgive"] as const
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
@@ -22,7 +22,7 @@ export const PHASE = { SERVE: 0, RALLY: 1, DEAD: 2, OVER: 3 } as const
 export const LEAVE = 256
 // How well the computer plays at each level of the menu: Rookie, Pro, Ace. This is the
 // only way from a level to the number the match uses, for the game and for every check.
-export const SKILL = [0.06, 0.2, 0.31] as const
+export const SKILL = [0.06, 0.21, 0.31] as const
 export const LONG = 10   // the shot of a rally from which strokes cost more, as in main.blood
 export const RING = 0.9  // radius of the ring to stand in, as in main.blood
 export const STEP = 1 / 120
