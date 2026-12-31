@@ -321,6 +321,7 @@ export class Play {
       a.update(dt, sim.players[i], sc, ahead)
       this.streaks[i].update(dt, a, sim.players[i])
     })
+    this.stage.arena.tread(this.mode === "practice" ? [this.athletes[0]] : this.athletes)
     if (this.mode === "practice") this.machine.update(dt, sim.players[1])
     // The machine shoots cork first.
     const by = sim.players[m.hitter], flips = by.stroke > 0 && by.hit > 0.5 && !(this.mode === "practice" && m.hitter === 1)
