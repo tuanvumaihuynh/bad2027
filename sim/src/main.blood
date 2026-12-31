@@ -434,10 +434,10 @@ const STOP: f64 = 0.12
 const BACK: f64 = HALF_L - STOP
 const WIDE: f64 = HALF_W - STOP
 
-// How far from the net a stroke is aimed. `az` is -1 (short, steep) to 1 (long, flat).
-// `free` is a person's range, which goes on to the back line.
 // Where the aim of a person's smash starts, if the net lets it.
 const SMASH_AT: f64 = 4.2
+// How far from the net a stroke is aimed. `az` is -1 (short, steep) to 1 (long, flat).
+// `free` is a person's range, which goes on to the back line.
 fn depth_for(st: f64, az: f64, free: bool) -> f64 {
     if free {
         let from: f64 = if st == SMASH { SMASH_AT } else if st == KILL { 3.6 } else if st == DRIVE { 4.9 } else if st == CLEAR || st == LIFT { 6.0 } else { BACK }
@@ -691,7 +691,8 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     m.duel = if st == NET || st == BLOCK || st == DROP { m.duel + 1.0 } else { 0.0 }
     let borrowed = carry(m, st)
     depth += borrowed
-    if free { depth = std.f64.min(depth, BACK) }
+    // The net can push a smash deep: aimed any shorter it would fly on past the mark, and wide of it.
+    if free { depth = clamp(depth, nearest(p, st), BACK) }
     let tx = ax * width * sd
     let serving = st == SERVE_HIGH || st == SERVE_SHORT
     // Loose timing and a long stretch cost accuracy.

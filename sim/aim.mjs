@@ -80,7 +80,7 @@ for (const key of [0, 8, UP, RIGHT]) for (const jump of [0, 128]) for (const vz 
 // the first touch forward moves the mark.
 {
   let low = 0, pushed = 0, longest = 0
-  for (const id of ["wey", "axelson", "yong", "marinn"]) for (const vy of [2.5, 3, 3.5, 4]) for (const vz of [18, 20, 22, 24]) for (const jump of [0, 128]) for (const key of [0, UP]) {
+  for (const id of ["wey", "axelson", "yong", "marinn"]) for (const vy of [2.5, 3, 3.5, 4]) for (const vz of [18, 20, 22, 24]) for (const jump of [0, 128]) for (const key of [0, UP, LEFT, RIGHT]) {
     feed({ last: 3, z: 3, s: { y: 1.8, z: -2, vy, vz } }); sim.player(0, PLAYERS[id]); let i = 0, moved = -1, held = 0, from = 0
     while (m.hitter && m.phase === 1 && ++i < 400) {
       if (m.cue < 8 && !m.lock) setP(0, { x: m.spot_x, z: m.spot_z })
@@ -92,7 +92,7 @@ for (const key of [0, 8, UP, RIGHT]) for (const jump of [0, 128]) for (const vz 
     if (m.hitter || STROKES[p.stroke] !== "smash" || p.cy > 2.4) continue
     low++; longest = Math.max(longest, m.near); assert(-m.mark_z <= BACK - STOP + 1e-9, `${id}: a low smash is aimed ${(-m.mark_z).toFixed(2)} m deep`)
     assert(m.land_z > -BACK && Math.abs(m.land_z - m.mark_z) < .35, `${id}: a low smash marked ${(-m.mark_z).toFixed(2)} m lands at ${(-m.land_z).toFixed(2)} m`)
-    if (key && m.near > 4.4 && from > .1 - BACK) { pushed++; assert(moved > 0 && moved < 4, `${id}: forward moves the mark only at step ${moved}`) }
+    assert(Math.abs(m.land_x) < LINE && Math.abs(m.land_x - m.mark_x) < .3, `${id}: a low smash marked ${m.mark_x.toFixed(2)} m wide lands at ${m.land_x.toFixed(2)} m`); if (key === UP && m.near > 4.4 && from > .1 - BACK) { pushed++; assert(moved > 0 && moved < 4, `${id}: forward moves the mark only at step ${moved}`) }
   }
   console.log(`${low} smashes met low, pushed up to ${longest.toFixed(2)} m deep, ${pushed} of them aimed on from there`)
   assert(low > 20 && pushed > 3)
