@@ -348,6 +348,14 @@ export class Play {
     return this.m.phase === PHASE.OVER ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight - this.bars.shift(i) }
   }
 
+  /** The shot being held, and where to say so: over my head, in pixels. Null when nothing is held. */
+  get loading() {
+    const { m, me } = this, on = this.mode !== "demo" && !this.tape.playing && m.phase === PHASE.RALLY && (me.hold > 0 && m.cue < 8 || me.buffer > 0 || me.stroke > 0 && me.hit === 0)
+    if (!on) return null
+    const v = this.tag.set(me.x, me.y + 2.35, me.z).project(this.stage.camera)
+    return { stroke: STROKES[me.stroke || m.shot], back: me.backhand > 0.5, load: me.charge, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }
+  }
+
   private eye = new THREE.Vector3()
   private at = new THREE.Vector3()
   private ball = new THREE.Spherical()
@@ -366,7 +374,7 @@ export class Play {
       return
     }
     st.arena.chair.visible = true
-    st.frame(real, this.eye.set(me.x * 0.2, 5.1, 13.2 + st.back), this.at.set(me.x * 0.15 + s.x * 0.03, 0.35 + Math.max(0, s.y - 3.2) * 0.09, 0.4), 38, this.snap ? 1e3 : 5, this.tense && s.y < 3.2 ? 2 : 0)
+    st.frame(real, this.eye.set(me.x * 0.15, 8.6, 15.3 + me.z * 0.1 + st.back), this.at.set(me.x * 0.12 + s.x * 0.03, Math.max(0, s.y - 3.2) * 0.09, 0.5 + me.z * 0.12), 36, this.snap ? 1e3 : 5, this.tense && s.y < 3.2 ? 2 : 0)
     this.snap = false
   }
 }

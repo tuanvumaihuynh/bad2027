@@ -60,8 +60,8 @@ for (const power of [0.4, 1]) {
 // ---- The near baseline stays in the picture ----
 for (const [punch, near] of [[1.6, 0], [0, 2], [1.6, 2]]) {
   const low = (punch: number, near: number) => {
-    const camera = new THREE.PerspectiveCamera(38, 1.6, 0.1, 80), stage = Object.assign(Object.create(Stage.prototype), { camera, punch, near, shake: 0, clock: 0, fov: 38, eye: new THREE.Vector3(), at: new THREE.Vector3(), jolt: new THREE.Vector3() })
-    stage.frame(1e-4, new THREE.Vector3(0, 5.1, 13.2), new THREE.Vector3(0, 0.55, 0.4), 38, 1e9, near); camera.updateMatrixWorld()
+    const camera = new THREE.PerspectiveCamera(36, 1.6, 0.1, 80), stage = Object.assign(Object.create(Stage.prototype), { camera, punch, near, shake: 0, clock: 0, fov: 36, eye: new THREE.Vector3(), at: new THREE.Vector3(), jolt: new THREE.Vector3() })
+    stage.frame(1e-4, new THREE.Vector3(0, 8.6, 15.6), new THREE.Vector3(0, 0.5, 0.9), 36, 1e9, near); camera.updateMatrixWorld()
     return new THREE.Vector3(0, 0, 6.7).project(camera).y
   }
   assert(low(0, 0) > -1 && low(punch, near) >= low(0, 0), `closing in crops nothing at the bottom: ${low(punch, near)}`)

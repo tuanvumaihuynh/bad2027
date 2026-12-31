@@ -2,7 +2,7 @@
 // Reactions and timing lie between "low" and "good" in human.mjs; it likes to smash and now and then picks the wrong shot.
 import assert from "node:assert/strict"
 import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
-import { SKILL, STROKES } from "../web/src/sim.ts"
+import { RING, SKILL, STROKES } from "../web/src/sim.ts"
 import { sim, play, m, p, o } from "./match.mjs"
 const SMASH = 64, DROP = 32, CLEAR = 16, HARD = [5, 10]
 export function usual(seed) {
@@ -28,7 +28,7 @@ export function usual(seed) {
       const high = p.cy > 1.95 && p.cz > 1.6
       held = slip ? [SMASH, DROP, CLEAR][Math.floor(pick*3)] : high ? pick < .6 || m.chance ? SMASH : pick < .8 ? DROP : CLEAR : p.cy > 1.6 && p.cz < 1.5 ? SMASH : pick < .55 ? DROP : CLEAR
     }
-    let key = m.lock ? 0 : move(m.spot_x, m.spot_z)
+    let key = m.lock || Math.hypot(m.spot_x - p.x, m.spot_z - p.z) < RING*.75 ? 0 : move(m.spot_x, m.spot_z)
     if (m.lock && !m.stale) key = m.mark_x < aim-.15 ? 2 : m.mark_x > aim+.15 ? 1 : 0
     if (p.hold && m.cue <= err) done = true
     else if (m.cue < .6) key |= held
@@ -38,7 +38,7 @@ export function usual(seed) {
 const pc = (a, b) => (b ? Math.round(a/b*100) + "%" : "-").padStart(4)
 export function measure(level, count, player = usual) {
   const ids = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
-  const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, counters: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0 }
+  const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, counters: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0, high: 0, back: 0 }
   for (let g = 0; g < count; g++) {
     let hits = 0, last = null
     const settle = won => { if (last?.kind === "soft") { if (m.phase === 2 && m.hitter === 0) { if (won) r.softIn++; else if (m.land_z > -.3) r.softNet++; else r.softOut++ } if (won) r.softWon++ } if (last?.kind === "smash" && won && m.hitter === 0) { r.smashWon++; r.bestWon += last.good } }
@@ -51,6 +51,7 @@ export function measure(level, count, player = usual) {
         if (m.hitter === 0) {
           if (last?.kind === "faced") r.met++
           last = { kind: "" }
+          if (p.cy > 1.75 && !m.served) { r.high++; r.back += p.backhand }
           if (["drop", "net"].includes(st)) { r.soft++; last = { kind: "soft" } }
           if (st === "smash") { const good = m.last_quality > .75 && p.cz < 5.4 ? 1 : 0; r.smash++; r.best += good; last = { kind: "smash", good } }
         } else {
@@ -67,11 +68,13 @@ export function measure(level, count, player = usual) {
   }
   return r
 }
-export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest}`
+export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest} | overhead backhands ${pc(r.back, r.high)}`
 if (import.meta.main) for (const [level, skill] of SKILL.entries()) {
   const count = Number(process.argv[2] || 100), r = measure(level, count)
   // Wide enough for luck, tight enough that a level cannot quietly become another.
   const [lo, hi] = [[.7, .92], [.38, .62], [.06, .26]][level]
   console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r))
+  // Someone who stops at the near edge of the ring now and then has the shuttle on the other side.
+  assert(r.back > .1*r.high && r.back < .35*r.high, `${pc(r.back, r.high)} of the overhead shots are backhands`)
   if (count >= 100) assert(r.wins >= lo*count && r.wins <= hi*count, `an ordinary user wins ${r.wins} of ${count} at level ${level}`)
 }

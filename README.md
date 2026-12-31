@@ -27,7 +27,7 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 
 | Key | Action |
 | --- | --- |
-| WASD or arrows | Run to the ring; while holding a shot, aim it |
+| WASD or arrows | Run into the ring; once you stop there, aim the shot you hold |
 | J or Z | Drop, net shot at the front, or block against a smash |
 | K or X | Clear, or lift a low shuttle |
 | L or C | Smash, drive below smash height, or counter-drive against a smash |
@@ -37,17 +37,18 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 | R | See the last point again |
 | H | Show or hide the list of keys |
 
-Hold a shot, aim, and let go when the closing ring meets the circle. A yellow
-ring means a forehand, a blue one a backhand. The aim mark turns orange when the
-shot may land out and red when it will.
+Hold a shot, aim, and let go when the closing ring meets the circle. Anywhere in
+the ring will do. The side of the shuttle you stand on decides the hand: a yellow ring
+means a forehand, a blue one a backhand, and whoever keeps running can get round to
+the other. A label over the player names the stroke and how far it is loaded. The aim
+mark turns orange when the shot may land out and red when it will.
 
-When the rival smashes, a larger ring flashes as the racket comes down. Run to it
+When the rival smashes, a small spot flashes as the racket comes down. Run to it
 and hold or tap J: the racket blocks by itself, better the closer you stand, and
 not at all from far away. One press let go as the rings meet is a perfect block,
 tighter to the net. L sends the smash straight back: faster, and riskier.
 
-The bar at each player's feet is stamina, and the upright bar beside you is the
-power of the shot you are holding. From the tenth shot of a rally every stroke
+The bar at each player's feet is stamina. From the tenth shot of a rally every stroke
 costs more. Tired players run slower, hit softer and miss more, the computer
 too. A long rally also lowers the most you can recover for the rest of the match:
 the dark end of the bar.
