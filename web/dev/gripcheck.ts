@@ -4,11 +4,13 @@
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
-import { Athlete, sceneFor } from "../src/athlete"
+import { Athlete, ownScene, sceneFor } from "../src/athlete"
 import { BUTT, handleRadius, makeRacket } from "../src/racket"
 import { PLAYER_IDS, PLAYERS, RACKET_IDS, type PlayerId } from "../src/roster"
 import { HELD, SCALE } from "../src/shuttle"
 import { Sim, STEP, STROKES } from "../src/sim"
+import { sim as played } from "../../sim/match.mjs"
+import { usual } from "../../sim/usual.mjs"
 ;(globalThis as any).self = globalThis
 let dice = 1; Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
 const V = THREE.Vector3, Q = THREE.Quaternion, deg = 180 / Math.PI
@@ -95,7 +97,7 @@ function watch(id: PlayerId) {
   }
 }
 // The skin of the free hand against the feathers, in millimetres: how near thumb and first finger come, and how deep anything goes in.
-const pads: number[] = [], sunk: number[] = [], bent: number[] = [], free: number[] = []
+const pads: number[] = [], sunk: number[] = [], bent: number[] = [], free: number[] = [], turned: number[] = [], early: number[] = [], depth: number[] = []
 function pinch(a: Athlete, at: { x: number, y: number, z: number }) {
   a.root.updateMatrixWorld(true)
   let body!: THREE.SkinnedMesh; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh }); body.skeleton.update()
@@ -117,22 +119,51 @@ function pinch(a: Athlete, at: { x: number, y: number, z: number }) {
   const h = a.g("handL"), f = a.g("forearmL"), way = new V().subVectors(h.p, f.p).normalize()
   bent.push(way.angleTo(new V(1, 0, 0).applyQuaternion(h.q.clone().multiply(h.rest.clone().invert()))) * deg)
 }
+// Where the chest looks: degrees away from the net.
+const facing = (a: Athlete) => { const j = a.g("spine003"), front = new V(0, 0, 1).applyQuaternion(j.q.clone().multiply(j.rest.clone().invert())); return Math.abs(Math.atan2(front.x, front.z)) * deg }
+// Nobody turns their back to the net on the way to a shuttle and then hits something else, or lets it go.
+let turns = 0
+const undone: string[] = []
+function turner(who: string) {
+  let peak = 0
+  return (a: Athlete, p: Sim["players"][number], incoming: boolean, struck: boolean) => {
+    if ((struck || !incoming) && peak > 90) { if (struck && p.backhand && p.cy > 1.75) turns++; else undone.push(`${who} ${peak.toFixed(0)} deg, then ${struck ? STROKES[p.stroke] : "no stroke"}`) }
+    peak = incoming ? Math.max(peak, facing(a)) : 0
+  }
+}
 // Computer matches, at 60 and at 120 frames a second.
 for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
   const pair = [ids[n], ids[(n + 1) % ids.length]], sim = await Sim.from(wasm)
   sim.init({ seed: 5 + n, level: 1, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
-  const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
+  const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch), minds = pair.map(turner); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
   let hits = sim.m.hits, waited = 0; const tips: (THREE.Vector3 | undefined)[] = []
   for (let i = 0; i < 130 * 120; i += every) {
     let by = -1
     for (let k = 0; k < every; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
-    as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match") })
+    as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match"); minds[k](a, sim.players[k], sim.m.phase === 1 && sim.m.hitter !== k, by === k) })
     // The free hand outside the rallies, on top of the body's own travel: from a cheer to the shuttle without a jump.
     as.forEach((a, k) => { const tip = a.g("f_index03L").bone.getWorldPosition(new V()).sub(a.g("hips").bone.getWorldPosition(new V())); if (i > 60 && sim.m.phase !== 1) free.push(tips[k]!.distanceTo(tip) / STEP / every); tips[k] = tip })
+    // An overhead backhand: the back to the net at contact, well turned a tenth of a second before, and only deep in the court.
+    as.forEach((a, k) => {
+      const p = sim.players[k], yaw = facing(a)
+      if (!(p.stroke > 0 && p.backhand && p.cy > 1.75)) return
+      if (by === k && !sim.m.served) { turned.push(yaw); depth.push(Math.abs(p.cz)) } else if (!p.hit && Math.abs(p.t - p.lead + 0.1) < STEP * every / 2 + 1e-6) early.push(yaw)
+    })
     // The server, from a second into the wait up to and with the contact. The elbow comes down on the way to the mark.
     const m = sim.m, a = as[m.server], swings = sim.players[m.server].stroke > 0, up = (a.g("forearmR").p.y - a.g("upper_armR").p.y) * 100 * a.root.scale.y
     if (m.phase === 0) { if (!swings && waited > 1) elbow.push(up); if (swings && waited) { pinch(a, sim.shuttle); waited = 0 } if (swings) swung.push(up); else waited += STEP * every }
     else if (by === m.server && m.served) swung.push(up)
+  }
+}
+// The same for an ordinary user, whose feet may get round to the forehand late.
+for (const [n, id] of ids.entries()) {
+  const sim = played, a = athlete(id, 0), mind = turner(`user ${id}`)
+  sim.init({ seed: 5 + n, level: 1, style: 0, target: 21, need: 9 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS[ids[(n + 1) % ids.length]]); a.place(sim.players[0].x, sim.players[0].z)
+  const keys = usual(325 + 123 * n); let hits = 0
+  for (let i = 0; i < 130 * 60; i++) {
+    let by = -1
+    for (let k = 0; k < 2; k++) { sim.step(keys()); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
+    a.update(STEP * 2, sim.players[0], ownScene(sim)); mind(a, sim.players[0], sim.m.phase === 1 && sim.m.hitter === 1, by === 0)
   }
 }
 // Back from a replay into a serve: the first picture already shows the shuttle in the hand.
@@ -155,16 +186,16 @@ for (const id of ids) {
     } else if (m.hitter === 0) { if (me.x > .15) key |= 1; if (me.x < -.15) key |= 2; if (me.z > 3.5) key |= 4; if (me.z < 3.3) key |= 8 }
     sim.feed(key, kind)
     const struck = m.hits !== hits; if (struck) { hits = m.hits; if (m.hitter === 1) wait = 0.22 }
-    const coming = m.phase === 1 && m.hitter === 1 && m.cue < 8, sc = sceneFor(sim, 0)
-    sc.back = coming && m.side < 0 && me.cy > 1.75 ? 1 : 0
-    if (me.hold > 0 && coming) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
+    const sc = ownScene(sim)
     a.update(STEP, me, sc); if (i > 60) eye(a, me, STEP, struck && m.hitter === 0, "practice")
   }
 }
 range(`racket to shuttle in ${miss.length} contacts`, miss, 0, 0.5, "cm")
 range("wrist bend", wrist, 0, 65, "deg"); range("forearm turn", roll, 0, 110, "deg")
 range(`elbow over the shoulder in ${elbow.length} moments before serves`, elbow, -28, -12, "cm"); range("elbow over the shoulder in a serve", swung, -28, 0, "cm")
-range(`finger and thumb to the feathers at ${sunk.length} moments of serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg"); range("free hand between rallies", free, 0, 9, "m/s")
+range(`finger and thumb to the feathers at ${sunk.length} moments of serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg"); range(`chest turned from the net in ${turned.length} overhead backhands`, turned, 130, 175, "deg"); range("the same a tenth of a second before", early, 90, 175, "deg"); range("their distance from the net", depth, 4.4, 8, "m"); range("free hand between rallies", free, 0, 9, "m/s")
+if (undone.length) console.log("     undone:", undone.slice(0, 8).join("; "))
+range(`backs turned for nothing, next to ${turns} for a backhand`, [undone.length], 0, 0, "times")
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
 // Before the hips were sent ahead they jumped at contact. The most is for a shuttle a metre from the pose, met in a tenth of a second.
 range("hips, on top of running", body, 0, 18, "m/s")

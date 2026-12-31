@@ -39,21 +39,23 @@ const overhead = (power: number, end: V3, through: number): Key[] => [
   { ...READY, t: 0.5 },
 ]
 
-// Waiting for a high shuttle on the backhand: turned away, elbow leading.
-export const BACK_LOADED: Key = k(0, -62, -88, 4, -4, 0.10, [-0.25, 1.27, 0.12], [-0.30, 0.62, -0.54], [-0.5, 0.1, 0.8], [0.30, -0.06, 0.90], [-0.42, 1.12, -0.16])
+// Waiting for a high shuttle in the backhand corner: the back to the net, elbow leading.
+export const BACK_LOADED: Key = k(0, -118, -148, 4, -4, 0.1, [-0.23, 1.27, -0.16], [0.32, 0.62, -0.53], [-0.94, 0.1, -0.03], [-0.63, -0.06, 0.71], [-0.07, 1.12, -0.44])
 
 // The overhead backhand: the back faces the net, the elbow goes up first and the
-// forearm whips the racket over it. It stops short instead of swinging through.
-const overBack = (end: V3, through: number): Key[] => [
+// forearm whips the racket over it. It stops short instead of swinging through, and
+// the body turns back to the court only when the shuttle is gone.
+// `low` runs to 1 for a shuttle at head height: the racket then lies flatter, out to the side, and the knees need not fold.
+const overBack = (end: V3, through: number, low: number): Key[] => [
   { ...BACK_LOADED, t: -0.32 },
-  k(-0.19, -78, -108, 6, -4, 0.12, [-0.24, 1.40, 0.16], [0.08, -0.10, -1.16], [-0.6, 0.2, 0.6], [0.23, 0.09, 0.54], [-0.40, 1.10, -0.20]),
-  k(-0.10, -80, -112, 0, -3, 0.07, [-0.32, 1.62, 0.12], [-0.45, -0.39, -0.71], [-0.6, 0.3, 0.6], [-0.04, 0.90, 0.56], [-0.36, 1.06, -0.24]),
-  k(-0.045, -78, -108, -4, -2, 0.03, [-0.34, 1.82, 0.12], [-0.28, 0.18, -0.90], [-0.4, 0.7, 0.5], [0.33, 0.64, 0.61], [-0.32, 1.02, -0.26]),
-  k(0, -72, -100, -6, 0, 0, [-0.32, 1.94, 0.18], end, [0, -0.2, 0.97], [0.12, -0.15, 0.83], [-0.30, 1.00, -0.26]),
-  k(0.05, -66, -90, -3, 0, 0.02, [-0.25, 1.88, 0.32], [-0.25, 0.77 - 0.35 * through, -0.31], [0, -0.75, 0.6], [0.53, -0.11, 0.81], [-0.32, 1.02, -0.24]),
-  k(0.13, -50, -66, 5, 0, 0.07, [-0.10, 1.66, 0.44], [0.47, 1.00 - 0.6 * through, 0.25], [0.1, -0.8, 0.4], [-0.47, -0.70, 0.01], [-0.38, 1.08, -0.12]),
-  k(0.27, -24, -32, 15, 0, 0.12, [0.10, 1.30, 0.46], [0.05, 0.61, 0.35], [0.2, -0.7, 0.6], [0.46, -0.49, -0.41], [-0.38, 1.12, 0.12]),
-  { ...READY, t: 0.5 },
+  k(-0.19, -120, -154, 6, -4, 0.12, [-0.28, 1.4, -0.06], [0.89, -0.1, -0.75], [-0.85, 0.2, -0.01], [-0.23, 0.09, 0.54], [-0.13, 1.1, -0.43]),
+  k(-0.1, -122, -156, 0, -3, 0.07, [-0.31, 1.62, -0.14], [0.17, -0.39, -0.82], [-0.85, 0.3, 0.01], [-0.42, 0.9, 0.38], [-0.09, 1.06, -0.42]),
+  k(-0.045, -120, -152, -4, -2, 0.03, [-0.33, 1.82 - 0.38 * low, -0.15], [0.42, 0.18, -0.84], [-0.64, 0.7, 0.08], [-0.19, 0.64, 0.67], [-0.05, 1.02, -0.41]),
+  k(0, -116, -146, -6, 0, 0, [-0.35, 1.94 - 0.38 * low, -0.11], [end[0] - 0.42 * low, end[1] - 0.42 * low, end[2]], [0, -0.2, 0.97], [-0.51, -0.15, 0.66], [-0.02, 1, -0.4]),
+  k(0.05, -110, -136, -3, 0, 0.02, [-0.4, 1.88 - 0.38 * low, 0.04], [-0.25, 0.77 - 0.35 * through, 0.35], [0, -0.75, 0.6], [-0.21, -0.11, 0.94], [-0.05, 1.02, -0.4]),
+  k(0.13, -94, -114, 5, 0, 0.07, [-0.39, 1.66, 0.22], [0.1, 1.00 - 0.6 * through, 0.45], [0.1, -0.8, 0.4], [-0.32, -0.7, -0.34], [-0.17, 1.08, -0.36]),
+  k(0.3, -50, -56, 15, 0, 0.12, [-0.1, 1.3, 0.46], [0.05, 0.61, 0.35], [0.2, -0.7, 0.6], [0.59, -0.49, -0.19], [-0.4, 1.12, -0.04]),
+  { ...READY, t: 0.55 },
 ]
 
 const fore = (low: number, swing: number): Key[] => [
@@ -97,27 +99,33 @@ const serveShort: Key[] = [
 
 const smash = overhead(1, [-0.22, 0.92, 0.32], 1), clear = overhead(0.8, [-0.24, 0.96, 0.12], 0.75)
 const drop = overhead(0.55, [-0.22, 0.90, 0.38], 0.45), kill = overhead(0.5, [-0.22, 0.84, 0.50], 0.5)
-const backs: Partial<Record<Stroke, Key[]>> = {
-  smash: overBack([-0.14, 0.92, 0.32], 1), clear: overBack([-0.14, 0.98, 0.08], 0.7), drop: overBack([-0.14, 0.92, 0.34], 0.3), kill: overBack([-0.14, 0.86, 0.48], 0.5),
-}
+const backs: Partial<Record<Stroke, [end: V3, through: number]>> = { smash: [[-0.14, 0.92, 0.32], 1], clear: [[-0.14, 0.98, 0.08], 0.7], drop: [[-0.14, 0.92, 0.34], 0.3] }
 // Underarm strokes adapt to the height of the shuttle: the lower it is, the
 // more the racket hangs. The second number is how far the racket swings through.
 const SWING: Partial<Record<Stroke, number>> = { drive: 1, net: 0.1, lift: 1, block: 0.15 }
 const made = new Map<string, Key[]>()
+const twentieth = (x: number, a: number, b: number) => Math.round(Math.max(a, Math.min(b, x)) * 20) / 20
+function backhandOver(stroke: Stroke, height: number): Key[] {
+  const low = twentieth((2.4 - height) / 0.6, 0, 1), id = stroke + "over" + low
+  let keys = made.get(id)
+  if (!keys) made.set(id, keys = overBack(...backs[stroke]!, low))
+  return keys
+}
 function underarm(stroke: Stroke, backhand: boolean, height: number): Key[] {
-  const low = Math.round(Math.max(-0.2, Math.min(1.1, (1.3 - height) / 0.8)) * 20) / 20, id = stroke + backhand + low
+  const low = twentieth((1.3 - height) / 0.8, -0.2, 1.1), id = stroke + backhand + low
   let keys = made.get(id)
   if (!keys) made.set(id, keys = (backhand ? back : fore)(low, SWING[stroke]!))
   return keys
 }
 
 export function keysFor(stroke: Stroke, backhand: boolean, height: number): Key[] {
-  if (backhand && backs[stroke]) return backs[stroke]
+  if (backhand && backs[stroke]) return backhandOver(stroke, height)
   switch (stroke) {
     case "smash": return smash
     case "clear": return clear
     case "drop": return drop
-    case "kill": return kill
+    // On the backhand a kill is a punch in front of the body.
+    case "kill": return backhand ? underarm("drive", true, height) : kill
     case "drive": case "net": case "lift": case "block": return underarm(stroke, backhand, height)
     case "serveHigh": return serveHigh
     case "serveShort": return serveShort

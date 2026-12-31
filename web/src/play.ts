@@ -1,7 +1,7 @@
 // One session on court: a match against the computer or a friend, or practice against
 // the shuttle machine. It steps the simulation, draws it and reports what happened.
 import * as THREE from "three"
-import { sceneFor, type Athlete } from "./athlete"
+import { ownScene, sceneFor, type Athlete } from "./athlete"
 import type { Sound } from "./audio"
 import { Burst } from "./burst"
 import type { Cast } from "./cast"
@@ -317,12 +317,7 @@ export class Play {
     const rally = m.phase === PHASE.RALLY, me = this.me
     this.athletes.forEach((a, n) => {
       if (n && this.mode === "practice") return
-      const i = n as 0 | 1, sc = sceneFor(sim, i)
-      if (!i && this.mode !== "demo" && rally && (m.hitter === 1 || m.tell > 0.5) && m.cue < 8) {
-        // Shape up for the stroke that is coming, and raise the racket when it is held.
-        sc.back = m.side < 0 && me.cy > 1.75 ? 1 : 0
-        if (me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
-      }
+      const i = n as 0 | 1, sc = i || this.mode === "demo" ? sceneFor(sim, i) : ownScene(sim)
       a.update(dt, sim.players[i], sc, ahead)
       this.streaks[i].update(dt, a, sim.players[i])
     })
