@@ -55,7 +55,7 @@ pub struct Player {
     think: f64         // bot: seconds until it reads the shot
     want_x: f64, want_z: f64    // bot: where it is heading
     err: f64           // bot: timing error for this shot
-    leave: f64         // bot: 1 when it lets the shuttle go; human: 1 once the keys have run since the last shot
+    leave: f64         // bot: 1 when it lets the shuttle go; human: 1 once the keys have run since the last shot, or since an attack showed
     hold: f64          // button being held to load a shot, 0 when none
     charge: f64        // 0..1, how loaded the shot is
     stam: f64          // 0..cap, stamina
@@ -718,7 +718,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         o.err *= 1.0 - 0.55 * easy
         o.think *= 1.0 - 0.4 * easy
     }
-    o.leave = 0.0
+    if !told { o.leave = 0.0 }   // an attack the swing showed has been run for already
     put(mut m, 1.0 - i, o)
     let me = get(m, i)
     me.leave = 0.0
@@ -1054,8 +1054,10 @@ const NET_TAKE: f64 = 0.55
 const ROUND: f64 = 0.35
 // A sideways key that stays down after that begins to aim as well.
 const KEPT: f64 = 0.25
-// Closer than this to the good spot, a held shot takes over the direction keys under attack.
+// Closer than this to the good spot, a held shot takes over the feet under attack: a whole stride for
+// whoever has run since the attack showed, a shuffle for whoever only stood there.
 const STRIDE: f64 = 0.8
+const SHUFFLE: f64 = 0.5
 // At the net there is less time: the aim is so much quicker.
 const NET_AIM: f64 = 1.92
 
@@ -1119,7 +1121,7 @@ fn hand_for(m: Match, i: f64, p: Player, left: f64, hard: bool, was: f64) -> f64
 // In the ring that starts once the direction keys are let go or one is pressed afresh, with a
 // high forehand close by, or when time runs out. Until then whoever keeps running can still get
 // round to the other hand.
-// Against an attack there is one good spot, and only a user who is running gets that help.
+// Against an attack there is one good spot, and the feet go there also when the keys are let go in the ring.
 fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32, fresh_bits: u32) {
     p.cx = at.cx
     p.cy = at.cy
@@ -1145,7 +1147,7 @@ fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32, fresh
     m.fit = clamp(1.0 - (away - (if hard { 0.22 } else { RING })) / 0.8, 0.0, 1.0)
     let still = (input & 15) == 0
     let take = if m.side < 0.0 && p.cy > 1.75 { ROUND } else if front(p) { NET_TAKE } else { TAKE }
-    let set = if hard { away < (if still { 0.15 } else { STRIDE }) } else { m.fit >= 1.0 && (still || (fresh_bits & 15) != 0) || m.fit > 0.7 && m.side > 0.0 && p.cy > 1.75 || m.cue < take }
+    let set = if hard { away < (if p.leave > 0.5 { STRIDE } else { SHUFFLE }) } else { m.fit >= 1.0 && (still || (fresh_bits & 15) != 0) || m.fit > 0.7 && m.side > 0.0 && p.cy > 1.75 || m.cue < take }
     if (p.hold > 0.0 || m.guard > 0.0) && m.lock < 0.5 && set {
         m.lock = 1.0
         m.stale = (input & 15 & (fresh_bits ^ 511)).to_f64()
@@ -1193,9 +1195,10 @@ fn human(mut m: Match, input: u32) {
     let swinging = p.stroke != NONE && p.hit < 0.5
     // Blocking a smash is a short punch, not a full swing.
     let tell = telling(m)
-    if tell && m.tell < 0.5 { m.guard = 0.0; m.lock = 0.0; m.side = 0.0 }
+    if tell && m.tell < 0.5 { m.guard = 0.0; m.lock = 0.0; m.side = 0.0; p.leave = 0.0 }
     m.tell = if tell { 1.0 } else { 0.0 }
     let hard = tell || rapid(m) && m.hitter > 0.5
+    if hard && (input & 15) != 0 { p.leave = 1.0 }
     let lead = windup(p, hard)
     // Stay with the contact chosen on the last step unless a better one turns up.
     let known = m.cue < 8.0
@@ -1508,6 +1511,7 @@ fn feed_hit(mut m: Match) {
     m.hitter = 1.0
     m.p0.think = 0.0
     m.p0.button = 0.0
+    m.p0.leave = 0.0
     m.p0.buffer = 0.0   // a shot let go before the last shuttle fell is not meant for this one
     m.served = 0.0
     m.duel = 0.0

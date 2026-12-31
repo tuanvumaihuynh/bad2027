@@ -127,7 +127,7 @@ assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${tur
 {
   const me = sim.players[0], marks = new Marks(new THREE.Group()), tried = [0, 0], green = (o: Marks["spot"]) => o.material.color.getHex() === 0x5dff9b
   let stop = 0, right = 0
-  for (let seed = 1; seed <= 12; seed++) {
+  for (let seed = 1; seed <= 24; seed++) {
     sim.init({ seed, level: 2, style: 0, target: 21, need: 1 })
     for (let i = 0, hits = 0; i < 120 * 180 && m.phase !== PHASE.OVER; i++) {
       const hard = m.tell > 0.5 || m.hitter === 1 && (["smash", "kill"].includes(STROKES[m.last_stroke]) || m.counter > 0.5), dx = m.spot_x - me.x, dz = m.spot_z - me.z, gap = Math.hypot(dx, dz)
