@@ -6,7 +6,7 @@ BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
 singles against the computer or a friend, or practise against a shuttle machine. There are
 11 players, each with their own look, build and strengths, and 8 rackets.
 
-The match runs in [Blood](https://blood-lang.org), compiled to 63 KB of
+The match runs in [Blood](https://blood-lang.org), compiled to 67 KB of
 WebAssembly. Three.js draws it. There are no animation or audio files: strokes
 are posed in code and solved with inverse kinematics, and sounds are synthesised.
 
@@ -27,7 +27,7 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 
 | Key | Action |
 | --- | --- |
-| WASD or arrows | Run into the ring; once you stop there, aim the shot you hold |
+| WASD or arrows | Run into the ring; there, aim the shot you hold |
 | J or Z | Drop, net shot at the front, or block against a smash |
 | K or X | Clear, or lift a low shuttle |
 | L or C | Smash, drive below smash height, or counter-drive against a smash |
@@ -37,17 +37,29 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 | R | See the last point again |
 | H | Show or hide the list of keys |
 
-Hold a shot, aim, and let go when the closing ring meets the circle. Anywhere in
-the ring will do. A yellow ring means a forehand, a blue one a backhand. The side of a
-low shuttle on which you stand decides. A high one is taken on the forehand, round the
-head if need be, except deep in the backhand corner: stop short of running round it
-there and you turn your back to the net for an overhead backhand. In the air it is always a forehand. A label over the
-player names the stroke and how far it is loaded. The aim mark turns orange when the
-shot may land out and red when it will.
+Hold a shot, aim, and let go when the closing ring meets the circle. Near the ring the
+direction keys go over from running to aiming, and your feet finish the way by themselves. A
+key you press there aims at once; one still down from running sideways joins in a moment
+later. Anywhere in the ring will do. A yellow ring means a forehand, a blue one a backhand.
+The side of a low shuttle on which you stand decides. A high one is taken on the forehand,
+round the head if need be, except deep in the backhand corner: stop short of running round
+it there and you turn your back to the net for an overhead backhand. In the air it is always
+a forehand. A label over the player names the stroke and how far it is loaded. The aim mark
+turns orange when the shot may land out and red when it will. It goes quickly to a good
+length or width, only creeps on to the line from there, and comes back quickly: a natural
+hold is safe, holding on is the risk. At the net it starts straight ahead: a net shot
+without a direction goes straight, a held key takes it across.
 
-When the rival smashes, a small spot flashes as the racket comes down. Run to it
-and hold or tap J: the racket blocks by itself, better the closer you stand, and
-not at all from far away. One press let go as the rings meet is a perfect block,
+After a stroke the legs push less for a moment, most of all after a smash, but nothing
+brakes a player who is already moving. Press W as you let go of a smash to fall into it and
+follow it to the net, also out of a jump: before that W still aims it longer. With no
+direction key held after a stroke the player walks back to a waiting place by themselves:
+nearer the net after a net shot, further back after a clear. Any direction key takes over at
+once, and the place you run to is where you stay.
+
+When the rival smashes, the ring shows as the racket comes down, with a disc in the middle. Run into
+the ring and hold or tap J: the racket blocks by itself, better the closer you are to the middle. On the
+run you lunge the last bit; standing still you only reach it from the disc. One press let go as the rings meet is a perfect block,
 tighter to the net. L sends the smash straight back: faster, and riskier.
 K lifts it to the back line if you load it and let go on time; tapped, it falls short and is smashed again.
 
@@ -89,6 +101,7 @@ In `web/src`:
 - `words.ts` holds every text in both languages. The English one is the key, so a text without a translation does not compile. Texts in `index.html` are looked up there too.
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
+- `walkon.ts` holds the walk-on before a match against the computer: how each player walks, the tunnel and the camera. It plays while one of the two has not been seen yet since the page opened, and any key of the game skips it.
 - `roster.ts` lists players and rackets with their stats.
 - `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
 - `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` has everyone ready about a second after the page opens.
@@ -97,14 +110,15 @@ In `web/src`:
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, stamina, difficulty and balance, under a minute
+sh sim/check.sh               # rules, stamina, difficulty and balance, about a minute
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
+bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor, a joint snaps or shakes, or the free arm goes through the strings
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
 bun dev/stepcheck.ts               # fails if the feet fall behind a fast player, or shoes sound without coming down
-bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the shuttle turns over wrongly or a replay runs at the wrong pace
+bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the ring lies about where a block works, the shuttle turns over wrongly or a replay runs at the wrong pace
 bun dev/netplay.ts            # two sides on made-up networks: they must stay the same
 bun dev/body.ts               # fails on holes, bad bone weights, skin through cloth or slow builds
 ```

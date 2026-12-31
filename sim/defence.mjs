@@ -37,10 +37,10 @@ function rally(way, key, level, n, anywhere = false) {
     if (anywhere) setP(1, { guile: 5 + k % 5 })
     let t = -1/120, spot = null, since = 0
     const base = m.hits
-    while (m.phase === 1 && (m.hits === base || m.hitter === 1) && t < 3) { if (m.tell || m.hitter === 1) t += 1/120; sim.step(t < 0 ? 0 : WAYS[way](t, w)); if (m.tell) { r.told++; r.shown += m.cue < 8 ? 1 : 0; spot = [m.spot_x, m.spot_z] }
+    while (m.phase === 1 && (m.hits === base || m.hitter === 1) && t < 3) { if (m.tell || m.hitter === 1) t += 1/120; sim.step(t < 0 ? 0 : WAYS[way](t, w)); if (m.tell) { r.told++; r.shown += m.cue < 8 ? 1 : 0; spot = [m.spot_x, m.spot_z, p.cy > 1.75] }
       // The hit itself neither hides nor moves the spot of a player who stands still,
-      // except when the contact lies between overhead and body height.
-      else if (way === "none" && spot && m.hitter === 1 && ++since <= 10) { r.after++; r.gone += m.cue < 8 ? 0 : 1; r.moved += Math.hypot(m.spot_x - spot[0], m.spot_z - spot[1]) > .2 ? 1 : 0 } }
+      // except when the contact changes between overhead and body height.
+      else if (way === "none" && spot && m.hitter === 1 && ++since <= 10) { r.after++; r.gone += m.cue < 8 ? 0 : 1; r.moved += spot[2] === p.cy > 1.75 && Math.hypot(m.spot_x - spot[0], m.spot_z - spot[1]) > .2 ? 1 : 0 } }
     if (m.phase === 1 && m.hitter === 0) {
       r.hit++; const st = STROKES[m.last_stroke]; r.strokes[st] = (r.strokes[st] || 0) + 1; r.speed += m.last_speed*3.6
       r.timed += m.guard === -1 ? 1 : 0
@@ -143,7 +143,7 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
   }
   assert(late > 10)
 }
-// The legs start alike on both sides of the net: quicker against an attack than against a clear.
+// The legs start alike on both sides of the net, against an attack and against a clear.
 {
   const start = (i, last) => {
     sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 }); for (const k of [0, 1]) sim.player(k, PLAYERS.wey)
@@ -151,10 +151,10 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
     setM({ phase: 1, hitter: 1 - i, served: 0, rally: 4, last_stroke: last }); setP(i, { x: -1.5, z: 3.4*sd, vx: 0, vz: 0, think: 0 })
     setS({ x: 1.5, y: 2.6, z: -5*sd, vx: 0, vy: 0, vz: 28*sd })
     const q = sim.players[i]; let most = 0
-    for (let k = 0; k < 20; k++) { const was = q.vx; sim.step(i ? 0 : 2); if (!q.stroke) most = Math.max(most, Math.abs(q.vx - was)*120) }
+    for (let k = 0; k < 20; k++) { const was = [q.vx, q.vz]; sim.step(i ? 0 : 2); if (!q.stroke) most = Math.max(most, Math.hypot(q.vx - was[0], q.vz - was[1])*120) }
     return most
   }
   const [me, foe] = [0, 1].map(i => [SMASH, 3].map(st => start(i, st)))
   console.log("off the mark, m/s2, against a smash and a clear:", me.map(v => v.toFixed(1)), foe.map(v => v.toFixed(1)))
-  assert(me.every((v, k) => Math.abs(v - foe[k]) < .01) && me[0] > 1.5*me[1], "the two do not run by the same rules")
+  assert(me.every((v, k) => Math.abs(v - foe[k]) < .01) && Math.min(...me) > 25, "the two do not run by the same rules")
 }

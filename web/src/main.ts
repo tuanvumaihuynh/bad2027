@@ -15,6 +15,7 @@ import { Replayer } from "./replayer"
 import { Showcase } from "./showcase"
 import { LONG, NONE, PHASE, Sim, type Stroke } from "./sim"
 import { Stage } from "./stage"
+import { WalkOn } from "./walkon"
 import { caps, t, type Key } from "./words"
 
 // The picture that covers the page until the hall and both players are there. Its bar counts what has come.
@@ -85,7 +86,7 @@ function press() {
 const lesson = new Lesson(play, card, () => learned())
 $("#lesson-next").onclick = () => lesson.next()
 const replayer: Replayer = new Replayer(play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
-const TIPS: Key[] = ["Your serve: [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "[K] aimed long with [W] clears fast over a rival at the net", "Against a smash, run to the flashing ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
+const TIPS: Key[] = ["Your serve: [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "Press [W] as you let go of a smash to follow it to the net", "[K] aimed long with [W] clears fast over a rival at the net", "Against a smash, run into the ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
 
 // ---- Screens ----
@@ -140,7 +141,9 @@ function learned() {
 function begin(mode: Mode) {
   play.start(mode === "match" ? mode : "practice", [pick(), rival()], menu.choice.level, menu.choice.points)
   onCourt()
+  if (mode === "match" && walkOn.wanted(play.picks.map(p => p.player))) { $("#screen-hud").classList.add("is-waiting"); walkOn.start(play.athletes) }
 }
+const walkOn = new WalkOn(stage, () => { play.take(); $("#screen-hud").classList.remove("is-waiting") })
 // The session has begun in Play: clears the display and shows the court.
 function onCourt() {
   const practice = play.mode === "practice"
@@ -226,6 +229,8 @@ function ping() {
 addEventListener("hashchange", () => { const code = location.hash.slice(1); if (ROOM.test(code) && code !== online.lobby.code) location.reload() })
 
 addEventListener("keydown", e => {
+  // Any key of the game goes straight to the serve, and does nothing else. The one that chose the match may still be down.
+  if (walkOn.on) { if (!e.metaKey && !e.ctrlKey && (e.code in KEYS || e.code === "Enter" || e.code === "Escape")) { e.preventDefault(); if (!e.repeat) walkOn.end() } return }
   if (replayer.key(e)) return
   if (menu.screen !== "hud") { menu.key(e); return }
   if (e.code === "Escape") { if (!e.repeat) menu.pause(); return }
@@ -239,7 +244,7 @@ addEventListener("keydown", e => {
   input.press(e)
 })
 // A stopped replay stays in view for whoever leaves to take a picture of it.
-addEventListener("blur", () => { if (play.tape.playing) play.pauseReplay(true); else if (menu.screen === "hud" && play.mode !== "online") menu.pause() })
+addEventListener("blur", () => { walkOn.end(); if (play.tape.playing) play.pauseReplay(true); else if (menu.screen === "hud" && play.mode !== "online") menu.pause() })
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { document.title = "BAD2027"; if (play.mode === "online") input.clear() } })
 
@@ -258,6 +263,7 @@ function tick(real: number) {
   online.update()
   // Someone who goes back to choose again is not ready.
   if (online.lobby.ready && menu.screen !== "lobby") online.tell({ ready: false })
+  if (walkOn.on) { walkOn.update(real); return }
   const screen = menu.screen, m = play.told
   if (COVERED.includes(screen)) { showcase.update(real); stage.arena.update(real); return }
   if (screen !== "pause" || play.mode === "online") play.frame(real, screen === "hud")
@@ -302,4 +308,4 @@ requestAnimationFrame(t => { last = t; frame(t) })
 // The first frames send every picture to the graphics card, which takes a moment nobody needs to see.
 void part(new Promise(ok => { let n = 0; const wait = () => ++n < 4 ? requestAnimationFrame(wait) : ok(0); wait() })).then(() => { if (boot.classList.contains("is-broken")) return; boot.classList.add("is-over"); setTimeout(() => boot.remove(), 500) })
 void cast.ready(menu.choice.player).then(() => cast.warm())
-if (import.meta.env.DEV) Object.assign(window, { game: { sim, play, menu, stage, input, showcase, cast, lesson, tick, online } })
+if (import.meta.env.DEV) Object.assign(window, { game: { sim, play, menu, stage, input, showcase, cast, lesson, tick, online, walkOn } })

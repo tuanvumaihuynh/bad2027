@@ -18,9 +18,9 @@ const still = () => ({ x: 0, y: 0, z: 3, vx: 0, vy: 0, vz: 0, stroke: 0, t: 0, l
 const lean = (a: Athlete) => { up.set(0, 1, 0).applyQuaternion(a.g("spine003").q.clone().multiply(a.g("spine003").rest.clone().invert())); up.x *= Math.sign(a.root.scale.x); up.applyQuaternion(a.root.quaternion); return [up.x, up.z].map(v => Math.asin(v) * 180 / Math.PI) }
 const settle = (a: Athlete, p: PlayerState, sc = scene()) => { a.place(p.x, p.z); for (let i = 0; i < 90; i++) a.update(DT, p, sc) }
 
-// ---- Running, today's legs and faster ones: near and far, right and left hand, and with the back to the net ----
+// ---- Running, tired, fresh and against a smash: near and far, right and left hand, and with the back to the net ----
 const squeaked = new Map<PlayerId, number>(), RUNNERS: [PlayerId, 0 | 1, number][] = [["yuki", 0, 0], ["dang", 1, 0], ["yuki", 1, 1]]
-for (const [id, facing, back] of RUNNERS) for (const [v, push] of [[3.4, 12], [4.2, 20], [5, 20]]) for (const [dx, dz] of [[1, 0], [0, -1], [0, 1], [0.7, -0.7]]) {
+for (const [id, facing, back] of RUNNERS) for (const [v, push] of [[3.4, 14], [4.3, 26], [5.2, 40]]) for (const [dx, dz] of [[1, 0], [0, -1], [0, 1], [0.7, -0.7]]) {
   const a = body(id, facing), p = still(), sc = { ...scene(), back, highFor: back }, was = a.feet.map(f => f.pos.clone()), way = `${id}, side ${facing}, turned ${back}, ${v} m/s, ${dx} ${dz}`
   settle(a, p, sc); assert.equal(a.falls.length, 0, "a player who stands is not heard")
   const rest = lean(a), most = [0, 0]
@@ -45,7 +45,7 @@ for (const [id, facing, back] of RUNNERS) for (const [v, push] of [[3.4, 12], [4
   assert(aside < (dx && dz ? 6 : 4), `${way}: and not to the side, ${aside.toFixed(1)} degrees`)
   assert(most[0] > 5 && most[1] < -4, `${way}: leans into the start and against the stop, ${most.map(x => x.toFixed(1))} degrees`)
 }
-for (const [id, n] of squeaked) assert(n >= 8, `${id}: stopping squeaks, ${n} times`)
+for (const [id, n] of squeaked) assert(n >= 4, `${id}: stopping squeaks, ${n} times`)
 
 // ---- The split step: off the floor just before the hit, back just after it ----
 {

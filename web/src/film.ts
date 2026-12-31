@@ -1,5 +1,6 @@
 // Film strips for development: overhead backhands from real play, one row per view.
 // film.html?id=wey&stroke=clear&n=2&views=behind,side&from=-0.6&to=0.5&cols=12
+// After the shot they run to &runx=0&runz=3.4, or with &drift=1 let the keys go. &hand=0 films a forehand, &feed=2 low shuttles.
 // The player drills on the practice court; ?match=1 lets the computer play itself instead, seen from &far=1 too.
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
@@ -28,14 +29,14 @@ function keys() {
   // &jump=0.2 jumps so long before the swing at a shuttle that was going to be a backhand.
   const jump = m.side < 0 && me.cy > 1.75 && m.cue < num("jump", -1) ? 128 : 0
   if (m.phase === 1 && m.hitter === 1 && m.cue < 8 && wait < 0) return jump | (m.lock < 0.5 ? go(m.spot_x, m.spot_z, 0.12) : 0) | (m.cue > 0.01 ? me.cy > 1.75 ? { smash: 64, drop: 32 }[stroke as string] ?? 16 : 16 : 0)
-  return m.hitter === 0 ? go(0, 3.4, 0.15) : 0
+  return m.hitter === 0 && !q.has("drift") ? go(num("runx", 0), num("runz", 3.4), 0.15) : 0
 }
 function begin() {
   sim.init({ seed: num("seed", 5), level: 1, style: 0, target: 21, need: 9 }); (num("far", 0) ? [other, id] : [id, other]).forEach((p, i) => sim.player(i, PLAYERS[p])); wait = 0
 }
 let hits = 0
 function step() {
-  if (match) sim.auto(); else sim.feed(keys(), 5)
+  if (match) sim.auto(); else sim.feed(keys(), num("feed", 5))
   if (m.hits === hits) return -1
   hits = m.hits; if (m.hitter === 1) wait = 0.22
   return m.hitter
@@ -46,7 +47,7 @@ let at = -1, who = 0
 for (let i = 0, n = num("n", 1); i < 120 * 1200 && at < 0; i++) {
   const by = step(); if (by !== num("far", 0)) continue
   const p = sim.players[by]
-  if (p.cy > 1.75 && p.backhand === hand && p.y > 0 === q.has("jump") && STROKES[p.stroke] === stroke && --n === 0) { at = i; who = by }
+  if ((p.cy > 1.75 || q.has("feed")) && p.backhand === hand && p.y > 0 === q.has("jump") && STROKES[p.stroke] === stroke && --n === 0) { at = i; who = by }
 }
 if (at < 0) throw new Error("no such stroke")
 begin(); hits = m.hits
