@@ -325,7 +325,7 @@ export class Play {
     if (this.mode === "practice") this.machine.update(dt, sim.players[1])
     // The machine shoots cork first.
     const by = sim.players[m.hitter], flips = by.stroke > 0 && by.hit > 0.5 && !(this.mode === "practice" && m.hitter === 1)
-    this.shuttle.update(dt, sim.shuttle, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, null, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed })
+    this.shuttle.update(dt, sim.shuttle, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, null, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed, attack: m.served < 0.5 && FLAT.includes(STROKES[m.last_stroke]) })
     if (tape.playing || this.mode === "demo") this.marks.hide(); else this.marks.update(dt, m, me, rally && live)
     this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER)
     if (m.hits !== this.drawn) {

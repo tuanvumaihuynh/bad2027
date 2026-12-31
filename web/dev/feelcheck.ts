@@ -1,8 +1,9 @@
 // Checks what makes a hit felt: the row of clean hits, the applause that is over before the serve and the
-// view that closes in, the shuttle that turns over and the pace of a replay. Usage: bun dev/feelcheck.ts
+// view that closes in, the shuttle that turns over, the pace of a replay and how far a block reaches. Usage: bun dev/feelcheck.ts
 import assert from "node:assert/strict"
 import * as THREE from "three"
 import { Sound } from "../src/audio"
+import { lunge } from "../src/marks"
 import { Run } from "../src/run"
 import { Shuttle } from "../src/shuttle"
 import { PHASE, Sim, STEP, STROKES } from "../src/sim"
@@ -120,5 +121,25 @@ assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${tur
   }
   assert(slowest < 0.15 && at > 0.6, "slow at the hit, quick elsewhere")
   assert(real > 3 && real < 5.5, `a replay takes a few seconds, not ${real.toFixed(1)}`)
+}
+// ---- Under attack the ring turns green exactly where a block works ----
+{
+  const me = sim.players[0], tried = [0, 0]
+  let stop = 0, right = 0
+  for (let seed = 1; seed <= 12; seed++) {
+    sim.init({ seed, level: 2, style: 0, target: 21, need: 1 })
+    for (let i = 0, hits = 0; i < 120 * 180 && m.phase !== PHASE.OVER; i++) {
+      const hard = m.tell > 0.5 || m.hitter === 1 && (["smash", "kill"].includes(STROKES[m.last_stroke]) || m.counter > 0.5), dx = m.spot_x - me.x, dz = m.spot_z - me.z, gap = Math.hypot(dx, dz)
+      if (m.hits !== hits) { hits = m.hits; stop = hits * 0.37 % 1.2 }   // it stops short, now more and now less
+      const run = gap > (hard ? stop : 0.1) ? Number(dx < -0.1) + 2 * Number(dx > 0.1) + 4 * Number(dz < -0.1) + 8 * Number(dz > 0.1) : 0
+      const keys = m.phase === PHASE.SERVE ? m.server === 0 && m.timer > 0.6 && i % 20 < 10 ? 16 : 0 : m.cue > 8 ? 0 : run + (hard ? 32 : m.cue > 0.01 && m.cue < 0.4 ? 16 : 0)
+      const there = gap < lunge(me), raised = hard && m.guard > 0 && (me.stroke === 0 || me.hit === 1), missed = m.whiffs
+      sim.step(keys)
+      const blocks = me.stroke > 0 && me.hit === 0 && m.clean === 0
+      if (raised && (blocks || m.whiffs > missed)) { tried[Number(blocks)]++; right += Number(blocks === there) }
+    }
+  }
+  const all = tried[0] + tried[1]
+  assert(Math.min(...tried) > 15 && right / all > 0.97, `green says whether a block works: right ${right} times of ${all}, ${tried[0]} of them misses`)
 }
 console.log("all checks passed")

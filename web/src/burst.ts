@@ -1,9 +1,10 @@
 // The moment of contact: a quick flash on the strings, a ring that opens along
-// the racket face, and on hard hits a few bits of feather that float down. A clean
-// hit flashes gold, larger and longer.
+// the racket face, and on hard hits a few bits of feather that fall. They are small,
+// grey and soon gone: the only white thing in the air is the shuttle. A clean hit
+// flashes gold, larger and longer.
 import * as THREE from "three"
 
-const FEATHERS = 7, LIFE = 0.16, GOLDEN = 0.24
+const FEATHERS = 7, LIFE = 0.16, GOLDEN = 0.24, DRIFT = 0.55
 
 export class Burst {
   private ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
@@ -31,8 +32,8 @@ export class Burst {
         }`,
     }))
     this.ring.visible = false
-    const g = new THREE.PlaneGeometry(0.018, 0.05); g.translate(0, 0.01, 0)
-    this.bits = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.25 }), FEATHERS)
+    const g = new THREE.PlaneGeometry(0.014, 0.036); g.translate(0, 0.01, 0)
+    this.bits = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x8fa39b, side: THREE.DoubleSide }), FEATHERS)
     this.bits.frustumCulled = false
     this.bits.visible = false
     scene.add(this.ring, this.bits)
@@ -61,7 +62,7 @@ export class Burst {
     const t = this.age / this.life
     this.ring.visible = t < 1
     if (t < 1) { this.ring.material.uniforms.t.value = t; this.ring.quaternion.copy(cam.quaternion); this.ring.scale.setScalar(this.size) }
-    this.bits.visible = this.fly[0].age < 1.3
+    this.bits.visible = this.fly[0].age < DRIFT
     if (!this.bits.visible) return
     this.fly.forEach((f, i) => {
       f.age += dt
@@ -70,7 +71,7 @@ export class Burst {
       this.o.position.copy(f.p)
       this.o.position.x += Math.sin(f.age * 7 + f.spin) * 0.03
       this.o.rotation.set(f.spin + f.age * 5, f.spin * 2, Math.sin(f.age * 6 + f.spin))
-      this.o.scale.setScalar(1 - THREE.MathUtils.smoothstep(f.age, 0.8, 1.3))
+      this.o.scale.setScalar(1 - THREE.MathUtils.smoothstep(f.age, 0.2, DRIFT))
       this.o.updateMatrix(); this.bits.setMatrixAt(i, this.o.matrix)
     })
     this.bits.instanceMatrix.needsUpdate = true
