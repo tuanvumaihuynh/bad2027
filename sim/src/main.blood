@@ -891,7 +891,10 @@ fn move_player(mut m: Match, i: f64, mx: f64, mz: f64, seek: bool) {
     let p = get(m, i)
     let sd = side(i)
     let vmax = top_speed(m, i)
-    let grip: f64 = if p.y > 0.0 { 5.0 } else { PUSH }
+    // Against an attack there is no time to choose: the legs go at full speed, and the split
+    // step has them loaded. The same for both players.
+    let hard = i < 0.5 && m.tell > 0.5 || m.phase == RALLY && m.hitter != i && (rapid(m) || m.last_stroke == DRIVE)
+    let grip: f64 = if p.y > 0.0 { 5.0 } else if hard { 1.6 * PUSH } else { PUSH }
     if p.stroke != NONE && p.hit < 0.5 && m.phase == RALLY {
         // The swing carries the player onto the shuttle.
         let st = stance(i, p, p.x, p.cx, p.cy, p.cz, if p.backhand > 0.5 { -1.0 } else { 1.0 })
@@ -911,15 +914,12 @@ fn move_player(mut m: Match, i: f64, mx: f64, mz: f64, seek: bool) {
         drive(mut p, dx * k * tired, dz * k * tired, grip)
     } else if i < 0.5 && (p.hold > 0.0 || m.guard > 0.0) && m.lock > 0.5 {
         // In the ring: the feet finish the job while the keys aim.
-        // Against a smash there is no time to choose: the legs go at full speed.
-        let hard = m.tell > 0.5 || rapid(m) || m.last_stroke == DRIVE
         let st = stance(i, p, p.x, p.cx, p.cy, p.cz, m.side)
         let dx = (if hard { m.spot_x } else { st.x }) - p.x
         let dz = (if hard { m.spot_z } else { st.z }) - p.z
         let d = std.f64.sqrt(dx * dx + dz * dz)
         let k = if d > 0.02 { std.f64.min(vmax * (if hard || p.cy <= 1.75 && p.cz < 2.8 { 1.0 } else { 0.75 }), d * (if hard { 16.0 } else { 9.0 })) / d } else { 0.0 }
-        // The split step has the legs loaded.
-        drive(mut p, dx * k, dz * k, if hard { 1.6 * grip } else { grip })
+        drive(mut p, dx * k, dz * k, grip)
     } else {
         let n = std.f64.sqrt(mx * mx + mz * mz)
         let k = if n > 1.0 { 1.0 / n } else { 1.0 }
