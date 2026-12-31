@@ -1,10 +1,11 @@
 // Checks what makes a hit felt: the row of clean hits, the applause that is over before the serve and the
-// view that closes in. Usage: bun dev/feelcheck.ts
+// view that closes in and the shuttle that turns over. Usage: bun dev/feelcheck.ts
 import assert from "node:assert/strict"
 import * as THREE from "three"
 import { Sound } from "../src/audio"
 import { Run } from "../src/run"
-import { PHASE, STROKES } from "../src/sim"
+import { Shuttle } from "../src/shuttle"
+import { PHASE, Sim, STEP, STROKES } from "../src/sim"
 import { Stage } from "../src/stage"
 
 // ---- The row of clean hits ----
@@ -65,4 +66,30 @@ for (const [punch, near] of [[1.6, 0], [0, 2], [1.6, 2]]) {
   }
   assert(low(0, 0) > -1 && low(punch, near) >= low(0, 0), `closing in crops nothing at the bottom: ${low(punch, near)}`)
 }
+
+// ---- The shuttle turns over once for every hit, however the match is played back ----
+const sim = await Sim.from(await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()), cam = new THREE.PerspectiveCamera(), v = new THREE.Vector3(), m = sim.m
+const draw = (s: Shuttle) => {
+  const by = sim.players[m.hitter], b = sim.shuttle
+  s.update(STEP, b, 0, m.phase === PHASE.RALLY, m.phase === PHASE.SERVE, cam, null, { n: m.hits, since: by.stroke > 0 && by.hit > 0.5 ? by.t - by.lead : Infinity, speed: m.last_speed })
+  return s.cork.angleTo(v.set(b.vx, b.vy, b.vz))
+}
+sim.init({ seed: 7, level: 1, style: 0, target: 11, need: 1 })
+const straight = new Shuttle(new THREE.Group()), back = new Shuttle(new THREE.Group()), late = 14, states: Float64Array[] = []
+let since = 1, hits = 0, turned = 0
+for (let i = 0; i < 120 * 90; i++) {
+  const nets = m.nets
+  sim.auto(); states.push(sim.raw().slice())
+  if (nets !== m.nets) since = -9   // the tape turns a shuttle in its own way
+  if (m.hits !== hits) { hits = m.hits; since = 0 } else since += STEP
+  const off = draw(straight)
+  // Online a late key goes back to before the hit and plays forward again, between two frames.
+  if (i > late && Math.abs(since - 0.06) < STEP / 2) for (let k = late; k >= 0; k--) { sim.restore(states[i - k]); if (k === late || k === 0) draw(back) } else draw(back)
+  if (m.phase !== PHASE.RALLY || since < 0) continue
+  if (since === 0 && off > 1.2) turned++
+  if (since > 0.12) assert(off < 0.75, `the cork leads after the turn, not ${off.toFixed(2)} rad off, ${since.toFixed(2)} s after the hit`)
+  if (since > 0.4) assert(off < 0.2, `and is steady by then, not ${off.toFixed(2)} rad off`)
+  if (since > 0.2) assert(back.cork.angleTo(straight.cork) < 0.12, "going back does not turn it over again")
+}
+assert(turned > 30, `the racket sends it off feathers first: ${turned} of ${hits} hits`)
 console.log("all checks passed")
