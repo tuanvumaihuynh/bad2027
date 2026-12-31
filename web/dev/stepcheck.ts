@@ -36,7 +36,7 @@ for (const [id, facing, back] of RUNNERS) for (const [v, push] of [[3.4, 14], [4
       behind = Math.max(behind, Math.hypot(f.pos.x - p.x, f.pos.z - p.z))
     })
     steps += a.falls.filter(f => f.force > 0).length
-    if (i > 24 && i < 54) assert(a.falls.every(f => f.grip === 0), `${way}: an even run does not squeak`); else if (i <= 24) starts += a.falls.filter(f => f.grip > 0).length; else squeaked.set(id, (squeaked.get(id) ?? 0) + a.falls.filter(f => f.grip > 0.2).length)
+    if (i > 24 && i < 54) assert(a.falls.every(f => f.grip === 0), `${way}: an even run does not squeak`); else if (i <= 24) starts += a.falls.filter(f => f.grip > 0).length; else squeaked.set(id, (squeaked.get(id) ?? 0) + a.falls.filter(f => f.force > 0 && f.grip > 0.2).length)
     const l = lean(a), along = (l[0] - rest[0]) * dx + (l[1] - rest[1]) * dz
     aside = Math.max(aside, Math.abs((l[1] - rest[1]) * dx - (l[0] - rest[0]) * dz))
     if (i < 20) most[0] = Math.max(most[0], along); else if (i > 54) most[1] = Math.min(most[1], along)
@@ -54,15 +54,16 @@ for (const [id, n] of squeaked) assert(n >= 4, `${id}: stopping squeaks, ${n} ti
   const a = body(), p = still(), hips = () => a.g("hips").p.y
   settle(a, p)
   const from = hips()
-  let top = 0, high = 0, low = 0, landed: number[] = []
+  let top = 0, high = 0, low = 0, landed: number[] = [], slips = 0
   for (let t = -0.3; t < 0.4; t += DT) {
     a.update(DT, p, scene(t)); top = Math.max(top, hips() - from); high = Math.max(high, Math.min(...a.feet.map(f => f.pos.y))); low = Math.min(low, hips() - from)
-    landed.push(...a.falls.map(() => t))
+    landed.push(...a.falls.map(() => t)); slips += a.falls.filter(f => f.grip > 0).length
   }
   assert(top > 0.02 && top < 0.07 && high > 0.03, `a light hop: hips ${top.toFixed(3)} m, feet ${high.toFixed(3)} m`)
   console.log(`split step: hips up ${(top * 100).toFixed(1)} cm, feet ${(high * 100).toFixed(1)} cm, then down ${(-low * 100).toFixed(1)} cm`)
   assert(low < -0.04, `then the body drops, ${low.toFixed(3)} m`)
   assert(landed.length >= 2 && landed[0] > 0.02 && landed[0] < 0.13, `both feet land just after the hit: ${landed.map(t => t.toFixed(2))}`)
+  assert.equal(slips, 1, "one shoe may slip a little as it lands")
 }
 
 // ---- Slow motion leans like the match itself ----
@@ -81,9 +82,9 @@ for (const [slow, fps] of [[0.12, 60], [0.12, 120], [0.12, 240]]) {
 {
   const a = body(), p = still()
   settle(a, p)
-  let heard = 0
-  for (const y of [0.3, 0.2, 0.05, 0, 0, 0.06, 0.03, 0, 0, 0, 0]) { p.y = y; a.update(DT, p, scene()); heard += a.falls.filter(f => f.force === 1).length }
-  assert.equal(heard, 1, "one landing is heard once")
+  let heard = 0, grip = 0
+  for (const y of [0.3, 0.2, 0.05, 0, 0, 0.06, 0.03, 0, 0, 0, 0]) { p.y = y; a.update(DT, p, scene()); heard += a.falls.filter(f => f.force === 1).length; grip = Math.max(grip, ...a.falls.map(f => f.grip)) }
+  assert.equal(heard, 1, "one landing is heard once"); assert(grip > 0.5, "and mostly squeaks")
   p.y = 0.3; a.update(DT, p, scene()); p.y = 0; a.place(p.x, p.z); a.update(DT, p, scene())
   assert.equal(a.falls.length, 0, "a replay that cuts away from a jump lands nobody")
 }
@@ -92,14 +93,17 @@ for (const [slow, fps] of [[0.12, 60], [0.12, 120], [0.12, 240]]) {
 {
   const sim = await Sim.from(await buf("../public/sim.wasm")), a = [new Athlete(clone(model), "wey", 0), new Athlete(clone(model), "yin", 1)]
   sim.init({ seed: 9, level: 1, style: 0, target: 21, need: 9 }); sim.player(0, PLAYERS.wey); sim.player(1, PLAYERS.yin); a.forEach((b, i) => b.place(sim.players[i].x, sim.players[i].z))
-  let steps = 0, grips = 0, rally = 0, deep = 0
+  let steps = 0, grips = 0, pushes = 0, lunges = 0, rally = 0, deep = 0
   for (let i = 0; i < 60 * 60; i++) {
     sim.auto(); sim.auto(); if (sim.m.phase === PHASE.RALLY) rally += STEP * 2
-    a.forEach((b, n) => { b.update(DT, sim.players[n], sceneFor(sim, n as 0 | 1)); steps += b.falls.filter(f => f.force > 0).length; grips += b.falls.filter(f => f.grip > 0.2).length; for (const toe of ["toeL", "toeR"]) deep = Math.min(deep, b.root.position.y + b.g(toe).p.y * b.root.scale.y) })
+    a.forEach((b, n) => { b.update(DT, sim.players[n], sceneFor(sim, n as 0 | 1)); steps += b.falls.filter(f => f.force > 0).length; grips += b.falls.filter(f => f.force > 0 && f.grip > 0.2).length; pushes += b.falls.filter(f => !f.force).length
+      // Only the last step of a lunge, or a landing, comes down this hard.
+      for (const f of b.falls) if (f.force > 0.45) { lunges++; assert(f.grip >= 0.3, `a lunge ends on a foot that holds, not ${f.grip.toFixed(2)}`) }
+      for (const toe of ["toeL", "toeR"]) deep = Math.min(deep, b.root.position.y + b.g(toe).p.y * b.root.scale.y) })
   }
-  console.log(`a minute of play, ${rally.toFixed(0)} s of it rallies: ${steps} steps, ${grips} times a sole braked, turned or pushed off`)
+  console.log(`a minute of play, ${rally.toFixed(0)} s of it rallies: ${steps} steps, ${grips} of them braking or turning, ${lunges} lunges and landings, and ${pushes} hard push-offs`)
   assert(deep > -0.006, `shoes stay on the floor in the deepest lunges, not ${(-deep * 100).toFixed(1)} cm in it`)
-  assert(grips > 5 && grips < steps * 0.6, "shoes grip now and then, not in most steps")
+  assert(grips > 5 && grips < steps * 0.6, "shoes grip now and then, not in most steps"); assert(lunges > 5 && pushes > 5)
 }
 
 // ---- The squeak: a pitch with overtones and a rough edge, in and out without a click ----

@@ -929,7 +929,7 @@ export class Athlete {
     }
     this.flying = false
     // The foot that stands takes the first push of a run, or of the way back.
-    const dig = this.push.length() > 14, on = this.feet.find(f => f.t < 0)
+    const dig = this.push.length() > (this.dug ? 9 : 14), on = this.feet.find(f => f.t < 0)
     if (dig && !this.dug && speed < 3 && on) this.falls.push({ x: on.pos.x, force: 0, grip: 0.3 })
     this.dug = dig
     const hip = -(pose.hip + pose.turn) * rad, c = Math.cos(hip), sn = Math.sin(hip)
@@ -997,7 +997,7 @@ export class Athlete {
         // A sole squeaks when it takes speed away or turns it, not in a run. The last step of a lunge
         // always brakes, and a split step now and then slips a little.
         const lunging = lunge > 0.3 && f.side < 0, along = speed > 0.3 ? (this.push.x * vx + this.push.z * vz) / speed : 0, turned = Math.sqrt(Math.max(0, this.push.lengthSq() - along * along))
-        this.falls.push({ x: f.pos.x, force: clamp(0.1 + speed * 0.06 + (lunging ? 0.3 : 0), 0, 0.9), grip: this.split < 0.25 && f.side < 0 ? 0.15 : speed > 0.8 ? clamp((Math.hypot(Math.min(0, along), turned) - 5) / 12 + (lunging ? 0.3 : 0), 0, 0.9) : 0 })
+        this.falls.push({ x: f.pos.x, force: clamp(0.1 + speed * 0.06 + (lunging ? 0.3 : 0), 0, 0.9), grip: clamp((speed > 0.8 ? Math.max(0, Math.hypot(Math.min(0, along), turned) - 5) / 12 : 0) + (lunging ? 0.3 : 0), this.split < 0.25 && f.side < 0 ? 0.15 : 0, 0.9) })
       }
     })
   }
