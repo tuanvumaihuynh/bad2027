@@ -28,7 +28,6 @@ const VOICES: Record<Stroke, Voice> = {
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 // No two hits are alike: a factor of up to `by` either way.
 const vary = (by: number) => 1 + (Math.random() * 2 - 1) * by
-const MURMUR = 0.05
 const SCALE = [0, 2, 4, 7, 9]   // semitones: every clean hit in a row rings one step higher, for two octaves
 
 export class Sound {
@@ -38,8 +37,6 @@ export class Sound {
   private crowd!: GainNode
   private room!: ConvolverNode
   volume = 0.8
-  private murmur = MURMUR
-  private loud = 0            // until then a cheer or a gasp has the crowd
 
   start() {
     if (this.c) { void this.c.resume(); return }
@@ -62,8 +59,8 @@ export class Sound {
     }
     this.room = new ConvolverNode(c, { buffer: tail })
     this.room.connect(this.out)
-    // Murmur of the hall.
-    this.crowd = new GainNode(c, { gain: this.murmur = MURMUR })
+    // Voices far away, silent but for the applause and the sighs.
+    this.crowd = new GainNode(c, { gain: 0 })
     for (const [f, q, g] of [[320, 0.7, 1], [780, 0.9, 0.5], [1500, 1.2, 0.18]]) {
       const n = new AudioBufferSourceNode(c, { buffer: this.noise, loop: true, playbackRate: 0.6 + Math.random() * 0.3 })
       const lfo = new OscillatorNode(c, { frequency: 0.13 + Math.random() * 0.2 }), depth = new GainNode(c, { gain: g * 0.3 }), amp = new GainNode(c, { gain: g })
@@ -166,21 +163,12 @@ export class Sound {
   squeak(x: number) { const f = 1700 + Math.random() * 900; this.tone(f, f * (0.75 + Math.random() * 0.5), 0.022, 0.05 + Math.random() * 0.05, "sawtooth", x / 5) }
   thud(x: number) { this.tone(130, 60, 0.35, 0.09, "sine", x / 5); this.burst(420, 0.7, 0.14, 0.05, "lowpass", x / 5) }
   click() { this.tone(660, 880, 0.08, 0.05, "triangle") }
-  // Raises the murmur by `by` within `rise` seconds, and lets it fall back from `hold` on.
-  private swell(by: number, rise: number, hold: number, fall: number) {
+  // Raises the voices to `to` within `rise` seconds, and lets them die away from `hold` on.
+  private swell(to: number, rise: number, hold: number, fall: number) {
     const t = this.c!.currentTime, g = this.crowd.gain
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t)
-    g.linearRampToValueAtTime(MURMUR + by, t + rise); g.setTargetAtTime(this.murmur, t + hold, fall)
-    this.loud = t + hold
+    g.linearRampToValueAtTime(to, t + rise); g.setTargetAtTime(0, t + hold, fall)
     return t
-  }
-  /** How loud the hall murmurs between its cheers: 0 holds its breath, 1 is as usual, more is excitement. A cheer then falls to that. Asked every frame. */
-  mood(level: number) {
-    const c = this.c, to = MURMUR * level
-    if (!c || Math.abs(to - this.murmur) < MURMUR * 0.15) return
-    this.murmur = to
-    const g = this.crowd.gain, from = Math.max(c.currentTime, this.loud)
-    g.cancelScheduledValues(from); g.setTargetAtTime(to, from, 0.5)
   }
   // Hundreds of open mouths: "ooh" rises, "aww" sinks.
   gasp(power: number, up: boolean) {
@@ -197,7 +185,7 @@ export class Sound {
   heart() { for (const [d, g] of [[0, 0.5], [0.17, 0.32]]) this.tone(72, 40, g, 0.16, "sine", 0, d) }
   cheer(power: number) {
     const c = this.c; if (!c) return
-    this.swell(0.34 * power, 0.16, 0.5 + power, 0.75)
+    this.swell(0.2 * power, 0.16, 0.5 + power, 0.75)
     for (let i = 0; i < 26 * power; i++) this.burst(1500 + Math.random() * 1500, 1.6, 0.05 + 0.05 * Math.random(), 0.022, "bandpass", Math.random() * 2 - 1, 0.15 + Math.random() * 1.7)
   }
 }
