@@ -3,7 +3,7 @@
 // solves the limbs, and a step planner keeps the feet planted on the floor.
 import * as THREE from "three"
 import { blendOut, clone, keysFor, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, READY, sample, SERVE, type Act, type Key, type Manner, type V3 } from "./poses"
-import { PHASE, STROKES, type PlayerState, type Sim } from "./sim"
+import { PHASE, STEP, STROKES, type PlayerState, type Sim } from "./sim"
 import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
 import { gripsFor, type Grip } from "./grip"
@@ -20,6 +20,8 @@ const X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1)
 const rad = Math.PI / 180
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+// `x`, bending over so that it never gets past `most`.
+const soft = (x: number, most: number) => most * Math.tanh(x / most)
 const damp = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt)
 const fromAuthor = (out: Vec, v: V3) => out.set(-v[0], v[1], v[2])
 
@@ -90,6 +92,9 @@ interface Arm { upper: Quat, elbow: Quat, turns: number[] }
 
 export interface Foot { pos: Vec, yaw: number, t: number, dur: number, goal: Vec, lift: number, side: number, air: Vec, pitch: number, drag: boolean }
 
+/** A shoe that has just come down: where, how hard from 0 to 1, and how far it had to brake or turn the body, which makes it squeak. */
+export interface Fall { x: number, force: number, grip: number }
+
 export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number, walk?: Walk }   // `back`: 1 once an overhead backhand is certain, 0.5 while it is only likely
 
 /** A walk made elsewhere: what the upper body does, how far the hips lean over the standing leg, and both feet, left first, in the player's own frame. */
@@ -115,7 +120,7 @@ export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1, 
   return {
     phase: m.phase, serving: m.phase === PHASE.SERVE && m.server === i, incoming,
     highFor: back || incoming && high && s.y > 1.9 && Math.abs(m.land_z) > 3 ? 1 : 0, back,
-    opponentContact: live && o.stroke > 0 ? o.t - o.lead : 1,
+    opponentContact: (live || m.phase === PHASE.SERVE) && o.stroke > 0 ? o.t - o.lead : 1,
     shuttle: new V(s.x, s.y, s.z), won: m.winner === i ? 1 : 0, ...(incoming ? passing(s, sim.players[i], i) : { reach: 0, reachIn: 9 }),
   }
 }
@@ -155,6 +160,9 @@ function passing(b: Sim["shuttle"], p: PlayerState, i: number) {
   return { reach: 0, reachIn: 9 }
 }
 
+const FOLD = 0.16  // no closer does a heel come to the hip, m
+const HOP = 0.18   // seconds in the air in a split step: 4 cm high
+
 export class Athlete {
   readonly root = new THREE.Group()
   readonly racket: THREE.Group
@@ -164,6 +172,7 @@ export class Athlete {
   readonly racketNeck = new V()
   private j = new Map<string, Joint>()
   readonly feet: Foot[]
+  readonly falls: Fall[] = []   // since the last frame
   private pose = clone(READY)
   private stroke = clone(READY)
   private pelvis = new V(0, 0.8, 0)
@@ -179,7 +188,10 @@ export class Athlete {
   private foreRest = frame(new Q(), new V(-1, 0, 0), new V(0, 0, -1)).invert()
   private sway: Vec          // how far loose cloth trails the body
   private swayV = new V()
-  private lastV = new V()
+  private lastV: Vec | null = new V()   // none after a cut, which is no change of speed
+  private push = new V()   // the smoothed acceleration, m/s², to the left and forwards
+  private split = 9        // seconds since the last split step, and since the last jump came down
+  private down = 9
   private free = fromAuthor(new V(), READY.off)
   private pinch = new V()  // where the wrist of the free hand is when it holds the shuttle
   private pinched = 0      // how far it has taken hold
@@ -364,6 +376,7 @@ export class Athlete {
     this.turn = this.turnV = this.backed = this.loaded = 0
     this.carry(this.heading.clone().invert()); this.heading.identity()
     this.gaze = { yaw: 0, pitch: 0 }; this.look.set(0, 1.5, 4)
+    this.lastV = null; this.push.set(0, 0, 0); this.wasUp = false; this.split = this.down = 9; this.falls.length = 0
     this.root.position.set(x, 0, z)
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
@@ -399,9 +412,13 @@ export class Athlete {
     this.ease = 1 - Math.exp(-24 * dt)
     this.dt = dt
 
+    this.falls.length = 0; this.split += dt; this.down += dt
+    const v = new V(vx, 0, vz), gain = v.clone().sub(this.lastV ?? v).divideScalar(dt)
+    this.lastV = v
     // Cloth is a soft spring pushed by the body's speed and changes of speed.
-    const pushX = clamp(-vx * 0.007 - (vx - this.lastV.x) / dt * 0.0006, -0.05, 0.05), pushZ = clamp(-vz * 0.007 - (vz - this.lastV.z) / dt * 0.0006, -0.05, 0.05)
-    this.lastV.set(vx, 0, vz)
+    const pushX = clamp(-vx * 0.007 - gain.x * 0.0006, -0.05, 0.05), pushZ = clamp(-vz * 0.007 - gain.z * 0.0006, -0.05, 0.05)
+    // In the air there is nothing to push against. In slow motion a whole step of the match falls into one short frame.
+    this.push.lerp(up ? gain.set(0, 0, 0) : gain.clampLength(0, 60 * Math.max(1, STEP / dt)), 1 - Math.exp(-11 * dt))
     this.swayV.x += ((pushX - this.sway.x) * 260 - this.swayV.x * 13) * dt
     this.swayV.z += ((pushZ - this.sway.z) * 260 - this.swayV.z * 13) * dt
     this.swayV.y += ((clamp(-p.vy * 0.012, -0.03, 0.045) - this.sway.y) * 260 - this.swayV.y * 13) * dt
@@ -494,12 +511,21 @@ export class Athlete {
     // ---- Trunk ----
     // How much of a low contact the knees take up. With the back to the net it is mostly the arm.
     const dip = swinging && over ? 0.1 : 0.32
-    // A spring gives the hips weight: they dip on the split step and on landing.
-    const split = sc.opponentContact > -0.02 && sc.opponentContact < 0.2 && !swinging && !up ? 0.09 : 0
-    if (this.wasUp && !up) this.sinkV += 1.7
+    // A spring gives the hips weight: they dip on the split step and on landing. The split step starts with
+    // a light hop as the rival's racket comes, so that the feet land just after the hit, ready to push off.
+    const ready = !swinging && !up, hit = sc.opponentContact
+    if (ready && hit > -HOP / 2 && hit < 0 && this.split > 0.4 && speed < 2.5) { this.split = 0; this.sinkV -= 1.8 * (1 - smooth(1.5, 2.5, speed)) }
+    const split = ready && hit > 0.06 && hit < 0.24 ? 0.09 : 0
+    if (this.wasUp && !up) {
+      this.sinkV += 1.7
+      // Online a late key can put a player back into the air for a moment. They still land once.
+      if (this.down > 0.3) this.falls.push({ x: p.x, force: 1, grip: 0 })
+      this.down = 0
+    }
     this.wasUp = up
     const air = up ? -0.05 : 0
-    const wantSink = pose.sink + split + air + run * 0.02
+    // Pushing hard, to start, stop or turn, sits the body lower.
+    const wantSink = pose.sink + split + air + run * 0.02 + 0.045 * smooth(6, 24, this.push.length()) * (1 - swingW)
     this.sinkV += ((wantSink - this.sink) * 190 - this.sinkV * 21) * dt
     this.sink += this.sinkV * dt
     const low = swinging ? clamp(-shift.y, 0, 0.8) * pull : 0
@@ -513,9 +539,11 @@ export class Athlete {
     // A walk knows where its hips are.
     if (sc.walk) { this.sink = pose.sink; this.sinkV = 0; this.pelvis.set(sc.walk.sway, this.hips - pose.sink, 0) }
 
-    const bank = clamp(-vx * 1.6, -9, 9) * rad, chestQ = new Q(), hipQ = new Q(), turnQ = new Q(), front = new V()
+    // The body leans where it pushes: into a start, back against a stop, inwards in a turn. A stroke needs it straight.
+    const free = 1 - swingW, bank = -(soft(vx * 0.8, 4) + soft(this.push.x * 0.6, 13) * free) * rad, tilt = soft(this.push.z * 0.6, this.push.z > 0 ? 15 : 12) * free * rad
+    const chestQ = new Q(), hipQ = new Q(), turnQ = new Q(), front = new V()
     const trunk = (k: Key, low: number, at: Vec, grip: Vec) => {
-      const way = -k.turn * rad, over = bank * Math.cos(way), lean = (k.lean + low * 26) * rad - bank * Math.sin(way), q = new Q()
+      const way = -k.turn * rad, over = bank * Math.cos(way) + tilt * Math.sin(way), lean = (k.lean + low * 26) * rad - bank * Math.sin(way) + tilt * Math.cos(way), q = new Q()
       turnQ.setFromAxisAngle(Y, way); front.copy(Z).applyQuaternion(turnQ)
       chestQ.setFromAxisAngle(X, lean).multiply(q.setFromAxisAngle(Z, k.roll * rad + over)).multiply(q.setFromAxisAngle(Y, -k.chest * rad)).premultiply(turnQ)
       hipQ.setFromAxisAngle(X, lean * 0.42).multiply(q.setFromAxisAngle(Z, over * 0.6)).multiply(q.setFromAxisAngle(Y, -k.hip * rad)).premultiply(turnQ)
@@ -653,7 +681,11 @@ export class Athlete {
       ankle.addScaledVector(fwd, ball - Math.cos(pitch) * ball + Math.sin(pitch) * this.footBase)
       ankle.y = flat + Math.sin(pitch) * ball + Math.cos(pitch) * this.footBase
       pole.copy(fwd).add(this.t5.set(0, 0, 0.6).applyQuaternion(hipQ)).add(this.t5.set(f.side * 0.22, 0, 0))
-      const want = this.t1.copy(ankle)
+      const want = this.t1.copy(ankle), out = this.t2.set(ankle.x - hipJ.p.x, 0, ankle.z - hipJ.p.z), far = out.length(), drop = hipJ.p.y - ankle.y
+      // In the deepest lunges the hip sinks to the height of the ankle. A foot out of reach, or tucked closer than
+      // the knee folds, then moves level, not through the floor.
+      const least = Math.sqrt(Math.max(0, FOLD ** 2 - drop * drop)), room = clamp(far, least, drop < 0 ? (this.leg[0] + this.leg[1]) * 0.99 : Infinity)
+      if (room !== far) { if (far < 1e-3) out.copy(fwd); ankle.addScaledVector(out.normalize(), room - far) }
       this.limb("thigh" + S, "shin" + S, ankle, pole, Z, this.leg, true)
       // A planted foot the leg can no longer reach lets go and steps.
       f.drag = !up && !sc.walk && f.t < 0 && want.distanceTo(ankle) > 0.004
@@ -876,7 +908,7 @@ export class Athlete {
     const lunge = under && t < 0.2 ? swingW : 0
     const con = this.toLocal(new V(), new V(p.cx, p.cy, p.cz))
     const goals = this.feet.map(f => {
-      const wide = 0.20 + pose.sink * 0.5 + this.manner.wide
+      const wide = 0.20 + pose.sink * 0.5 + this.manner.wide + 0.05 * (1 - smooth(0.3, 0.6, this.split))
       // With the back to the net the racket foot leads into the corner.
       const into = smooth(60, 130, -pose.turn)
       let gx = f.side * wide * (1 - 0.35 * into), gz = f.side < 0 ? -0.05 + 0.42 * into : 0.07 - 0.36 * into
@@ -905,6 +937,8 @@ export class Athlete {
       f.drag = false
       f.lift = 0.04 + 0.05 * Math.min(1, miss[i] / 0.7) + 0.09 * smooth(2, 4.5, speed) * (lunge > 0.3 ? 0 : 1)
     }
+    // In the split step both feet leave the floor together and land a little wider.
+    if (this.split === 0) this.feet.forEach((f, i) => { if (f.t < 0) { f.t = 0; f.dur = HOP; f.goal.copy(goals[i]); f.lift = 0.045; f.drag = false } })
     this.feet.forEach((f, i) => {
       const yaw = hip * 0.8 + (f.side > 0 ? 0.26 : -0.26) + (lunge > 0.3 && f.side < 0 ? clamp(con.x * 0.5, -0.5, 0.4) : 0)
       if (f.t < 0) {
@@ -929,7 +963,12 @@ export class Athlete {
       f.pos.y = y + (Math.sin(Math.PI * f.t) * f.lift - y) * (1 - Math.exp(-60 * dt))
       f.yaw += (yaw - f.yaw) * w
       f.pitch = Math.sin(Math.PI * Math.min(1, f.t * 1.3)) * 0.5 - smooth(0.7, 1, f.t) * (lunge > 0.3 && f.side < 0 ? 0.22 : 0)
-      if (f.t >= 1) { f.t = -1; f.pos.y = 0 }
+      if (f.t >= 1) {
+        f.t = -1; f.pos.y = 0
+        // A sole squeaks when it takes speed away or turns it, not when it pushes on.
+        const on = speed > 0.3 ? (this.push.x * vx + this.push.z * vz) / speed : 0, turned = Math.sqrt(Math.max(0, this.push.lengthSq() - on * on))
+        this.falls.push({ x: f.pos.x, force: clamp(0.1 + speed * 0.08 + (lunge > 0.3 && f.side < 0 ? 0.35 : 0), 0, 1), grip: speed > 0.8 ? clamp((Math.hypot(Math.min(0, on), turned) - 8) / 18, 0, 1) : 0 })
+      }
     })
   }
 }
