@@ -314,6 +314,8 @@ export class Play {
     this.athletes.forEach((a, n) => {
       if (n && this.mode === "practice") return
       const i = n as 0 | 1, sc = this.mode === "demo" || i && !this.duel ? sceneFor(sim, i) : ownScene(sim, i)
+      // The machine winds up while the last shuttle still lies on the floor.
+      if (this.mode === "practice" && sim.players[1].stroke > 0) sc.opponentContact = sim.players[1].t - sim.players[1].lead
       a.update(dt, sim.players[i], sc, ahead)
       if (!tape.playing) for (const f of a.falls) this.sound.step(f.x, f.force, f.grip, i === 1)
       this.streaks[i].update(dt, a, sim.players[i])

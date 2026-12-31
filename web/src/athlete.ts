@@ -3,7 +3,7 @@
 // solves the limbs, and a step planner keeps the feet planted on the floor.
 import * as THREE from "three"
 import { blendOut, clone, keysFor, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, READY, sample, SERVE, type Key, type Manner, type V3 } from "./poses"
-import { PHASE, STROKES, type PlayerState, type Sim } from "./sim"
+import { PHASE, STEP, STROKES, type PlayerState, type Sim } from "./sim"
 import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
 import { gripsFor, type Grip } from "./grip"
@@ -114,7 +114,7 @@ export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1, 
   return {
     phase: m.phase, serving: m.phase === PHASE.SERVE && m.server === i, incoming,
     highFor: back || incoming && high && s.y > 1.9 && Math.abs(m.land_z) > 3 ? 1 : 0, back,
-    opponentContact: live && o.stroke > 0 ? o.t - o.lead : 1,
+    opponentContact: (live || m.phase === PHASE.SERVE) && o.stroke > 0 ? o.t - o.lead : 1,
     shuttle: new V(s.x, s.y, s.z), won: m.winner === i ? 1 : 0, ...(incoming ? passing(s, sim.players[i], i) : { reach: 0, reachIn: 9 }),
   }
 }
@@ -408,8 +408,8 @@ export class Athlete {
     this.lastV = v
     // Cloth is a soft spring pushed by the body's speed and changes of speed.
     const pushX = clamp(-vx * 0.007 - gain.x * 0.0006, -0.05, 0.05), pushZ = clamp(-vz * 0.007 - gain.z * 0.0006, -0.05, 0.05)
-    // In the air there is nothing to push against.
-    this.push.lerp(up ? gain.set(0, 0, 0) : gain.clampLength(0, 40), 1 - Math.exp(-11 * dt))
+    // In the air there is nothing to push against. In slow motion a whole step of the match falls into one short frame.
+    this.push.lerp(up ? gain.set(0, 0, 0) : gain.clampLength(0, 40 * Math.max(1, STEP / dt)), 1 - Math.exp(-11 * dt))
     this.swayV.x += ((pushX - this.sway.x) * 260 - this.swayV.x * 13) * dt
     this.swayV.z += ((pushZ - this.sway.z) * 260 - this.swayV.z * 13) * dt
     this.swayV.y += ((clamp(-p.vy * 0.012, -0.03, 0.045) - this.sway.y) * 260 - this.swayV.y * 13) * dt
@@ -515,7 +515,7 @@ export class Athlete {
     }
     this.wasUp = up
     const air = up ? -0.05 : 0
-    // Braking and turning sit the body lower.
+    // Pushing hard, to start, stop or turn, sits the body lower.
     const wantSink = pose.sink + split + air + run * 0.02 + 0.045 * smooth(4, 14, this.push.length()) * (1 - swingW)
     this.sinkV += ((wantSink - this.sink) * 190 - this.sinkV * 21) * dt
     this.sink += this.sinkV * dt

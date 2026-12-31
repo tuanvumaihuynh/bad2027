@@ -5,42 +5,47 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete, sceneFor, type Scene } from "../src/athlete"
-import { PLAYERS } from "../src/roster"
+import { PLAYERS, type PlayerId } from "../src/roster"
 import { PHASE, Sim, STEP, type PlayerState } from "../src/sim"
 ;(globalThis as any).self = globalThis
 let dice = Number(process.argv[2] ?? 1); Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
 const model = (await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), "")).scene, DT = 1 / 60
-const body = () => new Athlete(clone(model), "yuki", 0), up = new THREE.Vector3()
+const body = (id: PlayerId = "yuki", facing: 0 | 1 = 0) => new Athlete(clone(model), id, facing), up = new THREE.Vector3()
 const scene = (opponentContact = 1): Scene => ({ phase: PHASE.RALLY, serving: false, incoming: true, highFor: 0, opponentContact, shuttle: new THREE.Vector3(0, 2, -4), won: 0, reach: 0, reachIn: 9, back: 0 })
 const still = () => ({ x: 0, y: 0, z: 3, vx: 0, vy: 0, vz: 0, stroke: 0, t: 0, lead: 0.3, cx: 0.4, cy: 1, cz: 2.5, backhand: 0, quality: 1, hit: 0 }) as PlayerState
 // How far the chest leans along x and z of the hall, in degrees, positive towards +x and +z.
-const lean = (a: Athlete) => { up.set(0, 1, 0).applyQuaternion(a.g("spine003").q.clone().multiply(a.g("spine003").rest.clone().invert())); return [-up.x, -up.z].map(v => Math.asin(v) * 180 / Math.PI) }
-const settle = (a: Athlete, p: PlayerState) => { a.place(p.x, p.z); for (let i = 0; i < 90; i++) a.update(DT, p, scene()) }
+const lean = (a: Athlete) => { up.set(0, 1, 0).applyQuaternion(a.g("spine003").q.clone().multiply(a.g("spine003").rest.clone().invert())); up.x *= Math.sign(a.root.scale.x); up.applyQuaternion(a.root.quaternion); return [up.x, up.z].map(v => Math.asin(v) * 180 / Math.PI) }
+const settle = (a: Athlete, p: PlayerState, sc = scene()) => { a.place(p.x, p.z); for (let i = 0; i < 90; i++) a.update(DT, p, sc) }
 
-// ---- Running, today's legs and faster ones ----
-for (const [v, push] of [[3.4, 12], [4.2, 20], [5, 20]]) for (const [dx, dz] of [[1, 0], [0, -1], [0, 1], [0.7, -0.7]]) {
-  const a = body(), p = still(), was = a.feet.map(f => f.pos.clone()), way = `${v} m/s, ${dx} ${dz}`
-  settle(a, p); assert.equal(a.falls.length, 0, "a player who stands is not heard")
+// ---- Running, today's legs and faster ones: near and far, right and left hand, and with the back to the net ----
+const squeaked = new Map<PlayerId, number>(), RUNNERS: [PlayerId, 0 | 1, number][] = [["yuki", 0, 0], ["dang", 1, 0], ["yuki", 1, 1]]
+for (const [id, facing, back] of RUNNERS) for (const [v, push] of [[3.4, 12], [4.2, 20], [5, 20]]) for (const [dx, dz] of [[1, 0], [0, -1], [0, 1], [0.7, -0.7]]) {
+  const a = body(id, facing), p = still(), sc = { ...scene(), back, highFor: back }, was = a.feet.map(f => f.pos.clone()), way = `${id}, side ${facing}, turned ${back}, ${v} m/s, ${dx} ${dz}`
+  settle(a, p, sc); assert.equal(a.falls.length, 0, "a player who stands is not heard")
   const rest = lean(a), most = [0, 0]
-  let steps = 0, behind = 0
+  let steps = 0, behind = 0, aside = 0
   for (let i = 0; i < 90; i++) {
     const to = i < 54 ? v : 0, on = Math.hypot(p.vx, p.vz), next = on + Math.max(-push * DT, Math.min(push * DT, to - on))
     p.vx = dx * next; p.vz = dz * next; p.x += p.vx * DT; p.z += p.vz * DT
     const planted = a.feet.map(f => f.t < 0); a.feet.forEach((f, k) => was[k].copy(f.pos))
-    a.update(DT, p, scene())
+    a.update(DT, p, sc)
     a.feet.forEach((f, k) => {
       if (planted[k] && f.t < 0) assert(f.pos.distanceTo(was[k]) < 1e-6, `${way}: a planted foot stays`)
       behind = Math.max(behind, Math.hypot(f.pos.x - p.x, f.pos.z - p.z))
     })
     steps += a.falls.length
+    if (i < 54) assert(a.falls.every(f => f.grip === 0), `${way}: a push straight on does not squeak`); else squeaked.set(id, (squeaked.get(id) ?? 0) + a.falls.filter(f => f.grip > 0.2).length)
     const l = lean(a), along = (l[0] - rest[0]) * dx + (l[1] - rest[1]) * dz
+    aside = Math.max(aside, Math.abs((l[1] - rest[1]) * dx - (l[0] - rest[0]) * dz))
     if (i < 20) most[0] = Math.max(most[0], along); else if (i > 54) most[1] = Math.min(most[1], along)
   }
   assert(behind < 0.95, `${way}: no foot is left behind, ${behind.toFixed(2)} m`)
   assert(steps >= 6 && steps <= 18, `${way}: ${steps} steps heard`)
+  assert(aside < (dx && dz ? 6 : 4), `${way}: and not to the side, ${aside.toFixed(1)} degrees`)
   assert(most[0] > 5 && most[1] < -4, `${way}: leans into the start and against the stop, ${most.map(x => x.toFixed(1))} degrees`)
 }
+for (const [id, n] of squeaked) assert(n >= 8, `${id}: stopping squeaks, ${n} times`)
 
 // ---- The split step: off the floor just before the hit, back just after it ----
 {
@@ -56,6 +61,18 @@ for (const [v, push] of [[3.4, 12], [4.2, 20], [5, 20]]) for (const [dx, dz] of 
   console.log(`split step: hips up ${(top * 100).toFixed(1)} cm, feet ${(high * 100).toFixed(1)} cm, then down ${(-low * 100).toFixed(1)} cm`)
   assert(low < -0.04, `then the body drops, ${low.toFixed(3)} m`)
   assert(landed.length >= 2 && landed[0] > 0.02 && landed[0] < 0.13, `both feet land just after the hit: ${landed.map(t => t.toFixed(2))}`)
+}
+
+// ---- Slow motion leans like the match itself ----
+for (const [slow, fps] of [[0.12, 60], [0.12, 120], [0.12, 240]]) {
+  const run = (dt: number) => {
+    const a = body(), p = still(); settle(a, p); const rest = lean(a)[0]
+    let done = 0
+    for (let t = 0; t < 0.2; t += dt) { while (done * STEP <= t) { p.vx += 20 * STEP; p.x += p.vx * STEP; done++ } a.update(dt, p, scene()) }
+    return lean(a)[0] - rest
+  }
+  const real = run(STEP), shown = run(slow / fps)
+  assert(Math.abs(real - shown) < 1.5, `at ${fps} frames a second a replay leans ${shown.toFixed(1)} degrees, the match ${real.toFixed(1)}`)
 }
 
 // ---- A landing that a late key takes back for a moment ----
