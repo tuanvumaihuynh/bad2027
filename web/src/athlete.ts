@@ -151,6 +151,8 @@ function passing(b: Sim["shuttle"], p: PlayerState, i: number) {
   return { reach: 0, reachIn: 9 }
 }
 
+const HOP = 0.18   // seconds in the air in a split step: 4 cm high
+
 export class Athlete {
   readonly root = new THREE.Group()
   readonly racket: THREE.Group
@@ -177,6 +179,7 @@ export class Athlete {
   private swayV = new V()
   private lastV: Vec | null = new V()   // none after a cut, which is no change of speed
   private push = new V()   // the smoothed acceleration, m/s², to the left and forwards
+  private split = 9        // seconds since the last split step
   private free = fromAuthor(new V(), READY.off)
   private pinch = new V()  // where the wrist of the free hand is when it holds the shuttle
   private pinched = 0      // how far it has taken hold
@@ -358,7 +361,7 @@ export class Athlete {
     this.turn = this.turnV = this.backed = this.loaded = 0
     this.carry(this.heading.clone().invert()); this.heading.identity()
     this.gaze = { yaw: 0, pitch: 0 }; this.look.set(0, 1.5, 4)
-    this.lastV = null; this.push.set(0, 0, 0);
+    this.lastV = null; this.push.set(0, 0, 0); this.split = 9;
     this.root.position.set(x, 0, z)
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
@@ -394,6 +397,7 @@ export class Athlete {
     this.ease = 1 - Math.exp(-24 * dt)
     this.dt = dt
 
+    this.split += dt
     const v = new V(vx, 0, vz), gain = v.clone().sub(this.lastV ?? v).divideScalar(dt)
     this.lastV = v
     // Cloth is a soft spring pushed by the body's speed and changes of speed.
@@ -492,8 +496,11 @@ export class Athlete {
     // ---- Trunk ----
     // How much of a low contact the knees take up. With the back to the net it is mostly the arm.
     const dip = swinging && over ? 0.1 : 0.32
-    // A spring gives the hips weight: they dip on the split step and on landing.
-    const split = sc.opponentContact > -0.02 && sc.opponentContact < 0.2 && !swinging && !up ? 0.09 : 0
+    // A spring gives the hips weight: they dip on the split step and on landing. The split step starts with
+    // a light hop as the rival's racket comes, so that the feet land just after the hit, ready to push off.
+    const ready = !swinging && !up, hit = sc.opponentContact
+    if (ready && hit > -HOP / 2 && hit < 0 && this.split > 0.4 && speed < 2.5) { this.split = 0; this.sinkV -= 1.8 * (1 - smooth(1.5, 2.5, speed)) }
+    const split = ready && hit > 0.06 && hit < 0.24 ? 0.09 : 0
     if (this.wasUp && !up) this.sinkV += 1.7
     this.wasUp = up
     const air = up ? -0.05 : 0
@@ -873,7 +880,7 @@ export class Athlete {
     const lunge = under && t < 0.2 ? swingW : 0
     const con = this.toLocal(new V(), new V(p.cx, p.cy, p.cz))
     const goals = this.feet.map(f => {
-      const wide = 0.20 + pose.sink * 0.5 + this.manner.wide
+      const wide = 0.20 + pose.sink * 0.5 + this.manner.wide + 0.05 * (1 - smooth(0.3, 0.6, this.split))
       // With the back to the net the racket foot leads into the corner.
       const into = smooth(60, 130, -pose.turn)
       let gx = f.side * wide * (1 - 0.35 * into), gz = f.side < 0 ? -0.05 + 0.42 * into : 0.07 - 0.36 * into
@@ -902,6 +909,8 @@ export class Athlete {
       f.drag = false
       f.lift = 0.04 + 0.05 * Math.min(1, miss[i] / 0.7) + 0.09 * smooth(2, 4.5, speed) * (lunge > 0.3 ? 0 : 1)
     }
+    // In the split step both feet leave the floor together and land a little wider.
+    if (this.split === 0) this.feet.forEach((f, i) => { if (f.t < 0) { f.t = 0; f.dur = HOP; f.goal.copy(goals[i]); f.lift = 0.045; f.drag = false } })
     this.feet.forEach((f, i) => {
       const yaw = hip * 0.8 + (f.side > 0 ? 0.26 : -0.26) + (lunge > 0.3 && f.side < 0 ? clamp(con.x * 0.5, -0.5, 0.4) : 0)
       if (f.t < 0) {
