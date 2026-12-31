@@ -63,11 +63,12 @@ for (const [play, deaf, ms] of [[true, false, 15000], [true, true, 15000], [true
   const before = p.room[0]; p.run(1000)
   if (play) assert(p.room[0] - before > 25, "the room is used in full again once it works")
 }
-// Only the room is there, and it stalls both ways.
-for (const ms of [2000, 4000, 9000]) {
-  const p = pair([0, 1].map(() => ({ room: { delay: 40 }, channel: { delay: 50, dead: true } })))
-  p.links.forEach(l => { l.channel.readyState = "closed" }); p.play(); p.run(3000)
-  p.ways.forEach(w => { w.room.stalled = true }); p.run(ms); p.release(0); p.release(1)
+// The room stalls both ways, briefly on its own, or for long while a channel carries the match and then dies.
+for (const [ms, alone] of [[2000, true], [4000, true], [9000, true], [520000, false], [3000000, false]] as const) {
+  const p = pair([0, 1].map(() => ({ room: { delay: 40 }, channel: { delay: 50, dead: alone } })))
+  if (alone) p.links.forEach(l => { l.channel.readyState = "closed" })
+  p.play(); p.run(3000)
+  p.ways.forEach(w => { w.room.stalled = true }); p.run(ms); p.release(0); p.release(1); p.ways.forEach(w => { w.channel.dead = true })
   const from = now + 400; p.run(6000)
   for (const at of p.got) assert(at.some(t => t > from && t < from + 100) && most(at, from) < 60, "a match goes on as soon as the room does")
 }
@@ -82,7 +83,7 @@ for (let game = 0; game < 300; game++) {
       p.ways[i].channel.dead = rnd() < 0.4
       if (rnd() < 0.5) p.ways[i].room.stalled = true; else p.release(i)
     }
-    p.run(rnd() ** 3 * 60000)
+    p.run(rnd() ** 6 * 900000)
   }
   p.play(); for (const i of [0, 1]) { p.release(i); p.ways[i].channel.dead = true }
   p.run(1000); const from = now, before = [...p.room]; p.run(1000)

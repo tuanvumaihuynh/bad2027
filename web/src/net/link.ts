@@ -7,9 +7,9 @@ import { t, told } from "../words"
 const SERVER = import.meta.env.VITE_ROOMS ?? "https://bad2027-online.vumht.workers.dev"
 const MATCH = 1, PING = 2, PONG = 3, AWAY = 4, MARK = 5, GOT = 6   // the first byte of a packet
 // Packets that may be on their way through the room, which takes 400 at once: those of a match, with
-// returned marks, and with rare marks of our own. Returned ones need room of their own, or two
-// full pages would each wait for the other.
-const OPEN = 100, RETURNS = 200, MARKS = 300
+// rare marks of our own, and with returned marks. Returned ones need room that nothing else can
+// fill, or two full pages would each wait for the other.
+const OPEN = 100, MARKS = 200, RETURNS = 300
 const PROBE = 5000          // ms between marks while the packets of a match are held back
 const REST = 500            // ms between packets to someone who is away
 
