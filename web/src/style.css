@@ -1077,6 +1077,19 @@ kbd {
   pointer-events: none;
 }
 
+/* The stands go dark when one point may end the match. */
+.tension {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 78% 100% at 50% 78%, transparent 60%, rgba(4, 6, 10, 0.8) 92%);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.tension.is-on {
+  opacity: 1;
+}
+
 .hud-left {
   position: absolute;
   top: var(--pad-y);

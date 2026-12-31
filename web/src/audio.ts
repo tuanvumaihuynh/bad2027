@@ -28,6 +28,8 @@ const VOICES: Record<Stroke, Voice> = {
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 // No two hits are alike: a factor of up to `by` either way.
 const vary = (by: number) => 1 + (Math.random() * 2 - 1) * by
+const MURMUR = 0.05
+const SCALE = [0, 2, 4, 7, 9, 12]   // semitones: every clean hit in a row rings one step higher
 
 export class Sound {
   private c: AudioContext | null = null
@@ -36,6 +38,8 @@ export class Sound {
   private crowd!: GainNode
   private room!: ConvolverNode
   volume = 0.8
+  private murmur = MURMUR
+  private busy = 0            // until then a cheer or a gasp has the crowd
 
   start() {
     if (this.c) { void this.c.resume(); return }
@@ -59,7 +63,7 @@ export class Sound {
     this.room = new ConvolverNode(c, { buffer: tail })
     this.room.connect(this.out)
     // Murmur of the hall.
-    this.crowd = new GainNode(c, { gain: 0.05 })
+    this.crowd = new GainNode(c, { gain: this.murmur = MURMUR })
     for (const [f, q, g] of [[320, 0.7, 1], [780, 0.9, 0.5], [1500, 1.2, 0.18]]) {
       const n = new AudioBufferSourceNode(c, { buffer: this.noise, loop: true, playbackRate: 0.6 + Math.random() * 0.3 })
       const lfo = new OscillatorNode(c, { frequency: 0.13 + Math.random() * 0.2 }), depth = new GainNode(c, { gain: g * 0.3 }), amp = new GainNode(c, { gain: g })
@@ -123,6 +127,15 @@ export class Sound {
       this.burst(1900 * hz, 2, k * 0.7, 0.04, "bandpass", pan, late, room)
     }
   }
+  // The middle of the strings: a brighter crack on top of the hit, and a note that
+  // climbs with `run`, the clean hits in a row.
+  sweet(stroke: Stroke, x: number, run: number) {
+    const v = VOICES[stroke], g = 0.35 + 0.65 * v.level, hz = 1180 * 2 ** (SCALE[Math.min(run, SCALE.length) - 1] / 12), pan = x / 5
+    this.burst(7400, 0.7, g * 0.5, 0.02, "highpass", pan, 0, 0.3)
+    this.tone(hz, hz, g * 0.17, 0.34, "sine", pan, 0.004, 0.5)
+    this.tone(hz * 2.76, hz * 2.74, g * 0.06, 0.16, "sine", pan, 0.004, 0.3)
+    if (v.body) this.tone(120, 46, g * 0.5, 0.2, "sine", pan)
+  }
   // The machine: a servo whirr and a puff.
   launch(speed: number, x: number) { const p = Math.min(1, speed / 60); this.burst(520 + 500 * p, 0.9, 0.35 + 0.3 * p, 0.07, "bandpass", x / 5); this.tone(190 + 90 * p, 70, 0.3, 0.09, "triangle", x / 5) }
   // Called 0.07 s before contact, so the rush of air peaks as the strings meet the cork.
@@ -153,11 +166,38 @@ export class Sound {
   squeak(x: number) { const f = 1700 + Math.random() * 900; this.tone(f, f * (0.75 + Math.random() * 0.5), 0.022, 0.05 + Math.random() * 0.05, "sawtooth", x / 5) }
   thud(x: number) { this.tone(130, 60, 0.35, 0.09, "sine", x / 5); this.burst(420, 0.7, 0.14, 0.05, "lowpass", x / 5) }
   click() { this.tone(660, 880, 0.08, 0.05, "triangle") }
+  // Raises the murmur by `by` within `rise` seconds, and lets it fall back from `hold` on.
+  private swell(by: number, rise: number, hold: number, fall: number) {
+    const t = this.c!.currentTime, g = this.crowd.gain
+    this.murmur = MURMUR
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t)
+    g.linearRampToValueAtTime(MURMUR + by, t + rise); g.setTargetAtTime(MURMUR, t + hold, fall)
+    this.busy = t + hold + fall * 2
+    return t
+  }
+  /** How loud the hall murmurs between its cheers: 0 holds its breath, 1 is as usual, more is excitement. Asked every frame. */
+  mood(level: number) {
+    const c = this.c, to = MURMUR * level
+    if (!c || c.currentTime < this.busy || Math.abs(to - this.murmur) < MURMUR * 0.15) return
+    this.murmur = to
+    this.crowd.gain.cancelScheduledValues(c.currentTime); this.crowd.gain.setTargetAtTime(this.murmur, c.currentTime, 0.7)
+  }
+  // Hundreds of open mouths: "ooh" rises, "aww" sinks.
+  gasp(power: number, up: boolean) {
+    const c = this.c; if (!c) return
+    const t = this.swell(0.07 * power, 0.12, 0.35, 0.4), len = up ? 0.75 : 1.05
+    for (const [f, q, g] of up ? [[430, 5, 1], [820, 6, 0.55]] : [[560, 5, 1], [980, 6, 0.6]]) {
+      const n = new AudioBufferSourceNode(c, { buffer: this.noise }), b = new BiquadFilterNode(c, { type: "bandpass", frequency: f, Q: q }), a = new GainNode(c, { gain: 0 })
+      b.frequency.setValueAtTime(f, t); b.frequency.linearRampToValueAtTime(f * (up ? 1.18 : 0.72), t + len)
+      a.gain.setValueAtTime(0.0005, t); a.gain.exponentialRampToValueAtTime(0.5 * power * g, t + len * 0.3); a.gain.exponentialRampToValueAtTime(0.0005, t + len)
+      n.connect(b).connect(a); this.place(a, 0, 0.6); n.start(t, Math.random() * 1.5, len + 0.02)
+    }
+  }
+  // Your own heart, when one point may end it.
+  heart() { for (const [d, g] of [[0, 0.5], [0.17, 0.32]]) this.tone(72, 40, g, 0.16, "sine", 0, d) }
   cheer(power: number) {
     const c = this.c; if (!c) return
-    const t = c.currentTime, g = this.crowd.gain
-    g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.05, g.value), t)
-    g.linearRampToValueAtTime(0.05 + 0.34 * power, t + 0.16); g.setTargetAtTime(0.05, t + 0.5 + power, 0.75)
+    this.swell(0.34 * power, 0.16, 0.5 + power, 0.75)
     for (let i = 0; i < 26 * power; i++) this.burst(1500 + Math.random() * 1500, 1.6, 0.05 + 0.05 * Math.random(), 0.022, "bandpass", Math.random() * 2 - 1, 0.15 + Math.random() * 1.7)
   }
 }

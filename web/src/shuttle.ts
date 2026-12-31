@@ -10,6 +10,7 @@ export class Shuttle {
   private trail: THREE.Mesh
   private pts: THREE.Vector3[] = Array.from({ length: N }, () => new THREE.Vector3())
   private heat = { value: 0 }
+  private gold = { value: 0 }
   private ring: THREE.Mesh
   private dot: THREE.Mesh
   private shade: THREE.Mesh
@@ -50,9 +51,9 @@ export class Shuttle {
     tg.setAttribute("a", new THREE.Float32BufferAttribute(Array.from({ length: N * 2 }, (_, i) => 1 - (i >> 1) / (N - 1)), 1))
     tg.setIndex(Array.from({ length: N - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat())
     this.trail = new THREE.Mesh(tg, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uHeat: this.heat },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uHeat: this.heat, uGold: this.gold },
       vertexShader: "attribute float a; varying float vA; void main(){ vA = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: "uniform float uHeat; varying float vA; void main(){ vec3 c = mix(vec3(.55,.75,1.), vec3(1.,.55,.18), uHeat); gl_FragColor = vec4(c, vA * vA * mix(.16, .75, uHeat)); }",
+      fragmentShader: "uniform float uHeat, uGold; varying float vA; void main(){ vec3 c = mix(mix(vec3(.55,.75,1.), vec3(1.,.55,.18), uHeat), vec3(1.,.85,.3), uGold * .8); gl_FragColor = vec4(c, vA * vA * mix(mix(.16, .75, uHeat), .8, uGold * .6)); }",
     }))
     this.trail.frustumCulled = false
     const flat = (m: THREE.Mesh) => { m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.renderOrder = 2; scene.add(m); return m }
@@ -64,6 +65,8 @@ export class Shuttle {
   }
 
   reset(b: Body) { this.pts.forEach(p => p.set(b.x, b.y, b.z)) }
+  /** A clean hit leaves a golden trail, up to the next hit. */
+  shine(on: boolean) { this.gold.value = Number(on); (this.trail.material as THREE.Material).blending = on ? THREE.NormalBlending : THREE.AdditiveBlending }
 
   update(dt: number, b: Body, ahead: number, live: boolean, held: boolean, cam: THREE.Camera, mark: { x: number, z: number, t: number, ok: boolean } | null) {
     const p = this.group.position.set(b.x + b.vx * ahead, Math.max(0.03, b.y + b.vy * ahead), b.z + b.vz * ahead)

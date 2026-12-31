@@ -9,6 +9,8 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 80)
   readonly arena
   shake = 0
+  punch = 0   // degrees the view is narrower for a moment
+  private fov = 40
   private eye = new THREE.Vector3(0, 4.4, 11.6)
   private at = new THREE.Vector3(0, 1, -1)
   private jolt = new THREE.Vector3()
@@ -47,7 +49,9 @@ export class Stage {
     this.shake *= Math.exp(-9 * dt)
     c.position.copy(this.eye).add(this.jolt.set(Math.sin(this.clock * 71) * 0.05, Math.cos(this.clock * 83) * 0.05, 0).multiplyScalar(this.shake))
     c.lookAt(this.at)
-    if (Math.abs(c.fov - fov) > 0.05) { c.fov += (fov - c.fov) * k; c.updateProjectionMatrix() }
+    this.fov += (fov - this.fov) * k; this.punch *= Math.exp(-11 * dt)
+    const now = this.fov - this.punch
+    if (Math.abs(c.fov - now) > 0.02) { c.fov = now; c.updateProjectionMatrix() }
   }
 
   // Lowers the resolution when the machine cannot hold 60 frames a second.
