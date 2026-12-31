@@ -371,7 +371,7 @@ export class Play {
     // Only a replay is slow and near enough to show the shuttle turn over.
     const by = sim.players[m.hitter], flips = tape.playing && by.stroke > 0 && by.hit > 0.5
     this.shuttle.update(dt, sim.shuttle, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, !tape.playing, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed, attack: m.served < 0.5 && FLAT.includes(STROKES[m.last_stroke]) })
-    if (tape.playing || this.mode === "demo") this.marks.hide(); else this.marks.update(dt, m, me, rally && live)
+    if (tape.playing || this.mode === "demo") this.marks.hide(); else { this.marks.update(dt, m, me, rally && live); this.marks.serve(sim, live) }
     this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER)
     if (m.hits !== this.drawn) {
       this.drawn = m.hits
