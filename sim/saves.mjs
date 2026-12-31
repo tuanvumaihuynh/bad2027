@@ -36,8 +36,9 @@ function able(state) {
 }
 // The same keys twice, with saves and without: where one began, the match without it must not have played a stroke.
 // The rival smashes or drops from the back, the user stands anywhere, starts late and holds or lets go of `key`.
-async function replayed(key, held, stroke, n) {
-  const r = { saves: 0, stroke: 0 }, plain = await Sim.from(await readFile(new URL("../web/public/sim.wasm", import.meta.url))), q = plain.players[0], f = plain.m
+// With `then` that key is pressed too soon after a failed block for the first to be up.
+async function replayed(key, held, stroke, n, then = 0) {
+  const r = { saves: 0, stroke: 0, after: 0, lost: 0 }, plain = await Sim.from(await readFile(new URL("../web/public/sim.wasm", import.meta.url))), q = plain.players[0], f = plain.m
   let seed = 1
   const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
   for (let k = 0; k < n; k++) {
@@ -47,15 +48,18 @@ async function replayed(key, held, stroke, n) {
     setM({ phase: 1, hitter: 0, served: 0, rally: 4, last_stroke: 8, timer: 0 }); setS({ x, y: 2.7, z: -4.6, vx: 0, vy: 0, vz: 0 })
     setP(0, { x: (rnd() - .5)*3.4, z: 2 + rnd()*3.2, leave: 1 }); setP(1, { x, z: -5, cx: x, cy: 2.7, cz: -4.6, lead: .12, t: 0, hit: 0, charge: 1, quality: 1, stroke, aim_x: (rnd() - .5)*1.9 })
     plain.raw().set(sim.raw()); plain.raw()[6 + 2*Object.keys(p).length + Object.keys(m).indexOf("plain")] = 1
-    let done = false, met = false
+    let done = false, met = false, late = 0, whiffs = f.whiffs
     for (let i = 0; i < 260; i++) {
       const near = f.cue < 8, on = f.hitter === 1 && f.phase === 1 && i/120 > wait
       done ||= !held && near && f.cue <= off
-      keys.push(on ? to(near ? f.spot_x : f.land_x, near ? f.spot_z : f.land_z, q) | (done ? 0 : key) : 0)
+      keys.push(on ? to(near ? f.spot_x : f.land_x, near ? f.spot_z : f.land_z, q) | (done || late > 7 ? 0 : key) | (late > 4 && late < 14 ? then : 0) : 0)
       const hits = f.hits
       plain.step(keys[i]); met ||= hits > 0 && f.hits > hits && f.hitter === 0
+      if (late || then && f.whiffs > whiffs) late++
     }
-    if (keys.some(k => { sim.step(k); return p.save > 0 })) { r.saves++; r.stroke += met }
+    let saved = false, hit = false
+    for (const k of keys) { const hits = m.hits; sim.step(k); saved ||= p.save > 0; hit ||= hits > 0 && m.hits > hits && m.hitter === 0 }
+    r.saves += saved; r.stroke += saved && met; r.after += met && late > 4; r.lost += met && !hit && !saved
   }
   return r
 }
@@ -120,16 +124,18 @@ function practice() {
   console.log(`practice: ${late} blocks came too late, ${saves} saves after them`)
   assert(late > 5)
 }
-if (workerData?.key) parentPort.postMessage([await replayed(workerData.key, true, 5, 800), await replayed(workerData.key, false, 5, 800), await replayed(workerData.key, true, 4, 800), await replayed(workerData.key, false, 4, 800)])
+if (workerData?.key) parentPort.postMessage([await replayed(workerData.key, true, 5, 800), await replayed(workerData.key, false, 5, 800), await replayed(workerData.key, true, 4, 800), await replayed(workerData.key, false, 4, 800), await replayed(DROP, true, 5, 800, workerData.key === DROP ? 0 : workerData.key)])
 else if (!isMainThread) parentPort.postMessage({ ...run(workerData.level, workerData.n), drop: tricked(workerData.level, 4, 600), smash: tricked(workerData.level, 5, 600) })
 else {
   const n = Number(process.argv[2] || 40)
   const work = workerData => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData }).on("message", ok).on("error", no))
   const [again, all] = await Promise.all([Promise.all([DROP, CLEAR, SMASH].map(key => work({ key }))), Promise.all([0, 1, 2].map(level => work({ level, n })))])
   for (const [i, key] of ["J", "K", "L"].entries()) {
-    const [held, tapped, drop, short] = again[i]
-    console.log(`the same keys without saves, ${key}: at smashes ${held.stroke} of ${held.saves} saves took a stroke's place held, ${tapped.stroke} of ${tapped.saves} let go; at drops ${drop.stroke} of ${drop.saves} and ${short.stroke} of ${short.saves}`)
-    assert(again[i].every(r => !r.stroke), "a save took the place of an ordinary stroke")
+    const [held, tapped, drop, short, then] = again[i]
+    console.log(`the same keys without saves, ${key}: at smashes ${held.stroke} of ${held.saves} saves took a stroke's place held, ${tapped.stroke} of ${tapped.saves} let go; at drops ${drop.stroke} of ${drop.saves} and ${short.stroke} of ${short.saves}; pressed after a failed block ${then.lost} of ${then.after} strokes lost, ${then.stroke} to a save`)
+    // A dive that began before the second key went down is no fault.
+    assert(again[i].every(r => (r === then || !r.stroke) && !r.lost), "a save took the place of an ordinary stroke")
+    assert(key === "J" || then.after > 5, "these must be strokes after a failed block")
     assert(drop.saves > 3 && (key === "J" ? held.saves > 10 : !held.saves && !tapped.saves), "against a smash only J saves")
   }
   const say = t => !t.n ? "nothing" : `${(t.n/n).toFixed(1)} a match ${JSON.stringify(t.kinds)}, met ${pct(t.met, t.n)}, in ${pct(t.in, t.n)}, point won ${pct(t.won, t.n)}, against smashes ${t.hard}`

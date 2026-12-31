@@ -75,12 +75,12 @@ A rival sent the wrong way needs a moment to turn. The same trick again soon is 
 in between make it work again. Guile says how well a player does all this. At Ace the computer feints back now and then. Watch its racket: for a false
 shot it goes up a moment early and waits. Against a friend nobody is made to stumble: they only see what you show.
 
-Nothing else needs a key: run at a shuttle that is just out of reach with a shot held, and the player may still save it.
-They throw themselves at a low one ahead or to the side, play one that has gone over them between the legs, and one at
-the wrong hip behind the back. That only happens when no ordinary stroke gets there any more. Against a smash only J does it: keep it down
-and keep running after the block has failed. The reply is weak, a dive
-costs stamina and about 1.2 seconds on the floor, and nobody dives from a standstill. The computer does it seldom, more
-the better it is, and never against a smash or a kill.
+Nothing else needs a key: run at a shuttle that is just out of reach with a shot held, and the player may
+still save it. They throw themselves at a low one ahead or to the side, play one that has gone over them
+between the legs, and one at the wrong hip behind the back. That only happens when no ordinary stroke gets
+there any more. Against a smash only J does it: keep it down and keep running after the block has failed.
+The reply is weak, a dive costs stamina and about 1.2 seconds on the floor, and nobody dives from a
+standstill. The computer does it seldom, more the better it is, and never against a smash or a kill.
 
 A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
 hangs. Aim a clear long and it flies low and fast: worth most when the rival is near the net. The

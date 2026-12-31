@@ -1528,6 +1528,11 @@ fn human(mut m: Match, input: u32) {
     let up = axis(input, 8, 4)
     let press = if bit(fresh_bits, 64) { B_SMASH } else if bit(fresh_bits, 32) { B_DROP } else if bit(fresh_bits, 16) { B_CLEAR } else { 0.0 }
     let swinging = p.stroke != NONE && p.hit < 0.5
+    // A failed block is over when its key comes up, another shot is pressed or the shuttle is down: a miss like any other.
+    if p.save < 0.0 && ((input & 32) == 0 || press > 0.0 || bit(input, 256) || m.phase != RALLY || m.s.y < 0.16) {
+        p.save = 0.0
+        m.whiffs += 1.0
+    }
     // Blocking a smash is a short punch, not a full swing.
     let tell = telling(m)
     if tell && m.tell < 0.5 { m.guard = 0.0; m.lock = 0.0; m.side = 0.0; p.leave = 0.0 }
@@ -1714,16 +1719,11 @@ fn human(mut m: Match, input: u32) {
             }
         }
         // Once up again, nothing is left of a save but the end of its swing.
-        if p.save < 0.0 || is_save(p) && (p.hit < 0.5 || p.down > 0.0) {
+        if is_save(p) && (p.hit < 0.5 || p.down > 0.0) {
             m.cue = 9.0
             m.lock = 0.0
             // A key that comes up on the floor plays nothing.
-            if beaten || p.hold > 0.0 && !bit(input, key_of(p.hold)) { p.hold = 0.0; p.charge = 0.0 }
-            if p.save < 0.0 && (m.s.y < 0.16 || (input & 32) == 0) {
-                p.save = 0.0
-                p.slow = 0.3
-                m.whiffs += 1.0
-            }
+            if p.hold > 0.0 && !bit(input, key_of(p.hold)) { p.hold = 0.0; p.charge = 0.0 }
             m.p0 = p
             move_player(mut m, 0.0, mx, 0.0 - up, false, false)
             return
@@ -1775,10 +1775,8 @@ fn human(mut m: Match, input: u32) {
             } else {
                 m.guard = 0.0
                 // Whoever is still running for it, key down, may yet throw themselves at it.
-                if held && (input & 15) != 0 && m.plain < 0.5 { p.save = 0.0 - 1.0 } else {
-                    p.slow = 0.3
-                    m.whiffs += 1.0
-                }
+                if held && (input & 15) != 0 && m.plain < 0.5 { p.save = 0.0 - 1.0 } else { m.whiffs += 1.0 }
+                p.slow = 0.3
             }
         }
         if p.buffer > 0.0 && p.button > 0.0 {
