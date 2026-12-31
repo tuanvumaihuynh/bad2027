@@ -58,7 +58,6 @@ export class Play {
   readonly tape: Tape
   private acc = 0
   private slow = 0
-  private joy = 0
   private replayed = true
   private good = false        // the last point is worth showing without being asked
   private snap = false        // the camera cuts back to the match instead of travelling
@@ -103,12 +102,14 @@ export class Play {
     this.seen = { lands: 0, phase: -1, up: [false, false], swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
     this.acc = this.slow = this.drawn = this.row = this.stage.punch = 0; this.run = new Run(); this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 })
-    this.tape.clear(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
+    this.tape.clear(); this.seat(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
     if (mode === "practice") this.newTarget([1.5, 4.4, 5.9])
     this.place(); this.input.clear(); this.hooks.replay()
   }
   // Clears the court for a menu that shows players of its own.
-  leave() { this.sound.mood(1); this.layer.visible = false; this.tape.stop(true); this.cast.show(); this.hooks.replay() }
+  leave() { this.layer.visible = false; this.tape.stop(true); this.seat(); this.cast.show(); this.hooks.replay() }
+  // Nobody sits between the camera of a replay and the play. Everyone is back when it ends.
+  private seat(umpire = true, judge = true) { this.stage.arena.umpire.visible = umpire; this.stage.arena.judge.visible = judge }
   // Brings it back after such a menu.
   resume() { if (!this.layer.visible) { this.layer.visible = true; this.cast.show(...this.athletes); this.place() } }
   private place() { this.sim.players.forEach((p, i) => this.athletes[i].place(p.x, p.z)); this.shuttle.reset(this.sim.shuttle); this.shuttle.shine(this.golden); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
@@ -120,7 +121,7 @@ export class Play {
   }
   // The last point can be seen again until the next rally starts.
   get canRepeat() { return this.mode === "match" && !this.tape.playing && !!this.tape.latest && this.replayed && (this.m.phase === PHASE.DEAD || this.m.phase === PHASE.SERVE) }
-  endReplay() { this.tape.stop(); this.snap = true; this.place(); this.drawn = this.m.hits; this.input.clear(); this.hooks.replay() }
+  endReplay() { this.tape.stop(); this.seat(); this.snap = true; this.place(); this.drawn = this.m.hits; this.input.clear(); this.hooks.replay() }
   // Someone who stops the picture wants to look at it, so it no longer runs off by itself.
   pauseReplay(on = !this.tape.paused) {
     if (!on && this.tape.place >= this.tape.last) this.seek(0)
@@ -171,7 +172,7 @@ export class Play {
       this.sound.hit(st, m.last_speed, m.last_quality, s.x, !mine)
       // A touch of hit-stop: the harder the hit, the longer it holds.
       this.slow = Math.min(0.06, 0.008 + m.last_speed * 0.0008)
-      if (hard && !practice) { this.stage.shake = mine ? 0.55 : 0.35; this.joy = Math.max(this.joy, 0.25) }
+      if (hard && !practice) this.stage.shake = mine ? 0.55 : 0.35
       // A hard smash that comes back makes the hall gasp.
       if (this.run.answers(m.hits) > 45 && !practice) this.sound.gasp(Math.min(1, 0.35 + m.rally / 24), true)
     }
@@ -209,10 +210,10 @@ export class Play {
       this.hooks.board()
       return
     }
-    const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14), big = worth || m.rally > 10
+    const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14)
     // The longer the rally, the longer the applause. A long one lost to a mistake gets a sigh first.
     if (m.rally >= 8 && m.winner !== m.hitter) this.sound.gasp(0.8, false)
-    this.sound.cheer(worth ? 1 : Math.min(1, 0.4 + m.rally / 20)); this.joy = big ? 1 : 0.35
+    this.sound.cheer(worth ? 1 : Math.min(1, 0.4 + m.rally / 20))
     this.replayed = this.mode !== "match"; this.good = worth
     if (this.mode !== "demo") { this.hooks.board(); this.hooks.say(m.land_in ? t("In") : this.verdict(), m.winner === 0 ? "good" : "bad", false) }
   }
@@ -250,7 +251,7 @@ export class Play {
         this.hooks.board()
         if (atMatchPoint(m)) this.hooks.say(t("Match point"), "", true)
       }
-      if (m.phase === PHASE.OVER) { this.sound.cheer(1); this.joy = 1; if (this.mode === "demo") this.start("demo", this.picks); else { this.hooks.over(); this.hooks.replay() } }
+      if (m.phase === PHASE.OVER) { this.sound.cheer(1); if (this.mode === "demo") this.start("demo", this.picks); else { this.hooks.over(); this.hooks.replay() } }
       if (m.phase === PHASE.RALLY && this.tape.latest) { this.tape.latest = null; this.hooks.replay() }
       seen.phase = m.phase
     }
@@ -258,13 +259,9 @@ export class Play {
 
   /** One point may end the match, and it has not been played yet. */
   get tense() { const m = this.told; return (this.mode === "match" || this.mode === "online") && (m.phase === PHASE.SERVE || m.phase === PHASE.RALLY) && !this.tape.playing && atMatchPoint(m) }
-  // The hall follows the match: it warms up in a long rally, and holds its breath before the point that may end it.
+  // Before the point that may end the match only your own heart is heard.
   private feel(dt: number) {
-    const { m, tense } = this, long = this.mode !== "practice" && m.phase === PHASE.RALLY ? Math.min(1, Math.max(0, (m.rally - 5) / 13)) : 0
-    // Known as soon as the last point is over, so the applause for it sinks into the hush.
-    const hush = m.phase !== PHASE.RALLY && (tense || m.phase === PHASE.DEAD && this.mode !== "practice" && this.mode !== "demo" && atMatchPoint(this.told))
-    this.sound.mood(hush ? 0.25 : 1 + 2.2 * long)
-    this.joy = Math.max(long * 0.3, this.joy - dt * 0.45)
+    const { tense } = this
     this.beat = tense ? this.beat - dt : 0.4
     if (this.beat <= 0) { this.beat += BEAT; this.sound.heart() }
   }
@@ -300,7 +297,7 @@ export class Play {
     if (dt <= 0) return
     this.draw(dt, ahead, live)
     this.feel(dt)
-    this.stage.arena.update(dt, this.joy)
+    this.stage.arena.update(dt)
   }
 
   // A frame against a friend. Nothing here may slow the match down or stop it.
@@ -312,7 +309,7 @@ export class Play {
     this.events()
     this.draw(real, duel!.ahead, live)
     this.feel(real)
-    this.stage.arena.update(real, this.joy)
+    this.stage.arena.update(real)
   }
 
   private draw(dt: number, ahead: number, live: boolean) {
@@ -369,11 +366,10 @@ export class Play {
       this.ball.setFromVector3(this.eye.set(t.clip.side * 5.6, 1.3, 1.6 + s.z * 0.35).sub(this.at))
       this.ball.theta += yaw; this.ball.phi = Math.max(0.12, this.ball.phi - pitch); this.ball.radius *= zoom
       this.eye.setFromSpherical(this.ball).add(this.at); this.eye.y = Math.max(0.2, this.eye.y)
-      st.arena.chair.visible = !own && t.clip.side < 0
+      this.seat(!own && t.clip.side < 0, !own && t.clip.side > 0)
       st.frame(real, this.eye, this.at, 46, t.fresh ? 1e3 : own ? 16 : 7)
       return
     }
-    st.arena.chair.visible = true
     st.frame(real, this.eye.set(me.x * 0.15, 8.6, 15.3 + me.z * 0.1 + st.back), this.at.set(me.x * 0.12 + s.x * 0.03, Math.max(0, s.y - 3.2) * 0.09, 0.5 + me.z * 0.12), 36, this.snap ? 1e3 : 5, this.tense && s.y < 3.2 ? 2 : 0)
     this.snap = false
   }
