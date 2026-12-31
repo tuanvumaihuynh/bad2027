@@ -1,12 +1,16 @@
-// The browser's way to a friend: a room on the server, and a data channel through Cloudflare's
-// SFU once that is set up. Packets go over the room's WebSocket until then, and whenever the
-// channel falls silent.
+// The browser's ways to a friend: a room on the server, and a data channel through Cloudflare's
+// SFU once that is set up. Which of the two is quicker changes by the hour and by the provider, so
+// packets take both and whichever comes first counts. If one way fails the other goes on.
 import { AWAY_MS, CHANNEL, CODE, DELIVERY, type ToPlayer, type ToRoom } from "./protocol"
 import { t, told } from "../words"
 
 const SERVER = import.meta.env.VITE_ROOMS ?? "https://bad2027-online.vumht.workers.dev"
-const SILENT = 400          // ms without a packet before the WebSocket carries them as well
-const MATCH = 1, PING = 2, PONG = 3, AWAY = 4, DEAF = 5   // the first byte of a packet
+const MATCH = 1, PING = 2, PONG = 3, AWAY = 4, MARK = 5, GOT = 6   // the first byte of a packet
+// Packets that may be on their way through the room, which takes 400 at once: those of a match, with
+// rare marks of our own, and with returned marks. Returned ones need room that nothing else can
+// fill, or two full pages would each wait for the other.
+const OPEN = 100, MARKS = 200, RETURNS = 300
+const PROBE = 5000          // ms between marks while the packets of a match are held back
 const REST = 500            // ms between packets to someone who is away
 
 export interface Ears {
@@ -33,9 +37,14 @@ export class Link {
   private ws!: WebSocket
   private pc?: RTCPeerConnection
   private channel?: RTCDataChannel
-  private heard = -1e9      // when the channel last brought something
-  private spare = 0
-  private deaf = -1e9       // when the friend last said that the channel brings them nothing
+  private count = 0
+  private put = 0           // packets given to the room, and how many of them are known to be through
+  private through = 0
+  private marked = 0        // when the last mark went out
+  private owed: ArrayBuffer | null = null   // the friend's newest mark, not returned yet for want of room
+  private here = false      // the friend's socket is open
+  private pings: number[] = []   // when each was sent
+  private ponged = -1       // the last one answered: answers come both ways, and late
   private lost = 0          // when the WebSocket broke, 0 while it works
   private known = false     // the room has let us in
   private done = false
@@ -63,7 +72,9 @@ export class Link {
       if (this.ws !== ws || this.done) return
       if (typeof ev.data !== "string") return this.hear(ev.data)
       const msg = JSON.parse(ev.data) as ToPlayer
-      if (msg.t === "hello") { known = this.known = true; this.lost = 0; this.key = msg.key }
+      if (msg.t === "hello") { known = this.known = true; this.lost = 0; this.key = msg.key; this.through = this.put }
+      // What was sent while they were gone is not on its way, and nobody returns its marks.
+      if (msg.t === "peer") { if (msg.peer?.here && !this.here) this.through = this.put; this.here = !!msg.peer?.here }
       if (msg.t === "offer") this.answer(msg.e, msg.sdp).catch(() => this.say({ t: "fail", e: msg.e }))
       else if (msg.t === "channel") this.join(msg.e, msg.id)
       else if (msg.t === "over") this.end(told(msg.why))
@@ -84,21 +95,30 @@ export class Link {
   say(msg: ToRoom) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)) }
 
   /** Tells the friend that this page is out of sight or back, and may ask the same of theirs. Over the WebSocket, because it must arrive. */
-  sayAway(away: boolean, ask = false) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(new Uint8Array([AWAY, Number(away) | Number(ask) << 1])) }
+  sayAway(away: boolean, ask = false) { if (this.ws.readyState === WebSocket.OPEN) { this.ws.send(new Uint8Array([AWAY, Number(away) | Number(ask) << 1])); this.put++ } }
 
   send(data: ArrayBuffer) {
     const now = performance.now()
     if (this.resting && now - this.sent < REST) return
     this.sent = now
-    const silent = now - this.heard >= SILENT
-    // The channel may fail one way only, and whoever is not heard cannot know that by themselves.
-    if (this.direct) { this.channel!.send(data); if (!silent && now - this.deaf >= SILENT * 3) return }
-    if (this.ws.readyState !== WebSocket.OPEN) return
+    if (this.direct) this.channel!.send(data)
     // The server counts these, so only every other one goes this way. Each repeats what is missing.
-    if (this.spare % 2 === 0) this.ws.send(data)
-    if (this.playing && this.direct && silent && this.spare % 16 === 0) this.ws.send(new Uint8Array([DEAF]))
-    this.spare++
+    if (this.count++ % 2 === 0) this.post(data)
   }
+  // A stalled WebSocket keeps all it is given and delivers it at once, which the server would take for a
+  // flood. So a mark goes along now and then, the friend returns it by either way, and too many
+  // packets since the last one returned hold back all but a rare mark.
+  private post(data: ArrayBuffer, most = OPEN) {
+    if (this.ws.readyState !== WebSocket.OPEN) return
+    const now = performance.now(), out = this.put - this.through, full = out >= most
+    if (!full) { this.ws.send(data); this.put++ }
+    if (full ? out >= MARKS || now - this.marked < PROBE : this.put % 16) return
+    const p = new DataView(new ArrayBuffer(5))
+    p.setUint8(0, MARK); p.setUint32(1, ++this.put)
+    this.ws.send(p.buffer); this.marked = now
+  }
+
+  private giveBack() { if (this.owed && this.put - this.through < RETURNS) { this.post(this.owed, RETURNS); this.owed = null } }
 
   close() { this.done = true; clearInterval(this.timer); removeEventListener("pagehide", this.hide); this.hangUp(); this.ws.close() }
   private end(why: string) { this.close(); this.on.closed(why) }
@@ -107,8 +127,8 @@ export class Link {
   private ping() {
     if (this.playing) return
     const p = new DataView(new ArrayBuffer(3))
-    p.setUint8(0, PING); p.setUint16(1, Math.round(performance.now()) & 0xffff)
-    this.spare = 0; this.send(p.buffer)
+    p.setUint8(0, PING); p.setUint16(1, this.pings.push(performance.now()) - 1)
+    this.count = 0; this.send(p.buffer)
     void this.pc?.getStats().then(all => all.forEach(s => { if (s.type === "candidate-pair" && s.nominated && s.currentRoundTripTime) this.own = s.currentRoundTripTime * 1000 }))
   }
   private hear(data: ArrayBuffer) {
@@ -118,10 +138,11 @@ export class Link {
       if (p.getUint8(1) & 2) this.sayAway(document.hidden)
       this.on.away((p.getUint8(1) & 1) === 1)
     }
-    else if (kind === DEAF) this.deaf = now
-    else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.spare = 0; this.send(data) }
-    else if (kind === PONG && p.byteLength === 3) {
-      const rtt = (Math.round(now) - p.getUint16(1)) & 0xffff
+    else if (kind === MARK && p.byteLength === 5) { p.setUint8(0, GOT); if (this.direct) this.channel!.send(data); this.owed = data; this.giveBack() }
+    else if (kind === GOT && p.byteLength === 5) { this.through = Math.max(this.through, Math.min(this.put, p.getUint32(1))); this.giveBack() }
+    else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.count = 0; this.send(data) }
+    else if (kind === PONG && p.byteLength === 3 && p.getUint16(1) > this.ponged && p.getUint16(1) < this.pings.length) {
+      const rtt = now - this.pings[this.ponged = p.getUint16(1)]
       if (rtt < 5000) this.rtt = this.rtt ? this.rtt + (rtt - this.rtt) * 0.3 : Math.max(1, rtt)
     }
   }
@@ -148,7 +169,7 @@ export class Link {
     const channel = this.channel = this.pc?.createDataChannel(CHANNEL, { negotiated: true, id, ...DELIVERY })
     if (!channel) return
     channel.binaryType = "arraybuffer"
-    channel.onmessage = ev => { if (channel === this.channel) { this.heard = performance.now(); this.hear(ev.data) } }
+    channel.onmessage = ev => { if (channel === this.channel) this.hear(ev.data) }
     channel.onopen = () => { this.rtt = 0; this.say({ t: "open", e }) }
   }
 }

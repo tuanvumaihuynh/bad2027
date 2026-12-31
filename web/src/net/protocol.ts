@@ -11,6 +11,7 @@ export function cleanName(from: unknown): string {
   return [...plain.trim()].slice(0, NAME).join("").trim()
 }
 
+export const WIRE = 2             // goes up when pages of before and after a change would misunderstand each other's packets
 export const POINTS = [11, 21]
 export const AWAY_MS = 10000      // how long someone who drops out of a match may take to come back
 export const MAX_PACKET = 256
