@@ -9,7 +9,10 @@ const ATTACKS: Stroke[] = ["smash", "kill"]
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 
 /** How far from the good spot a block still works at this speed: `lunge` times `reach` in main.blood. */
-const lunge = (p: PlayerState, speed = Math.hypot(p.vx, p.vz)) => (0.35 + 0.22 * speed) * (1 + 0.3 * (p.height - 1.78) + 0.024 * (p.defence - 5))
+const lunge = (p: PlayerState) => (0.35 + 0.22 * Math.hypot(p.vx, p.vz)) * (1 + 0.3 * (p.height - 1.78) + 0.024 * (p.defence - 5))
+
+// From this near a raised racket takes the feet of someone who only stood there to the good spot, as in main.blood.
+const SHUFFLE = 0.5
 
 export class Marks {
   readonly target: Flat
@@ -30,7 +33,7 @@ export class Marks {
     this.target = flat(new THREE.CircleGeometry(0.8, 64), 0xff9a3d, 0.55)
     this.landed = flat(new THREE.CircleGeometry(0.12, 24), 0xff3b30, 0.95)
     this.spot = flat(new THREE.CircleGeometry(RING, 64), FORE, 0.08)
-    this.best = flat(new THREE.CircleGeometry(1, 48), FORE, 0.3)
+    this.best = flat(new THREE.CircleGeometry(SHUFFLE, 48), FORE, 0.3)
     this.rim = flat(new THREE.RingGeometry(RING - 0.035, RING, 96), FORE, 0.95)
     this.closing = flat(new THREE.RingGeometry(0.965, 1, 96), 0xffffff, 0.9)
     this.dot = flat(new THREE.CircleGeometry(0.15, 28), 0xffffff, 0.95)
@@ -49,11 +52,11 @@ export class Marks {
       const rush = m.tell > 0.5 || ATTACKS.includes(STROKES[m.last_stroke]) || m.counter > 0.5, p = this.spot.position, k = this.shown ? 1 - Math.exp(-22 * dt) : 1
       p.x += (m.spot_x - p.x) * k; p.z += (m.spot_z - p.z) * k
       for (const o of [this.best, this.rim, this.closing]) o.position.copy(p)
-      // Under attack it stays the same ring, because whoever runs into it lunges the rest of the way. Standing
-      // still there is only an arm: the disc in the middle shows how far that gets, and there the block is best.
+      // Under attack it stays the same ring: the feet of whoever runs into it do the rest. Whoever only
+      // stands there gets no further than from the disc in the middle.
       const there = rush ? Math.hypot(m.spot_x - me.x, m.spot_z - me.z) < lunge(me) : m.fit === 1
       const now = Math.abs(m.cue) < 0.05 && (there || !rush)   // no green for a block that cannot work
-      this.best.visible = rush; this.best.scale.setScalar(lunge(me, 0))
+      this.best.visible = rush
       this.rim.material.color.set(m.side < 0 ? BACK : FORE)
       for (const o of [this.spot, this.best]) o.material.color.set(there ? GOOD : m.side < 0 ? BACK : FORE)
       this.spot.material.opacity = now ? 0.45 : there ? 0.22 : 0.08

@@ -18,6 +18,12 @@ const WAYS = {
   },
   mash: (t, w) => (t > w.react ? steer() | (Math.floor((t + w.phase)*16) % 2 ? w.key : 0) : 0),
   still: (t, w) => (t > w.react && Math.floor((t + w.phase)*16) % 2 ? w.key : 0),
+  // Runs until the ring is reached, stops there, and only then raises the racket.
+  stops: (t, w) => {
+    if (t <= w.react) return 0
+    if (Math.hypot(m.spot_x - p.x, m.spot_z - p.z) < .7) w.in ||= t
+    return w.in ? t > w.in + .08 ? w.key : 0 : steer()
+  },
   // One press, let go long before the shuttle comes.
   once: (t, w) => (t > w.react ? steer() | (t < w.react + .05 ? w.key : 0) : 0),
   none: () => 0,
@@ -58,7 +64,7 @@ const pc = (a, n) => Math.round(a/n*100)
 for (const level of [0, 1, 2]) {
   const got = {}
   for (const [name, key] of [["J", J], ["K", K], ["L", L]]) for (const way of Object.keys(WAYS)) {
-    if ((way === "none" || way === "once") && key !== J) continue
+    if (["none", "once", "stops"].includes(way) && key !== J) continue
     const r = got[name + " " + way] = rally(way, key, level, 300)
     console.log(level, name, way.padEnd(6), "met", `${pc(r.hit, r.n)}%`.padStart(4), "returned", `${pc(r.back, r.n)}%`.padStart(4), "| over the net at", (r.height/r.back).toFixed(2), "m, lands", (r.depth/r.back).toFixed(2), "m, timed", `${pc(r.timed, r.n)}%,`, (r.speed/r.hit).toFixed(0), "km/h", JSON.stringify(r.strokes))
   }
@@ -67,6 +73,7 @@ for (const level of [0, 1, 2]) {
   assert(back("J mash") > .8, "running in and tapping drop must defend")
   assert(back("J mash") > back("J still") + .3, "the feet must matter")
   assert(back("J still") > .1 && back("J still") < .5)
+  assert(back("J stops") > .6, "whoever runs into the ring and stops there may still block")
   assert.equal(got["J none"].hit, 0, "nothing defends itself")
   assert(back("J timed") >= back("J mash") - .03)
   assert(got["J timed"].timed > .7*got["J timed"].hit && got["J mash"].timed < .1*got["J mash"].hit, "timing is a skill, not luck")

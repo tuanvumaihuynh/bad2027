@@ -35,7 +35,9 @@ assert.throws(() => init(5, .5), "only levels of the menu can be played")
 // The ring turns green by the same reach as the block has.
 {
   const read = f => readFile(new URL(f, import.meta.url), "utf8"), numbers = (s, from) => s.slice(s.indexOf(from)).match(/0\.35 \+ ([\d.]+)/)[1]
-  assert.equal(numbers(await read("../web/src/marks.ts"), "const lunge"), numbers(await read("src/main.blood"), "fn lunge"))
+  const marks = await read("../web/src/marks.ts"), blood = await read("src/main.blood")
+  assert.equal(numbers(marks, "const lunge"), numbers(blood, "fn lunge"))
+  assert.equal(marks.match(/SHUFFLE = ([\d.]+)/)[1], blood.match(/SHUFFLE: f64 = ([\d.]+)/)[1], "and the disc in it shows the reach of someone who stands")
 }
 done("one table of levels")
 
