@@ -31,6 +31,7 @@ export class Shuttle {
   private dir = new THREE.Vector3(0, -1, 0)    // the way of the flight
   readonly cork = this.dir.clone()             // where the cork points
   private hit: number | null = null            // the stroke that is flying, and how it began:
+  private turned = 0                           // the last stroke that turned it over
   private tip = 0                              // the angle between the two at contact
   private axis = new THREE.Vector3(1, 0, 0)
   private spin = 0
@@ -83,18 +84,20 @@ export class Shuttle {
   }
 
   /** Starts the trail again. After a `cut` the stroke on the way was not seen to begin. */
-  reset(b: Body, cut = false) { this.pts.forEach(p => p.set(b.x, b.y, b.z)); if (cut) this.hit = null }
+  reset(b: Body, cut = false) { this.pts.forEach(p => p.set(b.x, b.y, b.z)); if (cut) { this.hit = null; this.turned = 0 } }
   /** A clean hit leaves a golden trail, up to the next hit. */
   shine(on: boolean) { this.gold.value = Number(on); (this.trail.material as THREE.Material).blending = on ? THREE.NormalBlending : THREE.AdditiveBlending }
 
   update(dt: number, b: Body, ahead: number, live: boolean, held: boolean, cam: THREE.Camera, mark: { x: number, z: number, t: number, ok: boolean } | null, struck: Struck) {
     const p = this.group.position.set(b.x + b.vx * ahead, Math.max(0.03, b.y + b.vy * ahead), b.z + b.vz * ahead)
     const speed = Math.hypot(b.vx, b.vy, b.vz)
-    if (held) this.cork.copy(HELD)
+    if (held) { this.cork.copy(HELD); this.hit = struck.n }
     else if (live && speed > 0.5) {
       const v = new THREE.Vector3(b.vx, b.vy, b.vz).divideScalar(speed)
       if (struck.n !== this.hit) {
-        this.tip = this.hit === null ? 0 : v.angleTo(this.cork); this.hit = struck.n; this.dir.copy(v)
+        // Online a late key can undo a stroke for a moment. When it comes again it has had its turn.
+        this.tip = this.hit === null || struck.n <= this.turned ? 0 : v.angleTo(this.cork)
+        this.hit = struck.n; this.turned = Math.max(this.turned, struck.n); this.dir.copy(v)
         if (this.axis.crossVectors(v, this.cork).lengthSq() < 1e-6) this.axis.set(v.z, 0, -v.x)
         this.axis.normalize()
       }

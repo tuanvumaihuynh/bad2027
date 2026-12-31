@@ -77,22 +77,34 @@ const draw = (s: Shuttle) => {
 }
 sim.init({ seed: 7, level: 1, style: 0, target: 11, need: 1 })
 const straight = new Shuttle(new THREE.Group()), back = new Shuttle(new THREE.Group()), late = 14, states: Float64Array[] = []
-let since = 1, hits = 0, turned = 0
+let since = 1, hits = 0, turned = 0, serves = 0
 for (let i = 0; i < 120 * 90; i++) {
   const nets = m.nets
   sim.auto(); states.push(sim.raw().slice())
   if (nets !== m.nets) since = -9   // the tape turns a shuttle in its own way
   if (m.hits !== hits) { hits = m.hits; since = 0 } else since += STEP
+  if (m.phase === PHASE.SERVE && m.timer < STEP * 1.5) straight.reset(sim.shuttle, true)   // as at the end of a replay
   const off = draw(straight)
   // Online a late key goes back to before the hit and plays forward again, between two frames.
   if (i > late && Math.abs(since - 0.06) < STEP / 2) for (let k = late; k >= 0; k--) { sim.restore(states[i - k]); if (k === late || k === 0) draw(back) } else draw(back)
   if (m.phase !== PHASE.RALLY || since < 0) continue
   if (since === 0 && off > 1.2) turned++
+  if (since === 0 && m.served > 0.5) { serves++; assert(off > 1.2, `serve ${serves} turns over too, after a replay as well`) }
   if (since > 0.12) assert(off < 0.75, `the cork leads after the turn, not ${off.toFixed(2)} rad off, ${since.toFixed(2)} s after the hit`)
   if (since > 0.4) assert(off < 0.2, `and is steady by then, not ${off.toFixed(2)} rad off`)
-  if (since > 0.2) assert(back.cork.angleTo(straight.cork) < 0.12, "going back does not turn it over again")
+  if (since > 0.35) assert(back.cork.angleTo(straight.cork) < 0.12, "going back ends in the same picture")
 }
-assert(turned > 30, `the racket sends it off feathers first: ${turned} of ${hits} hits`)
+assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${turned} of ${hits} hits`)
+{
+  // A hit that a late key undoes for a moment, and that comes after all.
+  const hitsAt = (i: number) => { sim.restore(states[i]); return m.phase === PHASE.RALLY ? m.hits : 0 }
+  const at = states.findIndex((_, i) => i > 600 && hitsAt(i - 60) > 1 && hitsAt(i) === hitsAt(i - 1) + 1), s = new Shuttle(new THREE.Group())
+  const show = (i: number) => { sim.restore(states[i]); return draw(s) }
+  for (let i = at - 60; i < at; i++) show(i)
+  assert(show(at) > 1.2, "it turns over when first seen")
+  for (let i = at - 6; i < at; i++) show(i)
+  for (let i = at; i < at + 20; i++) assert(show(i) < 0.3, "and not again")
+}
 
 // ---- A replay slows down round the hit, and is no longer than it was ----
 {
@@ -107,6 +119,6 @@ assert(turned > 30, `the racket sends it off feathers first: ${turned} of ${hits
     before = sim.raw().slice(0, 3)
   }
   assert(slowest < 0.15 && at > 0.6, "slow at the hit, quick elsewhere")
-  assert(real > 3 && real < 7.5, `a replay takes a few seconds, not ${real.toFixed(1)}`)
+  assert(real > 3 && real < 5.5, `a replay takes a few seconds, not ${real.toFixed(1)}`)
 }
 console.log("all checks passed")
