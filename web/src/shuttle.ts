@@ -4,6 +4,9 @@ import type { Body } from "./sim"
 
 const N = 22
 
+// How the cork points in the server's hand, and how much larger than life the shuttle is drawn.
+export const HELD = new THREE.Vector3(0.15, -1, 0.1).normalize(), SCALE = 1.45
+
 export class Shuttle {
   readonly group = new THREE.Group()
   private body = new THREE.Group()
@@ -41,7 +44,7 @@ export class Shuttle {
     for (const [r, y] of [[0.0162, 0.002], [0.0196, -0.008]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0007, 5, 32), thread); t.rotation.x = Math.PI / 2; t.position.y = y; this.body.add(t) }
     this.body.add(cork, band, feathers)
     // A little larger than life, so it reads from the far end of the court.
-    this.body.scale.setScalar(1.45)
+    this.body.scale.setScalar(SCALE)
     this.body.traverse(o => { o.castShadow = true })
     this.group.add(this.body)
 
@@ -68,7 +71,7 @@ export class Shuttle {
   update(dt: number, b: Body, ahead: number, live: boolean, held: boolean, cam: THREE.Camera, mark: { x: number, z: number, t: number, ok: boolean } | null) {
     const p = this.group.position.set(b.x + b.vx * ahead, Math.max(0.03, b.y + b.vy * ahead), b.z + b.vz * ahead)
     const speed = Math.hypot(b.vx, b.vy, b.vz)
-    if (held) this.dir.set(0.15, -1, 0.1).normalize()
+    if (held) this.dir.copy(HELD)
     else if (live && speed > 0.5) {
       // The cork swings round to lead within a few hundredths of a second.
       const v = new THREE.Vector3(b.vx, b.vy, b.vz).divideScalar(speed)

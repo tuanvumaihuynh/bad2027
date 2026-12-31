@@ -10,6 +10,7 @@ import { gripsFor, type Grip } from "./grip"
 import { dress } from "./kit"
 import { OUTFITS, plain, type Kit } from "./outfits"
 import { makeRacket, SWEET } from "./racket"
+import { HELD, SCALE } from "./shuttle"
 import { PLAYERS, type PlayerId, type RacketId } from "./roster"
 
 const V = THREE.Vector3, Q = THREE.Quaternion
@@ -76,6 +77,14 @@ export interface Foot { pos: Vec, yaw: number, t: number, dur: number, goal: Vec
 
 export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number }
 
+// The free hand before a serve: thumb and first finger pinch a feather near its tip. Fitted to the skin of
+// a man's and a woman's hand. `rim` is that place on the shuttle: out from its axis, and up from its middle.
+const PINCH = {
+  index: [-6.9, 60.7, 36.3, -4.3], thumb: [0.8, -8, -1.9, 32.7, 29.5],   // degrees: sideways and three bends; saddle joint and two bends
+  hand: new Q().setFromEuler(new THREE.Euler(-50.6 * rad, 238.7 * rad, -5.9 * rad, "YZX")),
+  rim: [0.0325, 0.046], round: 274.8 * rad, wrist: new V(0.138, 0.063, -0.044),
+}
+
 // What player i needs to know about the match to pick a pose.
 export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1): Scene {
   const m = sim.m, o = sim.players[1 - i], s = sim.shuttle, live = m.phase === PHASE.RALLY, incoming = live && m.hitter !== i
@@ -127,8 +136,9 @@ export class Athlete {
   private swayV = new V()
   private lastV = new V()
   private free = fromAuthor(new V(), READY.off)
-  private pinch = new V()  // where the free hand holds the shuttle before a serve
+  private pinch = new V()  // where the wrist of the free hand is when it holds the shuttle
   private pinched = 0
+  private lean = new Q()
   private bends = new Map<string, Vec>()   // last bend direction of each limb
   private ease = 1
   private dt = 0.01
@@ -240,11 +250,18 @@ export class Athlete {
     return j
   }
 
-  // Closes the free hand.
+  // Closes the free hand by `amount`, or as far as `pinched` says round a feather.
   private curl(amount: number) {
+    const w = this.pinched, turn = new Q(), { index, thumb } = PINCH
     for (const f of ["index", "middle", "ring", "pinky"]) for (const n of [1, 2, 3]) {
-      const j = this.g(`f_${f}0${n}L`), spread = f === "pinky" ? 1.1 : 0.8
-      j.bone.quaternion.copy(j.local).multiply(new Q().setFromAxisAngle(new V(0, 0, -1).applyQuaternion(j.rest.clone().invert()), amount * spread * (n === 1 ? 0.85 : 1)))
+      const j = this.g(`f_${f}0${n}L`), own = f === "index" ? w : 0, bend = amount * (f === "pinky" ? 1.1 : 0.8) * (n === 1 ? 0.85 : 1)
+      j.bone.quaternion.copy(j.local)
+      if (n === 1) j.bone.quaternion.multiply(turn.setFromAxisAngle(Z, index[0] * rad * own))
+      j.bone.quaternion.multiply(turn.setFromAxisAngle(X, bend + (index[n] * rad - bend) * own))
+    }
+    for (const n of [1, 2, 3]) {
+      const j = this.g(`thumb0${n}L`), q = n === 1 ? new Q().setFromEuler(new THREE.Euler(thumb[0] * rad, thumb[1] * rad, thumb[2] * rad)) : new Q().setFromAxisAngle(X, thumb[n + 1] * rad)
+      j.bone.quaternion.copy(j.local).multiply(turn.identity().slerp(q, w))
     }
   }
 
@@ -347,7 +364,8 @@ export class Athlete {
     if (act) mix(this.idle, act.key, act.key, 0)
     if (this.weight > 0.01) mix(pose, pose, this.idle, this.weight)
     const fist = damp(this.fist, act?.fist ?? 0, 12, dt)
-    if (Math.abs(fist - this.fist) > 1e-3) { this.fist = fist; this.curl(0.42 + fist * 0.95) }
+    const holding = sc.phase === PHASE.SERVE && sc.serving && p.hit < 0.5, pinched = holding && this.pinched > 0.999 ? 1 : damp(this.pinched, holding ? 1 : 0, 14, dt)
+    if (Math.abs(fist - this.fist) > 1e-3 || Math.abs(pinched - this.pinched) > 1e-4) { this.fist = fist; this.pinched = pinched; this.curl(0.42 + fist * 0.95) }
     // Shape up early for a low shuttle: the racket goes out to the side it will pass.
     const near = !swinging && sc.reachIn < 0.5 ? smooth(0.5, 0.2, sc.reachIn) * 0.7 : 0
     this.prep = damp(this.prep, near, 14, dt)
@@ -491,17 +509,20 @@ export class Athlete {
     off.addScaledVector(reachOut.clampLength(0, 8 * dt), 1)
     // It travels with the body, and never folds into the shoulder.
     const hold = new V().addVectors(this.pelvis, this.give).setY(clamp(this.pelvis.y + this.give.y - this.hips + 0.09, -0.4, 0.1)).multiplyScalar(0.9).add(off)
-    // Before a serve it holds the shuttle by the feathers, at a height that is the same for tall and short.
-    const holding = sc.phase === PHASE.SERVE && sc.serving && p.hit < 0.5
-    this.pinched = damp(this.pinched, holding ? 1 : 0, 14, dt)
-    if (holding) this.toLocal(this.pinch, sc.shuttle).add(this.t5.set(0.14, 0.09, -0.09))
+    // Before a serve it holds the shuttle, which hangs at the same height for tall and short.
+    if (holding) {
+      // The hand leans with the shuttle, whose cork points the same way on both sides of the net.
+      const [out, up] = PINCH.rim, k = SCALE / this.size, w = s * this.hand * this.size
+      this.lean.setFromUnitVectors(this.t5.set(0, -1, 0), this.pinch.set(HELD.x * w, HELD.y, HELD.z * s * this.size))
+      this.pinch.set(Math.sin(PINCH.round) * out, up, Math.cos(PINCH.round) * out).multiplyScalar(k).add(PINCH.wrist).applyQuaternion(this.lean).add(this.toLocal(this.t5, sc.shuttle))
+    }
     if (this.pinched > 0.01) hold.lerp(this.pinch, this.pinched)
     const la = this.g("upper_armL"); la.p.copy(la.len).applyQuaternion(la.parent!.q).add(la.parent!.p)
     const gapL = new V().subVectors(hold, la.p), room = 0.26 - gapL.length()
     if (room > 0) hold.add(new V(0.3, -0.5, 0.8).multiplyScalar(room * 1.3))
     this.limb("upper_armL", "forearmL", hold, this.elbowL(hold), new V(0, 0, -1), this.arm, true)
     const fl = this.g("forearmL")
-    this.put("handL", new Q().copy(fl.q).multiply(fl.rest.clone().invert()).multiply(new Q().setFromAxisAngle(X, 0.5)).multiply(this.g("handL").rest))
+    this.put("handL", new Q().copy(fl.q).multiply(fl.rest.clone().invert()).multiply(new Q().setFromAxisAngle(X, 0.5)).slerp(this.q3.multiplyQuaternions(this.lean, PINCH.hand), this.pinched).multiply(this.g("handL").rest))
 
     // ---- Head ----
     const eye = this.toLocal(new V(), sc.shuttle)
