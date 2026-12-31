@@ -7,6 +7,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete, sceneFor, type Scene } from "../src/athlete"
 import { PLAYERS, type PlayerId } from "../src/roster"
 import { PHASE, Sim, STEP, type PlayerState } from "../src/sim"
+import { squeak } from "../src/squeak"
 ;(globalThis as any).self = globalThis
 let dice = Number(process.argv[2] ?? 1); Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
@@ -24,7 +25,7 @@ for (const [id, facing, back] of RUNNERS) for (const [v, push] of [[3.4, 14], [4
   const a = body(id, facing), p = still(), sc = { ...scene(), back, highFor: back }, was = a.feet.map(f => f.pos.clone()), way = `${id}, side ${facing}, turned ${back}, ${v} m/s, ${dx} ${dz}`
   settle(a, p, sc); assert.equal(a.falls.length, 0, "a player who stands is not heard")
   const rest = lean(a), most = [0, 0]
-  let steps = 0, behind = 0, aside = 0
+  let steps = 0, starts = 0, behind = 0, aside = 0
   for (let i = 0; i < 90; i++) {
     const to = i < 54 ? v : 0, on = Math.hypot(p.vx, p.vz), next = on + Math.max(-push * DT, Math.min(push * DT, to - on))
     p.vx = dx * next; p.vz = dz * next; p.x += p.vx * DT; p.z += p.vz * DT
@@ -34,14 +35,15 @@ for (const [id, facing, back] of RUNNERS) for (const [v, push] of [[3.4, 14], [4
       if (planted[k] && f.t < 0) assert(f.pos.distanceTo(was[k]) < 1e-6, `${way}: a planted foot stays`)
       behind = Math.max(behind, Math.hypot(f.pos.x - p.x, f.pos.z - p.z))
     })
-    steps += a.falls.length
-    if (i < 54) assert(a.falls.every(f => f.grip === 0), `${way}: a push straight on does not squeak`); else squeaked.set(id, (squeaked.get(id) ?? 0) + a.falls.filter(f => f.grip > 0.2).length)
+    steps += a.falls.filter(f => f.force > 0).length
+    if (i > 24 && i < 54) assert(a.falls.every(f => f.grip === 0), `${way}: an even run does not squeak`); else if (i <= 24) starts += a.falls.filter(f => f.grip > 0).length; else squeaked.set(id, (squeaked.get(id) ?? 0) + a.falls.filter(f => f.grip > 0.2).length)
     const l = lean(a), along = (l[0] - rest[0]) * dx + (l[1] - rest[1]) * dz
     aside = Math.max(aside, Math.abs((l[1] - rest[1]) * dx - (l[0] - rest[0]) * dz))
     if (i < 20) most[0] = Math.max(most[0], along); else if (i > 54) most[1] = Math.min(most[1], along)
   }
   assert(behind < 0.95, `${way}: no foot is left behind, ${behind.toFixed(2)} m`)
   assert(steps >= 6 && steps <= 18, `${way}: ${steps} steps heard`)
+  assert(starts <= 1 && (starts === 1 || push < 26), `${way}: a hard start may squeak once, not ${starts} times`)
   assert(aside < (dx && dz ? 6 : 4), `${way}: and not to the side, ${aside.toFixed(1)} degrees`)
   assert(most[0] > 5 && most[1] < -4, `${way}: leans into the start and against the stop, ${most.map(x => x.toFixed(1))} degrees`)
 }
@@ -93,10 +95,20 @@ for (const [slow, fps] of [[0.12, 60], [0.12, 120], [0.12, 240]]) {
   let steps = 0, grips = 0, rally = 0, deep = 0
   for (let i = 0; i < 60 * 60; i++) {
     sim.auto(); sim.auto(); if (sim.m.phase === PHASE.RALLY) rally += STEP * 2
-    a.forEach((b, n) => { b.update(DT, sim.players[n], sceneFor(sim, n as 0 | 1)); steps += b.falls.length; grips += b.falls.filter(f => f.grip > 0.2).length; for (const toe of ["toeL", "toeR"]) deep = Math.min(deep, b.root.position.y + b.g(toe).p.y * b.root.scale.y) })
+    a.forEach((b, n) => { b.update(DT, sim.players[n], sceneFor(sim, n as 0 | 1)); steps += b.falls.filter(f => f.force > 0).length; grips += b.falls.filter(f => f.grip > 0.2).length; for (const toe of ["toeL", "toeR"]) deep = Math.min(deep, b.root.position.y + b.g(toe).p.y * b.root.scale.y) })
   }
-  console.log(`a minute of play, ${rally.toFixed(0)} s of it rallies: ${steps} steps, ${grips} of them braking or turning`)
+  console.log(`a minute of play, ${rally.toFixed(0)} s of it rallies: ${steps} steps, ${grips} times a sole braked, turned or pushed off`)
   assert(deep > -0.006, `shoes stay on the floor in the deepest lunges, not ${(-deep * 100).toFixed(1)} cm in it`)
-  assert(grips > 5 && grips < steps * 0.6, "shoes grip in some steps, not in most")
+  assert(grips > 5 && grips < steps * 0.6, "shoes grip now and then, not in most steps")
+}
+
+// ---- The squeak: a pitch with overtones and a rough edge, in and out without a click ----
+for (const hz of [1800, 2500, 3500]) {
+  const rate = 48000, d = squeak(rate, hz, 0.1, 0), from = rate * 0.03 | 0, n = rate * 0.04 | 0
+  // The share of the sound within 100 Hz of `f`.
+  const near = (f: number) => { let sum = 0; for (let g = f - 100; g <= f + 100; g += 25) { let re = 0, im = 0; for (let i = 0; i < n; i++) { const a = 2 * Math.PI * g * i / rate; re += d[from + i] * Math.cos(a); im += d[from + i] * Math.sin(a) } sum += (re * re + im * im) * 2 / n } return sum / d.subarray(from, from + n).reduce((s, v) => s + v * v, 0) }
+  const [tone, over] = [near(hz), near(hz * 2)]
+  assert(Math.max(...d.map(Math.abs)) <= 1 && Math.abs(d[0]) < 0.05 && Math.abs(d.at(-1)!) < 0.05, `${hz} Hz: no click`)
+  assert(tone > 0.3 && tone < 0.9 && over > 0.08, `${hz} Hz: a pitch, not hiss, and no bare whistle: ${tone.toFixed(2)} on it, ${over.toFixed(2)} an octave up`)
 }
 console.log("all checks passed")

@@ -92,7 +92,7 @@ interface Arm { upper: Quat, elbow: Quat, turns: number[] }
 
 export interface Foot { pos: Vec, yaw: number, t: number, dur: number, goal: Vec, lift: number, side: number, air: Vec, pitch: number, drag: boolean }
 
-/** A shoe that has just come down: where, how hard from 0 to 1, and how far it had to brake or turn the body, which makes it squeak. */
+/** A shoe at work: where, how hard it comes down from 0 to 1 (0 while it stands and pushes off), and how much the sole has to hold, which makes it squeak. */
 export interface Fall { x: number, force: number, grip: number }
 
 export interface Scene { phase: number, serving: boolean, incoming: boolean, highFor: number, opponentContact: number, shuttle: Vec, won: number, reach: number, reachIn: number, back?: number, walk?: Walk, shape?: Stroke }   // `shape`: the shot the body shows before the swing. `back`: 1 once an overhead backhand is certain, 0.5 while it is only likely
@@ -197,6 +197,7 @@ export class Athlete {
   private swayV = new V()
   private lastV: Vec | null = new V()   // none after a cut, which is no change of speed
   private push = new V()   // the smoothed acceleration, m/s², to the left and forwards
+  private dug = false       // the standing foot is pushing off hard
   private split = 9        // seconds since the last split step, and since the last jump came down
   private down = 9
   private free = fromAuthor(new V(), READY.off)
@@ -387,7 +388,7 @@ export class Athlete {
     this.turn = this.turnV = this.backed = this.loaded = 0
     this.carry(this.heading.clone().invert()); this.heading.identity()
     this.gaze = { yaw: 0, pitch: 0 }; this.look.set(0, 1.5, 4)
-    this.lastV = null; this.push.set(0, 0, 0); this.wasUp = false; this.split = this.down = 9; this.falls.length = 0
+    this.lastV = null; this.push.set(0, 0, 0); this.wasUp = false; this.split = this.down = 9; this.falls.length = 0; this.dug = false
     this.root.position.set(x, 0, z)
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
@@ -543,7 +544,7 @@ export class Athlete {
     if (this.wasUp && !up) {
       this.sinkV += 1.7
       // Online a late key can put a player back into the air for a moment. They still land once.
-      if (this.down > 0.3) this.falls.push({ x: p.x, force: 1, grip: 0 })
+      if (this.down > 0.3) this.falls.push({ x: p.x, force: 1, grip: 0.6 })
       this.down = 0
     }
     this.wasUp = up
@@ -927,6 +928,10 @@ export class Athlete {
       return
     }
     this.flying = false
+    // The foot that stands takes the first push of a run, or of the way back.
+    const dig = this.push.length() > 14, on = this.feet.find(f => f.t < 0)
+    if (dig && !this.dug && speed < 3 && on) this.falls.push({ x: on.pos.x, force: 0, grip: 0.3 })
+    this.dug = dig
     const hip = -(pose.hip + pose.turn) * rad, c = Math.cos(hip), sn = Math.sin(hip)
     const under = swingW > 0 && !["smash", "clear", "drop", "kill", "serveHigh", "serveShort"].includes(name)
     const lunge = under && t < 0.2 ? swingW : 0
@@ -989,9 +994,10 @@ export class Athlete {
       f.pitch = Math.sin(Math.PI * Math.min(1, f.t * 1.3)) * 0.5 - smooth(0.7, 1, f.t) * (lunge > 0.3 && f.side < 0 ? 0.22 : 0)
       if (f.t >= 1) {
         f.t = -1; f.pos.y = 0
-        // A sole squeaks when it takes speed away or turns it, not when it pushes on.
-        const on = speed > 0.3 ? (this.push.x * vx + this.push.z * vz) / speed : 0, turned = Math.sqrt(Math.max(0, this.push.lengthSq() - on * on))
-        this.falls.push({ x: f.pos.x, force: clamp(0.1 + speed * 0.08 + (lunge > 0.3 && f.side < 0 ? 0.35 : 0), 0, 1), grip: speed > 0.8 ? clamp((Math.hypot(Math.min(0, on), turned) - 8) / 18, 0, 1) : 0 })
+        // A sole squeaks when it takes speed away or turns it, not in a run. The last step of a lunge
+        // always brakes, and a split step now and then slips a little.
+        const lunging = lunge > 0.3 && f.side < 0, along = speed > 0.3 ? (this.push.x * vx + this.push.z * vz) / speed : 0, turned = Math.sqrt(Math.max(0, this.push.lengthSq() - along * along))
+        this.falls.push({ x: f.pos.x, force: clamp(0.1 + speed * 0.06 + (lunging ? 0.3 : 0), 0, 0.9), grip: this.split < 0.25 && f.side < 0 ? 0.15 : speed > 0.8 ? clamp((Math.hypot(Math.min(0, along), turned) - 5) / 12 + (lunging ? 0.3 : 0), 0, 0.9) : 0 })
       }
     })
   }
