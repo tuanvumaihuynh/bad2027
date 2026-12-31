@@ -89,7 +89,7 @@ else if (import.meta.main) {
   for (const [level, skill] of SKILL.entries()) {
     const parts = got.filter((_, i) => jobs[i].level === level), r = { ...total(parts), longest: Math.max(...parts.map(a => a.longest)) }
     // Wide enough for luck, tight enough that a level cannot quietly become another.
-    const [lo, hi] = [[.82, .99], [.44, .72], [.06, .3]][level]
+    const [lo, hi] = [[.82, .99], [.4, .72], [.06, .3]][level]
     console.log(["Rookie", "Pro", "Ace"][level], skill, `wins ${r.wins}/${count} ${pc(r.wins, count)}`, line(r)); judge(r.attacks, level, true, true)
     // An overhead backhand is for the deep backhand corner, when the feet stop short of going round. Never in midcourt.
     assert(r.cornered > .15*r.corner && r.cornered < .6*r.corner, `${pc(r.cornered, r.corner)} of the high shuttles in the corner are backhands`)

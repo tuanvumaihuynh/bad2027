@@ -506,7 +506,7 @@ fn air_time(p: Player) -> f64 {
 
 // How high an overhead shuttle is met, for someone of 1.78 m. People reach up for it. The computer meets it
 // lower, and that is what keeps its smashes slower than theirs: the net leaves it less speed.
-const HIGH: f64 = 2.85
+const HIGH: f64 = 2.68
 const HIGH_CPU: f64 = 2.5
 
 @derive(Copy)
@@ -621,10 +621,11 @@ fn blunt(p: Player) -> f64 {
 }
 // Speed of a person's smash, m/s: some 240 km/h from the floor for a man with a good racket and 300 with a jump.
 fn force(p: Player, load: f64, q: f64) -> f64 {
-    (1.0 + 0.09 * p.power) * rating(p.smash) * (32.0 + 18.0 * load + 10.0 * q + 34.0 * std.f64.min(p.y, 0.5)) * blunt(p)
+    (1.0 + 0.09 * p.power) * rating(p.smash) * (35.0 + 18.0 * load + 10.0 * q + 24.0 * std.f64.min(p.y, 0.5)) * blunt(p)
 }
 // Aimed shorter than the net allows, it gives up speed down to this share. No arm makes it steeper than that.
-const FLOOR: f64 = 0.93
+const FLOOR: f64 = 0.9
+const LOW_OVER: f64 = 0.04   // m a person's smash passes lower over the tape than other shots
 
 // Steeper than this a net shot goes up and down on the spot: no speed carries it to its target.
 const STEEP: f64 = 1.1
@@ -701,9 +702,9 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let pace = (1.0 + 0.09 * p.power) * rating(p.smash)
     let l = if st == SMASH && free {
         let full = force(p, load, q)
-        let first = shuttle.steep(p.cy, full, FLOOR * full, dist, net, safe)
+        let first = shuttle.steep(p.cy, full, FLOOR * full, dist, net, safe - LOW_OVER)
         let tired = first.speed * (1.0 - 0.14 * fatigue(p))
-        if tired < first.speed { shuttle.steep(p.cy, tired, tired, dist, net, safe) } else { first }
+        if tired < first.speed { shuttle.steep(p.cy, tired, tired, dist, net, safe - LOW_OVER) } else { first }
     } else if st == SMASH {
         flat_shot(p, pace * (36.0 + 19.0 * load + 7.0 * q + 14.0 * std.f64.min(hop, 0.6)) * blunt(p), dist, net, safe)
     } else if st == KILL {
@@ -715,7 +716,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else if st == LIFT {
         shuttle.lofted(p.cy, 0.98 - 0.14 * az, dist, net, 0.3)
     } else if st == DROP {
-        shuttle.lofted(p.cy, 0.04 + rushed * 0.45 - 0.3 * std.f64.max(0.0, p.cy - 2.5) + 0.12 * pinned(p.cz), dist, net, safe + 0.03)
+        shuttle.lofted(p.cy, 0.04 + rushed * 0.45 - 0.2 * std.f64.max(0.0, p.cy - 2.5) + 0.12 * pinned(p.cz), dist, net, safe + 0.03)
     } else if st == BLOCK {
         shuttle.lofted(p.cy, std.f64.min(STEEP, 0.3 + rushed * 0.75 + sit * 0.6), dist, net, safe + 0.06)
     } else if st == SERVE_HIGH {
@@ -780,7 +781,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         // that moment it uses. Mostly it sees the smash early, and now and then it leans the wrong way first.
         // Pace, the lines and a run the other way make that worse. A jump says it a little sooner.
         let r = rand(mut m)
-        let lost = (CAUGHT - 0.3 * m.level) * hard * r * r * r
+        let lost = CAUGHT * hard * r * r * r
         o.think += READ - 0.4 * m.level - read - 0.05 * clamp(hop / 0.4, 0.0, 1.0) + lost
         if lost > 0.12 { o.want_x = o.x + (if m.land_x > o.x { -0.5 } else { 0.5 }) }
     }
@@ -852,7 +853,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
 // What a smash costs the computer: seconds until it sees one, less the better it plays, and the most it loses
 // when it is caught.
 const READ: f64 = 0.20
-const CAUGHT: f64 = 0.65
+const CAUGHT: f64 = 0.62
 // How hard a smash is to defend, about 1 for an ordinary one: its pace and weight, how near a side line it comes and
 // whether the defender is running the other way.
 fn trouble(m: Match, p: Player, o: Player, speed: f64) -> f64 {
@@ -1355,7 +1356,7 @@ fn preview(mut m: Match, from: Match, mut p: Player, st: f64) {
 fn nearest(p: Player, st: f64) -> f64 {
     if st != SMASH { return 0.0 }
     let load = std.f64.max(p.charge, 0.7)   // the mark stands still while the shot loads
-    shuttle.nearest(p.cy, FLOOR * force(p, load, 1.0), abs(p.cz), 0.1) - abs(p.cz)
+    shuttle.nearest(p.cy, FLOOR * force(p, load, 1.0), abs(p.cz), 0.1 - LOW_OVER) - abs(p.cz)
 }
 
 // A smash is given away by the swing: the spot shows a moment before the hit,
