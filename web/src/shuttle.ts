@@ -1,4 +1,5 @@
-// The shuttle, its trail and the marker that shows where it will land.
+// The shuttle, its trail and its shadow. In play it flies as a white dot, which the
+// eye finds at once near or far; its feathers show in the hand, on the floor and in replays.
 import * as THREE from "three"
 import type { Body } from "./sim"
 
@@ -7,8 +8,9 @@ const N = 22
 // How the cork points in the server's hand, and how much larger than life the shuttle is drawn.
 export const HELD = new THREE.Vector3(0.15, -1, 0.1).normalize(), SCALE = 1.45
 const NEAR = 2.4   // up to this distance it is drawn in that size, in metres through a lens of 90 degrees
+const DOT = 0.0135   // radius of the dot, as a part of half the height of the picture, seen from across the net
 
-/** The last stroke: its number in the match, the seconds since it (none when it is over, or was the machine's), its speed and whether it attacks. */
+/** The last stroke: its number in the match, the seconds since it (none when it is over, or not in a replay), its speed and whether it attacks. */
 export interface Struck { n: number, since: number, speed: number, attack?: boolean }
 // The racket sends the shuttle off feathers first. The heavy cork swings round to the front, too far, and back
 // in ever smaller swings, faster the harder the hit. This is how much of the first angle is left, one at contact.
@@ -28,17 +30,17 @@ export class Shuttle {
   private pts: THREE.Vector3[] = Array.from({ length: N }, () => new THREE.Vector3())
   private heat = { value: 0 }
   private gold = { value: 0 }
-  private ring: THREE.Mesh
-  private dot: THREE.Mesh
+  readonly arrow = { value: 1 }                // 0 where nobody has to follow the shuttle over the top of the picture
   private shade: THREE.Mesh
   private dir = new THREE.Vector3(0, -1, 0)    // the way of the flight
   readonly cork = this.dir.clone()             // where the cork points
   private hit: number | null = null            // the stroke that is flying, and how it began:
-  private turned = 0                           // the last stroke that turned it over
   private tip = 0                              // the angle between the two at contact
   private axis = new THREE.Vector3(1, 0, 0)
   private spin = 0
   private grown = 1                            // how much larger than SCALE it is drawn
+  private ball: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
+  private round: number | null = null          // how far it is a dot rather than feathers; none after a cut
 
   constructor(scene: THREE.Object3D) {
     // Cork at the origin side, feathers behind; the cork leads the flight (+Y).
@@ -74,7 +76,23 @@ export class Shuttle {
       fragmentShader: "uniform float uDark; varying vec2 p; void main(){ gl_FragColor = vec4(.01, .03, .05, uDark * smoothstep(1., .4, length(p))); }",
     }))
     this.halo.renderOrder = 4
-    this.group.add(this.body, this.halo)
+    // The dot faces the camera and lies over the trail. Over the top of the picture it leaves a small arrow at the edge.
+    this.ball = new THREE.Mesh(this.halo.geometry, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { uArrow: this.arrow },
+      vertexShader: `uniform float uArrow; varying vec2 p; varying float vOver;
+        void main(){
+          p = uv * 2. - 1.; vec4 e = modelViewMatrix * vec4(0., 0., 0., 1.), c = projectionMatrix * e; float r = length(modelMatrix[0].xyz);
+          vOver = uArrow * step(c.w, c.y); e.xy += p * r; gl_Position = projectionMatrix * e;
+          if (vOver > .5) { vec2 s = vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * r / c.w; gl_Position = vec4(c.x / c.w + p.x * s.x, 1. - s.y * 2. + p.y * s.y, 0., 1.); }
+        }`,
+      fragmentShader: `varying vec2 p; varying float vOver;
+        void main(){
+          float d = vOver > .5 ? max(abs(p.x) * .8 + p.y * .6, -p.y) - .55 : length(p) - .9, w = fwidth(d);
+          gl_FragColor = vec4(1., 1., 1., smoothstep(w, -w, d) * (vOver > .5 ? .7 : 1.));
+        }`,
+    }))
+    this.ball.renderOrder = 6; this.ball.frustumCulled = false
+    this.group.add(this.body, this.halo); scene.add(this.ball)
 
     const tg = new THREE.BufferGeometry()
     tg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 2 * 3), 3))
@@ -94,30 +112,27 @@ export class Shuttle {
         }`,
     }))
     this.trail.frustumCulled = false; this.trail.renderOrder = 5   // over the dark edge, and behind the shuttle also when that flies away
-    const flat = (m: THREE.Mesh) => { m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.renderOrder = 2; scene.add(m); return m }
-    const glow = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
-    this.ring = flat(new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), glow(0xffe14d, 0.9)))
-    this.dot = flat(new THREE.Mesh(new THREE.CircleGeometry(0.09, 24), glow(0xffe14d, 0.75)))
-    this.shade = flat(new THREE.Mesh(new THREE.CircleGeometry(0.055, 24), glow(0x000000, 0.5)))
-    scene.add(this.group, this.trail)
+    this.shade = new THREE.Mesh(new THREE.CircleGeometry(0.055, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false }))
+    this.shade.rotation.x = -Math.PI / 2; this.shade.renderOrder = 2
+    scene.add(this.group, this.trail, this.shade)
   }
 
   /** Starts the trail again. After a `cut` the stroke on the way was not seen to begin. */
-  reset(b: Body, cut = false) { this.pts.forEach(p => p.set(b.x, b.y, b.z)); if (cut) { this.hit = null; this.turned = 0 } }
+  reset(b: Body, cut = false) { this.pts.forEach(p => p.set(b.x, b.y, b.z)); if (cut) this.hit = this.round = null }
   /** A clean hit leaves a golden trail, up to the next hit. */
   shine(on: boolean) { this.gold.value = Number(on) }
 
-  update(dt: number, b: Body, ahead: number, live: boolean, held: boolean, cam: THREE.Camera, mark: { x: number, z: number, t: number, ok: boolean } | null, struck: Struck) {
+  /** `dot` is off where the feathers are to be seen in flight too. */
+  update(dt: number, b: Body, ahead: number, live: boolean, held: boolean, cam: THREE.Camera, dot: boolean, struck: Struck) {
     const p = this.group.position.set(b.x + b.vx * ahead, Math.max(0.03, b.y + b.vy * ahead), b.z + b.vz * ahead)
     const speed = Math.hypot(b.vx, b.vy, b.vz)
     if (held) { this.cork.copy(HELD); this.hit = struck.n }
     else if (live && speed > 0.5) {
       const v = new THREE.Vector3(b.vx, b.vy, b.vz).divideScalar(speed)
       if (struck.n !== this.hit) {
-        // Online a late key can undo a stroke for a moment. When it comes again it has had its turn.
-        this.tip = this.hit === null || struck.n <= this.turned ? 0 : v.angleTo(this.cork)
+        this.tip = this.hit === null || struck.since === Infinity ? 0 : v.angleTo(this.cork)
         if (this.tip) this.reset(b)   // a trail tells of one stroke, in a replay too
-        this.hit = struck.n; this.turned = Math.max(this.turned, struck.n); this.dir.copy(v)
+        this.hit = struck.n; this.dir.copy(v)
         if (this.axis.crossVectors(v, this.cork).lengthSq() < 1e-6) this.axis.set(v.z, 0, -v.x)
         this.axis.normalize()
       }
@@ -135,15 +150,21 @@ export class Shuttle {
     const view = cam.projectionMatrix.elements[5], far = Math.max(1, cam.position.distanceTo(p) / view / NEAR) ** 0.55 * (1 + 0.15 * this.heat.value)
     this.grown += ((held ? 1 : far) - this.grown) * Math.min(1, dt * 20)
     this.group.scale.setScalar(this.grown)
+    // The feathers shrink into the dot within a few frames of the serve, and open again on the floor.
+    const to = Number(dot && live), k = this.round = this.round === null ? to : to + (this.round - to) * Math.exp(-30 * dt)
+    // The dot is nearly as large on the screen near as far, only a hint larger near.
+    const away = cam.position.distanceTo(p), r = DOT * away / view * (5.5 * view / away) ** 0.2 * (1 + 0.15 * this.heat.value), { lerp } = THREE.MathUtils
+    this.ball.position.copy(p); this.ball.scale.setScalar(r * Math.sqrt(k)); this.ball.visible = k > 0.01
+    this.body.scale.setScalar(SCALE * (1 - k)); this.body.visible = k < 0.99
     const lit = Math.min(1, this.grown - 1)
-    this.feathers.emissiveIntensity = 0.22 + 0.6 * lit; this.halo.material.uniforms.uDark.value = 0.62 * lit
+    this.feathers.emissiveIntensity = 0.22 + 0.6 * lit; this.halo.material.uniforms.uDark.value = lerp(0.62 * lit, 0.5, k); this.halo.scale.setScalar(lerp(1, r * 23 / this.grown, k))
 
     for (let i = N - 1; i > 0; i--) this.pts[i].lerp(this.pts[i - 1], Math.min(1, dt * 85))
     this.pts[0].copy(p)
     const arr = this.trail.geometry.getAttribute("position") as THREE.BufferAttribute, side = new THREE.Vector3(), eye = new THREE.Vector3()
     for (let i = 0; i < N; i++) {
       const a = this.pts[Math.max(0, i - 1)], c = this.pts[Math.min(N - 1, i + 1)]
-      side.subVectors(a, c).cross(eye.subVectors(cam.position, this.pts[i])).normalize().multiplyScalar((0.032 + 0.006 * this.heat.value) * this.grown * (1 - i / N))
+      side.subVectors(a, c).cross(eye.subVectors(cam.position, this.pts[i])).normalize().multiplyScalar(lerp((0.032 + 0.006 * this.heat.value) * this.grown, r * 0.85, k) * (1 - i / N))
       arr.setXYZ(i * 2, this.pts[i].x + side.x, this.pts[i].y + side.y, this.pts[i].z + side.z)
       arr.setXYZ(i * 2 + 1, this.pts[i].x - side.x, this.pts[i].y - side.y, this.pts[i].z - side.z)
     }
@@ -154,12 +175,5 @@ export class Shuttle {
     const wide = this.grown * (1 + p.y * 0.08), along = Math.hypot(b.vx, b.vz)
     this.shade.scale.set(wide, wide * (1 + (live ? 0.05 * along : 0)), 1); this.shade.rotation.z = Math.atan2(-b.vx, -b.vz);
     (this.shade.material as THREE.MeshBasicMaterial).opacity = 0.6 / (1 + p.y * 0.3)
-    this.ring.visible = this.dot.visible = !!mark
-    if (mark) {
-      this.ring.position.set(mark.x, 0.012, mark.z); this.dot.position.set(mark.x, 0.012, mark.z)
-      this.ring.scale.setScalar(0.13 + Math.min(1.4, mark.t) * 0.55)
-      const c = mark.ok ? 0xffe14d : 0xff5a4a
-      for (const m of [this.ring, this.dot]) (m.material as THREE.MeshBasicMaterial).color.set(c)
-    }
   }
 }
