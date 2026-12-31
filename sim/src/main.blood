@@ -379,8 +379,8 @@ fn stance(i: f64, p: Player, px: f64, cx: f64, cy: f64, cz: f64, hand: f64) -> S
     let cross = sd * hand_sign(p)
     let r = (cx - px) * cross
     if cy > 1.75 && hand < 0.0 {
-        // Overhead backhand: back to the net, the shuttle on the non-racket side.
-        return Stance { x: cx - cross * clamp(r, -0.70, -0.38), z: cz + sd * 0.22, backhand: 1.0 }
+        // Overhead backhand: back to the net, the shuttle level with the body on the non-racket side.
+        return Stance { x: cx - cross * clamp(r, -0.62, -0.36), z: cz + sd * BEHIND, backhand: 1.0 }
     }
     if cy > 1.75 {
         // Overhead: under and slightly behind the shuttle.
@@ -391,6 +391,18 @@ fn stance(i: f64, p: Player, px: f64, cx: f64, cy: f64, cz: f64, hand: f64) -> S
     // At the net the last step is a lunge, with the racket far out in front.
     let far = if cz * sd < NEAR { clamp((p.z - cz) * sd, 0.55, LUNGE) } else { 0.55 }
     Stance { x: cx - cross * off, z: cz + sd * far, backhand: bh }
+}
+
+// An overhead backhand is for the deep corner on the backhand side, when the feet did not get
+// round. Everywhere else a high shuttle is taken on the forehand, round the head if need be.
+const DEEP: f64 = 4.7
+const WIDE_LEFT: f64 = 0.6
+const BEHIND: f64 = 0.04
+// `was` is the hand chosen before: a backhand stays one a little further out.
+fn cornered(p: Player, was: f64) -> bool {
+    let sd = if p.cz > 0.0 { 1.0 } else { -1.0 }
+    let keep = if was < 0.0 { 0.2 } else { 0.0 }
+    p.cz * sd > DEEP - keep && p.cx * sd * hand_sign(p) < keep - WIDE_LEFT
 }
 
 fn hop_at(p: Player, t: f64) -> f64 {
@@ -427,6 +439,8 @@ fn plan(m: Match, i: f64, button: f64, tmin: f64, tmax: f64, pref: f64, weight: 
         let hop = hop_at(p, t)
         if s.y > 2.72 + hop + (p.height - 1.78) { continue }
         if hand < 0.0 && s.y > 2.5 + (p.height - 1.78) { continue }
+        // Too far forward for an overhead backhand: let it come down, or get there earlier.
+        if hand < 0.0 && s.y > 1.75 && s.z * sd < DEEP - 0.2 { continue }
         let st = stance(i, p, p.x + p.vx * t * 0.4, s.x, s.y, s.z, hand)
         let dx = st.x - p.x
         let dz = st.z - p.z
@@ -827,6 +841,7 @@ fn bot(mut m: Match, i: f64) {
             best = cost
             bt = t
             by = s.y
+            p.cy = s.y
             p.backhand = st.backhand
             p.want_x = st.x
             p.want_z = st.z
@@ -834,8 +849,8 @@ fn bot(mut m: Match, i: f64) {
     }
     p.buffer = clamp(bt - 0.36, 0.0, 0.10)
     put(mut m, i, p)
-    // Leave the floor early enough to meet a high shuttle at the top.
-    if by > 2.35 && bt < 0.36 && bt > 0.28 && p.y <= 0.0 && p.leave > -0.5 && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.7 {
+    // Leave the floor early enough to meet a high shuttle at the top. Nobody jumps with the back to the net.
+    if p.backhand < 0.5 && by > 2.35 && bt < 0.36 && bt > 0.28 && p.y <= 0.0 && p.leave > -0.5 && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.7 {
         p.leave = -1.0
         let eager = (if i > 0.5 && m.habit_d < 0.15 { 0.95 } else { 0.25 }) + 0.2 * m.level + (if m.style == 1.0 { 0.25 } else { 0.0 })
         if rand(mut m) < eager && p.stam > 0.25 {
@@ -964,11 +979,15 @@ const NET_AIM: f64 = 5.0
 
 // Bits: 1 left, 2 right, 4 up, 8 down, 16 clear, 32 drop, 64 smash, 128 jump, 256 leave.
 // A shot button is held to load the shot and released to swing.
-// The hand on whose side of the body the shuttle comes. Running round it changes that.
+// The hand on whose side of the body the shuttle comes, in the backhand corner or when it is low.
+// Running round the shuttle changes that.
 fn own_hand(p: Player, was: f64) -> f64 {
     let r = (p.cx - p.x) * hand_sign(p)
-    let edge = if p.cy > 1.75 { -0.25 } else { -0.05 }
-    if r < edge - 0.1 * was { -1.0 } else { 1.0 }
+    if p.cy > 1.75 {
+        // Turning the back takes time, so the choice holds until the feet have clearly gone round.
+        return if cornered(p, was) && r < -0.32 - 0.16 * was { -1.0 } else { 1.0 }
+    }
+    if r < -0.05 - 0.1 * was { -1.0 } else { 1.0 }
 }
 
 // Which hand the computer uses, and anyone under attack. A forehand overhead needs the feet to get
@@ -976,7 +995,7 @@ fn own_hand(p: Player, was: f64) -> f64 {
 fn hand_for(m: Match, i: f64, p: Player, left: f64, hard: bool, was: f64) -> f64 {
     let r = (p.cx - p.x) * side(i) * hand_sign(p)
     if p.cy > 1.75 {
-        if r > -0.30 { return 1.0 }
+        if r > -0.30 || !cornered(p, was) { return 1.0 }
         let dx = r - 0.15
         let dz = p.cz + side(i) * 0.38 - p.z
         let far = std.f64.sqrt(dx * dx + dz * dz) - 0.25
@@ -1005,7 +1024,7 @@ fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32) {
         m.spot_z = p.cz + (if p.cy > 1.75 { 0.38 } else { 0.55 })
     } else if p.cy > 1.75 {
         m.spot_x = if m.side < 0.0 { p.cx + 0.52 * hand_sign(p) } else { p.cx - 0.15 * hand_sign(p) }
-        m.spot_z = p.cz + (if m.side < 0.0 { 0.22 } else { 0.38 })
+        m.spot_z = p.cz + (if m.side < 0.0 { BEHIND } else { 0.38 })
     } else {
         m.spot_x = p.cx - 0.62 * m.side * hand_sign(p)
         m.spot_z = p.cz + 0.55
@@ -1252,8 +1271,8 @@ fn feed_start(mut m: Match, kind: f64) {
     f.want_x *= hand_sign(m.p0)
     // Half of the high shuttles are fast attacking clears that hurry the feet.
     let quick = kind == 5.0 || rand(mut m) < 0.5
-    f.aim_z = if k == 1.0 { if quick { 0.34 } else { 0.85 } } else { 0.48 }
-    f.want_z = (if k == 1.0 { 5.6 } else if k == 2.0 { 1.7 } else if k == 3.0 { 4.6 } else { 4.4 }) + 0.4 * spread(mut m)
+    f.aim_z = if k == 1.0 { if kind == 5.0 { 0.5 } else if quick { 0.34 } else { 0.85 } } else { 0.48 }
+    f.want_z = (if k == 1.0 && kind == 5.0 { 6.3 } else if k == 1.0 { 5.6 } else if k == 2.0 { 1.7 } else if k == 3.0 { 4.6 } else { 4.4 }) + 0.4 * spread(mut m)
     f.x = 0.0
     f.y = if k == 4.0 { 2.45 } else { 1.5 }
     f.z = -4.8

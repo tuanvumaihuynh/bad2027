@@ -38,10 +38,12 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 | H | Show or hide the list of keys |
 
 Hold a shot, aim, and let go when the closing ring meets the circle. Anywhere in
-the ring will do. The side of the shuttle you stand on decides the hand: a yellow ring
-means a forehand, a blue one a backhand, and whoever keeps running can get round to
-the other. A label over the player names the stroke and how far it is loaded. The aim
-mark turns orange when the shot may land out and red when it will.
+the ring will do. A yellow ring means a forehand, a blue one a backhand. The side of a
+low shuttle on which you stand decides. A high one is taken on the forehand, round the
+head if need be, except deep in the backhand corner: stop short of running round it
+there and you turn your back to the net for an overhead backhand. A label over the
+player names the stroke and how far it is loaded. The aim mark turns orange when the
+shot may land out and red when it will.
 
 When the rival smashes, a small spot flashes as the racket comes down. Run to it
 and hold or tap J: the racket blocks by itself, better the closer you stand, and

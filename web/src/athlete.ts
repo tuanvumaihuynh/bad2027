@@ -88,10 +88,12 @@ const PINCH = {
 // What player i needs to know about the match to pick a pose.
 export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1): Scene {
   const m = sim.m, o = sim.players[1 - i], s = sim.shuttle, live = m.phase === PHASE.RALLY, incoming = live && m.hitter !== i
-  const high = ["clear", "lift", "serveHigh"].includes(STROKES[m.last_stroke])
+  const high = ["clear", "lift", "serveHigh"].includes(STROKES[m.last_stroke]), p = sim.players[i]
+  // On the way to an overhead backhand the back turns as soon as that is settled.
+  const back = incoming && p.stroke === 0 && p.think <= 0 && p.backhand > 0.5 && p.cy > 1.75 && s.y > 1.9 ? 1 : 0
   return {
     phase: m.phase, serving: m.phase === PHASE.SERVE && m.server === i, incoming,
-    highFor: incoming && high && s.y > 1.9 && Math.abs(m.land_z) > 3 ? 1 : 0,
+    highFor: back || incoming && high && s.y > 1.9 && Math.abs(m.land_z) > 3 ? 1 : 0, back,
     opponentContact: live && o.stroke > 0 ? o.t - o.lead : 1,
     shuttle: new V(s.x, s.y, s.z), won: m.winner === i ? 1 : 0, ...(incoming ? passing(s, sim.players[i], i) : { reach: 0, reachIn: 9 }),
   }
@@ -420,6 +422,8 @@ export class Athlete {
     }
 
     // ---- Trunk ----
+    // How much of a low contact the knees take up. With the back to the net it is mostly the arm.
+    const dip = swinging && p.backhand > 0.5 && p.cy > 1.75 ? 0.1 : 0.32
     // A spring gives the hips weight: they dip on the split step and on landing.
     const split = sc.opponentContact > -0.02 && sc.opponentContact < 0.2 && !swinging && !up ? 0.09 : 0
     if (this.wasUp && !up) this.sinkV += 1.7
@@ -429,7 +433,7 @@ export class Athlete {
     this.sinkV += ((wantSink - this.sink) * 190 - this.sinkV * 21) * dt
     this.sink += this.sinkV * dt
     const low = swinging ? clamp(-shift.y, 0, 0.8) * pull : 0
-    const target = this.t4.set(shift.x * 0.18 * pull, this.hips - this.sink - low * 0.32, shift.z * 0.15 * pull)
+    const target = this.t4.set(shift.x * 0.18 * pull, this.hips - this.sink - low * dip, shift.z * 0.15 * pull)
     const mid = this.toLocal(this.t5, this.feet[0].pos).add(this.toLocal(new V(), this.feet[1].pos)).multiplyScalar(0.5)
     if (!up) { target.x += clamp(mid.x, -0.2, 0.2) * 0.4; target.z += clamp(mid.z, -0.3, 0.3) * 0.45 * (1 - 0.7 * run) }
     target.y += Math.sin(this.time * this.manner.pace) * this.manner.bounce * (1 - run) * (1 - swingW) * (1 - this.weight * 0.7)
@@ -455,7 +459,7 @@ export class Athlete {
     // their way there instead of being dragged along when the arm falls short.
     if (swinging && t <= 0) {
       const key = keysFor(name, p.backhand > 0.5, tall).find(k => k.t === 0)!, run = new V(vx, up ? (p.vy + 4.9 * t) / this.size : 0, vz).multiplyScalar(-t), lack = shift.clone().sub(run), meet = fromAuthor(new V(), key.grip).add(lack), down = clamp(-lack.y, 0, 0.8)
-      const from = new V(lack.x * 0.18, this.hips - key.sink - down * 0.32, lack.z * 0.15), to = fromAuthor(new V(), key.dir).normalize(), face = faceOf(key), body = this.body, arm = this.ahead
+      const from = new V(lack.x * 0.18, this.hips - key.sink - down * dip, lack.z * 0.15), to = fromAuthor(new V(), key.dir).normalize(), face = faceOf(key), body = this.body, arm = this.ahead
       const search = (rounds: number) => {
         let cost = 0
         for (; rounds > 0; rounds--) {
@@ -790,7 +794,9 @@ export class Athlete {
     const con = this.toLocal(new V(), new V(p.cx, p.cy, p.cz))
     const goals = this.feet.map(f => {
       const wide = 0.20 + pose.sink * 0.5 + this.manner.wide
-      let gx = f.side * wide, gz = f.side < 0 ? -0.05 : 0.07
+      // With the back to the net the racket foot leads into the corner.
+      const into = smooth(60, 110, -pose.hip)
+      let gx = f.side * wide, gz = f.side < 0 ? -0.05 + 0.30 * into : 0.07 - 0.22 * into
       if (lunge > 0.3) {
         // The racket leg lunges at the shuttle.
         const big = clamp(1.25 - con.y, 0.15, 1)

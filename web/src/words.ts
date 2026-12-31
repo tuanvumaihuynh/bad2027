@@ -19,7 +19,7 @@ const VI = {
   "Teach me": "Dạy tôi chơi", "about 2 minutes": "khoảng 2 phút", "I know how to play": "Tôi biết chơi rồi",
 
   // How to play
-  "Run into the ring on the floor. On one side of the shuttle you play a forehand and the ring is yellow, on the other a backhand and it is blue.": "Chạy vào vòng tròn trên sàn. Đứng bên này quả cầu thì đánh thuận tay, vòng màu vàng. Đứng bên kia thì đánh trái tay, vòng màu xanh dương.",
+  "Run into the ring on the floor. A yellow ring is a forehand, a blue one a backhand. A high shuttle is a backhand only deep in the corner, when you stop short of running round it.": "Chạy vào vòng tròn trên sàn. Vòng vàng là thuận tay, vòng xanh dương là trái tay. Cầu cao chỉ phải ve trái tay ở góc cuối sân, khi bạn không kịp chạy vòng qua quả cầu.",
   "Hold for a drop, or a net shot at the front. Against a smash, run to the flashing ring and tap or hold it to block. Let go on time to keep it tight.": "Giữ để bỏ nhỏ, hoặc gài lưới khi ở gần lưới. Khi bị đập, chạy tới vòng nhấp nháy rồi bấm hoặc giữ để đỡ. Thả đúng lúc thì cầu rơi sát lưới.",
   "Hold for a clear. Low shuttles become a lift.": "Giữ để phông cầu ra cuối sân. Cầu thấp thì thành hất cầu.",
   "Hold for a smash. Below smash height it is a flat drive, and against a smash a counter-drive: fast, but riskier than a block.": "Giữ để đập cầu. Cầu thấp quá thì thành tạt cầu. Khi bị đập thì là phản tạt: nhanh, nhưng dễ hỏng hơn đỡ.",
@@ -71,7 +71,7 @@ const VI = {
 
   // The lesson
   "Run to the ring": "Chạy tới vòng tròn", "The shuttle comes down there. The ring turns green once you are in it.": "Cầu sẽ rơi ở đó. Vào trong vòng thì vòng chuyển sang xanh lá.",
-  "Hold a shot": "Giữ phím đánh", "Stop in the ring and hold [K]. Yellow is a forehand, blue a backhand: run round the shuttle to change it.": "Dừng trong vòng và giữ [K]. Vàng là thuận tay, xanh dương là trái tay: chạy vòng qua quả cầu để đổi.",
+  "Hold a shot": "Giữ phím đánh", "Stop in the ring and hold [K]. Yellow is a forehand, blue a backhand.": "Dừng trong vòng và giữ [K]. Vàng là thuận tay, xanh dương là trái tay.",
   "Let go on time": "Thả đúng lúc", "Keep [K] down. A white ring closes in: let go when it meets the circle.": "Giữ nguyên [K]. Một vòng trắng thu nhỏ dần: thả tay khi nó chạm vòng tròn.",
   "Aim": "Ngắm hướng", "While you hold [K], steer the mark onto the orange circle. Red means it will land out.": "Đang giữ [K] thì di chuyển dấu ngắm vào vòng cam bên kia sân. Dấu màu đỏ là cầu sẽ ra ngoài.",
   "Drop it short": "Bỏ nhỏ", "Same timing, with [J]. The shuttle falls just behind the net.": "Canh y như vậy, nhưng với [J]. Cầu sẽ rơi ngay sau lưới.",

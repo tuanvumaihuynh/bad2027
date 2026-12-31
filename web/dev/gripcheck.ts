@@ -95,7 +95,7 @@ function watch(id: PlayerId) {
   }
 }
 // The skin of the free hand against the feathers, in millimetres: how near thumb and first finger come, and how deep anything goes in.
-const pads: number[] = [], sunk: number[] = [], bent: number[] = [], free: number[] = []
+const pads: number[] = [], sunk: number[] = [], bent: number[] = [], free: number[] = [], turned: number[] = [], early: number[] = [], depth: number[] = []
 function pinch(a: Athlete, at: { x: number, y: number, z: number }) {
   a.root.updateMatrixWorld(true)
   let body!: THREE.SkinnedMesh; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh }); body.skeleton.update()
@@ -129,6 +129,12 @@ for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
     as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match") })
     // The free hand outside the rallies, on top of the body's own travel: from a cheer to the shuttle without a jump.
     as.forEach((a, k) => { const tip = a.g("f_index03L").bone.getWorldPosition(new V()).sub(a.g("hips").bone.getWorldPosition(new V())); if (i > 60 && sim.m.phase !== 1) free.push(tips[k]!.distanceTo(tip) / STEP / every); tips[k] = tip })
+    // An overhead backhand: the back to the net at contact, well turned a tenth of a second before, and only deep in the court.
+    as.forEach((a, k) => {
+      const p = sim.players[k], j = a.g("spine003"), front = new V(0, 0, 1).applyQuaternion(j.q.clone().multiply(j.rest.clone().invert())), yaw = Math.abs(Math.atan2(front.x, front.z)) * deg
+      if (!(p.stroke > 0 && p.backhand && p.cy > 1.75)) return
+      if (by === k && !sim.m.served) { turned.push(yaw); depth.push(Math.abs(p.cz)) } else if (!p.hit && Math.abs(p.t - p.lead + 0.1) < STEP * every / 2 + 1e-6) early.push(yaw)
+    })
     // The server, from a second into the wait up to and with the contact. The elbow comes down on the way to the mark.
     const m = sim.m, a = as[m.server], swings = sim.players[m.server].stroke > 0, up = (a.g("forearmR").p.y - a.g("upper_armR").p.y) * 100 * a.root.scale.y
     if (m.phase === 0) { if (!swings && waited > 1) elbow.push(up); if (swings && waited) { pinch(a, sim.shuttle); waited = 0 } if (swings) swung.push(up); else waited += STEP * every }
@@ -164,7 +170,7 @@ for (const id of ids) {
 range(`racket to shuttle in ${miss.length} contacts`, miss, 0, 0.5, "cm")
 range("wrist bend", wrist, 0, 65, "deg"); range("forearm turn", roll, 0, 110, "deg")
 range(`elbow over the shoulder in ${elbow.length} moments before serves`, elbow, -28, -12, "cm"); range("elbow over the shoulder in a serve", swung, -28, 0, "cm")
-range(`finger and thumb to the feathers at ${sunk.length} moments of serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg"); range("free hand between rallies", free, 0, 9, "m/s")
+range(`finger and thumb to the feathers at ${sunk.length} moments of serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg"); range(`chest turned from the net in ${turned.length} overhead backhands`, turned, 130, 175, "deg"); range("the same a tenth of a second before", early, 90, 175, "deg"); range("their distance from the net", depth, 4.4, 8, "m"); range("free hand between rallies", free, 0, 9, "m/s")
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
 // Before the hips were sent ahead they jumped at contact. The most is for a shuttle a metre from the pose, met in a tenth of a second.
 range("hips, on top of running", body, 0, 18, "m/s")

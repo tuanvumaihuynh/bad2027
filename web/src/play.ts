@@ -324,6 +324,7 @@ export class Play {
       if (!i && this.mode !== "demo" && rally && (m.hitter === 1 || m.tell > 0.5) && m.cue < 8) {
         // Shape up for the stroke that is coming, and raise the racket when it is held.
         sc.back = m.side < 0 && me.cy > 1.75 ? 1 : 0
+        if (sc.back) sc.highFor = 1
         if (me.hold > 0) { if (me.cy > 1.75) sc.highFor = 1; else { sc.highFor = 0; sc.reach = me.cx - me.x; sc.reachIn = Math.min(sc.reachIn, 0.2) } }
       }
       a.update(dt, sim.players[i], sc, ahead)
