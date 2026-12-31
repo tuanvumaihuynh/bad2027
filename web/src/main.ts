@@ -242,7 +242,7 @@ function tick(real: number) {
   // Someone who goes back to choose again is not ready.
   if (online.lobby.ready && menu.screen !== "lobby") online.tell({ ready: false })
   const screen = menu.screen, m = play.told
-  if (COVERED.includes(screen)) { showcase.update(real); stage.arena.update(real, screen === "result" ? 0.6 : 0); return }
+  if (COVERED.includes(screen)) { showcase.update(real); stage.arena.update(real); return }
   if (screen !== "pause" || play.mode === "online") play.frame(real, screen === "hud")
   if (DEMO.includes(screen)) {
     // A slow walk along the side of the court, with the menu on the left.

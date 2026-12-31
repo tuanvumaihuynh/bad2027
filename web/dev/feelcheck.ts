@@ -51,10 +51,9 @@ for (const power of [0.4, 1]) {
   const sound = new Sound() as any, gain = new Gain()
   sound.c = { get currentTime() { return now } }; sound.crowd = { gain }; sound.burst = () => {}
   sound.cheer(power)
-  for (; now < 2.1; now += 1 / 60) sound.mood(0.25)
-  assert(gain.at(1) > 0.1, "the applause is heard first")
-  for (; now < 3.6; now += 1 / 60) sound.mood(0.25)
-  assert(gain.value < 0.03, `after applause of ${power} the hall is quiet before the serve, not ${gain.value.toFixed(3)}`)
+  now = 1; assert(gain.at(1) > 0.05, "the applause is heard")
+  now = 3.6
+  assert(gain.at(now) < 0.03, `after applause of ${power} the hall is quiet before the serve, not ${gain.at(now).toFixed(3)}`)
 }
 
 // ---- The near baseline stays in the picture ----

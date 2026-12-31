@@ -1077,7 +1077,7 @@ kbd {
   pointer-events: none;
 }
 
-/* The stands go dark when one point may end the match. */
+/* The hall goes dark when one point may end the match. */
 .tension {
   position: absolute;
   inset: 0;
@@ -1875,7 +1875,7 @@ body[data-screen="clips"] #view {
   touch-action: none;
 }
 
-/* Keeps the hints readable over the crowd. */
+/* Keeps the hints readable over the hall. */
 .select-screen::before,
 .setup-screen::before {
   content: "";
