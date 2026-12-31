@@ -15,9 +15,28 @@
   <meta property="og:image:alt" content="Two players in a rally on a badminton court">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f6b4f'/><path d='M9 6h14l-5 14h-4z' fill='white'/><circle cx='16' cy='23' r='4' fill='%23ffe14d'/></svg>">
+  <!-- Here rather than in style.css, so that not even the first moment is white or empty. -->
+  <style>
+    /* The page's own copy of the face: the name waits for it, instead of changing shape when it comes. */
+    @font-face { font-family: Boot; src: url(./node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: block }
+    html { background: #05070b; color-scheme: dark }
+    #boot { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 22px; background: radial-gradient(ellipse 60% 46% at 50% 52%, #0c3b2d, #05070b); transition: opacity 450ms ease }
+    #boot.is-over { opacity: 0; pointer-events: none }
+    #boot b { font-family: Boot, sans-serif; font-size: clamp(52px, 6.35vw, 96px); font-weight: 880; font-stretch: 122%; letter-spacing: -.045em; color: #f4f6f2 }
+    #boot i { position: relative; width: min(340px, 60vw); height: 4px; background: rgba(244, 246, 242, .18); overflow: hidden }
+    #boot i::before { content: ""; position: absolute; inset: 0; background: #ffe14d; transform: scaleX(var(--at, .06)); transform-origin: 0 50%; transition: transform 380ms ease-out }
+    #boot p { display: none; font: 16px/1.6 system-ui, sans-serif; color: #f4f6f2; text-align: center }
+    #boot.is-broken p { display: block }
+    #boot.is-broken i { display: none }
+  </style>
+  <script>
+    // Whatever stops the start is told, in both languages since neither is chosen yet, instead of a bar that never ends.
+    for (const what of ["error", "unhandledrejection"]) addEventListener(what, () => document.getElementById("boot")?.classList.add("is-broken"), true)
+  </script>
 </head>
 <body data-screen="loading">
   <canvas id="view"></canvas>
+  <div id="boot" role="status" aria-label="BAD2027"><b>BAD2027</b><i></i><p>The game did not load. Please reload the page.<br><span lang="vi">Không tải được trò chơi. Hãy tải lại trang nhé.</span></p></div>
   <!-- The first visit -->
   <section id="screen-welcome" class="screen" hidden aria-label="Welcome">
     <div class="slate-panel welcome-panel">
@@ -33,7 +52,7 @@
   </section>
 
   <!-- Screen 1: Home -->
-  <section id="screen-home" class="screen" aria-label="Main menu">
+  <section id="screen-home" class="screen" hidden aria-label="Main menu">
     <div class="home-column">
       <header class="home-head">
         <h1 class="wordmark">BAD2027</h1>
