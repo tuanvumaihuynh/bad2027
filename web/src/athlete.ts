@@ -137,7 +137,8 @@ export class Athlete {
   private lastV = new V()
   private free = fromAuthor(new V(), READY.off)
   private pinch = new V()  // where the wrist of the free hand is when it holds the shuttle
-  private pinched = 0
+  private pinched = 0      // how far it has taken hold
+  private taking = -1      // the same as a share of the time that needs; -1 takes hold at once
   private lean = new Q()
   private bends = new Map<string, Vec>()   // last bend direction of each limb
   private ease = 1
@@ -250,9 +251,10 @@ export class Athlete {
     return j
   }
 
-  // Closes the free hand by `amount`, or as far as `pinched` says round a feather.
+  // Closes the free hand by `amount`, or as far as `pinched` says round a feather, with the other fingers at ease.
   private curl(amount: number) {
     const w = this.pinched, turn = new Q(), { index, thumb } = PINCH
+    amount += (0.42 - amount) * w
     for (const f of ["index", "middle", "ring", "pinky"]) for (const n of [1, 2, 3]) {
       const j = this.g(`f_${f}0${n}L`), own = f === "index" ? w : 0, bend = amount * (f === "pinky" ? 1.1 : 0.8) * (n === 1 ? 0.85 : 1)
       j.bone.quaternion.copy(j.local)
@@ -303,7 +305,9 @@ export class Athlete {
     return out.set(this.root.position.x + x * s * this.hand, y, this.root.position.z + z * s)
   }
 
+  // Puts the player somewhere without a move: at the start, and when a replay cuts in or out.
   place(x: number, z: number) {
+    this.taking = -1
     this.root.position.set(x, 0, z)
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
@@ -364,8 +368,10 @@ export class Athlete {
     if (act) mix(this.idle, act.key, act.key, 0)
     if (this.weight > 0.01) mix(pose, pose, this.idle, this.weight)
     const fist = damp(this.fist, act?.fist ?? 0, 12, dt)
-    const holding = sc.phase === PHASE.SERVE && sc.serving && p.hit < 0.5, pinched = holding && this.pinched > 0.999 ? 1 : damp(this.pinched, holding ? 1 : 0, 14, dt)
-    if (Math.abs(fist - this.fist) > 1e-3 || Math.abs(pinched - this.pinched) > 1e-4) { this.fist = fist; this.pinched = pinched; this.curl(0.42 + fist * 0.95) }
+    const holding = sc.phase === PHASE.SERVE && sc.serving && p.hit < 0.5
+    this.taking = this.taking < 0 ? Number(holding) : clamp(this.taking + (holding ? dt : -dt) / 0.35, 0, 1)
+    const pinched = smooth(0, 1, this.taking)
+    if (Math.abs(fist - this.fist) > 1e-3 || pinched !== this.pinched) { this.fist = fist; this.pinched = pinched; this.curl(0.42 + fist * 0.95) }
     // Shape up early for a low shuttle: the racket goes out to the side it will pass.
     const near = !swinging && sc.reachIn < 0.5 ? smooth(0.5, 0.2, sc.reachIn) * 0.7 : 0
     this.prep = damp(this.prep, near, 14, dt)

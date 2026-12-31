@@ -95,7 +95,7 @@ function watch(id: PlayerId) {
   }
 }
 // The skin of the free hand against the feathers, in millimetres: how near thumb and first finger come, and how deep anything goes in.
-const pads: number[] = [], sunk: number[] = [], bent: number[] = []
+const pads: number[] = [], sunk: number[] = [], bent: number[] = [], free: number[] = []
 function pinch(a: Athlete, at: { x: number, y: number, z: number }) {
   a.root.updateMatrixWorld(true)
   let body!: THREE.SkinnedMesh; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh }); body.skeleton.update()
@@ -122,16 +122,24 @@ for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
   const pair = [ids[n], ids[(n + 1) % ids.length]], sim = await Sim.from(wasm)
   sim.init({ seed: 5 + n, level: 1, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
   const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
-  let hits = sim.m.hits, waited = 0
+  let hits = sim.m.hits, waited = 0; const tips: (THREE.Vector3 | undefined)[] = []
   for (let i = 0; i < 130 * 120; i += every) {
     let by = -1
     for (let k = 0; k < every; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
     as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match") })
+    // The free hand outside the rallies, on top of the body's own travel: from a cheer to the shuttle without a jump.
+    as.forEach((a, k) => { const tip = a.g("f_index03L").p.clone().sub(a.g("hips").p); if (i > 60 && sim.m.phase !== 1) free.push(tips[k]!.distanceTo(tip) / STEP / every); tips[k] = tip })
     // The server, from a second into the wait up to and with the contact. The elbow comes down on the way to the mark.
     const m = sim.m, a = as[m.server], swings = sim.players[m.server].stroke > 0, up = (a.g("forearmR").p.y - a.g("upper_armR").p.y) * 100 * a.root.scale.y
     if (m.phase === 0) { if (!swings && waited > 1) elbow.push(up); if (swings && waited) { pinch(a, sim.shuttle); waited = 0 } if (swings) swung.push(up); else waited += STEP * every }
     else if (by === m.server && m.served) swung.push(up)
   }
+}
+// Back from a replay into a serve: the first picture already shows the shuttle in the hand.
+for (const id of ids) for (const won of [0, 1]) {
+  const sim = await Sim.from(wasm), a = athlete(id, 0), me = sim.players[0]; sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); sim.step(0); a.place(me.x, me.z)
+  const sc = sceneFor(sim, 0); for (let i = 0; i < 90; i++) a.update(1 / 60, me, { ...sc, phase: 2, serving: false, won })
+  a.place(me.x, me.z); for (let i = 0; i < 8; i++) { a.update(1 / 60, me, sc); pinch(a, sim.shuttle) }
 }
 // Practice feeds, which bring out the backhands and the waiting poses.
 for (const id of ids) {
@@ -156,7 +164,7 @@ for (const id of ids) {
 range(`racket to shuttle in ${miss.length} contacts`, miss, 0, 0.5, "cm")
 range("wrist bend", wrist, 0, 65, "deg"); range("forearm turn", roll, 0, 110, "deg")
 range(`elbow over the shoulder in ${elbow.length} moments before serves`, elbow, -28, -12, "cm"); range("elbow over the shoulder in a serve", swung, -28, 0, "cm")
-range(`finger and thumb to the feathers in ${sunk.length} serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg")
+range(`finger and thumb to the feathers at ${sunk.length} moments of serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg"); range("free hand between rallies", free, 0, 9, "m/s")
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
 // Before the hips were sent ahead they jumped at contact. The most is for a shuttle a metre from the pose, met in a tenth of a second.
 range("hips, on top of running", body, 0, 18, "m/s")
