@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { Sim, STROKES } from "../web/src/sim.ts"
 import { PLAYERS, RACKETS } from "../web/src/roster.ts"
-export const sim = await Sim.from(await readFile(new URL("../web/public/sim.wasm", import.meta.url)))
+export const sim = await Sim.from(await readFile(process.env.W || new URL("../web/public/sim.wasm", import.meta.url)))
 export const { m, players: [p, o] } = sim
 // Writes fields by name, to set up a situation.
 const BODY = ["x", "y", "z", "vx", "vy", "vz"], P = Object.keys(p), M = Object.keys(m)
