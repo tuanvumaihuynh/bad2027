@@ -119,7 +119,7 @@ const promised = (p: PlayerState, button = p.show || p.hold): Stroke | undefined
 // an overhead backhand; the computer shows it in its own state.
 export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1, mind?: boolean): Scene {
   const m = sim.m, o = sim.players[1 - i], s = sim.shuttle, live = m.phase === PHASE.RALLY, incoming = live && m.hitter !== i
-  const high = ["clear", "lift", "serveHigh"].includes(STROKES[m.last_stroke]), p = sim.players[i]
+  const high = ["clear", "lift", "serveHigh"].includes(STROKES[m.last_stroke]) && !(sim.players[i].fooled > 0 && sim.players[i].think > 0), p = sim.players[i]   // whoever was fooled has not seen it yet
   // Against an attack the racket only comes up to block.
   const pressed = m.counter > 0.5 || m.tell > 0.5 || ["smash", "kill"].includes(STROKES[m.last_stroke])
   const back = p.y > 0 || p.cy <= 1.75 || !(mind ?? (incoming && p.stroke === 0 && p.think <= 0 && p.leave < 0.5 && p.backhand > 0.5)) ? 0 : firm(s, p) ? 1 : 0.5

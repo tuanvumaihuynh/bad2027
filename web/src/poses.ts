@@ -168,12 +168,12 @@ export function keysFor(stroke: Stroke, backhand: boolean, height: number): Key[
 // A feint: the wind-up of the shot that is shown, and the hit of the one that is played. The body has done its part by
 // then. What still changes is late and small: forearm, wrist and racket. A net shot turned into a lift is held out
 // there until the last moment; then the racket head drops under the shuttle and whips up.
-const feints = new Map<string, Key[]>()
+const feints = new WeakMap<Key[], Map<Key[], Key[]>>()
 export function feintKeys(shown: Stroke, stroke: Stroke, backhand: boolean, height: number): Key[] {
   const a = keysFor(shown, backhand, height), b = keysFor(stroke, backhand, height), hit = b.findIndex(k => k.t === 0)
   if (a.findIndex(k => k.t === 0) !== hit || a.some((k, i) => i < hit && k.t !== b[i].t)) return b   // strokes of another kind have nothing to share
-  const id = [shown, stroke, backhand, twentieth(height, 0, 3)].join()
-  let keys = feints.get(id)
+  let made = feints.get(a), keys = made?.get(b)
+  if (!made) feints.set(a, made = new Map())
   if (keys) return keys
   if (stroke === "lift") {
     const held = a[hit - 1], c = b[hit], under = clone(c)
@@ -182,7 +182,7 @@ export function feintKeys(shown: Stroke, stroke: Stroke, backhand: boolean, heig
   } else keys = [...a.slice(0, hit), ...b.slice(hit)]
   // Overhead the arm comes up as for the first shot, and only at the top is it held back or let go.
   if (hit > 3) keys[hit - 1] = mix(clone(a[hit - 1]), a[hit - 1], b[hit - 1], 0.5)
-  feints.set(id, keys)
+  made.set(b, keys)
   return keys
 }
 

@@ -132,16 +132,16 @@ function turner(who: string) {
     peak = incoming ? Math.max(peak, facing(a)) : 0
   }
 }
-// Computer matches, at 60 and at 120 frames a second.
-for (const every of [2, 1]) for (let n = 0; n < ids.length; n++) {
+// Computer matches, at 60 and at 120 frames a second, and at the level at which it feints.
+for (const [every, level] of [[2, 1], [1, 1], [2, 2]]) for (let n = 0; n < ids.length; n++) {
   const pair = [ids[n], ids[(n + 1) % ids.length]], sim = await Sim.from(wasm)
-  sim.init({ seed: 5 + n, level: 1, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
+  sim.init({ seed: 5 + n, level, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
   const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch), minds = pair.map(turner); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
   let hits = sim.m.hits, waited = 0; const tips: (THREE.Vector3 | undefined)[] = []
   for (let i = 0; i < 130 * 120; i += every) {
     let by = -1
     for (let k = 0; k < every; k++) { sim.auto(); if (sim.m.hits !== hits) { hits = sim.m.hits; by = sim.m.hitter } }
-    as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match"); minds[k](a, sim.players[k], sim.m.phase === 1 && sim.m.hitter !== k, by === k) })
+    as.forEach((a, k) => { a.update(STEP * every, sim.players[k], sceneFor(sim, k as 0 | 1)); if (i > 60) eyes[k](a, sim.players[k], STEP * every, by === k, "match"); if (level < 2) minds[k](a, sim.players[k], sim.m.phase === 1 && sim.m.hitter !== k, by === k) })
     // The free hand outside the rallies, on top of the body's own travel: from a cheer to the shuttle without a jump.
     as.forEach((a, k) => { const tip = a.g("f_index03L").bone.getWorldPosition(new V()).sub(a.g("hips").bone.getWorldPosition(new V())); if (i > 60 && sim.m.phase !== 1) free.push(tips[k]!.distanceTo(tip) / STEP / every); tips[k] = tip })
     // An overhead backhand: the back to the net at contact, well turned a tenth of a second before, and only deep in the court.

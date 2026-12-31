@@ -1354,14 +1354,6 @@ fn human(mut m: Match, input: u32) {
         p.hold = press
         p.buffer = 0.0
         p.button = 0.0
-        // Rolled as the rings meet, the change lets the shot go.
-        if p.show > 0.0 && left - lead < ROLL {
-            p.button = press
-            p.hold = 0.0
-            p.buffer = 0.45
-            p.grade = lead - left
-            p.err = 1.0 - m.fit
-        }
         if hard { m.guard = if press == B_DROP { std.f64.max(0.0, m.guard) + 1.0 } else { 0.0 } }
     }
     // The last moment to change is during the swing itself.
@@ -1485,10 +1477,12 @@ fn human(mut m: Match, input: u32) {
                 p.shown = SEEN
             }
             let held = bit(input, key_of(p.hold))
+            // Rolled as the rings meet, the change lets the shot go, one step later so that the host sees the key.
+            let rolled = p.show > 0.0 && p.shown > 1.5 * DT && p.shown < 2.5 * DT && m.cue < ROLL
             // Released, or held so long that the shuttle is about to pass.
             if m.guard > 0.0 {
                 if !held { p.hold = 0.0; p.grade = 0.0 - m.cue }
-            } else if !held || m.cue < -0.10 {
+            } else if !held || rolled || m.cue < -0.10 {
                 p.button = p.hold
                 p.hold = 0.0
                 p.buffer = 0.45
