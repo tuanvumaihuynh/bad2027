@@ -504,7 +504,8 @@ export class Athlete {
       // The hips travel at an even speed that brings them there on time.
       const time = Math.min(0.2, p.lead), go = smooth(-time - dt, -time * 0.75, t) * dt / (dt - t)
       this.give.add(from.add(this.spot).sub(this.pelvis).sub(this.give).multiplyScalar(go))
-    } else this.give.multiplyScalar(Math.exp(-14 * dt))
+    // From a long lunge the body takes its time to come back.
+    } else this.give.multiplyScalar(Math.max(Math.exp(-14 * dt), 1 - 9 * dt / Math.max(this.give.length(), 1e-6)))
     this.met = swinging
     this.rest = swinging || sc.incoming ? 0 : damp(this.rest, 1, 5, dt)
     // At contact the sweet spot is on the shuttle; then the hand drifts back.
@@ -538,7 +539,7 @@ export class Athlete {
 
     // ---- Free arm ----
     const off = this.free, reachOut = fromAuthor(new V(), pose.off).sub(off)
-    off.addScaledVector(reachOut.clampLength(0, 8 * dt), 1)
+    off.addScaledVector(reachOut.clampLength(0, (calm ? 5 : 8) * dt), 1)   // no hurry once the point is over
     // It travels with the body, and never folds into the shoulder.
     const hold = new V().addVectors(this.pelvis, this.give).setY(clamp(this.pelvis.y + this.give.y - this.hips + 0.09, -0.4, 0.1)).multiplyScalar(0.9).add(off)
     // Before a serve it holds the shuttle, which hangs at the same height for tall and short.

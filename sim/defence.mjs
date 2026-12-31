@@ -73,6 +73,9 @@ for (const level of [0, 1, 2]) {
   assert(back("J once") > .8 && got["J once"].timed < .1*got["J once"].hit, "a press let go early blocks, but is not timed")
   assert(got["J timed"].depth/got["J timed"].back < got["J mash"].depth/got["J mash"].back - .12, "a timed block must land tighter")
   for (const k of ["K", "L"]) assert(back(k + " mash") > back(k + " still") + .3)
+  // A lift let go on time goes all the way back; a tapped one leaves the shuttle in midcourt.
+  const deep = k => got[k].depth/got[k].back
+  assert(deep("K timed") > 5.3 && deep("K mash") < 4.4, `lifts land at ${deep("K timed").toFixed(2)} m, tapped ${deep("K mash").toFixed(2)} m`)
   // The counter-drive is fast and flat, and riskier than the block.
   assert(got["J mash"].strokes.block === got["J mash"].hit && got["L timed"].strokes.drive > .9*got["L timed"].hit)
   assert(pace("L timed") > 2.5*pace("J timed") && high("L timed") < 2.1)
