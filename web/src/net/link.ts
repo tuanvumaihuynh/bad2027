@@ -6,8 +6,11 @@ import { t, told } from "../words"
 
 const SERVER = import.meta.env.VITE_ROOMS ?? "https://bad2027-online.vumht.workers.dev"
 const MATCH = 1, PING = 2, PONG = 3, AWAY = 4, MARK = 5, GOT = 6   // the first byte of a packet
-const OPEN = 100            // packets that may be on their way through the room, a quarter of what it takes at once
-const PROBE = 5000          // ms between marks while that many are
+// Packets that may be on their way through the room, which takes 400 at once: those of a match, with
+// returned marks, and with rare marks of our own. Returned ones need room of their own, or two
+// full pages would each wait for the other.
+const OPEN = 100, RETURNS = 200, MARKS = 300
+const PROBE = 5000          // ms between marks while the packets of a match are held back
 const REST = 500            // ms between packets to someone who is away
 
 export interface Ears {
@@ -104,11 +107,11 @@ export class Link {
   // A stalled WebSocket keeps all it is given and delivers it at once, which the server would take for a
   // flood. So a mark goes along now and then, the friend returns it by either way, and too many
   // packets since the last one returned hold back all but a rare mark.
-  private post(data: ArrayBuffer) {
+  private post(data: ArrayBuffer, most = OPEN) {
     if (this.ws.readyState !== WebSocket.OPEN) return
-    const now = performance.now(), full = this.put - this.through >= OPEN
+    const now = performance.now(), out = this.put - this.through, full = out >= most
     if (!full) { this.ws.send(data); this.put++ }
-    if (full ? now - this.marked < PROBE : this.put % 16) return
+    if (full ? out >= MARKS || now - this.marked < PROBE : this.put % 16) return
     const p = new DataView(new ArrayBuffer(5))
     p.setUint8(0, MARK); p.setUint32(1, ++this.put)
     this.ws.send(p.buffer); this.marked = now
@@ -132,7 +135,7 @@ export class Link {
       if (p.getUint8(1) & 2) this.sayAway(document.hidden)
       this.on.away((p.getUint8(1) & 1) === 1)
     }
-    else if (kind === MARK && p.byteLength === 5) { p.setUint8(0, GOT); if (this.direct) this.channel!.send(data); this.post(data) }
+    else if (kind === MARK && p.byteLength === 5) { p.setUint8(0, GOT); if (this.direct) this.channel!.send(data); this.post(data, RETURNS) }
     else if (kind === GOT && p.byteLength === 5) this.through = Math.max(this.through, Math.min(this.put, p.getUint32(1)))
     else if (kind === PING && p.byteLength === 3) { p.setUint8(0, PONG); this.count = 0; this.send(data) }
     else if (kind === PONG && p.byteLength === 3 && p.getUint16(1) > this.ponged && p.getUint16(1) < this.pings.length) {

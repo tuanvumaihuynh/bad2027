@@ -54,7 +54,7 @@ for (const dead of ["room", "channel"] as const) {
   for (const at of p.got) assert(most(at, now - 6000) < 60, `with the ${dead} dead one way, packets go on`)
 }
 // The room stalls one way, in the lobby or in a match, also while the friend's channel is dead.
-for (const [play, deaf, ms] of [[true, false, 15000], [true, true, 15000], [true, false, 300000], [true, true, 300000], [false, false, 300000]] as const) {
+for (const [play, deaf, ms] of [[true, false, 15000], [true, true, 15000], [true, false, 300000], [true, true, 300000], [false, false, 300000], [true, false, 2400000]] as const) {
   const p = pair([0, 1].map(() => ({ room: { delay: 40 }, channel: { delay: 50 } })))
   if (play) p.play()
   p.run(3000); p.ways[0].room.stalled = true; p.ways[1].channel.dead = deaf; p.run(ms)
@@ -62,6 +62,31 @@ for (const [play, deaf, ms] of [[true, false, 15000], [true, true, 15000], [true
   if (play) for (const at of p.got) assert(most(at, from) < 60)
   const before = p.room[0]; p.run(1000)
   if (play) assert(p.room[0] - before > 25, "the room is used in full again once it works")
+}
+// Only the room is there, and it stalls both ways.
+for (const ms of [2000, 4000, 9000]) {
+  const p = pair([0, 1].map(() => ({ room: { delay: 40 }, channel: { delay: 50, dead: true } })))
+  p.links.forEach(l => { l.channel.readyState = "closed" }); p.play(); p.run(3000)
+  p.ways.forEach(w => { w.room.stalled = true }); p.run(ms); p.release(0); p.release(1)
+  const from = now + 400; p.run(6000)
+  for (const at of p.got) assert(at.some(t => t > from && t < from + 100) && most(at, from) < 60, "a match goes on as soon as the room does")
+}
+// Anything may stall or die and come back, in any order. Once all works, both ways are in full use.
+let seed = 7
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+for (let game = 0; game < 300; game++) {
+  const p = pair([0, 1].map(() => ({ room: { delay: 20 + rnd() * 80 }, channel: { delay: 20 + rnd() * 80 } })))
+  if (rnd() < 0.7) p.play()
+  for (let k = 0; k < 8; k++) {
+    for (const i of [0, 1]) {
+      p.ways[i].channel.dead = rnd() < 0.4
+      if (rnd() < 0.5) p.ways[i].room.stalled = true; else p.release(i)
+    }
+    p.run(rnd() ** 3 * 60000)
+  }
+  p.play(); for (const i of [0, 1]) { p.release(i); p.ways[i].channel.dead = true }
+  p.run(1000); const from = now, before = [...p.room]; p.run(1000)
+  p.got.forEach((at, i) => assert(most(at, from) < 60 && at.at(-1)! > now - 60 && p.room[i] - before[i] > 25, `game ${game}: the room alone carries the match once it works`))
 }
 console.log("all checks passed")
 process.exit(0)
