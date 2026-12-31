@@ -194,7 +194,7 @@ export class Athlete {
   private offsetT = 1
   private offsetFor = 0.15
   private wasHit = false
-  private played = { backhand: 0, cx: 0, cy: 0, cz: 0 }   // the hand and the contact of this stroke
+  private played: Pick<PlayerState, "backhand" | "cx" | "cy" | "cz"> | null = null   // the hand and the contact of this stroke
   private prep = 0
   private prepSide = 1
   private loaded = 0
@@ -351,6 +351,7 @@ export class Athlete {
   // Puts the player somewhere without a move: at the start, and when a replay cuts in or out.
   place(x: number, z: number) {
     this.taking = -1
+    this.played = null
     this.turn = this.turnV = this.backed = this.loaded = 0
     this.carry(this.heading.clone().invert()); this.heading.identity()
     this.gaze = { yaw: 0, pitch: 0 }; this.look.set(0, 1.5, 4)
@@ -367,7 +368,7 @@ export class Athlete {
     if (dt <= 0) return
     const p = { ...now0 }
     // Once the shuttle is hit, or missed, the player may already be lining up the next one. This stroke ends as it was played.
-    if (p.stroke > 0 && p.hit > 0.5 && this.wasHit) Object.assign(p, this.played); else this.played = { backhand: p.backhand, cx: p.cx, cy: p.cy, cz: p.cz }
+    if (p.stroke > 0 && p.hit > 0.5 && this.wasHit && this.played) Object.assign(p, this.played); else this.played = { backhand: p.backhand, cx: p.cx, cy: p.cy, cz: p.cz }
     if (ahead > 0) {
       p.x += p.vx * ahead; p.z += p.vz * ahead
       if (p.y > 0) p.y = Math.max(0.002, p.y + p.vy * ahead)

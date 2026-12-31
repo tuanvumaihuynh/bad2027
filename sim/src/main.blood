@@ -861,7 +861,7 @@ fn bot(mut m: Match, i: f64) {
     let vmax = top_speed(m, i)
     let hard = rapid(m)
     let candidate = p
-    let turned_back = p.backhand > 0.5 && p.stroke == NONE
+    let turned_back = p.backhand > 0.5 && p.cy > 1.75 && p.stroke == NONE
     while t < 3.0 {
         s = shuttle.step(s)
         t += DT
