@@ -69,8 +69,8 @@ function board() {
 const NAMES: Record<Stroke, Key> = { [NONE]: "None", serveHigh: "High serve", serveShort: "Short serve", clear: "Clear", drop: "Drop", smash: "Smash", drive: "Drive", net: "Net shot", lift: "Lift", block: "Block", kill: "Net kill", chop: "Chop" }
 const play: Play = new Play(sim, stage, cast, sound, input, {
   say, board,
-  speed(kmh, stroke, mine, counter) {
-    $("#hud-speed-val").textContent = String(Math.round(kmh)); $("#hud-speed-label").textContent = t(counter ? "Counter-drive" : NAMES[stroke])
+  speed(kmh, mine) {
+    $("#hud-speed-val").textContent = String(Math.round(kmh))
     $("#hud-speed").classList.toggle("is-rival", !mine); $("#hud-speed").classList.add("is-visible"); speedFor = 1.6
   },
   replay() { replayer.draw() },

@@ -125,15 +125,6 @@ kbd {
   padding: var(--pad-y) clamp(28px, 6vw, 96px);
 }
 
-.fan-note {
-  margin-top: 8px;
-  padding: 8px 14px;
-  background: var(--bg-plate-soft);
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--ink-dim);
-}
-
 .home-column {
   width: min(412px, 100%);
 }
@@ -2555,11 +2546,6 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
 
   .mode-note {
     font-size: 13px;
-  }
-
-  .fan-note {
-    padding: 5px 10px;
-    font-size: 11px;
   }
 
   /* Panels with a list of choices: two of them side by side. */
