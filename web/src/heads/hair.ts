@@ -73,8 +73,10 @@ export function hairGeometry(l: Skull, h: Hair, seed: number): THREE.BufferGeome
   // Cap. Its edge dissolves into single hairs, so it notes how far each point is inside.
   const cols = 46, rows = 13
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const a = (i / cols * 2 - 1) * Math.PI, y0 = s.row(a, line(Math.abs(a) / RAD) - (pull ? 1 : 2)), low = Math.max(0, MID - y0), far = (j / (rows - 1)) ** 1.15 * (low + 115)
-    const y = far < low ? y0 + far : Math.max(y0, MID + 76 * Math.sin(clamp((far - low) / 115) * Math.PI / 2))
+    const a = (i / cols * 2 - 1) * Math.PI, y0 = s.row(a, line(Math.abs(a) / RAD) - (pull ? 1 : 2)), low = Math.max(0, MID - y0)
+    // A high hairline starts part of the way up the dome.
+    const from = Math.asin(clamp((y0 - MID) / 76)) / Math.PI * 2, dome = 115 * (1 - from), far = (j / (rows - 1)) ** 1.15 * (low + dome)
+    const y = far < low ? y0 + far : MID + 76 * Math.sin((from + (1 - from) * clamp((far - low) / dome)) * Math.PI / 2)
     const { p, n, t } = s.at(a, y), way = axis ? unit(cross(n, cross(axis, add(p, heart, -1)))) // along the meridians that meet at the tie
        : unit(flat([0, 0.3, 1], n))
     b.put(p, way, [0, 0, strand(p), pull ? mix(0.7, 0.95, smooth(0, 3, j)) : 0.55], [0, 0, 0, Math.min(far, h.under || h.clipped ? t * 4 : 99)])

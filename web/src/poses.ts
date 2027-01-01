@@ -384,7 +384,7 @@ export const MANNERS: Record<PlayerId, Manner> = {
   // Low and coiled, racket upright in front; straightens the strings; short fist pumps.
   wey: {
     ready: ready({ lean: 28, sink: 0.175, grip: [0.17, 1.10, 0.44], dir: [-0.20, 0.80, 0.52], off: [-0.27, 1.06, 0.42] }), wide: 0.03, bounce: 0.011, pace: 7,
-    wait: t => act(stand({ lean: 9, grip: [0.11, 1.10, 0.33], dir: [-0.47, 0.38, 0.43], face: [0.2, 0.55, -0.8], elbow: [-0.18, -0.7, -0.15], off: [-0.32 + 0.012 * sin(t * 9), 1.32 + 0.02 * sin(t * 5), 0.36] }), [-0.2, 1.0, 0.8]),
+    wait: t => act(stand({ lean: 9, grip: [0.11, 1.10, 0.33], dir: [-0.47, 0.38, 0.43], face: [0.2, 0.55, -0.8], elbow: [-0.18, -0.7, -0.15], off: [-0.32 + 0.012 * sin(t * 9), 1.32 + 0.02 * sin(t * 5), 0.36] }), [-0.4, 1.4, 2.6]),
     cheer: t => { const p = pumps(t); return act(stand({ hip: 8, chest: 18 - 10 * p, lean: 4 + 13 * p, sink: 0.04 + 0.09 * p, off: [-0.19, 1.42 - 0.20 * p, 0.32], elbow: [0.91, 0.11, -0.42], grip: [0.36, 0.88, 0.01] }), [0, 1.5, 3], 1, 0.35 + 0.65 * p) },
   },
   // Upright and calm, racket high; hand on the hip; the military salute.
@@ -414,13 +414,13 @@ export const MANNERS: Record<PlayerId, Manner> = {
   // Forward and springy with the racket held high in front; a turn and a raised racket.
   gaade: {
     ready: ready({ lean: 25, sink: 0.14, grip: [0.25, 1.17, 0.45], dir: [-0.12, 0.72, 0.68], off: [-0.28, 1.18, 0.40] }), wide: 0.01, bounce: 0.009, pace: 5.5,
-    wait: t => act(stand({ lean: 8, chest: -6, grip: [0.14, 1.25, 0.36], dir: [-0.60, 0.72, 0.30], face: [0.3, 0.2, -0.9], elbow: [0.2, -0.95, -0.2], off: [-0.26, 1.48 + 0.012 * sin(t * 6), 0.31] }), [-0.1, 1.25, 0.8]),
+    wait: t => act(stand({ lean: 8, chest: -6, grip: [0.14, 1.25, 0.36], dir: [-0.60, 0.72, 0.30], face: [0.3, 0.2, -0.9], elbow: [0.2, -0.95, -0.2], off: [-0.26, 1.48 + 0.012 * sin(t * 6), 0.31] }), [-0.3, 1.5, 2.6]),
     cheer: t => { const p = pumps(t, 0.6, 2), o = rise(0.05, 0.35, t); return act(stand({ hip: 12, chest: 22, lean: 5 + 6 * p, sink: 0.05 + 0.06 * p, grip: [0.35, 0.96 + 0.62 * o - 0.12 * p, 0.20], dir: [0.10, 0.96, 0.10], face: [0.2, 0, 1], elbow: [0.66, -0.73, -0.11], off: [-0.22, 1.22 - 0.1 * p, 0.30] }), [0.6, 1.7, 3], 1, 0.3 + 0.5 * p) },
   },
   // Low, racket out over the net; wipes his palm on his shorts; one small fist.
   momoto: {
     ready: ready({ lean: 30, sink: 0.19, grip: [0.23, 0.98, 0.48], dir: [-0.24, 0.44, 0.86], off: [-0.22, 1.02, 0.42] }), wide: 0.02, bounce: 0.005, pace: 3.2,
-    wait: t => act(stand({ lean: 14, chest: 4, off: [-0.215, 0.84 + 0.045 * sin(t * 4.5), 0.09], grip: [0.30, 0.88, 0.16] }), [0.1, 0.5, 1.6]),
+    wait: t => act(stand({ lean: 14, chest: 4, off: [-0.215, 0.84 + 0.045 * sin(t * 4.5), 0.09], grip: [0.30, 0.88, 0.16] }), [0.3, 1.3, 2.6]),
     cheer: t => { const p = pumps(t, 0.55, 2); return act(stand({ lean: 10 + 6 * p, sink: 0.04 + 0.03 * p, off: [-0.20, 1.20 - 0.13 * p, 0.30], elbow: [0.71, -0.01, -0.49], grip: [0.31, 0.83, 0.12] }), [0, 1.35, 3], 1, 0.25 + 0.3 * p) },
   },
   // Tall, chest open, racket cocked to hit; tugs his shirt; thumps his chest, then claps to the stands.

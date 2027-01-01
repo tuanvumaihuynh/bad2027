@@ -151,7 +151,7 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
       c *= 1. - (.06 * uNose.y + .16 * uGrit) * exp(-pow((x - along) / 1.8, 2.)) * smoothstep(-44., -34., y) * smoothstep(-8., -15., y);
       c *= 1. - .13 * uNose.z * exp(-pow((x - uLip.x - 13. - v * .12) / 1.7, 2.)) * smoothstep(-62., -48., y) * smoothstep(-14., -28., y);
     }
-    if (uMole.z > 0.) c = mix(c, vec3(.09, .05, .04), smoothstep(uMole.z + .3, uMole.z - .3, length(vRest.xy - uMole.xy)) * face);
+    if (uMole.z > 0.) c = mix(c, vec3(.03, .016, .012), smoothstep(uMole.z + .3, uMole.z - .3, length(vRest.xy - uMole.xy)) * face);
     float ao = clamp(vFx.w, 0., 1.);
     c *= mix(vec3(.50, .27, .22), vec3(1.), ao);
     if (vKind > .02 && vKind < 1.98 && y < 0.) { c = uLipColor * vec3(.35, .2, .2); gGloss = .8; gBump = 0.; }
