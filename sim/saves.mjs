@@ -66,7 +66,7 @@ async function replayed(key, held, stroke, n, then = 0) {
 function run(level, n) {
   const side = () => ({ n: 0, met: 0, in: 0, stays: 0, won: 0, hard: 0, rash: 0, kinds: {} }), r = { user: side(), rival: side(), plain: 0, plainWon: 0, points: 0, stam: 0 }
   let was = [0, 0], hits = 0, last = [false, false], plain = false
-  const reset = () => { was = [0, 0]; hits = 0; last = [false, false]; plain = false }
+  const reset = () => { hits = 0; last = [false, false]; plain = false }
   const watch = {
     reset,
     observe() {
