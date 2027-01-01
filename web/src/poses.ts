@@ -360,8 +360,10 @@ export const prepFor = (side: number, stroke?: Stroke) => { const [b, f] = strok
 // `t` is the time since the point ended. `eye` is where they look, in their own
 // frame; `fist` closes the free hand; `spin` rolls the handle in
 // the fingers, in radians.
-export interface Act { key: Key, eye?: V3, fist?: number, effort?: number, spin?: number }
-export interface Manner { ready: Key, wide: number, bounce: number, pace: number, wait(t: number): Act, cheer(t: number): Act }
+// Only a taunt moves more than that: `sway` shifts the hips to the right, `heel` lifts the left heel and the right
+// one, in radians, and `feet` puts each foot, the left first, further out to the right and forward. A foot steps there by itself.
+export interface Act { key: Key, eye?: V3, fist?: number, effort?: number, spin?: number, sway?: number, heel?: [number, number], feet?: [[number, number], [number, number]] }
+export interface Manner { ready: Key, wide: number, bounce: number, pace: number, wait(t: number): Act, cheer(t: number): Act, taunt?(t: number): Act }
 
 export const act = (key: Key, eye?: V3, fist = 0, effort = 0, spin = 0): Act => ({ key, eye, fist, effort, spin })
 const { sin, max, min, exp, PI } = Math
@@ -372,6 +374,9 @@ const ready = (o: Partial<Key>): Key => ({ ...clone(READY), ...o })
 // The racket hangs from a loose arm. Pointed further down, the wrist has two answers, and how a player sways decides between them.
 const HANG: Pick<Key, "grip" | "dir" | "face" | "elbow"> = { grip: [0.37, 0.86, 0.12], dir: [0.27, -0.33, 0.90], face: [0.9, 0.1, 0.2], elbow: [0.6, -0.2, -0.8] }
 export const stand = (o: Partial<Key>): Key => ({ t: 0, turn: 0, hip: 0, chest: 0, lean: 4, roll: 0, sink: 0.02, ...HANG, off: [-0.28, 0.90, 0.08], ...o })
+
+const BEAT = PI / 0.45   // 133 beats a minute
+const dance = (key: Partial<Key>, rest: Omit<Act, "key">): Act => ({ key: stand(key), ...rest })
 
 // The plain player of the first version.
 export const PLAIN: Manner = {
@@ -443,6 +448,15 @@ export const MANNERS: Record<PlayerId, Manner> = {
     ready: ready({ lean: 19, sink: 0.10, grip: [0.26, 0.98, 0.38], dir: [-0.36, 0.42, 0.82], off: [-0.30, 1.08, 0.26] }), wide: -0.02, bounce: 0.012, pace: 6,
     wait: t => act(stand({ lean: 4, roll: 3, hip: 6, grip: [0.25, 1.16, 0.38], dir: [0.00 + 0.30 * sin(t * 5), 0.70, 0.50 + 0.30 * sin(t * 5 + 1.57)], elbow: [0.91, -0.71, -0.2], off: [-0.26, 0.90, 0.08] }), [0.3, 1.3, 2], 0, 0, 1.5 * sin(t * 5)),
     cheer: t => { const j = rise(0.15, 0.5, t), b = rise(0.6, 0.95, t) * (1 - rise(1.6, 2.0, t)); return act(stand({ lean: 2 + 26 * b, sink: 0.02 + 0.03 * b, grip: [0.40 - 0.265 * j, 0.96 + 0.42 * j - 0.05 * b, 0.13 + 0.19 * j + 0.07 * b], dir: [0.35, 0.86, 0.10], face: [0.8, 0, 0.5], elbow: [0.78, -0.67, 0.08], off: [-0.22 + 0.24 * j, 0.98 + 0.45 * j - 0.05 * b, 0.11 + 0.21 * j + 0.07 * b] }), [0, 1.5 - 0.8 * b, 2.4], -0.3) },
+    // Her racket is a parasol: it turns over her head while she steps from side to side on her toes. She ends in a curtsey, one foot behind the other, racket swept low and the free hand high.
+    taunt: t => {
+      const u = rise(1.25, 1.6, t), on = 1 - u, w = sin(BEAT * t), b = sin(BEAT * t) ** 2, side = 0.17 * Math.sign(w) * on
+      return dance({
+        sink: (0.01 - 0.03 * b) * on + 0.19 * u, lean: -2 * on + 12 * u, roll: 9 * w * on - 7 * u, hip: 14 * w * on, chest: -10 * w * on + 12 * u, turn: 30 * w * on - 20 * u,
+        grip: [0.34 + 0.22 * u, 1.70 * on + 0.95 * u, 0.14 + 0.06 * u], dir: [0.16 + 0.10 * w * on + 0.70 * u, 0.98 * on - 0.15 * u, -0.10 * on + 0.50 * u], face: [0.3 * on, 0.2 + 0.7 * u, 0.9 * on + 0.2 * u], elbow: [0.9, -0.4, -0.1],
+        off: [-0.52 + 0.22 * u, 1.18 + 0.16 * w * on + 0.60 * u, 0.12 + 0.04 * u],
+      }, { eye: [0.8 * w * on, 1.6 - 0.5 * u, 2.6], sway: 0.05 * w * on, heel: [0.5 * on, 0.5 * on + 0.8 * u], feet: [[side + 0.05, 0.06 * u], [side - 0.05 - 0.46 * u, -0.34 * u]], fist: -0.6, spin: 3 * sin(BEAT * t / 2) * on })
+    },
   },
   // Solid and patient, elbows in; leans on her knee for breath; both arms thrown up.
   yong: {
@@ -467,6 +481,15 @@ export const MANNERS: Record<PlayerId, Manner> = {
     ready: ready({ lean: 20, sink: 0.13, roll: 3, grip: [0.29, 0.96, 0.40], dir: [-0.40, 0.34, 0.85], off: [-0.34, 1.00, 0.30] }), wide: 0.02, bounce: 0.008, pace: 4.2,
     wait: t => { const u = rise(0.6, 1.1, t % 5) * (1 - rise(2.6, 3.1, t % 5)); return act(stand({ lean: 9 - 4 * u + 1.5 * sin(t * 4.5), roll: -2, sink: 0.03, hip: -6, off: [-0.28 + 0.13 * u, 0.90 + 0.80 * u, 0.06 + 0.16 * u], grip: [0.32, 0.84, 0.08] }), [0.2, 1.3, 3]) },
     cheer: t => { const o = rise(0.1, 0.5, t), w = sin(t * 7); return act(stand({ lean: -3, roll: 5 * w * o, hip: 9 * w * o, chest: -7 * w * o, sink: 0.05 + 0.02 * w * w, grip: [0.38, 0.90 + (0.60 + 0.08 * w) * o, 0.16], dir: [0.22, 0.92, 0.12], face: [0, 0, 1], elbow: [1, -0.2, -0.3], off: [-0.38, 0.92 + (0.60 - 0.08 * w) * o, 0.16] }), [0.5 * w, 1.8, 3], 0.5, 0.35 * o) },
+    // Swings the free arm round over his head like a scarf in the stands, low on wide feet and rocking from one to the other. Then he stands up and shrugs, arms wide, to one side: what was that?
+    taunt: t => {
+      const u = rise(1.2, 1.5, t), on = 1 - u, w = sin(BEAT * t), b = sin(BEAT * t) ** 2, shrug = u * sin(PI * max(0, min(1, (t - 1.5) / 0.22))) ** 2 + u * sin(PI * max(0, min(1, (t - 1.78) / 0.22))) ** 2
+      return dance({
+        sink: (0.13 + 0.05 * b) * on + 0.03 * u - 0.02 * shrug, lean: 12 * on - 10 * u, roll: -11 * w * on, hip: -18 * w * on, chest: 14 * w * on, turn: -32 * u,
+        off: [-0.42 + 0.19 * Math.cos(1.5 * BEAT * t) * on - 0.18 * u, 1.76 * on + (1.16 + 0.17 * shrug) * u, 0.33 + 0.15 * sin(1.5 * BEAT * t) * on - 0.09 * u],
+        grip: [0.48 + 0.10 * u, 1.00 + 0.08 * b * on + (0.14 + 0.17 * shrug) * u, 0.10 + 0.10 * u], dir: [0.75, 0.10 + 0.25 * u, 0.45], elbow: [0.7, -0.7, -0.4],
+      }, { eye: [-0.3 * on + 0.9 * u, 1.6, 2.6], sway: -0.11 * w * on, heel: [0.6 * max(0, w) * on, 0.6 * max(0, -w) * on], feet: [[-0.13 * on, 0], [0.13 * on, 0]], fist: 0.9 * on - 0.4 * u, effort: 0.8 * on })
+    },
   },
   // Low and quiet, racket ready on either side; gets his breath back with a hand on his hip; one fist, held, and a nod.
   minh: {

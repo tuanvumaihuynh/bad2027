@@ -3,6 +3,7 @@
 // After the shot they run to &runx=0&runz=3.4, or with &drift=1 let the keys go. &hand=0 films a forehand, &feed=2 low shuttles.
 // &show=smash feints: that shot is held first and changed &left=0.2 seconds before the hit.
 // &save=dive+right films a last resort instead, one of the moments in dev/saves.ts; it wants &from=-0.4&to=1.5 or so.
+// &taunt=1 films the taunt of a player who stands still: one picture for every &every=0.15 seconds.
 // The player drills on the practice court; ?match=1 lets the computer play itself instead, seen from &far=1 too.
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
@@ -38,6 +39,30 @@ function keys() {
   if (m.phase === 1 && m.hitter === 1 && m.cue < 8 && wait < 0) return jump | aim | (m.lock < 0.5 ? go(m.spot_x, m.spot_z, 0.12) : 0) | (show && m.cue + 0.18 > num("left", 0.2) && !me.show ? m.cue > 0.01 ? KEY[show] ?? 16 : 0 : m.cue > 0.01 || show && num("left", 0.2) > 0.18 ? KEY[stroke] ?? 16 : 0)
   return m.hitter === 0 && !q.has("drift") ? go(num("runx", 0), num("runz", 3.4), 0.15) : 0
 }
+const DIRS: Record<string, number[]> = { behind: [0.25, 0.3, 1], side: [-1, 0.1, 0.1], front: [0.1, 0.12, -1], other: [1, 0.1, 0.1], top: [0, 1, 0.01], foe: [0, 0.45, -1], game: [0, 0.62, 1] }
+if (q.has("taunt")) await taunt(); else await film()
+
+async function taunt() {
+  const every = num("every", 0.15), who = num("far", 0) as 0 | 1
+  out.width = W * cols; out.height = H * views.length
+  sim.init({ seed: 5, level: 1, target: 21, need: 9 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS[other]); await loadBase()
+  const a = new Athlete((await new GLTFLoader().loadAsync("/models/athlete.glb")).scene, id, who), p = { ...sim.players[who], x: 0, z: who ? -3.4 : 3.4 }, sc = { ...sceneFor(sim, who), phase: 1, serving: false, incoming: false }
+  stage.arena.net.visible = false
+  stage.scene.add(a.root); a.place(p.x, p.z); await document.fonts.ready
+  for (let i = 0; i < 120; i++) a.update(STEP, p, sc)
+  for (let n = 0; n < cols; n++) {
+    views.forEach((view, k) => {
+      const dir = DIRS[view], sd = who ? -1 : 1, eye = new THREE.Vector3(p.x, num("eye", 1.0), p.z), far = view === "game"
+      cam.fov = far ? num("zoom", 28) : num("fov", 27); cam.updateProjectionMatrix()
+      cam.position.copy(eye).add(new THREE.Vector3(dir[0] * sd, dir[1], dir[2] * sd).normalize().multiplyScalar(far ? 12 : num("dist", 5))); cam.lookAt(eye)
+      r.render(stage.scene, cam); g.drawImage(canvas, n * W, k * H)
+      if (!k) { g.fillStyle = "#fff"; g.font = "600 17px sans-serif"; g.fillText((n * every).toFixed(2) + " s", n * W + 8, 22) }
+    })
+    for (let i = 0; i < Math.round(every / STEP); i++) a.update(STEP, p, { ...sc, taunt: true })
+  }
+  out.id = "strip"; document.body.append(out); document.title = "ready"
+}
+async function film() {
 let play = () => {}
 function begin() {
   if (save) { play = moment(sim, save, id, num("seed", 1)); return }
@@ -73,7 +98,7 @@ for (let i = 0; shot < cols && i < at + 300; i++) {
   a.update(STEP, p, who || match ? sceneFor(sim, who as 0 | 1) : ownScene(sim)); shuttle.update(STEP, sim.shuttle, 0, m.phase === 1, false, cam, false, { n: m.hits, since: Infinity, speed: m.last_speed })
   if (i < at + Math.round((from + (to - from) * shot / (cols - 1)) * 120)) continue
   views.forEach((view, k) => {
-    const dir = { behind: [0.25, 0.3, 1], side: [-1, 0.1, 0.1], front: [0.1, 0.12, -1], other: [1, 0.1, 0.1], top: [0, 1, 0.01], foe: [0, 0.45, -1], game: [0, 0.62, 1] }[view]!
+    const dir = DIRS[view]
     const eye = near[k].set(p.x, num("eye", 1.3) + p.y / 2, p.z)
     cam.position.copy(eye).add(new THREE.Vector3(dir[0] * sd, dir[1], dir[2] * sd).normalize().multiplyScalar(num("dist", 5.6))); cam.lookAt(eye)
     r.render(stage.scene, cam); g.drawImage(canvas, shot * W, k * H)
@@ -83,3 +108,4 @@ for (let i = 0; shot < cols && i < at + 300; i++) {
   shot++
 }
 out.id = "strip"; document.body.append(out); document.title = "ready"
+}

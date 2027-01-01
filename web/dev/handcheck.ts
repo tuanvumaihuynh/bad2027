@@ -1,10 +1,10 @@
-// Fails when a part of a player goes through the strings or the shaft of their own racket while they stand, wait, cheer
-// or walk on. In a stroke, for the second after it and for the first second of a screen the racket is too quick to see it.
+// Fails when a part of a player goes through the strings or the shaft of their own racket while they stand, wait, cheer, taunt
+// or walk on, and when a taunt slides a planted foot, snaps a joint or goes on after the press. In a stroke, for the second after it and for the first second of a screen the racket is too quick to see it.
 // Usage: bun dev/handcheck.ts [player ...]
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
-import { Athlete } from "../src/athlete"
+import { Athlete, TAUNT, type Foot } from "../src/athlete"
 import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
 import { makeRacket } from "../src/racket"
 import { Showcase } from "../src/showcase"
@@ -45,6 +45,7 @@ function skin(a: Athlete) {
   }
 }
 let failed = false
+const JOINTS = ["hips", "spine003", "head", "upper_armR", "forearmR", "handR", "upper_armL", "forearmL", "thighL", "shinL", "thighR", "shinR"], worst = { slide: 0, turn: 0, joint: "" }   // m in a step, degrees a second
 /** Counts the pictures in which any part goes through; a few among many may. */
 function tally(id: string, when: string) {
   const seen = new Set<string>(); let frames = 0, bad = 0
@@ -69,10 +70,31 @@ for (const id of who) {
     if (count !== alone) count.say()
   }
   alone.say()
+  // ---- The taunt, from any moment of the wait, whole or broken off ----
+  const jig = tally(id, "taunt")
+  for (let n = 0; n < 6; n++) {
+    const a = new Athlete(clone(gltf.scene), id, n % 2 as 0 | 1), show = new Showcase(stage as any, { show() {}, get: () => a } as any)
+    // A foot may turn on its ball, so that is what has to stay.
+    const ball = (f: Foot, out: THREE.Vector3) => { (a as any).toLocal(out, f.pos); return (a as any).toWorld(out, out.x + 0.135 * Math.sin(f.yaw), 0, out.z + 0.135 * Math.cos(f.yaw)) as THREE.Vector3 }
+    show.players([[id, PLAYERS[id].racket]], 0.3)
+    const { st, sc } = (show as any).on[0], look = skin(a), was = a.feet.map(() => new V()), turn = new Map(JOINTS.map(j => [j, a.g(j).q.clone()])), stop = n < 4 ? 9 : 0.4 * (n - 3)
+    for (let t = -1 - n * 0.37; t < TAUNT + 1; t += DT) {
+      const on = t >= 0 && t < stop, planted = a.feet.map(f => f.t < 0)
+      a.feet.forEach((f, i) => ball(f, was[i])); for (const [j, q] of turn) q.copy(a.g(j).q)
+      a.update(DT, st, { ...sc, taunt: on })
+      if (t < 0) continue
+      a.feet.forEach((f, i) => { if (planted[i] && f.t < 0) worst.slide = Math.max(worst.slide, ball(f, hit).distanceTo(was[i])) })
+      for (const [j, q] of turn) { const v = 2 * Math.acos(Math.min(1, Math.abs(q.dot(a.g(j).q)))) / DT / Math.PI * 180; if (v > worst.turn) { worst.turn = v; worst.joint = `${id} ${j} at ${t.toFixed(2)} s` } }
+      if (Math.round(t / DT) % 3 === 0) jig.add(look())
+    }
+  }
+  jig.say()
   const a = new Athlete(clone(gltf.scene), id, 1), go = walker(a, 0, 5), walk = tally(id, "walk")
   go.warm(0)
   const look = skin(a)
   for (let t = 0; t < LONG; t += DT) { go.to(t, DT); if (Math.round(t / DT) % EVERY === 0) walk.add(look()) }
   walk.say()
 }
+console.log(`taunts: a planted foot slides ${(worst.slide * 100).toFixed(2)} cm at most, a joint turns at ${Math.round(worst.turn)} degrees a second at most, ${worst.joint}`)
+if (worst.slide > 0.002 || worst.turn > 1500) failed = true
 console.log(failed ? "a player goes through the racket" : "ok, nobody goes through their racket"); if (failed) process.exit(1)
