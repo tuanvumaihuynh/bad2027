@@ -11,4 +11,5 @@ A 3D badminton game for the keyboard, made for fun and meant to look and feel po
 - Keep a frame well under 8 ms at 1168 x 730.
 - Judge visual work from real renders, close up and at playing distance.
 - After a change run `cd web && pnpm check`, and `sh sim/check.sh` when `sim/` or `roster.ts` changed. After changing movement run `bun dev/motion.ts 60` in `web/`; the racket must still meet the shuttle.
+- Keys are named in `web/src/actions.ts` and nowhere else. The game, menus and texts speak of actions, as in "Hold {smash}".
 - Project files are in English: compact code, comments that say why, no dead code.

@@ -1,14 +1,16 @@
-// The controls of a replay, by key and by mouse: stop it, go through it step by
+import type { Action } from "./actions"
+
+// The controls of a replay, by action and by mouse: stop it, go through it step by
 // step, look around and save a picture.
 import { $, $$, type Screen } from "./menu"
 import type { Play } from "./play"
 import type { Stroke } from "./sim"
 import type { Stage } from "./stage"
-import { t, type Key } from "./words"
+import { capOf, t, type Key } from "./words"
 
 const QUIET = 2000   // the controls leave a stopped picture after this many ms without the mouse
-// What the keys turn, as a drag to the side, a drag up or down, and a wheel.
-const TURNS: Record<string, [number, number, number]> = { ArrowLeft: [16, 0, 0], ArrowRight: [-16, 0, 0], ArrowUp: [0, 16, 0], ArrowDown: [0, -16, 0], Equal: [0, 0, -100], NumpadAdd: [0, 0, -100], Minus: [0, 0, 100], NumpadSubtract: [0, 0, 100] }
+// What looking around is as a drag to the side, a drag up or down, and a wheel.
+const TURNS: Partial<Record<Action, [number, number, number]>> = { turnLeft: [16, 0, 0], turnRight: [-16, 0, 0], turnUp: [0, 16, 0], turnDown: [0, -16, 0], closer: [0, 0, -100], away: [0, 0, 100] }
 
 export class Replayer {
   private at = 0      // the highlight on screen
@@ -17,7 +19,7 @@ export class Replayer {
   private range = $<HTMLInputElement>("#replay-at")
 
   constructor(private play: Play, private stage: Stage, private names: Record<Stroke, Key>, private screen: () => Screen, private leave: () => void) {
-    for (const b of $$("[data-replay]")) b.onclick = () => this.act(b.dataset.replay!)
+    for (const b of $$("[data-replay]")) b.onclick = () => this.act(b.dataset.replay as Action)
     $("#repeat").onclick = () => this.repeat()
     this.range.oninput = () => { play.pauseReplay(true); play.seek(Number(this.range.value)); this.draw() }
     // The picture itself: a click stops it, a drag turns it.
@@ -25,42 +27,38 @@ export class Replayer {
     let moved = 0
     view.onpointerdown = e => { if (play.tape.playing && !e.button) { moved = 0; view.setPointerCapture(e.pointerId) } }
     view.onpointermove = e => { if (view.hasPointerCapture(e.pointerId)) { moved += Math.abs(e.movementX) + Math.abs(e.movementY); if (moved > 4) play.turn(e.movementX, e.movementY, 0) } }
-    view.onpointerup = e => { if (view.hasPointerCapture(e.pointerId) && moved <= 4) this.act("pause") }
+    view.onpointerup = e => { if (view.hasPointerCapture(e.pointerId) && moved <= 4) this.act("play") }
     view.addEventListener("wheel", e => { if (play.tape.playing) play.turn(0, 0, e.deltaY) }, { passive: true })
     for (const kind of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(kind, () => { this.stirred = performance.now() }, { passive: true })
   }
 
-  private get alone() { return this.screen() === "clips" }
+  /** The highlights, not a replay in the middle of a match. */
+  get alone() { return this.screen() === "clips" }
   open(at = 0) { this.at = at; this.play.watch(this.play.tape.clips[at], true) }
-  private repeat() { if (this.play.canRepeat) this.play.watch(this.play.tape.latest!, false) }
+  repeat() { if (this.play.canRepeat) this.play.watch(this.play.tape.latest!, false) }
 
-  private act(what: string) {
-    const { play } = this, { clips } = play.tape
-    if (what === "pause") play.pauseReplay()
-    else if (what === "back") play.nudge(-2)
-    else if (what === "on") play.nudge(2)
+  /** Returns false for what is not meant for the replay. `again` means it is held down and repeats. */
+  act(what: Action, again = false): boolean {
+    const { play } = this, { clips, paused } = play.tape, turn = TURNS[what], step = what === "stepBack" || what === "stepOn"
+    if (what === "pause") return false
+    // Someone still running when a replay starts by itself does not mean to stop it or turn it.
+    if ((turn || step) && !(play.asked || paused || play.tape.place > 40)) return true
+    if (turn) { play.turn(...turn); return true }
+    if (again && !(paused && step) && what !== "rewind") return true
+    if (what === "play") play.pauseReplay()
+    else if (what === "rewind") { play.seek(0); play.pauseReplay(false) }
+    else if (step) play.nudge(what === "stepBack" ? -2 : 2)
     else if (what === "save") void this.save()
     else if (what === "close") { play.endReplay(); if (this.alone) this.leave() }
-    else if (this.alone) this.open((this.at + (what === "next" ? 1 : clips.length - 1)) % clips.length)
+    else if (this.alone) this.open((this.at + (what === "following" ? 1 : clips.length - 1)) % clips.length)
     this.draw()
+    return true
   }
 
-  // Returns true when the key was for the replay. A control that has the focus keeps the keys it knows.
-  key(e: KeyboardEvent): boolean {
-    if (e.metaKey || e.ctrlKey || e.altKey) return false
-    const { play, alone } = this, on = document.activeElement
-    if (on?.matches("#repeat, [data-replay]") && (e.code === "Space" || e.code === "Enter") || on === this.range && /^(Arrow|Page|Home|End)/.test(e.code)) return true
-    if (!play.tape.playing) { if (e.code !== "KeyR" || this.screen() !== "hud" || !play.canRepeat) return false; e.preventDefault(); this.repeat(); return true }
-    if (this.screen() === "pause") return false
-    // Someone still running when a replay starts by itself does not mean to stop it or turn it.
-    const { paused } = play.tape, step = play.asked || paused || play.tape.place > 40, keys: Record<string, string> = { KeyP: "pause", KeyF: "save", Space: alone ? "pause" : "close", ...(alone && { Escape: "close", Enter: "pause", KeyW: "prev", KeyS: "next" }), ...(step && { KeyA: "back", KeyD: "on" }) }
-    if (e.code === "KeyR") { play.seek(0); play.pauseReplay(false); this.draw(); return true }
-    const turn = step && TURNS[e.code], what = keys[e.code]
-    if (turn) { e.preventDefault(); play.turn(...turn); return true }
-    if (!what) return step && e.code !== "Escape"
-    e.preventDefault()
-    if (!e.repeat || paused && (what === "back" || what === "on")) this.act(what)
-    return true
+  /** Whether a control that has the focus keeps this key for itself. */
+  keeps(e: KeyboardEvent) {
+    const on = document.activeElement
+    return on === this.range && /^(Arrow|Page|Home|End)/.test(e.key) || !!on?.matches("#repeat, [data-replay]") && (e.key === " " || e.key === "Enter")
   }
 
   private async save() {
@@ -78,9 +76,9 @@ export class Replayer {
     document.body.classList.toggle("is-stopped", !!c && tape.paused)
     if (!c) return
     $("#replay-note").textContent = (alone ? `${t("{0} of {1}", this.at + 1, tape.clips.length)}. ` : "") + t("{0}, {1} at {2} km/h after {3} shots", c.score.join(" : "), t(this.names[c.stroke]).toLowerCase(), Math.round(c.kmh), c.shots) + (c.trick ? `. ${t(c.trick)}` : "")
-    for (const b of $$("[data-replay=prev],[data-replay=next]")) b.hidden = !alone || tape.clips.length < 2
+    for (const b of $$("[data-replay=previous],[data-replay=following]")) b.hidden = !alone || tape.clips.length < 2
     $("#replay-pause").textContent = t(tape.paused ? "Play" : "Pause")
-    $("#replay-close").textContent = t(alone ? "Back" : "Skip"); $("#replay-close-key").textContent = alone ? "Esc" : "Space"
+    $("#replay-close").textContent = t(alone ? "Back" : "Skip"); $("#replay-close-key").innerHTML = capOf(alone ? "closeClips" : "close")
     this.range.max = String(tape.last)
   }
   // Follows the picture between presses.

@@ -1,6 +1,6 @@
 // Asserts the rules through the built wasm: keys, stamina, and the same treatment at both ends.
 import assert from "node:assert/strict"
-import { KEYS } from "../web/src/input.ts"
+import { actionOf, APART, BITS } from "../web/src/actions.ts"
 import { atMatchPoint, BREAK, dip, isClean, keyOf, LONG, onTarget, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
 import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
@@ -75,7 +75,7 @@ function shot(code, from) {
   for (let i = 0; i < 400 && m.phase === PHASE.RALLY; i++) {
     let bits = 0
     if (m.cue < 8 && !m.lock) bits |= (m.spot_x < p.x-.1 ? 1 : m.spot_x > p.x+.1 ? 2 : 0) | (m.spot_z < p.z-.1 ? 4 : m.spot_z > p.z+.1 ? 8 : 0)
-    if (!p.stroke && m.cue < .4 && m.cue > .02) { bits |= KEYS[code]; held = true }
+    if (!p.stroke && m.cue < .4 && m.cue > .02) { bits |= bitOf(code); held = true }
     if (p.hold) loaded = p.hold
     sim.feed(bits, 1)
     if (m.hitter === 0) return { stroke: STROKES[m.last_stroke], cy: p.cy, depth: p.cz, loaded }
@@ -92,15 +92,17 @@ const WANT = [
   [LOOSE, c => c.cy > 1.6 && c.depth < 1.5, { L: "kill" }],
   [HARD, c => c.cy < 1.75 && c.depth > 2.3, { J: "block", K: "lift", L: "drive" }],
 ]
-const SAME = { J: "Z", K: "X", L: "C" }
-for (const [from, where, keys] of WANT) for (const [k, want] of Object.entries(keys)) for (const code of [k, SAME[k]]) {
-  const r = shot("Key" + code, from)
+// The bit of a key on court.
+const bitOf = code => BITS[actionOf("court", code)]
+for (const k of ["KeyZ", "KeyX", "KeyC"]) assert.equal(actionOf("court", k), undefined, k + " does nothing")
+for (const [from, where, keys] of WANT) for (const [k, want] of Object.entries(keys)) {
+  const r = shot("Key" + k, from)
   assert(where(r), `${from.name} met in the wrong place: ${JSON.stringify(r)}`)
-  assert.equal(r.stroke, want, `${code} on ${from.name}`)
+  assert.equal(r.stroke, want, `${k} on ${from.name}`)
 }
-for (const [codes, want] of [["JZ", "serveShort"], ["KX", "serveHigh"]]) for (const c of codes) {
+for (const [c, want] of [["J", "serveShort"], ["K", "serveHigh"]]) {
   init()
-  for (let i = 0; i < 600 && !m.hits; i++) sim.step(m.timer > 1 ? KEYS["Key" + c] : 0)
+  for (let i = 0; i < 600 && !m.hits; i++) sim.step(m.timer > 1 ? bitOf("Key" + c) : 0)
   assert.equal(STROKES[m.last_stroke], want, c + " serve")
 }
 // Against a smash, L follows the height: too low to go flat becomes a lift, high enough is a smash of its own.
@@ -110,7 +112,7 @@ for (const [codes, want] of [["JZ", "serveShort"], ["KX", "serveHigh"]]) for (co
     const from = { name: "a smash", last: SMASH, x: -.3, z: 2.4 + k*.04, s: { x: .3, y, z: -3.4, vx: 0, vy: -10 + k*.18, vz: 45 } }
     init(); setM({ phase: PHASE.RALLY, hitter: 1, last_stroke: SMASH, last_speed: 50, served: 0, timer: 0 }); setS(from.s); setP(0, { x: -.3, z: from.z, think: 0 })
     let held = false
-    while (m.phase === PHASE.RALLY && m.hitter === 1) { const on = !held || m.cue > 0; held = true; sim.step(on ? KEYS.KeyL : 0) }
+    while (m.phase === PHASE.RALLY && m.hitter === 1) { const on = !held || m.cue > 0; held = true; sim.step(on ? BITS.smash : 0) }
     if (m.hitter) continue
     const st = STROKES[m.last_stroke]; seen[st] = (seen[st] || 0) + 1
     assert.equal(st, p.cy > 1.95 ? "smash" : p.cy > .7 ? "drive" : "lift", `L met at ${p.cy.toFixed(2)} m`)
@@ -148,7 +150,23 @@ for (const [codes, want] of [["JZ", "serveShort"], ["KX", "serveHigh"]]) for (co
   }
   assert(tried > 300 && forehands > .3*tried && forehands < .9*tried, `${forehands} forehands from ${tried} jumps`)
 }
-done("J K L and Z X C in the back court, at the net, against a smash and on serve")
+done("J K L in the back court, at the net, against a smash and on serve")
+
+// ---- Controls that run and aim at once keep the two apart ----
+{
+  const hold = (bits, from = DEEP) => {
+    init(); setM({ phase: PHASE.RALLY, hitter: 1, last_stroke: from.last, served: 0, timer: 0 }); setS(from.s); setP(0, { x: from.x, z: from.z, think: 0 })
+    while (!m.lock && m.hitter) { if (m.cue < 8) setP(0, { x: m.spot_x, z: m.spot_z }); sim.step(APART | BITS.clear) }
+    const at = [m.mark_x, m.mark_z]; for (let i = 0; i < 12; i++) sim.step(APART | BITS.clear | bits)
+    return [m.mark_x - at[0], m.mark_z - at[1]]
+  }
+  for (const [run, aim, dx, dz] of [["left", "", 0, 0], ["up", "", 0, 0], ["", "left", -1, 0], ["left", "right", 1, 0], ["down", "up", 0, -1], ["up", "down", 0, 1]]) {
+    const [x, z] = hold((BITS[run] || 0) | (BITS[aim] || 0)*512)
+    assert(dx ? x*dx > .2 : Math.abs(x) < 1e-9, `running ${run}, aiming ${aim}: ${x}`); assert(dz ? z*dz > .05 : Math.abs(z) < .02, `running ${run}, aiming ${aim}: ${z}`)
+  }
+  init(); const x0 = p.x; while (!m.hits && m.timer < 1) sim.step(APART | BITS.right*512); assert(p.aim_x === 1 && p.x === x0, "a serve is aimed the same way")
+  done("run and aim apart")
+}
 
 // ---- Stamina ----
 // Player `i` meets the shuttle on the next step. Both ends get the same shot, turned round.
@@ -159,7 +177,7 @@ function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina
   setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: n - 1, last_stroke: CLEAR, timer: 0 })
   setS({ x: c.cx, y: c.cy, z: c.cz, vx: 0, vy: 0, vz: 0 })
   setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge, stam, cap, stamina })
-  sim.step(stroke === SMASH ? KEYS.KeyW : 0)   // the computer goes in with a smash from here, so the user does too
+  sim.step(stroke === SMASH ? BITS.up : 0)   // the computer goes in with a smash from here, so the user does too
   const a = sim.players[i]
   assert.equal(m.hitter, i, "the shot was played")
   assert.equal(m.rally, n)
@@ -203,7 +221,7 @@ function run(i, stam) {
   setM({ phase: PHASE.DEAD, hitter: 1 - i, timer: 0, land_x: 0 })
   setP(i, { x: 0, z: i ? -7.8 : 7.8, want_x: 0, want_z: i ? -7.8 : 7.8, slow: 0 })
   let top = 0
-  for (let k = 0; k < 60; k++) { setP(i, { stam }); sim.step(i ? 0 : KEYS.KeyW); top = Math.max(top, Math.abs(sim.players[i].vz)) }
+  for (let k = 0; k < 60; k++) { setP(i, { stam }); sim.step(i ? 0 : BITS.up); top = Math.max(top, Math.abs(sim.players[i].vz)) }
   return top
 }
 for (const stam of [1, .5, .3, .1, 0]) near(run(0, stam), run(1, stam), `top speed at ${stam}`, 1e-6)
@@ -262,7 +280,7 @@ done("match points and clean hits")
   const hands = usual(41), ways = {
     computer: [() => sim.auto(), .9], user: [() => sim.step(hands()), .35],
     // Both hold keys down all the time, and tap to serve.
-    friends: [() => { const tap = Math.floor(m.time*8) % 2 ? KEYS.KeyJ : 0; sim.versus(KEYS.KeyA | KEYS.KeyW | tap, KEYS.KeyD | KEYS.KeyS | tap) }, .9],
+    friends: [() => { const tap = Math.floor(m.time*8) % 2 ? BITS.drop : 0; sim.versus(BITS.left | BITS.up | tap, BITS.right | BITS.down | tap) }, .9],
   }
   for (const [way, [step, soonest]] of Object.entries(ways)) {
     let serves = 0
@@ -286,8 +304,8 @@ done("match points and clean hits")
   }
   // A key still down from the rally does not serve. Pressed again, it does.
   init(); setM({ phase: PHASE.DEAD, timer: 0, server: 0 })
-  while (m.phase !== PHASE.SERVE || m.timer < 1.5) sim.step(KEYS.KeyK)
-  assert.equal(p.stroke, 0); sim.step(0); sim.step(KEYS.KeyK); sim.step(0); assert(p.stroke > 0)
+  while (m.phase !== PHASE.SERVE || m.timer < 1.5) sim.step(BITS.clear)
+  assert.equal(p.stroke, 0); sim.step(0); sim.step(BITS.clear); sim.step(0); assert(p.stroke > 0)
   done("on the marks, and still until the serve is hit")
 }
 

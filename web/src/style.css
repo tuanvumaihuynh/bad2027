@@ -1338,7 +1338,7 @@ kbd {
   transition: transform var(--t-snap) var(--ease-snap), background-color var(--t-snap) var(--ease-snap);
 }
 
-.lesson-keys kbd.is-down {
+.lesson-keys .is-down kbd {
   background: var(--accent);
   transform: translateY(2px);
 }

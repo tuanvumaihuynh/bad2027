@@ -2,10 +2,11 @@
 import "@fontsource-variable/archivo/wdth.css"
 import "./style.css"
 import * as THREE from "three"
+import { actionOf, isMove, type Action, type Move, type Place } from "./actions"
 import { Sound } from "./audio"
 import { Cast } from "./cast"
 import { Drill } from "./drill"
-import { Input, KEYS } from "./input"
+import { Keys } from "./input"
 import { Lesson, type Card } from "./lesson"
 import { CODE as ROOM } from "./net/protocol"
 import { LATE, nameOf, Online } from "./online"
@@ -17,7 +18,7 @@ import { Showcase } from "./showcase"
 import { LONG, NONE, PHASE, PLACES, RISE, Sim, SMASHES, type Stroke } from "./sim"
 import { Stage } from "./stage"
 import { WalkOn } from "./walkon"
-import { caps, t, type Key } from "./words"
+import { capOf, rich, t, type Key } from "./words"
 
 // The picture that covers the page until the hall and both players are there. Its bar counts what has come.
 const boot = $("#boot"), PARTS = 7
@@ -35,7 +36,7 @@ addEventListener("keyup", () => document.body.classList.add("has-keys"), { once:
 
 const stage = new Stage($<HTMLCanvasElement>("#view"))
 const [sim, cast] = await Promise.all([part(Sim.load("/sim.wasm")), part(Cast.load(stage)), part(document.fonts.load("800 62px 'Archivo Variable'", "aế").catch(() => { /* the system's own face will do */ }))])
-const sound = new Sound(), input = new Input(), showcase = new Showcase(stage, cast)
+const sound = new Sound(), input = new Keys(), showcase = new Showcase(stage, cast)
 
 // ---- The display over the court ----
 let speedFor = 0, rally = -1
@@ -53,8 +54,8 @@ function board() {
     $("#drill-run").hidden = !saves; $("#drill-streak").textContent = String(streak); $("#drill-best").textContent = String(best)
     // It is lit when the last save made the smashes faster.
     rate.classList.toggle("is-up", drill.risen); rate.textContent = kmh
-    const places = `<ul class="drill-places">${PLACES.map((p, i) => `<li class="${i === drill.place ? "on" : ""}">${t(p)}</li>`).join("")}</ul><small>${caps(t("[5] again: next place"))}<br>${t("Faster after every {0} in a row", RISE)}</small>`
-    $("#drill-feeds").innerHTML = FEEDS.map((f, i) => `<li class="${i === play.feed ? "on" : ""}"><kbd>${i + 1}</kbd> ${t(f)}${saves && i === SMASHES ? places : ""}</li>`).join("") + `<li class="rate"><kbd>T</kbd> ${t("Speed {0}%", SPEEDS[play.pace] * 100)}</li>`
+    const places = `<ul class="drill-places">${PLACES.map((p, i) => `<li class="${i === drill.place ? "on" : ""}">${t(p)}</li>`).join("")}</ul><small>${rich("{feed5} again: next place")}<br>${t("Faster after every {0} in a row", RISE)}</small>`
+    $("#drill-feeds").innerHTML = FEEDS.map((f, i) => `<li class="${i === play.feed ? "on" : ""}">${capOf(`feed${i + 1}` as Action)} ${t(f)}${saves && i === SMASHES ? places : ""}</li>`).join("") + `<li class="rate">${capOf("pace")} ${t("Speed {0}%", SPEEDS[play.pace] * 100)}</li>`
     return
   }
   for (const [who, i] of [["you", 0], ["opp", 1]] as const) {
@@ -79,20 +80,16 @@ function card(c: Card | null) {
   if (!c) return
   const last = c.at === c.of - 1
   $("#lesson-dots").innerHTML = Array.from({ length: c.of }, (_, i) => `<li class="${i < c.at ? "is-done" : i === c.at ? "is-current" : ""}"></li>`).join("")
-  $("#lesson-title").textContent = t(c.title); $("#lesson-text").innerHTML = caps(t(c.text)); $("#lesson-skip").textContent = t(last ? "Go on" : "Skip this step")
-  $("#lesson-keys").innerHTML = c.keys.map(k => `<kbd data-key="${k}">${k.replace("Key", "")}</kbd>`).join("")
+  $("#lesson-title").textContent = t(c.title); $("#lesson-text").innerHTML = rich(c.text); $("#lesson-skip").textContent = t(last ? "Go on" : "Skip this step")
+  $("#lesson-keys").innerHTML = c.needs.map(move => `<span data-move="${move}">${capOf(move)}</span>`).join("")
   box.classList.toggle("is-last", last); box.classList.remove("is-new"); void box.offsetWidth; box.classList.add("is-new")
 }
-// The keys on the card go down with the real ones, arrows included.
-function press() {
-  let bits = 0
-  for (const k of input.down) bits |= KEYS[k]
-  for (const cap of $$("#lesson-keys kbd")) cap.classList.toggle("is-down", (bits & KEYS[cap.dataset.key!]) > 0)
-}
+// What the card asks for goes down as it is done.
+function press() { for (const el of $$("#lesson-keys [data-move]")) el.classList.toggle("is-down", input.holds(el.dataset.move as Move)) }
 const lesson = new Lesson(play, card, () => learned())
 $("#lesson-next").onclick = () => lesson.next()
 const replayer: Replayer = new Replayer(play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
-const TIPS: Key[] = ["Your serve: [W][A][S][D] aim, [J] short, [K] high", "[Shift] leaves a shuttle that is flying out", "[Space] jumps for a steeper smash", "[Space] with [J] chops: it looks like a jump smash and falls short", "Just out of reach? Keep running at it with a shot held: you may still save it", "Hold [L] and press [J] as the rings meet: a smash that turns into a drop", "Press [W] as you let go of a smash to follow it to the net", "[K] aimed long with [W] clears fast over a rival at the net", "Against a smash, run into the ring and press [J] to block", "[L] sends a smash straight back, if you time it"]
+const TIPS: Key[] = ["Your serve: {aim} aim, {drop} short, {clear} high", "{leave} leaves a shuttle that is flying out", "{jump} jumps for a steeper smash", "{jump} with {drop} chops: it looks like a jump smash and falls short", "Just out of reach? Keep running at it with a shot held: you may still save it", "Hold {smash} and press {drop} as the rings meet: a smash that turns into a drop", "Press {up} as you let go of a smash to follow it to the net", "{clear} aimed long with {aimUp} clears fast over a rival at the net", "Against a smash, run into the ring and press {drop} to block", "{smash} sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
 
 // ---- Screens ----
@@ -221,7 +218,7 @@ function lobby() {
     : `${t("{0} ms between you.", way)} ${way <= 60 ? t("Plays like a match in one hall.") : way <= LATE ? t("Good enough. A fast smash may jump now and then.") : `${t("That is slow: shots will jump.")} ${blame(l.rtt, l.own)}`}`)
   $("#l-note").classList.toggle("is-bad", !!l.note || way > LATE)
   $<HTMLInputElement>("#l-name").placeholder = nameOf("", l.host ? 0 : 1)
-  set("#l-code", l.code || "…"); set("#l-link", performance.now() - copied < 2000 ? t("Copied. Send it to your friend.") : l.code ? `${online.invitation.replace(/^https?:\/\//, "")}\n${t("Press Enter to copy")}` : t("Press Enter to make a new room"))
+  set("#l-code", l.code || "…"); set("#l-link", performance.now() - copied < 2000 ? t("Copied. Send it to your friend.") : l.code ? `${online.invitation.replace(/^https?:\/\//, "")}\n${t("Press {ok} to copy")}` : t("Press {ok} to make a new room"))
   for (const b of $$("[data-far-points]")) { b.classList.toggle("is-selected", Number(b.dataset.farPoints) === l.points); b.toggleAttribute("disabled", !l.host) }
   set("#l-ready", t(l.ready ? "Not ready" : f ? "Ready" : "Copy the link")); set("#l-ready-note", l.ready ? t("Waiting for your friend") : t("First to {0}", l.points))
   menu.look()
@@ -239,23 +236,34 @@ function ping() {
 }
 addEventListener("hashchange", () => { const code = location.hash.slice(1); if (ROOM.test(code) && code !== online.lobby.code) location.reload() })
 
-addEventListener("keydown", e => {
-  // Any key of the game goes straight to the serve, and does nothing else. The one that chose the match may still be down.
-  if (walkOn.on) { if (!e.metaKey && !e.ctrlKey && (e.code in KEYS || e.code === "Enter" || e.code === "Escape")) { e.preventDefault(); if (!e.repeat) walkOn.end() } return }
-  if (replayer.key(e)) return
-  if (menu.screen !== "hud") { menu.key(e); return }
-  if (e.code === "Escape") { if (!e.repeat) menu.pause(); return }
-  if (lesson.on) { if (e.code === "Enter") { e.preventDefault(); if (!e.repeat) lesson.next(); return } }
-  else if (e.code === "KeyH") { if (!e.repeat) keys(!menu.keysShown); return }
-  if (play.mode === "practice" && !lesson.on && !e.repeat) {
-    const n = Number(e.code.replace("Digit", "")) - 1
-    if (n >= 0 && n < FEEDS.length) { play.choose(n); board(); return }
-    if (e.code === "KeyT") { play.pace = (play.pace + 1) % SPEEDS.length; board(); return }
+// ---- What the player does ----
+// Where an action counts now. What a key means depends on it.
+const place = (): Place => walkOn.on ? "court" : play.tape.playing && menu.screen !== "pause" ? replayer.alone ? "clips" : "replay" : menu.screen === "hud" ? "court" : "menu"
+// Every source ends here, but for what it holds down on court. `again` means the action is held and repeats.
+function act(a: Action, again = false) {
+  // Anything goes straight to the serve, and does nothing else. What chose the match may still be down.
+  if (walkOn.on) { if (!again && (isMove(a) || a === "next" || a === "pause")) walkOn.end(); return }
+  if (play.tape.playing && menu.screen !== "pause" && replayer.act(a, again)) return
+  if (menu.screen !== "hud") { menu.act(a, again); return }
+  if (again) return
+  if (a === "pause") menu.pause()
+  else if (a === "repeat") replayer.repeat()
+  else if (lesson.on) { if (a === "next") lesson.next() }
+  else if (a === "hints") keys(!menu.keysShown)
+  else if (play.mode === "practice") {
+    if (a.startsWith("feed")) { play.choose(Number(a.slice(4)) - 1); board() }
+    else if (a === "pace") { play.pace = (play.pace + 1) % SPEEDS.length; board() }
   }
-  input.press(e)
+}
+addEventListener("keydown", e => {
+  const at = place(), a = actionOf(at, e.code)
+  if (!a || e.metaKey || e.ctrlKey || e.altKey && at !== "court" || !walkOn.on && replayer.keeps(e)) return
+  e.preventDefault()
+  if (at === "court" && !walkOn.on && isMove(a)) { if (!e.repeat) input.press(e.code) } else act(a, e.repeat)
 })
+addEventListener("keyup", e => input.release(e.code))
 // A stopped replay stays in view for whoever leaves to take a picture of it.
-addEventListener("blur", () => { walkOn.end(); if (play.tape.playing) play.pauseReplay(true); else if (menu.screen === "hud" && play.mode !== "online") menu.pause() })
+addEventListener("blur", () => { input.letGo(); walkOn.end(); if (play.tape.playing) play.pauseReplay(true); else if (menu.screen === "hud" && play.mode !== "online") menu.pause() })
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { document.title = "BAD2027"; if (play.mode === "online") input.clear() } })
 
@@ -300,7 +308,7 @@ function tick(real: number) {
     if (m.phase !== phase && !play.tape.playing && !online.waiting) {
       phase = m.phase
       // The first one is about your own serve, and against a friend theirs may come first.
-      if (phase !== PHASE.SERVE || !served && m.server) tip(""); else if (served < TIPS.length) { tip(caps(t(TIPS[served]))); served++ } else if (m.server === 0) tip(caps(t(TIPS[0])))
+      if (phase !== PHASE.SERVE || !served && m.server) tip(""); else if (served < TIPS.length) { tip(rich(TIPS[served])); served++ } else if (m.server === 0) tip(rich(TIPS[0]))
     }
   }
   if (ending > 0 && m.phase === PHASE.OVER && (ending -= real) <= 0) {

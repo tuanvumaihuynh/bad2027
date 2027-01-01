@@ -48,7 +48,7 @@
         <li><button type="button" class="action-btn" data-welcome-idx="1">I know how to play</button></li>
         <li><button type="button" class="action-btn" data-welcome-idx="2"><span>Language</span><span class="quiet-val" id="welcome-lang"></span></button></li>
       </ul>
-      <p class="key-hint"><kbd>W</kbd><kbd>S</kbd> move <span class="hint-gap"></span> <kbd>Enter</kbd> or <kbd>J</kbd> confirm</p>
+      <p class="key-hint"><span>{rows} move</span> <span class="hint-gap"></span> <span>{okOr} confirm</span></p>
     </div>
   </section>
 
@@ -101,7 +101,7 @@
           </li>
         </ul>
       </nav>
-      <p class="key-hint"><kbd>W</kbd><kbd>S</kbd> move <span class="hint-gap"></span> <kbd>Enter</kbd> or <kbd>J</kbd> confirm</p>
+      <p class="key-hint"><span>{rows} move</span> <span class="hint-gap"></span> <span>{okOr} confirm</span></p>
       <p class="fan-note">A fan-made game with altered names. No connection with any athlete, brand or federation.</p>
     </div>
   </section>
@@ -119,16 +119,16 @@
         <h2>How to play</h2>
       </header>
       <dl class="controls-list">
-        <div class="control-row"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run into the ring on the floor. A yellow ring is a forehand, a blue one a backhand. A high shuttle is a backhand only deep in the corner, when you stop short of running round it.</dd></div>
-        <div class="control-row"><dt><kbd>J</kbd></dt><dd>Hold for a drop, or a net shot at the front. Against a smash, run into the ring and tap or hold it to block. Let go on time to keep it tight.</dd></div>
-        <div class="control-row"><dt><kbd>K</kbd></dt><dd>Hold for a clear. A clean one pins your rival to the back line, where a smash loses its force. Aim it long, with W, and it flies fast and low: use it when they stand near the net. Low shuttles become a lift; against a smash, load it and let go on time or it falls short.</dd></div>
-        <div class="control-row"><dt><kbd>L</kbd></dt><dd>Hold for a smash. Below smash height it is a flat drive, and against a smash a counter-drive: fast, but riskier than a block.</dd></div>
-        <div class="control-row"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>While you hold a shot, or before you serve, steer where it goes. The mark stays inside the lines. Let go too early or too late, a shot comes short and weak; played on the run, it may go out. Orange is risky.</dd></div>
+        <div class="control-row"><dt>{run}</dt><dd>Run into the ring on the floor. A yellow ring is a forehand, a blue one a backhand. A high shuttle is a backhand only deep in the corner, when you stop short of running round it.</dd></div>
+        <div class="control-row"><dt>{drop}</dt><dd>Hold for a drop, or a net shot at the front. Against a smash, run into the ring and tap or hold it to block. Let go on time to keep it tight.</dd></div>
+        <div class="control-row"><dt>{clear}</dt><dd>Hold for a clear. A clean one pins your rival to the back line, where a smash loses its force. Aim it long, with {aimUp}, and it flies fast and low: use it when they stand near the net. Low shuttles become a lift; against a smash, load it and let go on time or it falls short.</dd></div>
+        <div class="control-row"><dt>{smash}</dt><dd>Hold for a smash. Below smash height it is a flat drive, and against a smash a counter-drive: fast, but riskier than a block.</dd></div>
+        <div class="control-row"><dt>{aim}</dt><dd>While you hold a shot, or before you serve, steer where it goes. The mark stays inside the lines. Let go too early or too late, a shot comes short and weak; played on the run, it may go out. Orange is risky.</dd></div>
         <div class="control-row"><dt>Let go</dt><dd>When the closing ring meets the circle. That is the whole timing.</dd></div>
-        <div class="control-row"><dt><kbd>Space</kbd></dt><dd>Jump, for a steeper smash. With J it makes a chop: a fast sliced drop that looks like a smash until the hit.</dd></div>
-        <div class="control-row"><dt><kbd>Shift</kbd></dt><dd>Leave a shuttle that is flying out.</dd></div>
+        <div class="control-row"><dt>{jump}</dt><dd>Jump, for a steeper smash. With {drop} it makes a chop: a fast sliced drop that looks like a smash until the hit.</dd></div>
+        <div class="control-row"><dt>{leave}</dt><dd>Leave a shuttle that is flying out.</dd></div>
       </dl>
-      <p class="howto-note">The bar at your feet is stamina. Long rallies drain it: tired players run slower, hit softer and miss more. Arrow keys work too, with <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> for the shots. <kbd>Esc</kbd> pauses.</p>
+      <p class="howto-note">The bar at your feet is stamina. Long rallies drain it: tired players run slower, hit softer and miss more. <span>Arrow keys work too. {pause} pauses.</span></p>
       <div class="panel-actions">
         <button type="button" class="action-btn" data-howto-idx="0">Start the lesson</button>
         <button type="button" class="action-btn" data-howto-idx="1">Back</button>
@@ -141,9 +141,9 @@
     <header class="topbar">
       <ol class="crumbs" id="player-crumbs"></ol>
       <div class="topbar-hints">
-        <span><kbd>A</kbd><kbd>D</kbd> switch</span>
-        <span><kbd>Enter</kbd> or <kbd>J</kbd> confirm</span>
-        <span><kbd>Esc</kbd> back</span>
+        <span>{sides} switch</span>
+        <span>{okOr} confirm</span>
+        <span>{back} back</span>
       </div>
     </header>
 
@@ -188,9 +188,9 @@
     <header class="topbar">
       <ol class="crumbs" id="racket-crumbs"></ol>
       <div class="topbar-hints">
-        <span><kbd>A</kbd><kbd>D</kbd> switch</span>
-        <span><kbd>Enter</kbd> or <kbd>J</kbd> confirm</span>
-        <span><kbd>Esc</kbd> back</span>
+        <span>{sides} switch</span>
+        <span>{okOr} confirm</span>
+        <span>{back} back</span>
       </div>
     </header>
 
@@ -240,10 +240,10 @@
     <header class="topbar">
       <ol class="crumbs" id="setup-crumbs"></ol>
       <div class="topbar-hints">
-        <span><kbd>W</kbd><kbd>S</kbd> row</span>
-        <span><kbd>A</kbd><kbd>D</kbd> adjust</span>
-        <span><kbd>Enter</kbd> or <kbd>J</kbd> confirm</span>
-        <span><kbd>Esc</kbd> back</span>
+        <span>{rows} row</span>
+        <span>{sides} adjust</span>
+        <span>{okOr} confirm</span>
+        <span>{back} back</span>
       </div>
     </header>
 
@@ -315,9 +315,9 @@
     <header class="topbar">
       <ol class="crumbs" id="lobby-crumbs"></ol>
       <div class="topbar-hints">
-        <span><kbd>W</kbd><kbd>S</kbd> row</span>
-        <span><kbd>Enter</kbd> or <kbd>J</kbd> confirm</span>
-        <span><kbd>Esc</kbd> back</span>
+        <span>{rows} row</span>
+        <span>{okOr} confirm</span>
+        <span>{back} back</span>
       </div>
     </header>
 
@@ -380,7 +380,7 @@
           <p id="lesson-text"></p>
         </div>
         <div class="lesson-keys" id="lesson-keys"></div>
-        <button type="button" class="lesson-next" id="lesson-next"><span id="lesson-skip"></span><kbd>Enter</kbd></button>
+        <button type="button" class="lesson-next" id="lesson-next"><span id="lesson-skip"></span><span>{next}</span></button>
       </div>
       <div class="drill" id="hud-drill" hidden>
         <div class="drill-score"><strong id="drill-on">0</strong><span id="drill-note">on target</span></div>
@@ -414,13 +414,13 @@
         <em id="hud-rally-note" hidden>Shots cost more</em>
       </div>
       <ul class="keys" id="hud-keys" hidden>
-        <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> run, aim</li>
-        <li><kbd>J</kbd> drop, block</li>
-        <li><kbd>K</kbd> clear, lift</li>
-        <li><kbd>L</kbd> smash, drive</li>
-        <li><kbd>Space</kbd> jump</li>
-        <li><kbd>Shift</kbd> leave it</li>
-        <li class="keys-hide"><kbd>H</kbd> hide this</li>
+        <li><span>{run}</span> run, aim</li>
+        <li><span>{drop}</span> drop, block</li>
+        <li><span>{clear}</span> clear, lift</li>
+        <li><span>{smash}</span> smash, drive</li>
+        <li><span>{jump}</span> jump</li>
+        <li><span>{leave}</span> leave it</li>
+        <li class="keys-hide"><span>{hints}</span> hide this</li>
       </ul>
     </div>
 
@@ -504,18 +504,18 @@
       </ul>
     </div>
   </section>
-  <button type="button" id="repeat" hidden>Watch again <kbd>R</kbd></button>
+  <button type="button" id="repeat" hidden>Watch again <span>{repeat}</span></button>
   <section id="replay" hidden aria-label="Replay">
     <p class="replay-title"><span id="replay-note"></span><span class="replay-hint">Drag or use the arrows to look around, scroll or press + and - to zoom</span></p>
     <div class="replay-bar">
-      <button type="button" data-replay="prev">Previous <kbd>W</kbd></button>
-      <button type="button" data-replay="next">Next <kbd>S</kbd></button>
-      <button type="button" data-replay="pause"><span id="replay-pause">Pause</span> <kbd>P</kbd></button>
-      <button type="button" data-replay="back" aria-label="One step back">&lsaquo; <kbd>A</kbd></button>
+      <button type="button" data-replay="previous">Previous <span>{previous}</span></button>
+      <button type="button" data-replay="following">Next <span>{following}</span></button>
+      <button type="button" data-replay="play"><span id="replay-pause">Pause</span> <span>{play}</span></button>
+      <button type="button" data-replay="stepBack" aria-label="One step back">&lsaquo; <span>{stepBack}</span></button>
       <input type="range" id="replay-at" min="0" value="0" aria-label="Place in the replay">
-      <button type="button" data-replay="on" aria-label="One step on"><kbd>D</kbd> &rsaquo;</button>
-      <button type="button" data-replay="save">Save picture <kbd>F</kbd></button>
-      <button type="button" data-replay="close"><span id="replay-close">Skip</span> <kbd id="replay-close-key">Space</kbd></button>
+      <button type="button" data-replay="stepOn" aria-label="One step on"><span>{stepOn}</span> &rsaquo;</button>
+      <button type="button" data-replay="save">Save picture <span>{save}</span></button>
+      <button type="button" data-replay="close"><span id="replay-close">Skip</span> <span id="replay-close-key"></span></button>
     </div>
   </section>
   <script type="module" src="/src/main.ts"></script>

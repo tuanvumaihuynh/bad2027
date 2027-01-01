@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5188",
     "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit && bun dev/textcheck.ts && bun dev/inputcheck.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.1",

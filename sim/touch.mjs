@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { sim, m, p, setP, setM, setS } from "./match.mjs"
-import { KEYS } from "../web/src/input.ts"
+import { BITS } from "../web/src/actions.ts"
 // Drops and net shots in a match, with a given timing error, from the ring or beside it.
 let seed = 1
 const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
@@ -20,7 +20,7 @@ function touch(feed, err, n = 300, react = .25) {
     while (m.phase === 1 && m.hitter === 1) {
       t += 1/120; let key = 0
       if (t > react && m.cue < 8 && !m.lock) key |= (m.spot_x < p.x-.12 ? 1 : m.spot_x > p.x+.12 ? 2 : 0) | (m.spot_z < p.z-.12 ? 4 : m.spot_z > p.z+.12 ? 8 : 0)
-      if (t > react && !done) { if (p.hold && m.cue <= err) done = true; else if (m.cue < .5 + err) key |= KEYS.KeyJ }
+      if (t > react && !done) { if (p.hold && m.cue <= err) done = true; else if (m.cue < .5 + err) key |= BITS.drop }
       sim.step(key)
     }
     if (m.hitter === 1) { r.miss++; continue }
