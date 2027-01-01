@@ -59,13 +59,13 @@ const OWN = {
   yin: [["feint %", ">=", 20]],
   yong: [["smash %", "<=", 7], ["long %", ">", 12], ["in air s", ">", .18], ["rally", ">", 1.5]],
 }
-/** A person never notices a style: matches with every slider at its end give the same to the last bit, whoever it is set for. */
+/** A person never notices a style: matches with every slider at its end give the same to the last bit, for both of two people. */
 function unseen() {
   const all = { smash: 1, net: 1, backhand: 1, tempo: 1, corners: 1, feints: 1, hold: 1, dive: 1 }, at = Object.keys(p).flatMap((k, i) => k.startsWith("taste_") ? [6 + i, 6 + Object.keys(p).length + i] : [])
   for (const way of ["match", "two", "feed"]) for (let g = 0; g < 4; g++) {
     const ends = [0, 1].map(on => {
       sim.init({ seed: 5 + 41*g, level: 1, target: 11, need: 1 }); if (way === "two") sim.two()
-      for (const i of [0, 1]) { sim.player(i, PLAYERS[PLAYER_IDS[(g*3 + i) % PLAYER_IDS.length]]); if (on && (way !== "match" || !i)) sim.style(i, all) }
+      for (const i of [0, 1]) { sim.player(i, PLAYERS[PLAYER_IDS[(g*3 + i) % PLAYER_IDS.length]]); if (on && (way === "two" || !i)) sim.style(i, all) }
       const keys = usual(325 + 123*g), far = usual(77 + 31*g), seen = []
       for (let n = 0; n < 24000 && m.phase !== 3; n++) {
         const near = keys()
@@ -74,7 +74,7 @@ function unseen() {
       }
       return seen
     })
-    assert.deepEqual(ends[1], ends[0], `a style changed a ${way} for a person`)
+    assert(ends[0].length === ends[1].length && ends[0].every((v, i) => Object.is(v, ends[1][i])), `a style changed a ${way} for a person`)
   }
 }
 const job = jobOf(import.meta.url)
