@@ -36,7 +36,7 @@ else {
     const by = OFF.map(off => shots(key, aim, off)), { clean, late } = by[2], mean = (a, f) => a[f]/a.n
     console.log(`${name} held to the ${aim}, out when up to ${OFF.join("/")} s off: ${by.map(r => pc(r.out/TRIES)).join("/")} | clean ${mean(clean, "deep").toFixed(2)} m deep, ${mean(clean, "kmh").toFixed(0)} km/h, down after ${mean(clean, "high").toFixed(2)} s; more than .08 s off ${mean(late, "deep").toFixed(2)} m, ${mean(late, "kmh").toFixed(0)} km/h, ${mean(late, "high").toFixed(2)} s`)
     by.forEach((r, i) => assert(r.out <= [.01, .04, .1][i]*TRIES, `${name} ${aim}: ${pc(r.out/TRIES)} out when at most ${OFF[i]} s off`))
-    if (key === CLEAR) assert(aim === "side" ? mean(late, "deep") < mean(clean, "deep") - .5 : true, "a mistimed clear must fall short")
+    if (key === CLEAR) assert(mean(late, "deep") < mean(clean, "deep") - .2, "a mistimed clear must fall short")
     else assert(mean(late, "kmh") < .95*mean(clean, "kmh"), "a mistimed smash must be slower")
   }
   const got = await matches, by = LOOSE.map(loose => total(got.filter((_, i) => jobs[i].loose === loose)))

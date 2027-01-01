@@ -681,7 +681,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let power = load * (1.0 - 0.3 * fatigue(p))
     let rushed = 1.0 - q
     // A rushed or unloaded clear falls short, and a rushed net shot sits up.
-    if st == CLEAR || st == LIFT { depth -= std.f64.max(0.0, 0.62 - power) * 1.7 + rushed * (if free { 1.8 } else { 1.5 }) }
+    if st == CLEAR || st == LIFT { depth -= std.f64.max(0.0, 0.62 - power) * 1.7 + rushed * (if free { 1.2 } else { 1.5 }) }
     if st == SMASH && free { depth -= rushed * 0.4 }
     if st == NET || st == BLOCK || st == DROP { depth = (depth + rushed * 1.1) / (rating(p.net) + 0.09 * p.touch) }
     depth += hang(st, p.cz)
@@ -708,7 +708,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         let off = clamp((abs(p.grade) - window(p, st, rapid(m))) / 0.10, 0.0, 1.0)
         let out = sd * hand_sign(p) * (if p.backhand > 0.5 { -1.0 } else { 1.0 })
         if free {
-            tx = tx * (1.0 - 0.35 * std.f64.min(0.6, rushed)) + out * std.f64.max(0.0, off - 0.2) * (if p.grade > 0.0 { 1.1 } else { -0.85 })
+            tx = tx * (1.0 - 0.15 * rushed) + out * std.f64.max(0.0, off - 0.28) * (if p.grade > 0.0 { 1.0 } else { -0.8 })
         } else {
             tx += out * off * (if p.grade > 0.0 { 1.0 } else { -0.7 })
             if p.grade > 0.0 && (st == CLEAR || st == LIFT) { depth += rushed * 1.5 + 0.7 * off }
@@ -746,9 +746,9 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else if st == DRIVE {
         flat_shot(p, (1.0 + 0.09 * p.power) * (22.0 + 6.0 * q + 7.0 * load) + 5.6 * borrowed * q, dist, net, safe + 0.05)
     } else if st == CLEAR {
-        shuttle.lofted(p.cy, 0.78 - 0.48 * swift(az, hop, free) - 0.24 * std.f64.min(0.0, az) + rushed * (if free { 0.25 } else { 0.2 }), dist, net, 0.3)
+        shuttle.lofted(p.cy, 0.78 - 0.48 * swift(az, hop, free) - 0.24 * std.f64.min(0.0, az) + rushed * (if free { 0.1 } else { 0.2 }), dist, net, 0.3)
     } else if st == LIFT {
-        shuttle.lofted(p.cy, 0.98 - 0.14 * az + (if free { rushed * 0.15 } else { 0.0 }), dist, net, 0.3)
+        shuttle.lofted(p.cy, 0.98 - 0.14 * az + (if free { rushed * 0.1 } else { 0.0 }), dist, net, 0.3)
     } else if st == DROP {
         shuttle.lofted(p.cy, 0.04 + rushed * 0.45 - 0.2 * std.f64.max(0.0, p.cy - 2.5) + 0.12 * pinned(p.cz), dist, net, safe + 0.03)
     } else if st == BLOCK {
