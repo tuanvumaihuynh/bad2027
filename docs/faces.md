@@ -42,8 +42,7 @@ Outlines and brows set by hand are listed under `UNSEEN` in `measure.mjs`.
 ## The moulded head
 
 Chiharu Shinda has `bend` in `data.ts`, and a face with that field is not sculpted but
-moulded, in `web/src/heads/moulded/`. `index.ts` chooses between the two; nothing else
-in the game needs to know.
+moulded, in `web/src/heads/moulded/`. `index.ts` chooses between the two.
 
 `web/public/models/head.bin` holds MakeHuman's head (CC0) and the changes her `bend` names,
 74 KB in all. `bun tools/face/base.mjs` bakes it from MakeHuman's data; amounts can be tuned
@@ -56,7 +55,8 @@ freely, but naming another change needs a new bake. Her face is made in two step
    `cheek` or `noseH`, have no effect.
 
 The head brings its own neck. Under the collar it runs onto the body, whose own skin is
-cut off there (`cut` in `Build`), and it bends with the body's bones. `bun dev/neckcheck.ts`
+cut off there (`outfits.ts` sets `cut` in her `Build`, and `mesh.ts` and `body.ts` follow it),
+and it bends with the body's bones. `athlete.ts` moves it, and lets her tip a turned head back less far. `bun dev/neckcheck.ts`
 in `web/` proves that there are never two necks.
 
 ## Check

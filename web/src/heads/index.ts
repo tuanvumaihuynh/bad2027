@@ -12,16 +12,16 @@ import { eyeGeometry, loft, skinGeometry } from "./sculpt"
 
 export interface Head { group: THREE.Group, skin: string, neck?: Hang, update(dt: number, motion: THREE.Vector3, effort: number): void }
 
-interface Paint { skin: THREE.Material, eyes: THREE.Material, hair: THREE.Material, cloth: THREE.Material, shadow?: THREE.Material, neck?: Hang }
+interface Paint { skin: THREE.Material, eyes: THREE.Material, hair: THREE.Material, cloth: THREE.Material | null, shadow?: THREE.Material, neck?: Hang }
 export interface Sculpture { skin: THREE.BufferGeometry, eyes: THREE.BufferGeometry, hair: THREE.BufferGeometry, cloth: THREE.BufferGeometry | null, paint(live: Live): Paint }
 interface Made extends Sculpture { ms: number, tris: number }
 const cache = new Map<PlayerId, Made>()
 
 function sculpted(id: PlayerId, seed: number): Sculpture {
-  const { face, hair } = HEADS[id], l = loft(face)
+  const { face, hair } = HEADS[id], l = loft(face), cloth = clothGeometry(l, hair)
   return {
-    skin: skinGeometry(l, hairline(hair)), eyes: eyeGeometry(l), hair: hairGeometry(l, hair, seed), cloth: clothGeometry(l, hair),
-    paint: live => ({ skin: skinMaterial(face, hair.color, hair.fade, hair.buzz ?? 0.99, live), eyes: eyeMaterial(face, live), hair: hairMaterial(face, hair.color, hair.tips ?? hair.color, hair.shine, live), cloth: clothMaterial(face, live) }),
+    skin: skinGeometry(l, hairline(hair)), eyes: eyeGeometry(l), hair: hairGeometry(l, hair, seed), cloth,
+    paint: live => ({ skin: skinMaterial(face, hair.color, hair.fade, hair.buzz ?? 0.99, live), eyes: eyeMaterial(face, live), hair: hairMaterial(face, hair.color, hair.tips ?? hair.color, hair.shine, live), cloth: cloth && clothMaterial(face, live) }),
   }
 }
 
@@ -42,7 +42,7 @@ export function buildHead(id: PlayerId): Head {
   put(made.skin, paint.skin).customDepthMaterial = paint.shadow
   put(made.eyes, paint.eyes, false)
   put(made.hair, paint.hair)
-  if (made.cloth) put(made.cloth, paint.cloth)
+  if (made.cloth && paint.cloth) put(made.cloth, paint.cloth)
 
   // Blinks come every few seconds, sometimes twice; the eyes hop between nearby points.
   let clock = Math.random() * 3, blink = clock + 1 + Math.random() * 3, hop = 0, grit = 0

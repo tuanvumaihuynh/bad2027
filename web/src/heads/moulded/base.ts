@@ -48,7 +48,7 @@ export interface Skull {
   lobe: V3 // the tip of the right ear's lobe
 }
 
-export interface Mould { f: Face, pos: Float32Array, rest: Float32Array, eye: V3, eyeR: number, half: number, point(i: number): V3, lid(u: number, top: boolean): V3, open: { eyeX: number, eyeY: number, eyeW: number, slant: number, lidUp: number, lidLo: number } }
+interface Mould { f: Face, pos: Float32Array, rest: Float32Array, eye: V3, eyeR: number, half: number, point(i: number): V3, lid(u: number, top: boolean): V3, open: { eyeX: number, eyeY: number, eyeW: number, slant: number, lidUp: number, lidLo: number } }
 
 // A smooth way to carry a few points to new places that takes everything between along.
 function warp(anchors: [V3, V3][]): (p: V3) => V3 {
@@ -87,31 +87,20 @@ function calm(p: Float32Array, r: Float32Array) {
   for (let i = 0; i < n; i++) { const y = p[i * 3 + 1], z = p[i * 3 + 2]; p[i * 3 + 2] += (smooth(-10, 20, z) * 6 - smooth(-20, -50, z) * 2) * Math.exp(-(((y + 116) / 20) ** 2)) * (y < -84 ? 1 : 0) }
 }
 
-// The front and side silhouettes that a player's numbers describe, which the head is
-// bent to fit.
-function outline(f: Face): Pick<Skull, "bare" | "level"> {
-  const thin = f.neckBase / 54
-  const F = curve([[-140, 38 * thin], [-104, 42 * thin], [-94, 44 * thin], [-86, 52 * thin], [-79, f.chinZ - 17], [-74, f.chinZ - 4.5], [-66, f.chinZ], [-54, f.chinZ + 1], [-36, f.lipF], [-16, f.lipF + 1], [4, 88], [22, 89], [40, f.browZ], [MID, f.foreZ]])
-  const B = curve([[-140, -70 * thin], [-100, -64 * thin], [-72, -62 * thin], [-50, -67], [-30, -78], [-6, -92], [22, f.backZ + 1], [MID, f.backZ]])
+// The outline of the face from the front that a player's numbers describe: how wide it is, and at
+// what height, at an angle around the head. The head is bent to fit it.
+function outline(f: Face) {
   const W = curve([[-140, f.neckBase], [-104, f.neckW], [-87, f.neckW + 1], [-80, f.jawW - 7], [-74, f.jawW - 2.5], [-60, mix(f.jawW, f.cheekW, 0.2)], [-34, mix(f.jawW, f.cheekW, 0.62)], [6, f.cheekW], [24, f.cheekW + 0.5], [42, f.templeW], [MID, f.skullW]])
   // Behind the jaw's angle the neck begins, narrower, up to the ear.
   const N = curve([[-140, f.neckBase], [-104, f.neckW], [-72, f.neckW], [-52, f.neckW + 2], [-30, mix(f.neckW, f.cheekW, 0.35)], [-6, mix(f.neckW, f.cheekW, 0.8)], [14, f.cheekW], [24, f.cheekW + 0.5], [42, f.templeW], [MID, f.skullW]])
-  const Z = curve([[-140, -16], [-100, -10], [-72, 2], [-16, -4], [22, -7], [MID, -8]])
   const P = curve([[-140, 2], [-90, 2], [-72, f.chinP], [-40, mix(f.chinP, 2.25, 0.6)], [4, 2.3], [34, 2.4], [MID, 2.12]])
   const lift = curve([[-140, 0], [-104, 12], [-84, f.jawUp - 3], [-72, f.jawUp], [-50, f.jawUp * 0.74], [-16, f.jawUp * 0.28], [22, 0]])
   const level = curve([[-140, -140], [-100, -101], [-72, f.chinY], [-36, f.mouthY], [-16, f.noseY], [22, f.eyeY], [MID, MID], [138, f.top]])
-
-  const bare = (a: number, y: number, o: V3): V3 => {
-    let s = 1, wide = 1, q = y
-    if (y > MID) { q = MID; const t = Math.min(1, (y - MID) / (138 - MID)); s = Math.max(0, 1 - t ** 1.8) ** (1 / 1.85); wide = Math.max(0, 1 - t ** 1.7) ** (1 / 1.75) }
-    const c = Math.cos(a), n = Math.sin(a), p = c > 0 ? Math.max(1.85, P(q)) : 2.15, r = (Math.abs(n) ** p + Math.abs(c) ** p) ** (-1 / p)
-    const zc = Z(q)
-    o[0] = (c < 0 ? mix(W(q), N(q), smooth(0, 0.42, -c)) : W(q)) * wide * n * r
-    o[2] = zc + (c > 0 ? F(q) - zc : zc - B(q)) * s * c * r
-    o[1] = y + lift(q) * (c > 0 ? (n * n) ** f.jawK : 1)
-    return o
+  const edge = (a: number, y: number): [number, number] => {
+    const c = Math.cos(a), n = Math.sin(a), p = c > 0 ? Math.max(1.85, P(y)) : 2.15, r = (Math.abs(n) ** p + Math.abs(c) ** p) ** (-1 / p)
+    return [(c < 0 ? mix(W(y), N(y), smooth(0, 0.42, -c)) : W(y)) * n * r, y + lift(y) * (c > 0 ? (n * n) ** f.jawK : 1)]
   }
-  return { bare, level }
+  return { edge, level }
 }
 
 // Height of the upper and the lower lip at x.
@@ -149,8 +138,8 @@ export function mould(f: Face): Mould {
   for (const i of m.lower) { const x = p[i * 3] / p[m.corner * 3] * f.mouthW; pin(i, x, f.mouthY - lips(f, x)[1] + f.smile * (x / f.mouthW) ** 2) }
   pin(m.chin, 0, f.chinY + 3)
   // The outline from the temple to the jaw, where it is widest in front of the ear.
-  const { bare, level } = outline(f), side = new Map<number, number>(), q: V3 = [0, 0, 0]
-  for (let y = -72; y < 60; y += 1) for (let a = 20; a < 95; a += 3) { bare(a * RAD, y, q); const h = Math.round(level(q[1]) / 2); side.set(h, Math.max(side.get(h) ?? 0, q[0])) }
+  const { edge, level } = outline(f), side = new Map<number, number>()
+  for (let y = -72; y < 60; y += 1) for (let a = 20; a < 95; a += 3) { const [wide, high] = edge(a * RAD, y), h = Math.round(level(high) / 2); side.set(h, Math.max(side.get(h) ?? 0, wide)) }
   for (const at of [42, 24, 4, -18, -38, -56, -67]) {
     let best = -1
     for (let i = t.middle; i < n; i++) if (kinds[i * 3] > 60 && kinds[i * 3 + 2] < 8 && !kinds[i * 3 + 1] && Math.abs(r[i * 3 + 1] - at) < 5 && p[i * 3 + 2] > -12 && (best < 0 || p[i * 3] > p[best * 3])) best = i
