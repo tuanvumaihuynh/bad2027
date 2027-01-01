@@ -87,8 +87,10 @@ if (job) {
 } else if (import.meta.main) {
   const table = {}
   for (const [name, kind] of Object.entries(KINDS)) {
-    row(`${name}: only the second shot`, table[name] = cell(n, [NONE, kind[1], kind[2]], 0, 1, 7))
-    for (const left of TIMES) row(`${name}, ${left.toFixed(2)} s before`, table[name + left] = cell(n, kind, left, 1, 7))
+    // What a feint into a clear gains is three points in a hundred: that takes more shuttles to see.
+    const many = left => name === "smash > clear" && (!left || left === .18) ? 10*n : n
+    row(`${name}: only the second shot`, table[name] = cell(many(), [NONE, kind[1], kind[2]], 0, 1, 7))
+    for (const left of TIMES) row(`${name}, ${left.toFixed(2)} s before`, table[name + left] = cell(many(left), kind, left, 1, 7))
   }
   for (const level of SKILL.keys()) row(`smash > drop at ${["Rookie", "Pro", "Ace"][level]}`, table["level" + level] = cell(n, KINDS["smash > drop"], .2, level, 7))
   for (const guile of [5, 7, 9, 10]) row(`smash > drop with guile ${guile}`, table["guile" + guile] = cell(n, KINDS["smash > drop"], .2, 1, guile))
@@ -107,8 +109,7 @@ if (job) {
     assert(T(name, .18, "fooled") > T(name, first, "fooled") + .1 && T(name, .18, "fooled") > .45, `${name}: a late change fools better`)
     assert(T(name, .18, "off") > 1.5*T(name, .6, "off"), `${name}: and is harder to place`)
     // From midcourt a smash wins with or without a feint.
-    // A clear under the roof leaves it time to turn, until the change comes very late.
-    if (!name.endsWith("smash")) assert(Math.max(T(name, .18, "won"), T(name, .13, "won")) > T(name, "", "won") + .02, `${name}: the rival is in more trouble than after the second shot alone`)
+    if (!name.endsWith("smash")) assert(T(name, .18, "won") > T(name, "", "won") + .02, `${name}: the rival is in more trouble than after the second shot alone`)
   }
   for (const name of ["drop > clear", "smash > drop", "net > lift"]) assert(T(name, .18, "inn") < .985, `${name}: a late change fails now and then`)
   const falls = (keys, f, by) => keys.slice(1).forEach((k, i) => assert(share(table[k], f) < share(table[keys[i]], f) - by, `${k} against ${keys[i]}: ${f}`))
