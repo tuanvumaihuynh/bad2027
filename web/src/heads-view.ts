@@ -4,11 +4,15 @@
 // ?dist, ?pitch, ?turn and ?lamp=x,y,z stand in for the camera and light of a photo.
 import * as THREE from "three"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
-import { buildHead, meshHead } from "./heads"
+import { buildHead, loadBase, meshHead } from "./heads"
+import { HEADS } from "./heads/data"
 import { PLAYERS, PLAYER_IDS, type PlayerId } from "./roster"
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d)
 const one = q.get("id")?.split(",") as PlayerId[] | undefined, still = q.get("still") === "1", named = q.get("names") !== "0"
+await loadBase()
+// ?face={"noseW":18} tries other numbers for the one player shown.
+if (one && q.has("face")) { const { bend, ...rest } = JSON.parse(q.get("face")!); Object.assign(HEADS[one[0]].face, rest); Object.assign(HEADS[one[0]].face.bend, bend) }
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
 r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.setScissorTest(true)
 r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05
@@ -27,8 +31,8 @@ const views: Record<string, number> = { front: 0, three: 38, side: 90, back: 180
 const ids = one ?? [...PLAYER_IDS], sides = shown ?? (one ? Object.keys(views) : ["front"])
 const cells = ids.flatMap(id => sides.map(v => ({ id, turn: views[v] })))
 const cols = one ? sides.length : num("cols", Math.ceil(cells.length / 2)), rows = Math.ceil(cells.length / cols), W = innerWidth / cols, H = innerHeight / rows
-const heads = new Map(ids.map(id => [id, buildHead(id)]))
-for (const h of heads.values()) { scene.add(h.group); if (q.get("bald") === "1") h.group.children.forEach((o, i) => { if (i > 1) o.visible = false }) }
+const heads = new Map(ids.map(id => [id, buildHead(id, q.get("bald") === "1")]))
+for (const h of heads.values()) scene.add(h.group)
 const cam = new THREE.PerspectiveCamera(num("fov", 16), W / H, 0.1, 10), motion = new THREE.Vector3(), mid = new THREE.Vector3(0, num("y", 1.715), 0)
 if (named) cells.forEach((c, i) => { if (i % sides.length) return; const s = document.createElement("span"); s.textContent = PLAYERS[c.id].name; s.style.left = `${(i % cols + 0.5) * W}px`; s.style.top = `${(Math.floor(i / cols) + 1) * H - 24}px`; document.body.append(s) })
 

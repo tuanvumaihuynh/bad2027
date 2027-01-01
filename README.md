@@ -257,6 +257,11 @@ It has no connection with, or approval from, any athlete, brand or federation.
 
 The skeleton comes from Quaternius's Universal Animation Library (CC0).
 
+The heads are bent from the base mesh and shape targets of [MakeHuman](https://github.com/makehumancommunity/makehuman),
+made by the MakeHuman team, copyright Data Collection AB, and released as CC0 in September 2020
+([licence](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), section C; commit a8bc2d5, taken on 1 January 2027).
+None of its program code, which is under the AGPL, is used.
+
 The squeaks of the shoes are cut from recordings on Freesound, all CC0:
 [sneaker squeak rubber](https://freesound.org/s/88502/) and [sneaker_skid](https://freesound.org/s/68247/) by shakaharu,
 [Rubber Shoe Squeak](https://freesound.org/s/187343/) by baidonovan and

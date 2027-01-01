@@ -1,8 +1,23 @@
 # Faces
 
 Every face is a set of numbers in `web/src/heads/data.ts`, corrected by the
-measurements in `fit.json`. `sculpt.ts` shapes the head, `hair.ts` grows the hair
-and `paint.ts` colours the skin, brows, lips and eyes.
+measurements in `fit.json`. `base.ts` bends one common head to them, `hair.ts` grows
+the hair and `paint.ts` colours the skin, brows, lips and eyes.
+
+## The common head
+
+`web/public/models/head.bin` holds MakeHuman's head (CC0) and about 200 named ways
+to change it, 164 KB in all. `node tools/face/base.mjs` bakes it from MakeHuman's data.
+A player gets their face in two steps:
+
+1. `bend` mixes the named changes: `{ sex: -1, west: 0.15, "cheek-volume": 0.6 }`. They
+   give the anatomy: bones, the bridge of the nose, lids. A negative amount is the opposite
+   shape, and amounts past 1 soon look like a caricature.
+2. The lengths, such as `eyeX`, `mouthW` or `jawW`, then say where things are, in
+   millimetres, and a smooth warp carries the features there.
+
+The skin is painted on a face that is the same for everyone (`PAINTED`), so brows and
+beard are placed there and move with the shape.
 
 A player should be recognisable with the name hidden. Stay close to life and push
 what sets a person apart only slightly past it. No photo is ever used as a texture.
@@ -47,7 +62,7 @@ Outlines and brows set by hand are listed under `UNSEEN` in `measure.mjs`.
 - a fitted feature is more than 3 mm from its target. Outlines marked "by eye" are
   not checked, which is most of them: only Zi Jya's face has all its widths measured;
 - teeth show at rest, or do not show with effort;
-- an eye can be seen through from any of eight sides;
+- an eye can be seen through from any of eight sides, on bald heads with all their skin;
 - two runs differ, a head has over 24,000 triangles, or more than one frame in 20
   takes 8 ms at 1168 x 730.
 

@@ -8,9 +8,11 @@ import { Athlete, sceneFor } from "../src/athlete"
 import { KITS } from "../src/kit"
 import { PLAYERS, type PlayerId } from "../src/roster"
 import { PHASE, Sim, STROKES, STEP } from "../src/sim"
+import { loadBase } from "../src/heads"
 ;(globalThis as any).self = globalThis
 const secs = Number(process.argv[2] ?? 240), seed = Number(process.argv[3] ?? 5)
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
+await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const gltf = await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), "")
 const who = process.argv.slice(4) as PlayerId[], sim = await Sim.from(await buf("../public/sim.wasm"))
 sim.init({ seed, level: 1, style: 0, target: 21, need: 9 })

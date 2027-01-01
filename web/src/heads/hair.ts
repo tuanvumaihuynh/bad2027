@@ -2,7 +2,7 @@
 // some a bun or a ponytail.
 import * as THREE from "three"
 import type { Clumps, Hair } from "./data"
-import { Build, MID, RAD, clamp, curve, mix, smooth, type Loft, type V3 } from "./sculpt"
+import { Build, MID, RAD, clamp, curve, mix, smooth, type Skull, type V3 } from "./sculpt"
 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -20,7 +20,7 @@ function hairline(h: Hair) {
   return (a: number, y: number) => y - line(Math.abs(a) / RAD) - rag * (Math.sin(a * 21) * 0.6 + Math.sin(a * 37 + 1) * 0.5 + Math.sin(a * 71 + 2) * 0.4)
 }
 
-export function scalp(l: Loft, h: Hair) {
+export function scalp(l: Skull, h: Hair) {
   const over = hairline(h)
   const spot = (a: number, y: number): V3 => { const o: V3 = [0, 0, 0]; l.bare(a, y, o); o[1] = l.level(o[1]); return o }
   const normal = (a: number, y: number): V3 => {
@@ -52,10 +52,17 @@ export function scalp(l: Loft, h: Hair) {
     }
     return m
   }
-  return { over, spot, at, row, thick: (a: number, y: number) => deep(a, y, spot(a, y)[1]) }
+  // The row behind a point that lies on the hair, seen from inside the head.
+  const behind = (a: number, c: V3) => {
+    const lift = (p: V3) => Math.atan2(p[1] - 30, Math.hypot(p[0], p[2] + 8)), to = lift(c)
+    let lo = -60, hi = 138
+    for (let i = 0; i < 11; i++) { const m = (lo + hi) / 2; if (lift(spot(a, m)) < to) lo = m; else hi = m }
+    return (lo + hi) / 2
+  }
+  return { over, spot, at, row, behind, thick: (a: number, y: number) => deep(a, y, spot(a, y)[1]) }
 }
 
-export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeometry {
+export function hairGeometry(l: Skull, h: Hair, seed: number): THREE.BufferGeometry {
   const b = new Build(), s = scalp(l, h), rnd = random(seed), line = curve(h.line), heart: V3 = [0, 22, -6]
   const pull = h.pull, axis = pull && unit(add(pull, heart, -1)), up = axis && unit(cross([1, 0, 0], axis)), side = axis && up && cross(axis, up)
   const strand = (p: V3) => {
@@ -105,11 +112,11 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
       if (k) {
         way = unit(add(way, [0, -1, 0], weight * mix(0.6, 1.4, t)))
         c = add(c, way, len / K)
-        const a = Math.atan2(c[0], c[2] + 7), q = s.at(a, s.row(a, c[1])), gap = dot(add(c, q.p, -1), q.n) - out - 5 * t * (1 - t)
-        const pull = gap < 0 ? 1 : 0.55 * smooth(-60, -20, c[1]) // it clings to the head, and hangs free below the jaw
+        const a = l.angle(c[0], c[2]), q = s.at(a, c[1] > 0 ? s.behind(a, c) : s.row(a, c[1])), gap = dot(add(c, q.p, -1), q.n) - out - 5 * t * (1 - t)
+        const pull = gap < 0 || !weight ? 1 : 0.55 * smooth(-60, -20, c[1]) // it clings to the head, and hangs free below the jaw
         { const to = add(c, q.n, -gap * pull); way = unit(add(to, c, -1).map((v, i) => v + way[i] * len / K) as V3); c = to }
       }
-      const a = Math.atan2(c[0], c[2] + 7), n: V3 = unit([Math.sin(a), 0.25, Math.cos(a)]), side = unit(cross(way, n)), w = wide * (1 - t ** 3) * mix(0.3, 1, smooth(0, 0.35, t))
+      const a = l.angle(c[0], c[2]), n: V3 = unit([Math.sin(a), 0.25, Math.cos(a)]), side = unit(cross(way, n)), w = wide * (1 - t ** 3) * mix(0.3, 1, smooth(0, 0.35, t))
       for (const [u, v] of k < K ? [[1, -0.25], [0, 0.35], [-1, -0.25]] : [[0, 0]]) {
         b.put(add(add(c, side, u * w), n, v * w), way, [sway * t * smooth(0.1, 0.5, t), 0, tag + u * wide * 1.4, mix(dim, 1, t ** 0.5) * (u ? 0.9 : 1)], [0, 0, 0, 99])
         b.nor.push(...unit(add(n, side, u * 0.6)))
@@ -125,15 +132,15 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
       // An even spread over the zone, with a little disorder.
       const u = (i * 0.7549 + rnd() * 0.12) % 1, v = (i + 0.5) / n
       const a = mix(c.from[0], c.to[0], c.both ? Math.abs(u * 2 - 1) : u) * RAD * (c.both && u < 0.5 ? -1 : 1), y = mix(c.from[1], c.to[1], v)
-      const r = s.row(a, y), { p, n: nor } = s.at(a, Math.min(r, 136))
-      if (s.over(a, y) < (c.back ? -1.5 : 0)) continue
+      const r = s.row(a, y), { p, n: nor, t } = s.at(a, Math.min(r, 136))
+      if (s.over(a, y) < (c.back ? -1.5 : 0) || h.under && t < -1) continue
       const mess = (): V3 => [(rnd() - 0.5) * c.mess, (rnd() - 0.5) * c.mess, (rnd() - 0.5) * c.mess]
-      const comb = add([c.comb[0] + (c.part ?? 0) * Math.sign(a), c.comb[1], c.comb[2]], mess()), n2 = unit(add(nor, mess(), 0.5))
+      const comb = add([c.comb[0] + (c.part ?? 0) * clamp(a / RAD / 24, -1, 1), c.comb[1], c.comb[2]], mess()), n2 = unit(add(nor, mess(), 0.5))
       // On the sides clumps lie closer, so the head keeps its round outline.
       const dir = unit(add(unit(flat(comb, nor)), n2, c.lift * mix(0.3, 1, smooth(0.1, 0.75, nor[1])))), len = mix(c.len[0], c.len[1], rnd()) * mix(0.62, 1, smooth(0.15, 0.8, nor[1] + nor[2] * 0.5))
       if (c.back && axis) fall(add(p, nor, 0.2), unit(add(unit(cross(nor, cross(axis, add(p, heart, -1)))), mess())), mix(c.len[0], c.len[1], rnd()), c.wide * mix(0.5, 1.2, rnd()), 0, c.dim ?? 0.8, c.drape ?? 0.6, 0)
       else if (c.drape) fall(add(p, nor, -1.5), dir, mix(c.len[0], c.len[1], rnd()), c.wide * mix(0.6, 1.2, rnd()), c.sway ?? 0.8, c.dim ?? 0.8, c.drape, -c.bend[1] / 10)
-      else clump(add(p, nor, -2.5), dir, c.bend, nor, len, c.wide * 1.25 / FINE * mix(0.7, 1.25, rnd()), c.sway ?? 0.35, c.dim, c.peak)
+      else clump(add(p, nor, Math.max(0, -t) - Math.min(2.5, len * 0.15)), dir, c.bend, nor, len, c.wide * 1.25 / FINE * mix(0.7, 1.25, rnd()), c.sway ?? 0.35, c.dim, c.peak)
     }
   }
   for (const c of h.clumps) grow(c)
@@ -175,17 +182,9 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
   return b.geometry()
 }
 
-// The point of the face at x and height y (as drawn, before levelling).
-export function onFace(l: Loft, x: number, y: number): V3 {
-  const o: V3 = [0, 0, 0]
-  let lo = 0, hi = 1.4
-  for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; l.skin(m, y, o); if (o[0] < x) lo = m; else hi = m }
-  return o
-}
-
 const GOLD = new THREE.Color("#e8b84a"), PALE = new THREE.Color("#dcc48c")
 // Headbands, hair ties and earrings, coloured per vertex; null when there are none.
-export function clothGeometry(l: Loft, h: Hair): THREE.BufferGeometry | null {
+export function clothGeometry(l: Skull, h: Hair): THREE.BufferGeometry | null {
   const b = new Build(), s = scalp(l, h), paint: number[] = []
   const tint = (c: THREE.Color, k = 1) => paint.push(c.r * k, c.g * k, c.b * k)
   if (h.band) {
@@ -230,7 +229,7 @@ export function clothGeometry(l: Loft, h: Hair): THREE.BufferGeometry | null {
     b.grid(first, n, 4, false)
     b.shade(from, first)
   }
-  if (h.studs) for (const k of [1, -1]) { const p: V3 = [0, 0, 0]; l.bare(94 * RAD, 2, p); ring([k * (p[0] + 4 + 6 * Math.sin(l.f.earOut * RAD)), l.level(10) - 27 * l.f.ear, p[2] + 7], h.studs === "hoop" ? [1, 0, 0] : [0, 0, 1], h.studs === "hoop" ? 3.6 : 1.2, h.studs === "hoop" ? 0.8 : 1.2, GOLD) }
+  if (h.studs) for (const k of [1, -1]) ring([k * l.lobe[0], l.lobe[1], l.lobe[2]], h.studs === "hoop" ? [1, 0, 0] : [0, 0, 1], h.studs === "hoop" ? 3.6 : 1.2, h.studs === "hoop" ? 0.8 : 1.2, GOLD)
   if (!b.count) return null
   const g = b.geometry()
   g.setAttribute("color", new THREE.Float32BufferAttribute(paint, 3))

@@ -22,8 +22,8 @@ const COMMON = /* glsl */`
 `
 // The mouth opens around its line, lids roll over the eyeball, the brows drop, and loose hair trails.
 const MOVE = /* glsl */`
-  vRest = rest; vFx = fx; vKind = lid.w;
-  float gape = uGape + uGrit * 3.6, shut = max(uShut, .22 * uGrit);
+  vRest = rest; vFx = fx; vKind = lid.w; vAlong = normalMatrix * vec3(position.x, (position.y - 1.72) * .6, position.z + .02);
+  float gape = uGape + uGrit * 4.4, shut = max(uShut, .22 * uGrit);
   vec3 transformed = position;
   transformed.y += (fx.x * gape + lid.x * shut + lid.z * uGrit * (1. - uShut)) * .001;
   transformed.z += (lid.y * shut + shut * (1. - shut) * min(4., -lid.x)) * .001;
@@ -31,9 +31,12 @@ const MOVE = /* glsl */`
   transformed.x -= sign(rest.x) * fx.y * uGrit * .0012;
 `
 // Light enters skin and comes out a little further on, red furthest: the shadow's edge is soft and warm.
-const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace("reflectedLight.directDiffuse += irradiance *", /* glsl */`
+// The head itself keeps light from behind off its front, also from lamps without a shadow map.
+const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace("vec3 irradiance = dotNL * directLight.color;", /* glsl */`
+  float clear = smoothstep(-.25, .3, dot(normalize(vAlong), directLight.direction));
+  vec3 irradiance = dotNL * clear * directLight.color;`).replace("reflectedLight.directDiffuse += irradiance *", /* glsl */`
   vec3 reach = vec3(.27, .12, .08) * gSoft, bent = clamp((dot(geometryNormal, directLight.direction) + reach) / (1. + reach), 0., 1.);
-  reflectedLight.directDiffuse += mix(irradiance, bent * bent * (2. - bent) * .35 * directLight.color + bent * .65 * directLight.color, gSoft) *`)
+  reflectedLight.directDiffuse += mix(irradiance, (bent * bent * (2. - bent) * .35 + bent * .65) * clear * directLight.color, gSoft) *`)
 
 function wire(mat: THREE.MeshStandardMaterial, f: Face, l: Live, name: string, own: Record<string, THREE.IUniform>, head: string, color: string, extra: [string, string][] = [], move = MOVE) {
   const uniforms: Record<string, THREE.IUniform> = {
@@ -65,18 +68,18 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
     float blot = noise(vRest.xy * .11 + 7.) * .55 + noise(vRest.xy * .31) * .3 + noise(vRest.xy * .9) * .15, near = 1. - smoothstep(.12, .5, fwidth(vRest.y));
     vec2 flat_ = vec2(vRest.x - sign(vRest.x) * vRest.z * .8, y); // as if unrolled, so nothing stretches on the sides
     float pore = noise(flat_ * mat2(1.5, 1.1, -1.1, 1.5)) * .45 + noise(flat_ * mat2(2.6, -3.4, 3.4, 2.6)) * .55;
-    c *= mix(vec3(1.07, 1.06, 1.03), vec3(.95, .86, .83), blot) * (1. + .10 * near * (pore - .5));
+    c *= mix(vec3(1.08, 1.07, 1.04), vec3(.93, .82, .78), blot) * (1. + .22 * near * (pore - .5));
     c *= mix(vec3(1.), vec3(1.01, 1.01, .95), smoothstep(36., 60., y));
     vec3 warm = uSkin * vec3(1.02, .72, .66);
     c = mix(c, warm, face * uBeard.w * (.9 * exp(-pow(length(vec2(x - 42., y + 2.) / vec2(17., 13.)), 2.)) + .95 * exp(-pow(length(vec2(x, y + 9.) / vec2(uNose.x, 8.)), 2.)) + .3 * exp(-pow(length(vec2(x, y + 64.) / vec2(14., 9.)), 2.))));
     if (ear > 0.) c = mix(c, warm, .5);
     // The middle of the face is the oiliest part.
     gGloss += face * (.06 - .14 * exp(-pow(x / 14., 2.)) * smoothstep(-16., 2., y) - .07 * smoothstep(40., 56., y) * smoothstep(46., 20., x)) - .12 * near * (pore - .5);
-    gBump = pore * .045 * near * (1. - ear);
+    gBump = pore * .07 * near * (1. - ear);
     // Beard and moustache as a cool shadow with single short hairs in it.
     float jaw = smoothstep(-22., -46., y + max(0., x - 34.) * -.45) * smoothstep(-96., -78., y) * smoothstep(-15., 25., vRest.z);
-    float tash = exp(-pow((y + 26. + x * x * .012) / 4., 2.)) * smoothstep(uLip.x + 4., uLip.x - 5., x) * mix(.25, 1., smoothstep(1., 11., x));
-    float stubble = mix(.55, smoothstep(.45, .8, noise(vec2(vRest.x * 3.1, y * 1.5))) * 1.3, near);
+    float tash = exp(-pow((y + 25. + x * x * .012) / 4., 2.)) * smoothstep(uLip.x + 4., uLip.x - 5., x) * mix(.25, 1., smoothstep(1., 11., x));
+    float stubble = mix(.5, .3 + .75 * smoothstep(.5, .85, noise(vec2((vRest.x + vRest.z * .6) * 4.5, y * 2.4 + vRest.z))), near);
     float hairy = max(jaw * uBeard.x, tash * uBeard.y * face) * (.55 + .6 * stubble);
     float v = y + 36., u = x / uLip.x, m = 0.;
     // Lips melt into the skin; the upper one has its bow and a pale edge.
@@ -98,11 +101,11 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
     float fade = mix(min(uBeard.z, 9.), uBeard.z, smoothstep(36., 56., x)), cut = smoothstep(-2.5, fade, vFx.z + grain * min(1., fade * .2));
     cut = max(cut, .7 * smoothstep(.45, .7, noise(vec2((vRest.x + vRest.z * .7) * 2.4, y * .16)) + (vFx.z - 1.) * .05) * smoothstep(-11., -1., vFx.z) * step(fade, 20.)); // a long fade needs none
     c = mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(.9, .8, .74), cut * .7);
-    c = mix(c, uHair * .6, cut * uBuzz); gGloss = mix(gGloss, .9, cut); gSoft *= 1. - cut; gBump *= 1. - cut;
+    c = mix(c, uHair * (.16 + .3 * noise(vec2((vRest.x + vRest.z) * 1.6, y * .35))), cut * uBuzz); gGloss = mix(gGloss, .9, cut); gSoft *= 1. - cut; gBump *= 1. - cut;
     if (face > 0. && ear == 0.) {
       // Nostrils and the crease of the wing.
       float nos = length(vec2((x - uNose.x * .47 - (y + 15.) * .3) / (uNose.x * .27), (y + 15.4 - x * .1) / 2.));
-      c = mix(c, uSkin * vec3(.16, .07, .06), smoothstep(1.35, .5, nos) * .72);
+      c = mix(c, uSkin * vec3(.16, .07, .06), smoothstep(1.35, .5, nos) * .3);
       // The lash line, the wet edge of the lids, the fold and the thin skin around the eye.
       vec2 e = lids(x); float eu = (x - uEye.x) / uEye.y, above = y - e.x, below = e.y - y, span = smoothstep(1.1, .98, eu) * smoothstep(-.98, -.5, eu);
       c = mix(c, warm * .74, .34 * exp(-pow(length(vec2((x - uEye.x) / 19., (y - 21.) / 9.)), 4.)));
@@ -121,8 +124,8 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
         float tall = 1.7 * uBrowAt.w * (1. - .68 * smoothstep(.45, 1.05, bt)), bv = (y - mid) / tall;
         float lean = mix(1.1, .25, smoothstep(.0, .5, bt)), hairs = noise(vec2((x - (y - mid) * (1.6 - lean)) * 1.5, (y - mid) * lean * .5 + x * .12)) * .6 + noise(vec2((x - (y - mid) * (1.8 - lean)) * 3.1, (y - mid) * lean * .6 + x * .2)) * .4;
         hairs = mix(.5, hairs, 1. - smoothstep(.35, 1., fwidth(y)));
-        float body = smoothstep(1.2, .25, abs(bv) + .55 * (hairs - .5)) * smoothstep(-.1, .42, bt + .14 * (hairs - .5) - .05 * bv) * smoothstep(1.04, .8, bt);
-        c = mix(c, uBrow * (.45 + .5 * hairs), body * (.55 + .45 * smoothstep(.3, .6, hairs))); gGloss = mix(gGloss, .8, body); gBump = mix(gBump, hairs * .3 * near, body);
+        float body = smoothstep(1.15, .2, abs(bv) + .35 * (hairs - .5)) * smoothstep(-.1, .5, bt + .08 * (hairs - .5) - .04 * bv) * smoothstep(1.06, .76, bt);
+        c = mix(c, uBrow * (.55 + .35 * hairs), body * (.74 + .26 * smoothstep(.3, .6, hairs))); gGloss = mix(gGloss, .8, body); gBump = mix(gBump, hairs * .3 * near, body);
       }
       // Creases that show with effort: frown lines and the cheeks.
       c *= 1. - .3 * uGrit * exp(-pow((x - 5.5) / 1.1, 2.) - pow((y - 38.) / 6., 2.));
@@ -133,10 +136,11 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
     if (uMole.z > 0.) c = mix(c, vec3(.09, .05, .04), smoothstep(uMole.z + .3, uMole.z - .3, length(vRest.xy - uMole.xy)) * face);
     float ao = clamp(vFx.w, 0., 1.);
     c *= mix(vec3(.50, .27, .22), vec3(1.), ao);
-    if (vKind > .02 && vKind < 1.98 && y < 0.) c = uLipColor * vec3(.35, .2, .2);
+    if (vKind > .02 && vKind < 1.98 && y < 0.) { c = uLipColor * vec3(.35, .2, .2); gGloss = .8; gBump = 0.; }
     if (vKind > 1.98 && vKind < 3.5) { // teeth, seen between parted lips
       float t = vKind - 2., gap = smoothstep(.92, .99, abs(sin(vRest.x * .46 + 1.57))) * .3;
-      c = mix(vec3(.84, .80, .71) * (1. - gap) * (1. - .8 * smoothstep(.4, .9, u)), vec3(.25, .10, .09), .7 * exp(-pow((t - .7) / .04, 2.))) * mix(.6, 1., smoothstep(0., .3, t)); gGloss = .4; gSoft = 0.; gBump = 0.;
+      c = mix(vec3(.84, .80, .71) * (1. - gap) * (1. - .8 * smoothstep(.4, .9, u)), vec3(.25, .10, .09), .7 * exp(-pow((t - .7) / .04, 2.))) * mix(.6, 1., smoothstep(0., .3, t)) * smoothstep(0., 3., uGape + uGrit * 4.4); gGloss = .4; // unseen behind shut lips
+ gSoft = 0.; gBump = 0.;
     }
     if (vKind > 3.9) { c = vec3(.02, .013, .011); gGloss = .8; gSoft = 0.; gBump = 0.; }
     diffuseColor.rgb = c;
@@ -146,13 +150,13 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
         vec3 g = sign(det) * (dFdx(gBump) * r1 + dFdy(gBump) * r2) * .001;
         normal = normalize(abs(det) * normal - g); }`],
-    ["#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * vec3(.05, .015, .008) * gSoft;\n#include <opaque_fragment>"]])
+    ["#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * (vec3(.05, .015, .008) * gSoft + .4 * step(1.98, vKind) * step(vKind, 3.5)); // teeth would drown in the shadow of the lips\n#include <opaque_fragment>"]])
 }
 
-export function eyeMaterial(f: Face, l: Live): THREE.Material {
-  return wire(new THREE.MeshPhysicalMaterial({ roughness: 0.12, clearcoat: 0.1, specularIntensity: 0.5, clearcoatRoughness: 0.08, envMapIntensity: 0.22 }), f, l, "eye", { uIris: col(f.iris), uIrisR: { value: f.irisR * 1.08 } }, "uniform vec3 uIris; uniform float uIrisR; float gCatch;\n", /* glsl */`
+export function eyeMaterial(f: Face, l: Live, at: [number, number]): THREE.Material {
+  return wire(new THREE.MeshPhysicalMaterial({ roughness: 0.12, clearcoat: 0.1, specularIntensity: 0.5, clearcoatRoughness: 0.08, envMapIntensity: 0.22 }), f, l, "eye", { uIrisAt: { value: at }, uIris: col(f.iris), uIrisR: { value: f.irisR * 1.08 } }, "uniform vec2 uIrisAt; uniform vec3 uIris; uniform float uIrisR; float gCatch;\n", /* glsl */`
     float s = sign(vRest.x), x = abs(vRest.x), y = vRest.y; vec2 e = lids(x);
-    vec2 d = vec2(vRest.x - s * (uEye.x - 1.2), y - 22.4) - uGaze;
+    vec2 d = vec2(vRest.x - s * uIrisAt.x, y - uIrisAt.y) - uGaze;
     float r = length(d) / uIrisR, a = atan(d.y, d.x), eu = (x - uEye.x) / uEye.y;
     vec3 c = mix(vec3(.36, .335, .315), vec3(.20, .125, .11), smoothstep(.3, 1.05, abs(eu)));
     c = mix(c, vec3(.40, .20, .17), smoothstep(-.86, -1., eu));
@@ -165,7 +169,7 @@ export function eyeMaterial(f: Face, l: Live): THREE.Material {
     // The upper lid shades the ball; two small lights keep it alive.
     c *= mix(.12, 1., smoothstep(-.1, 5., e.x - y));
     c = mix(vec3(.36, .19, .15), c, smoothstep(.1, .9, y - e.y)); // the wet rim
-    vec2 q = vec2(vRest.x - s * (uEye.x - 1.2), y - 22.4) - uGaze * .75;
+    vec2 q = vec2(vRest.x - s * uIrisAt.x, y - uIrisAt.y) - uGaze * .75;
     gCatch = smoothstep(.75, .4, length(q - vec2(1.5, 1.7)));
     gCatch *= step(y, e.x);
     diffuseColor.rgb = c;
@@ -177,7 +181,7 @@ export function eyeMaterial(f: Face, l: Live): THREE.Material {
 export function hairMaterial(f: Face, hair: string, tips: string, shine: number, l: Live): THREE.Material {
   return wire(new THREE.MeshPhysicalMaterial({ roughness: 0.62, specularIntensity: 0.35, side: THREE.DoubleSide, alphaToCoverage: true }), f, l, "hair", { uHair: col(hair), uTips: col(tips), uShine: { value: shine }, uRoot: { value: 0.3 + 0.5 * Math.min(1, new THREE.Color(hair).r * 6) } }, "uniform vec3 uHair, uTips; uniform float uShine, uRoot; float gStrand;\n", /* glsl */`
     // The cap's edge frays into hairs, smoothly for the samples of a pixel.
-    float fray = min(vKind, 20.), dense = .12 + .88 * smoothstep(-.5, 12., fray) + .1 * step(12., fray) - noise(vec2(vFx.z * 2.6, 1.)) * .7 - noise(vec2(vFx.z * 6.5, 7.)) * .3, soft = max(fwidth(vFx.z) * .8, .02);
+    float fray = min(vKind, 20.), dense = .12 + .88 * smoothstep(-.5, 12., fray) + .1 * step(12., fray) - noise(vec2(vFx.z * 4.5, 1.)) * .6 - noise(vec2(vFx.z * 12., 7.)) * .4, soft = max(fwidth(vFx.z) * .8, .02);
     diffuseColor.a = smoothstep(-min(soft, .2), min(soft, .2), dense); if (diffuseColor.a < .05) discard;
     gStrand = noise(vec2(vFx.z, .5)) * .3 + noise(vec2(vFx.z * 2.7, 3.)) * .3 + mix(.5, noise(vec2(vFx.z * 8., 5.)), 1. - smoothstep(.1, .3, fwidth(vFx.z * 2.))) * .4;
     diffuseColor.rgb = mix(uHair, uTips, smoothstep(.55, 1., vFx.w)) * mix(uRoot, 1.05, vFx.w) * (.66 + .68 * gStrand);

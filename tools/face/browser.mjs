@@ -44,9 +44,8 @@ export async function launch() {
     }
     // Every face at rest, or clenched with effort 1; turned ones stand further back to fit.
     const faces = async (file, effort = 0, turn = 0, bald = false) => {
-      const p = await open(`/heads.html?names=0&still=1&effort=${effort}${turn ? `&dist=1.5&turn=${turn}` : ""}`, 2, Math.round(COLS * 1168 / 6)) // wide enough that no head touches the next
+      const p = await open(`/heads.html?names=0&still=1&effort=${effort}${turn ? `&dist=1.5&turn=${turn}` : ""}${bald ? "&bald=1" : ""}`, 2, Math.round(COLS * 1168 / 6)) // wide enough that no head touches the next
       await p.until(`document.title === "ready"`)
-      if (bald) await p.run(`(() => { let n = 0; for (const s of scenes) s.traverse(o => { if (/head-(hair|cloth)/.test(o.material?.customProgramCacheKey())) { o.visible = false; n++ } }); if (!n) throw new Error("no hair to take off") })()`)
       await p.run("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
       await p.shot(file); await p.close(); return file
     }

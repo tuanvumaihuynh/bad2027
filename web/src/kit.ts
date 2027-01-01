@@ -78,7 +78,7 @@ function paint(o: Outfit, flip: boolean): string {
     if (vPart < .5) { if (y > 1.54) col = headColor(p, col, gCloth); }
     else if (vPart < 1.5) {
       // The shade of the jaw, as the heads have it.
-      col *= 1. - .30 * smoothstep(1.525, 1.60, y);
+      col *= 1. - .38 * smoothstep(1.50, 1.58, y);
       { ${o.ink ?? ""} }
       if (y < 1.) {
         gCloth = on(${f(o.cut.sock)} - y);

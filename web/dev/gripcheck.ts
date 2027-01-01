@@ -12,10 +12,12 @@ import { Sim, STEP, STROKES } from "../src/sim"
 import { sim as played } from "../../sim/match.mjs"
 import { feinter } from "../../sim/feints.mjs"
 import { usual } from "../../sim/usual.mjs"
+import { loadBase } from "../src/heads"
 ;(globalThis as any).self = globalThis
 let dice = 1; Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
 const V = THREE.Vector3, Q = THREE.Quaternion, deg = 180 / Math.PI
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
+await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const gltf = await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), ""), wasm = await buf("../public/sim.wasm")
 const ids = (process.argv.length > 2 ? process.argv.slice(2) : [...PLAYER_IDS]) as PlayerId[]
 let bad = 0

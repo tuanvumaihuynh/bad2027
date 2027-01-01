@@ -11,8 +11,10 @@ import { PART, shape, type Made } from "../src/mesh"
 import { OUTFITS } from "../src/outfits"
 import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
 import { Sim, STEP, STROKES, type PlayerState, type Stroke } from "../src/sim"
+import { loadBase } from "../src/heads"
 ;(globalThis as any).self = globalThis
 const args = process.argv.slice(2) as PlayerId[], who = args.length ? args : PLAYER_IDS
+await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const gltf = await new GLTFLoader().parseAsync(await Bun.file(new URL("../public/models/athlete.glb", import.meta.url)).arrayBuffer(), "")
 let failed = 0
 const check = (ok: boolean, what: string) => { if (!ok) { failed++; console.log("  FAIL", what) } }

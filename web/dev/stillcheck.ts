@@ -6,9 +6,11 @@ import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete } from "../src/athlete"
 import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
 import { Showcase } from "../src/showcase"
+import { loadBase } from "../src/heads"
 ;(globalThis as any).self = globalThis
 let dice = 1; Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
 const secs = Number(process.argv[2] ?? 15), who = (process.argv.length > 3 ? process.argv.slice(3) : PLAYER_IDS) as PlayerId[]
+await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const gltf = await new GLTFLoader().parseAsync(await Bun.file(new URL("../public/models/athlete.glb", import.meta.url)).arrayBuffer(), "")
 const JOINTS = ["shoulderR", "upper_armR", "forearmR", "handR", "shoulderL", "upper_armL", "forearmL", "handL"], SHAKE = 40, MOST = 5, ROW = 3   // deg/s both ways, how many a second, and how many frames on end in one joint
 const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), frame() {}, arena: { tread() {} } }
