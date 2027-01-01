@@ -1196,18 +1196,16 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     let front = clamp((abs(o.z) + 0.25 * o.vz * side(1.0 - i) - 3.4) / 1.6, -1.0, 1.0)
     // Still on the run when the shuttle is there: no time to load a smash.
     let late = clamp((abs(p.x - p.want_x) + abs(p.z - p.want_z) - 0.4) / 0.6, 0.0, 1.0)
-    let hunger = 0.21 - 0.1 * std.f64.max(0.0, 1.0 - 2.0 * m.level) + 0.025 * (p.smash - p.net) + 0.45 * m.level + 0.4 * p.taste_smash * (if p.taste_smash < 0.0 { 1.0 - 1.6 * open(o) } else { 1.0 })
+    let hunger = 0.21 - 0.1 * std.f64.max(0.0, 1.0 - 2.0 * m.level) + 0.025 * (p.smash - p.net) + 0.45 * m.level + urge(p, o)
         + 0.012 * m.rally - 0.48 * fatigue(p)
         // A short lift is an invitation.
         + (if depth < 4.6 { 0.35 } else { 0.0 })
-        // Patience: it finishes only a rival who is short of breath or far from the middle.
-        + p.taste_corners * (0.7 * open(o) - 0.5)
     let soft = 0.5 + 0.035 * (p.net - p.smash) + 0.3 * p.taste_net - 0.10 * m.duel + wit * (0.08 + 0.35 * front) + 0.5 * p.taste_corners * front
     if cy > 1.62 && depth < 1.5 {
         // A novice often plays safe instead of putting away a loose net reply.
         p.button = if r < 0.35 - 0.7 * m.level { B_CLEAR } else { B_SMASH }
         // The patient one keeps a rival running who is not ready to be finished.
-        if p.taste_corners > 0.0 && rand(mut m) < 0.6 * p.taste_corners * (1.0 - open(o)) { p.button = if front > 0.0 { B_DROP } else { B_CLEAR } }
+        if p.taste_corners > 0.0 && rand(mut m) < 0.25 * p.taste_corners * (1.0 - open(o)) { p.button = if front > 0.0 { B_DROP } else { B_CLEAR } }
     }
     else if cy > 1.95 {
         if depth < 2.6 { p.button = B_SMASH }
@@ -1221,10 +1219,17 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     } else if r < soft + (if cy > 0.8 && depth < 2.0 { 0.2 } else { 0.0 }) { p.button = B_DROP } else { p.button = B_CLEAR }
     // The better it plays, the closer to the net or the back line it puts the shuttle.
     if p.button != B_SMASH { p.aim_z += ((if p.button == B_CLEAR { 0.7 } else { -0.6 }) - p.aim_z) * wit * rand(mut m) }
+    // Corners are deep or tight as well as wide. A short lift is the one thing the patient cannot afford.
+    if p.button != B_SMASH && p.taste_corners > 0.0 { p.aim_z += ((if p.button == B_CLEAR { 0.7 } else { -0.6 }) - p.aim_z) * p.taste_corners }
     if p.button == B_SMASH { p.aim_z -= 0.5 * std.f64.max(0.0, p.taste_smash) }
-    // A high tempo clears low and fast over the rival, a slow one high, to win time.
-    if p.button == B_CLEAR { p.aim_z += ((if p.taste_tempo > 0.0 { 0.7 } else { -0.1 }) - p.aim_z) * abs(p.taste_tempo) }
+    // A high tempo clears low and fast over the rival, a slow one high, to win time. Only a clear gets flatter when it is aimed deep: a lift goes there high.
+    if p.button == B_CLEAR { p.aim_z += ((if p.taste_tempo > 0.0 { 0.7 } else if cy <= 1.75 { 0.6 } else { -0.1 }) - p.aim_z) * abs(p.taste_tempo) }
     p
+}
+
+// What taste adds to the wish to smash. Who holds back does so until the rival is open, and then finishes.
+fn urge(p: Player, o: Player) -> f64 {
+    0.4 * p.taste_smash * (if p.taste_smash < 0.0 { 1.0 - 2.0 * open(o) } else { 1.0 }) + p.taste_corners * (1.5 * open(o) - 0.5)
 }
 
 // 0..1, how ready the rival is to be finished: out of breath, or far from the middle of the court.
@@ -1405,7 +1410,7 @@ fn bot(mut m: Match, i: f64) {
     // Leave the floor early enough to meet a high shuttle at the top. Nobody jumps with the back to the net.
     if p.backhand < 0.5 && by > 2.35 && bt < 0.36 && bt > 0.28 && p.y <= 0.0 && p.leave > -0.5 && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.7 {
         p.leave = -1.0
-        let eager = (if fed(m, i, p) { 0.95 } else { 0.25 }) + 0.2 * m.level + 0.3 * p.taste_smash + 0.3 * p.taste_tempo - 0.25 * p.taste_corners
+        let eager = (if fed(m, i, p) { 0.95 } else { 0.25 }) + 0.2 * m.level + 0.7 * urge(p, get(m, 1.0 - i)) + 0.3 * p.taste_tempo
         if rand(mut m) < eager * (1.0 - fatigue(p)) {
             p.vy = 3.35
             spend(mut p, HOP_COST)
