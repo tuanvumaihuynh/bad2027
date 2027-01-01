@@ -19,7 +19,8 @@ export interface Cut { sleeve: number, polo: boolean, hem: number, shorts: numbe
 // A wristband, tape or support: along the arm (x) or up the leg (y).
 export interface Band { on: "arm" | "leg", side: "L" | "R", from: number, to: number, thick: number }
 // `v` is the depth of a V-neck, or 0 for a round one.
-export interface Shape { build: Build, cut: Cut, v: number, bands: Band[] }
+// `head` says that a modelled head comes with a neck of its own.
+export interface Shape { build: Build, cut: Cut, v: number, bands: Band[], head: boolean }
 
 export const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }
@@ -107,7 +108,10 @@ const SHOE = (() => {
 })()
 
 // Heights around the neck are measured from a plane that slopes down to the front.
-const ring = (x: number, z: number) => Math.hypot(x, z + 0.028), level = (y: number, z: number) => y + (z + 0.03) * 0.34
+// Just under a round collar the skin of a modelled head takes over, at MEET.
+// Each skin ends a little way past it, sunk under the other one.
+export const MEET = 1.489, sunk = (high: number) => 0.007 * smooth(MEET + 0.002, MEET + 0.011, high), level = (y: number, z: number) => y + (z + 0.03) * 0.34
+const ring = (x: number, z: number) => Math.hypot(x, z + 0.028)
 // How far a point lies inside the neck opening, which a V deepens at the front.
 function opening(v: number): Field {
   const foot = 1.487 - v
@@ -122,7 +126,7 @@ function opening(v: number): Field {
 const armhole = (y: number) => 0.163 + 0.03 * smooth(1.40, 1.30, y) + Math.max(0, 1.27 - y)
 
 interface Figure { pieces: Piece[], skin: Field, shirt: Field }
-function figure({ build: b, cut, v, bands }: Shape): Figure {
+function figure({ build: b, cut, v, bands, head }: Shape): Figure {
   const A = b.arm, L = b.leg, bare = cut.sleeve < 0.2, woman = b.bust > 0, tone = woman ? 0.6 : 1, slim = woman ? 0.90 : 1
   // The wrist changes less from one person to the next than the upper arm.
   const W = 0.45 * A + 0.55 * slim, E = 0.75 * A + 0.25 * slim
@@ -140,8 +144,6 @@ function figure({ build: b, cut, v, bands }: Shape): Figure {
     [0.400, 0.058, -0.65, -0.8, 0.0105 * (0.4 + 0.6 * tone), 2.4], [0.418, 0.050, 0.65, -0.8, 0.0085 * (0.4 + 0.6 * tone), 2.4], [0.34, 0.09, 0.6, 0.7, 0.0030, 2.5], [0.122, 0.013, -1, 0.15, 0.0040, 5], [0.115, 0.013, 1, -0.1, 0.0040, 5]])
   // The sock is a little thicker than the leg.
   const leg: Field = (x, y, z) => leg0(x, y, z) - 0.0030 * smooth(cut.sock + 0.003, cut.sock - 0.003, y)
-  // The modelled heads bring a neck of their own, down to `end`. This one goes round
-  // it and up behind the jaw, so its lower edge never shows when the head tips.
   const n = b.neck, base = woman ? 0.049 : 0.0585, end = woman ? 1.502 : 1.520
   const neck = limb("y", [[1.34, 0, -0.052, base * 0.9, base * 0.8], [1.43, 0, -0.038, base, base * 0.95], [1.475, 0, -0.026, base * 1.02, base * 1.04], [end, 0, -0.0170, n * 1.25, n * 1.27], [end + 0.040, 0, -0.0145, n * 1.07, n * 1.26], [1.62, 0, -0.0145, n * 1.05, n * 1.24]], [])
   const c = b.chest, w = b.waist, s = b.seat, f = b.bust, mid = (w + c) / 2
@@ -188,9 +190,11 @@ function figure({ build: b, cut, v, bands }: Shape): Figure {
   }
   const open = opening(v), cuff: Field = (x, y) => (bare ? armhole(y) : cut.sleeve) - Math.abs(x)
   const skirtHem = (x: number) => cut.skirt + (dress ? 0.024 * smooth(0.19, 0.07, Math.abs(x)) : 0)
+  // The edge of this skin dips under the neck of a modelled head, whose own edge dips under this.
+  const under: Field = head ? (x, y, z) => skin(x, y, z) + sunk(level(y, z)) : skin, over: Edge[] = head ? [{ at: (_, y, z) => MEET + 0.011 - level(y, z) }] : []
   const pieces: Piece[] = [
     // Skin well under the cloth is never seen, and could only push through it.
-    { part: PART.SKIN, field: skin, min: [-0.30, 1.29, -0.17], max: [0.30, 1.62, 0.10], cell: 0.0100, edges: [{ at: (x, y, z) => Math.max(open(x, y, z) + 0.055, (Math.abs(x) - (bare ? armhole(y) : cut.sleeve)) + 0.05) }] },
+    { part: PART.SKIN, field: under, min: [-0.30, 1.29, -0.17], max: [0.30, head ? 1.55 : 1.62, 0.10], cell: 0.0100, edges: [...over, { at: (x, y, z) => Math.max(open(x, y, z) + 0.055, (Math.abs(x) - (bare ? armhole(y) : cut.sleeve)) + 0.05) }] },
     { part: PART.SKIN, field: arm, min: [Math.max(0.28, bare ? 0 : cut.sleeve - 0.08), 1.36, -0.14], max: [0.726, 1.51, 0.01], cell: 0.0100, mirror: true },
     { part: PART.SKIN, field: hand(arm, slim), min: [0.712, 1.34, -0.135], max: [0.985, 1.47, 0.045], cell: 0.0042, mirror: true },
     { part: PART.SKIN, field: leg, min: [0.01, 0.03, -0.11], max: [0.20, cut.shorts + 0.10, 0.11], cell: 0.0105, mirror: true },
@@ -385,6 +389,9 @@ function chain(on: Field, thick: number, out: Made) {
   for (const p of path) for (let k = 0; k < 8; k++) { const d = thick + 0.003 - on(...p), l = Math.hypot(p[0], p[2] + 0.028); if (d <= 0) break; p[0] += p[0] / l * d * 0.7; p[1] += d * 0.7; p[2] += (p[2] + 0.028) / l * d * 0.7 }
   sheet(out, PART.CHAIN, 7, cols, true, (i, j) => { const a = -i / 6 * Math.PI * 2, [x, y, z] = path[j], l = Math.hypot(x, z + 0.028), o = Math.cos(a) * thick; return [x * (1 + o / l), y + Math.sin(a) * thick, (z + 0.028) * (1 + o / l) - 0.028] })
 }
+
+// The skin of a body as a distance from it.
+export const skinOf = (of: Shape): Field => figure(of).skin
 
 const cache = new Map<string, Made>()
 export function shape(of: Shape): Made {

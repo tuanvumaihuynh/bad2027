@@ -4,8 +4,8 @@
 import * as THREE from "three"
 import type { Face } from "./data"
 
-export interface Live { lid: { value: number }, gaze: { value: THREE.Vector2 }, grit: { value: number }, sway: { value: THREE.Vector3 } }
-export const live = (): Live => ({ lid: { value: 0 }, gaze: { value: new THREE.Vector2() }, grit: { value: 0 }, sway: { value: new THREE.Vector3() } })
+export interface Live { lid: { value: number }, gaze: { value: THREE.Vector2 }, grit: { value: number }, sway: { value: THREE.Vector3 }, neck: { value: THREE.Matrix4 }, chest: { value: THREE.Matrix4 }, free: { value: THREE.Matrix4 }, collar: { value: THREE.Vector4 } }
+export const live = (): Live => ({ lid: { value: 0 }, gaze: { value: new THREE.Vector2() }, grit: { value: 0 }, sway: { value: new THREE.Vector3() }, neck: { value: new THREE.Matrix4() }, chest: { value: new THREE.Matrix4() }, free: { value: new THREE.Matrix4() }, collar: { value: new THREE.Vector4() } })
 
 const COMMON = /* glsl */`
   varying vec3 vRest, vAlong; varying vec4 vFx; varying float vKind;
@@ -33,19 +33,20 @@ const MOVE = /* glsl */`
 // Light enters skin and comes out a little further on, red furthest: the shadow's edge is soft and warm.
 // The head itself keeps light from behind off its front, also from lamps without a shadow map.
 const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace("vec3 irradiance = dotNL * directLight.color;", /* glsl */`
-  float clear = smoothstep(-.25, .3, dot(normalize(vAlong), directLight.direction));
+  float clear = mix(smoothstep(-.25, .3, dot(normalize(vAlong), directLight.direction)), 1., vMeet);
   vec3 irradiance = dotNL * clear * directLight.color;`).replace("reflectedLight.directDiffuse += irradiance *", /* glsl */`
   vec3 reach = vec3(.27, .12, .08) * gSoft, bent = clamp((dot(geometryNormal, directLight.direction) + reach) / (1. + reach), 0., 1.);
   reflectedLight.directDiffuse += mix(irradiance, (bent * bent * (2. - bent) * .35 + bent * .65) * clear * directLight.color, gSoft) *`)
 
-function wire(mat: THREE.MeshStandardMaterial, f: Face, l: Live, name: string, own: Record<string, THREE.IUniform>, head: string, color: string, extra: [string, string][] = [], move = MOVE) {
+function wire(mat: THREE.MeshStandardMaterial, f: Face, l: Live, name: string, own: Record<string, THREE.IUniform>, head: string, color: string, extra: [string, string][] = [], move = MOVE, hang = "") {
   const uniforms: Record<string, THREE.IUniform> = {
     uEye: { value: new THREE.Vector4(f.eyeX, f.eyeW, f.slant, f.crease) }, uLid: { value: new THREE.Vector3(f.lidUp, f.lidLo, f.lash) },
-    uLip: { value: new THREE.Vector4(f.mouthW, f.upH, f.loH, f.smile) }, uGape: { value: f.gape }, uShut: l.lid, uGrit: l.grit, uGaze: l.gaze, uSway: l.sway, ...own,
+    uLip: { value: new THREE.Vector4(f.mouthW, f.upH, f.loH, f.smile) }, uGape: { value: f.gape }, uNeck: l.neck, uChest: l.chest, uFree: l.free, uCollar: l.collar, uShut: l.lid, uGrit: l.grit, uGaze: l.gaze, uSway: l.sway, ...own,
   }
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms)
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 rest; attribute vec4 fx, lid; uniform vec3 uSway;\n" + COMMON.replace(/float edge.*\n/, "")).replace("#include <begin_vertex>", move)
+    if (hang) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + hang).replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal = mat3(hung()) * objectNormal;")
     let s = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec2 uGaze;\n" + COMMON + head).replace("#include <color_fragment>", color)
     for (const [a, b] of extra) s = s.replace(a, b)
     sh.fragmentShader = s
@@ -55,12 +56,28 @@ function wire(mat: THREE.MeshStandardMaterial, f: Face, l: Live, name: string, o
 }
 const col = (h: string) => ({ value: new THREE.Color(h) })
 
+// The neck bends: `hang` says how much of a point follows the neck and the chest, and how close it is to the body's own skin.
+// Skin that comes down on the collar, as at the nape of a head tipped back, lies on it in folds. `uFree` undoes the
+// movement of the chest, and `uCollar` gives the height above the collar.
+const HANG = "attribute vec3 hang; uniform mat4 uNeck, uChest, uFree; uniform vec4 uCollar; varying float vMeet;\nmat4 hung() { return mat4(1. - hang.x - hang.y) + uNeck * hang.x + uChest * hang.y; }\n"
+const BENT = "{ float high = dot(uCollar, vec4(transformed, 1.)); transformed = (hung() * vec4(transformed, 1.)).xyz; if (high > 0.) transformed += mat3(uChest) * vec3(0., max(0., high * .25 - dot(uCollar, uFree * vec4(transformed, 1.))) * smoothstep(.06, .03, high), 0.); }"
+// The shadow of the same skin.
+export function skinShadow(l: Live): THREE.Material {
+  const mat = new THREE.MeshDepthMaterial({ side: THREE.BackSide })
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uNeck: l.neck, uChest: l.chest, uFree: l.free, uCollar: l.collar })
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + HANG).replace("#include <begin_vertex>", "#include <begin_vertex>\n" + BENT)
+  }
+  mat.customProgramCacheKey = () => "head-shadow"
+  return mat
+}
+
 export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, l: Live): THREE.Material {
   return wire(new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, shadowSide: THREE.BackSide, roughness: 0.5, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(f.skin).multiplyScalar(0.6) }), f, l, "skin", {
     uSkin: col(f.skin), uLipColor: col(f.lip), uHair: col(hair), uBuzz: { value: buzz }, uBeard: { value: new THREE.Vector4(f.beard, f.moustache, fade, f.blush) },
     uMole: { value: new THREE.Vector3(...f.mole) }, uNose: { value: new THREE.Vector3(f.noseW, f.fold, f.dimple) },
     uBrow: col(f.browColor ?? hair), uBrowAt: { value: new THREE.Vector4(f.browIn - 1, f.browOut + 2, f.browY - 1.5, f.browTall) }, uBrowBend: { value: new THREE.Vector2(f.browSlant, f.browArch) },
-  }, "uniform vec3 uSkin, uLipColor, uHair, uMole, uBrow; uniform vec4 uBrowAt; uniform vec2 uBrowBend; uniform vec4 uBeard; uniform vec3 uNose; uniform float uBuzz; float gGloss, gBump, gSoft;\n", /* glsl */`
+  }, "uniform vec3 uSkin, uLipColor, uHair, uMole, uBrow; uniform vec4 uBrowAt; uniform vec2 uBrowBend; uniform vec4 uBeard; uniform vec3 uNose; uniform float uBuzz; varying float vMeet; float gGloss, gBump, gSoft;\n", /* glsl */`
     float x = abs(vRest.x), y = vRest.y, face = smoothstep(20., 45., vRest.z), ear = step(190., y);
     vec3 c = uSkin; gGloss = .5; gSoft = 1.;
     // Skin is never one colour: blotches, pores that fade with distance, a forehead
@@ -143,6 +160,8 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
  gSoft = 0.; gBump = 0.;
     }
     if (vKind > 3.9) { c = vec3(.02, .013, .011); gGloss = .8; gSoft = 0.; gBump = 0.; }
+    // The skin of the body goes on below, plain.
+    c = mix(c, uSkin, vMeet); gSoft *= 1. - vMeet; gBump *= 1. - vMeet;
     diffuseColor.rgb = c;
   `, [["#include <lights_physical_pars_fragment>", SOFT], ["#include <roughnessmap_fragment>", "float roughnessFactor = gGloss;"], ["#include <aomap_fragment>", "reflectedLight.directSpecular *= smoothstep(.45, .95, vFx.w); // nothing glints in a corner"], ["#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.sheenColor *= gSoft;"],
     // Pores, the lines of the lips and the hairs of the brows stand out a little, in millimetres.
@@ -150,7 +169,7 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
         vec3 g = sign(det) * (dFdx(gBump) * r1 + dFdy(gBump) * r2) * .001;
         normal = normalize(abs(det) * normal - g); }`],
-    ["#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * (vec3(.05, .015, .008) * gSoft + .4 * step(1.98, vKind) * step(vKind, 3.5)); // teeth would drown in the shadow of the lips\n#include <opaque_fragment>"]])
+    ["#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * (vec3(.05, .015, .008) * gSoft + .4 * step(1.98, vKind) * step(vKind, 3.5)); // teeth would drown in the shadow of the lips\n#include <opaque_fragment>"]], MOVE + "vAlong = mat3(modelViewMatrix) * mat3(hung()) * vec3(position.x, (position.y - 1.72) * .6, position.z + .02); vMeet = hang.z;" + BENT, HANG)
 }
 
 export function eyeMaterial(f: Face, l: Live, at: [number, number]): THREE.Material {

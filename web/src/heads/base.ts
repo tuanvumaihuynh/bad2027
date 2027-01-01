@@ -3,6 +3,7 @@
 // where the sign picks one of two opposite shapes.
 import * as THREE from "three"
 import type { Face } from "./data"
+import type { Trunk } from "./neck"
 import { Build, MID, RAD, clamp, curve, lids, lips, mix, outline, smooth, type Skull, type V3 } from "./sculpt"
 
 interface Table {
@@ -151,8 +152,8 @@ export function skull(m: Mould): Skull {
 }
 
 // Skin that hair hides is left out, and so are the lashes of a `bald` head, which needs all its skin.
-export function skinGeometry(m: Mould, over: (a: number, y: number) => number, thick: (a: number, y: number) => number, bald: boolean): THREE.BufferGeometry {
-  const { t, tris, kinds, changes } = base!, b = new Build(), f = m.f, n = t.half, right = n - t.middle, P = m.pos, R = m.rest, neck = outline(f)
+export function skinGeometry(m: Mould, over: (a: number, y: number) => number, thick: (a: number, y: number) => number, bald: boolean, on: Trunk): THREE.BufferGeometry {
+  const { t, tris, kinds, changes } = base!, b = new Build(), f = m.f, n = t.half, right = n - t.middle, P = m.pos, R = m.rest
   const shut = new Float32Array(n * 2), s = changes.get("shut+")!
   s.at.forEach((v, i) => { shut[v * 2] = s.by[i * 3 + 1] * s.unit })
   // What follows the jaw, as a share of how far the lower lip goes.
@@ -162,16 +163,15 @@ export function skinGeometry(m: Mould, over: (a: number, y: number) => number, t
   // The closing shape shuts the eye it was made for. Scale it to the gap of this one.
   const P0 = PAINTED, along = (x: number) => clamp((x - P0.eyeX) / P0.eyeW, -1, 1), need = curve(t.marks.lidUp.map(v => [along(R[v * 3]), shut[v * 2]]))
   const ball = (x: number, y: number) => { const d = m.eyeR ** 2 - (x - m.eye[0]) ** 2 - (y - m.eye[1]) ** 2; return Math.sqrt(Math.max(4, d)) }
-  const q: V3 = [0, 0, 0], buried = new Uint8Array(t.points)
+  const nor: V3 = [0, 0, 0], slopes: number[][] = [], buried = new Uint8Array(t.points)
   for (let i = 0; i < t.points; i++) {
     const h = i < n ? i : i - right, side = i < n ? 1 : -1, x = P[h * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], rx = R[h * 3], ry = R[i * 3 + 1], rz = R[i * 3 + 2], a = turn(x, z), ao = kinds[h * 3] / 255, part = kinds[h * 3 + 1], ear = kinds[h * 3 + 2] > 20
     const at: V3 = [x, y, z], front = smooth(0, 40, rz)
-    // Inside the body's own neck this one only has to stay out of sight.
-    const sink = mix(smooth(-44, -84, y), smooth(-85, -100, y), smooth(-25, 25, z))
-    if (sink) { neck.bare(a, y, q); at[0] = mix(x, q[0], sink); at[2] = mix(z, q[2], sink) }
+    const low = y < -60 ? on.settle(at, nor) : 0
+    if (low) slopes.push([i, low, side * nor[0], nor[1], nor[2]])
     let kind = 0, dy = 0, roll = 0, rise = 0
-    const u = along(rx), k = 1 - u * u, slant = 22 + P0.slant * u, up = slant + P0.lidUp * (1 - Math.abs(u + 0.12 * k) ** 2.3), low = slant - P0.lidLo * (1 - Math.abs(u - 0.15 * k) ** 2.2), near = Math.abs(rx - P0.eyeX) < P0.eyeW + 1
-    if (near && ry < up - 0.25 && ry > low + 0.25) kind = 1
+    const u = along(rx), k = 1 - u * u, slant = 22 + P0.slant * u, up = slant + P0.lidUp * (1 - Math.abs(u + 0.12 * k) ** 2.3), under = slant - P0.lidLo * (1 - Math.abs(u - 0.15 * k) ** 2.2), near = Math.abs(rx - P0.eyeX) < P0.eyeW + 1
+    if (near && ry < up - 0.25 && ry > under + 0.25) kind = 1
     if (shut[h * 2] < 0) {
       const w = clamp((x - m.lid(-1, true)[0]) / (2 * m.open.eyeW)) * 2 - 1, gap = m.lid(w, true)[1] - m.lid(w, false)[1], share = Math.min(1.1, shut[h * 2] / Math.min(-1, need(u)))
       dy = -share * (gap + 0.3); roll = share * (ball(x, y + dy) - ball(x, y))
@@ -184,7 +184,7 @@ export function skinGeometry(m: Mould, over: (a: number, y: number) => number, t
     b.put([side * at[0], at[1], at[2]], [side * rx, ear ? 200 : ry, rz], [talk, brow, line, part > 1 ? 0.85 : Math.max(0.2, Math.min(1, ao * 1.15))], [dy, roll, rise, kind])
   }
   for (let i = 0; i < tris.length; i += 3) if (!buried[tris[i]] || !buried[tris[i + 1]] || !buried[tris[i + 2]]) b.index.push(tris[i], tris[i + 1], tris[i + 2])
-  // A collar from the cut down into the shirt.
+  // From the cut a few rows more follow the skin below, down under the collar.
   const cut = (i: number) => kinds[(i < n ? i : i - right) * 3 + 1] === 1, edges = new Map<number, [number, number]>()
   for (let i = 0; i < tris.length; i += 3) for (let k = 0; k < 3; k++) {
     const u = tris[i + k], v = tris[i + (k + 1) % 3]
@@ -192,16 +192,23 @@ export function skinGeometry(m: Mould, over: (a: number, y: number) => number, t
     const key = Math.min(u, v) * 65536 + Math.max(u, v)
     if (edges.has(key)) edges.delete(key); else edges.set(key, [u, v])
   }
-  const under = new Map<number, number>(), hem = (i: number) => {
-    let d = under.get(i)
-    if (d === undefined) { const a = Math.atan2(P[i * 3] / ACROSS, (P[i * 3 + 2] - AXIS) / ALONG); neck.bare(a, -140, q); under.set(i, d = b.put([q[0], -140, q[2]], [q[0], -140, q[2]], [0, 0, -99, 1])) }
-    return d
+  const ROWS = 4, hems = new Map<number, number>(), hem = (i: number) => {
+    let first = hems.get(i)
+    if (first === undefined) {
+      const at = b.at(i), far = on.left(at); first = b.count; hems.set(i, first)
+      for (let j = 0; j < ROWS; j++) { on.down(at, far / ROWS); const s = on.settle(at, nor); b.put(at, [at[0], at[1], at[2]], [0, 0, -99, 1]); slopes.push([b.count - 1, s, ...nor]) }
+    }
+    return first
   }
-  for (const [u, v] of edges.values()) { const c = hem(u), d = hem(v); b.index.push(v, u, c, v, c, d) }
+  for (const [u, v] of edges.values()) for (let j = 0, c = hem(u), d = hem(v); j < ROWS; j++) { const a = j ? c + j - 1 : u, e = j ? d + j - 1 : v; b.index.push(e, a, c + j, e, c + j, d + j) }
   b.shade(0, 0)
-  b.refine(0.0078)
+  // Where the two skins meet they are lit alike.
+  for (const [i, s, ...to] of slopes) for (let c = 0; c < 3; c++) b.nor[i * 3 + c] = mix(b.nor[i * 3 + c], to[c], s)
+  b.refine(y => y < -84 ? 0.011 : 0.0078)
   if (!bald) for (const side of [1, -1]) lashes(b, m, side)
-  return b.geometry()
+  const g = b.geometry(), hang = new Float32Array(b.count * 3)
+  for (let i = 0; i < b.count; i++) { const at = b.at(i); if (at[1] < -60) hang.set(on.hang(at), i * 3) }
+  return g.setAttribute("hang", new THREE.BufferAttribute(hang, 3))
 }
 
 // The lashes of the upper lid, each a thin triangle that curls up.

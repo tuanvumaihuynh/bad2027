@@ -37,6 +37,8 @@ function actor(look: PlayerId | null) {
   scene.add(a.root)
   const st = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, stroke: 0, t: 0, lead, cx: right * cr, cy, cz: cf, aim_x: num("aim", 0), aim_z: 0, backhand: bh ? 1 : 0, quality: 1, hit: 0, button: 0, buffer: 0, slow: 0, prev: 0, think: 0, want_x: 0, want_z: 0, err: 0, leave: 0 } as PlayerState
   const sc: Scene = { phase: num("phase", 1), serving: stroke.startsWith("serve"), incoming: true, highFor: low || idle ? 0 : 1, opponentContact: 1, shuttle: new THREE.Vector3(0, idle ? num("eye", 1.5) : 3, 4), won: num("won", 0), reach: 0, reachIn: 9, back: bh ? 1 : 0 }
+  // ?look=72,-48 turns the head that far to their left, and up.
+  if (q.has("look")) { const [yaw, up] = q.get("look")!.split(",").map(n => Number(n) * Math.PI / 180); sc.shuttle.set(Math.sin(yaw) * Math.cos(up) * 50, 1.5 - Math.sin(up) * 50, Math.cos(yaw) * Math.cos(up) * 50) }
   a.place(0, 0)
   for (let i = 0; i < num("settle", 90); i++) { st.x = -vx * (90 - i) * dt; a.update(dt, st, sc) }
   let t = t0
@@ -52,7 +54,7 @@ function actor(look: PlayerId | null) {
 }
 function shoot(n: number, { a, st }: ReturnType<typeof actor>) {
   dot.position.set(st.cx, st.cy, st.cz)
-  const dir = { side: [-1, 0.12, 0.05], front: [0.15, 0.12, 1], back: [0.2, 0.3, -1], three: [-0.8, 0.25, 0.8], other: [0.9, 0.15, 0.6], behind: [0, 0.12, -1] }[view]!
+  const dir = { side: [-1, 0.12, 0.05], front: [0.15, 0.12, 1], back: [0.2, 0.3, -1], three: [-0.8, 0.25, 0.8], other: [0.9, 0.15, 0.6], behind: [0, 0.12, -1], above: [0.5, 0.9, -1], under: [0.35, -0.55, 1], left: [1, 0.05, 0.05] }[view]!
   const d = new THREE.Vector3(...dir).normalize().multiplyScalar(num("dist", all ? 5.6 : 5)), mid = q.get("on") ? a.root.localToWorld(a.g(q.get("on")!).p.clone()) : new THREE.Vector3(st.x, num("h", all ? 0.98 : 1.2) + hopTop / 2, st.z)
   cam.position.copy(mid).add(d); cam.lookAt(mid)
   const x = n % cols * W, y = (rows - 1 - Math.floor(n / cols)) * H

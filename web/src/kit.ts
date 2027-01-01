@@ -77,8 +77,7 @@ function paint(o: Outfit, flip: boolean): string {
     vec4 back = texture2D(uPrint, vec2(.5 - p.x / .32, .5 + (y - 1.255) / .32)), front = texture2D(uPrint, vec2(.5 + p.x / .32, (y - 1.255) / .32));
     if (vPart < .5) { if (y > 1.54) col = headColor(p, col, gCloth); }
     else if (vPart < 1.5) {
-      // The shade of the jaw, as the heads have it.
-      col *= 1. - .38 * smoothstep(1.50, 1.58, y);
+      col *= 1. - .30 * smoothstep(1.525, 1.60, y);
       { ${o.ink ?? ""} }
       if (y < 1.) {
         gCloth = on(${f(o.cut.sock)} - y);
@@ -130,15 +129,15 @@ ${o.print ? `
 export interface Dressed { sway: THREE.Vector3, head: THREE.Group, skin: THREE.Color }
 
 // The rig of a left-hander is mirrored, so its sides swap.
-export function shapeOf(o: Outfit, flip: boolean): Shape {
-  return { build: o.build, cut: o.cut, v: o.neck.v, bands: o.bands.map(({ color: _, ...b }) => flip ? { ...b, side: b.side === "L" ? "R" as const : "L" as const } : b) }
+export function shapeOf(o: Outfit, flip: boolean, head = true): Shape {
+  return { build: o.build, cut: o.cut, v: o.neck.v, head, bands: o.bands.map(({ color: _, ...b }) => flip ? { ...b, side: b.side === "L" ? "R" as const : "L" as const } : b) }
 }
 
 // `head` hangs from the head bone, upright and facing +Z, with its origin at the
 // bone; `painted` draws the simple face used when there is no modelled one.
 export function dress(model: THREE.Object3D, headBone: THREE.Bone, headRest: THREE.Quaternion, headPos: THREE.Vector3, o: Outfit, warp: Warp, rests: Map<string, THREE.Matrix4>, flip: boolean, painted: boolean): Dressed {
   const sway = new THREE.Vector3(), skin = new THREE.Color(o.skin)
-  const mesh = buildBody(model, shapeOf(o, flip), warp, rests, painted)
+  const mesh = buildBody(model, shapeOf(o, flip, !painted), warp, rests, painted)
   const uniforms = { uSkin: { value: skin }, uHair: { value: new THREE.Color(o.hair) }, uPrint: { value: print(o) }, uSway: { value: sway } }
   mesh.castShadow = mesh.receiveShadow = true
   mesh.frustumCulled = false

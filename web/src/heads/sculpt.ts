@@ -80,6 +80,7 @@ export function lips(f: Face, x: number): [number, number] {
 export class Build {
   pos: number[] = []; rest: number[] = []; nor: number[] = []; fx: number[] = []; lid: number[] = []; index: number[] = []
   get count() { return this.pos.length / 3 }
+  at(i: number): V3 { return [this.pos[i * 3] * 1000, (this.pos[i * 3 + 1] - 1.7) * 1000, this.pos[i * 3 + 2] * 1000] }
   put(p: V3, rest: V3, fx: number[], lid = [0, 0, 0, 0]) { this.pos.push(p[0] / 1000, 1.7 + p[1] / 1000, p[2] / 1000); this.rest.push(...rest); this.fx.push(...fx); this.lid.push(...lid); return this.count - 1 }
   grid(first: number, cols: number, rows: number, wrap: boolean, flip = false) {
     for (let j = 0; j + 1 < rows; j++) for (let i = 0; i < (wrap ? cols : cols - 1); i++) {
@@ -87,13 +88,13 @@ export class Build {
       if (flip) this.index.push(a, c, b, b, c, d); else this.index.push(a, b, c, b, d, c)
     }
   }
-  // Splits edges longer than `most` metres along the curve that the normals at their
+  // Splits edges longer than `most` metres, which may change with the height in millimetres, along the curve that the normals at their
   // ends suggest, so that an outline is round where the mesh is coarse.
-  refine(most: number) {
+  refine(most: (y: number) => number) {
     const P = this.pos, N = this.nor, halves = new Map<number, number>(), out: number[] = []
     const half = (a: number, b: number) => {
       const d = [0, 1, 2].map(c => P[b * 3 + c] - P[a * 3 + c])
-      if (Math.hypot(...d) < most) return -1
+      if (Math.hypot(...d) < most((P[a * 3 + 1] + P[b * 3 + 1] - 3.4) * 500)) return -1
       const key = Math.min(a, b) * 65536 + Math.max(a, b), have = halves.get(key)
       if (have !== undefined) return have
       const da = d[0] * N[a * 3] + d[1] * N[a * 3 + 1] + d[2] * N[a * 3 + 2], db = d[0] * N[b * 3] + d[1] * N[b * 3 + 1] + d[2] * N[b * 3 + 2]

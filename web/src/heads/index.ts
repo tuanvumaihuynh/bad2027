@@ -5,31 +5,36 @@ import type { PlayerId } from "../roster"
 import { PAINTED, eyeGeometry, loadBase, mould, skinGeometry, skull, type Mould } from "./base"
 import { HEADS } from "./data"
 import { clothGeometry, hairGeometry, scalp } from "./hair"
-import { eyeMaterial, hairMaterial, clothMaterial, live, skinMaterial } from "./paint"
+import { Hang, seat, trunk } from "./neck"
+import { eyeMaterial, hairMaterial, clothMaterial, live, skinMaterial, skinShadow, type Live } from "./paint"
 
-export interface Head { group: THREE.Group, skin: string, update(dt: number, motion: THREE.Vector3, effort: number): void }
+export interface Head { group: THREE.Group, skin: string, update(dt: number, motion: THREE.Vector3, effort: number): void
+  // How far the head, the neck and the chest have moved since rest.
+  hung: Live
+  bend(head: THREE.Matrix4, neck: THREE.Matrix4, chest: THREE.Matrix4): void }
 
 interface Made { mould: Mould, skin: THREE.BufferGeometry, eyes: THREE.BufferGeometry, hair: THREE.BufferGeometry, cloth: THREE.BufferGeometry | null, ms: number, tris: number }
 const cache = new Map<PlayerId, Made>()
 
-export { loadBase }
+export { loadBase, seat }
 
 // The meshes of a head, with their build time and triangle count.
 export function meshHead(id: PlayerId, bald = false): Made {
   const have = !bald && cache.get(id)
   if (have) return have
   const t = performance.now(), { face, hair } = HEADS[id], m = mould(face), l = skull(m), cap = scalp(l, hair)
-  const skin = skinGeometry(m, cap.over, cap.thick, bald), eyes = eyeGeometry(m), locks = hairGeometry(l, hair, id.charCodeAt(0) * 31 + id.length), cloth = clothGeometry(l, hair)
+  const skin = skinGeometry(m, cap.over, cap.thick, bald, trunk(id)), eyes = eyeGeometry(m), locks = hairGeometry(l, hair, id.charCodeAt(0) * 31 + id.length), cloth = clothGeometry(l, hair)
   const tris = [skin, eyes, locks, cloth].reduce((n, g) => n + (g ? g.index!.count / 3 : 0), 0)
   const made = { mould: m, skin, eyes, hair: locks, cloth, ms: performance.now() - t, tris }
   if (!bald) cache.set(id, made)
   return made
 }
 
-export function buildHead(id: PlayerId, bald = false): Head {
+// `hand` is -1 for a left-hander, whose body is a mirrored one.
+export function buildHead(id: PlayerId, bald = false, hand = 1): Head {
   const { face, hair } = HEADS[id], made = meshHead(id, bald), m = made.mould, l = live(), group = new THREE.Group()
-  const put = (g: THREE.BufferGeometry, m: THREE.Material, casts = true) => { const o = new THREE.Mesh(g, m); o.castShadow = casts; o.receiveShadow = true; o.frustumCulled = false; group.add(o) }
-  put(made.skin, skinMaterial({ ...face, ...PAINTED }, hair.color, hair.fade, hair.buzz ?? 0.99, l))
+  const put = (g: THREE.BufferGeometry, m: THREE.Material, casts = true) => { const o = new THREE.Mesh(g, m); o.castShadow = casts; o.receiveShadow = true; o.frustumCulled = false; group.add(o); return o }
+  put(made.skin, skinMaterial({ ...face, ...PAINTED }, hair.color, hair.fade, hair.buzz ?? 0.99, l)).customDepthMaterial = skinShadow(l)
   put(made.eyes, eyeMaterial({ ...face, ...m.open }, l, [m.eye[0], m.eye[1] - m.open.eyeY + 22]), false)
   if (!bald) put(made.hair, hairMaterial(face, hair.color, hair.tips ?? hair.color, hair.shine, l))
   if (made.cloth && !bald) put(made.cloth, clothMaterial(face, l))
@@ -51,5 +56,7 @@ export function buildHead(id: PlayerId, bald = false): Head {
     speed.addScaledVector(push, dt)
     l.sway.value.addScaledVector(speed, dt).clampLength(0, 0.07)
   }
-  return { group, skin: face.skin, update }
+  const hang = new Hang(id, hand)
+  l.collar.value.copy(hang.collar)
+  return { group, skin: face.skin, update, hung: l, bend(head, neck, chest) { hang.set(l.neck.value, head, neck); hang.set(l.chest.value, head, chest); l.free.value.copy(l.chest.value).invert() } }
 }

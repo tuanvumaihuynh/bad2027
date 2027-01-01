@@ -49,9 +49,9 @@ T["grin+"] = unit("mouth-corner-puller"); T["open+"] = unit("mouth-open"); T["pa
 // Millimetres, the eyes' middle at (0, 22, 62) as in sculpt.ts.
 const SCALE = 108, EYE = [0, 22, 62], mid = [0, 1, 2].map(c => eyes.reduce((s, v) => s + base[v * 3 + c], 0) / eyes.length)
 const P = i => [0, 1, 2].map(c => (base[i * 3 + c] - mid[c]) * SCALE + EYE[c])
-// Points of the new mesh are mixes of old ones: [[vertex, share]...]. Cut the neck along a slope.
+// Points of the new mesh are mixes of old ones: [[vertex, share]...]. Cut off the chest along a slope, and the shoulders around the neck.
 const pts = [], known = new Map(), point = mixOf => { const k = mixOf.map(([v, w]) => v + ":" + w.toFixed(4)).sort().join(); if (!known.has(k)) { known.set(k, pts.length); pts.push(mixOf) } return known.get(k) }
-const cutAt = p => p[1] + 118 - 0.2 * p[2], depth = new Map(), side = v => { if (!depth.has(v)) depth.set(v, cutAt(P(v))); return depth.get(v) }
+const cutAt = p => Math.min(p[1] + 158 + 0.32 * p[2], p[1] > -60 ? 99 : 74 - Math.hypot(p[0], Math.min(0, p[2] + 25))), depth = new Map(), side = v => { if (!depth.has(v)) depth.set(v, cutAt(P(v))); return depth.get(v) }
 const faces = []
 for (const f of F) {
   const kind = { body: 0, "helper-upper-teeth": 2, "helper-lower-teeth": 3 }[f.g]
