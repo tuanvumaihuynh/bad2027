@@ -28,9 +28,9 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 | Key | Action |
 | --- | --- |
 | WASD or arrows | Run into the ring; there, aim the shot you hold; before your serve, aim it |
-| J or Z | Serve short, drop, net shot at the front, or block against a smash |
-| K or X | Serve high, clear, or lift a low shuttle |
-| L or C | Smash, drive below smash height, or counter-drive against a smash |
+| J | Serve short, drop, net shot at the front, or block against a smash |
+| K | Serve high, clear, or lift a low shuttle |
+| L | Smash, drive below smash height, or counter-drive against a smash |
 | Space | Jump: a steeper smash with L, a chop with J |
 | Shift | Leave a shuttle that is flying out |
 | Esc | Pause |
@@ -133,6 +133,7 @@ same result to the last bit, and each checks the other's with a hash.
 In `web/src`:
 
 - `main.ts` joins the parts, `menu.ts` holds the screens, `play.ts` one session on court, `lesson.ts` the first lesson.
+- `actions.ts` lists everything a player can do and its key. `input.ts` turns keys into the bits that one step of the match reads. Everything else, from the menus to the texts, speaks of actions only.
 - `words.ts` holds every text in both languages. The English one is the key, so a text without a translation does not compile. Texts in `index.html` are looked up there too.
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `view.ts` places the camera of a match and draws it back while a high shot is up, by the flight still ahead of the shuttle.
@@ -144,11 +145,16 @@ In `web/src`:
 - `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` has everyone ready about a second after the page opens.
 - `outfits.ts` paints the clothes, `heads/` sculpts the faces, `racket.ts` builds the rackets.
 
+### Add something
+
+- **An action.** Give it a key in `actions.ts`, under the place where it counts: on court, in a menu or in a replay. Something the match itself reads also needs a bit in `BITS`, and its meaning in `human` of `main.blood`. Anything else is handled in `act` of `main.ts`, `menu.ts` or `replayer.ts`.
+- **A text.** Write it in English where it is used and add it to `words.ts` with its translation. Name what to press by its action, as in "Hold {smash}". `t` gives plain text and `rich` draws the key. `{run}` and `{aim}` stand for the directions.
+
 ## Check it
 
 ```sh
 sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves and turning the back, about two minutes
-cd web && pnpm check          # types
+cd web && pnpm check          # types; no text or file but actions.ts names a key; every source of input plays the same shots
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens

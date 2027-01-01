@@ -1,10 +1,13 @@
+import { capsOf, type Control } from "./actions"
+
 // The languages of the game. The English text is its own key, so the code reads as the
-// screen does, and TypeScript refuses a text that has no translation.
-const VI = {
+// screen does, and TypeScript refuses a text that has no translation. Numbers and names go in at {0}, and what
+// a player presses at the name of its action, as in {smash}: no text names a key.
+export const VI = {
   // Menus
   "Match": "Thi đấu", "1v1 against computer": "1 đấu 1 với máy", "Play a friend": "Đấu với bạn", "1v1 online, by link": "Online, gửi link là vào",
   "Practice": "Tập luyện", "Shuttle machine and targets": "Máy bắn cầu và điểm ngắm", "Sound": "Âm thanh", "How to play": "Cách chơi", "Controls": "Các phím", "Language": "Ngôn ngữ",
-  "move": "di chuyển", "or": "hoặc", "confirm": "chọn", "switch": "đổi", "back": "quay lại", "row": "chọn dòng", "adjust": "chỉnh",
+  "{rows} move": "{rows} di chuyển", "or": "hoặc", "{okOr} confirm": "{okOr} chọn", "{sides} switch": "{sides} đổi", "{back} back": "{back} quay lại", "{rows} row": "{rows} chọn dòng", "{sides} adjust": "{sides} chỉnh",
   "A fan-made game with altered names. No connection with any athlete, brand or federation.": "Game do người hâm mộ làm, tên đã được đổi. Không liên quan đến vận động viên, thương hiệu hay liên đoàn nào.",
   "Bring a keyboard": "Cần có bàn phím",
   "BAD2027 is played with the keyboard. Open this page on a computer, or connect a keyboard and press any key.": "BAD2027 chơi bằng bàn phím. Hãy mở trang này trên máy tính, hoặc nối bàn phím rồi bấm một phím bất kỳ.",
@@ -21,13 +24,13 @@ const VI = {
   // How to play
   "Run into the ring on the floor. A yellow ring is a forehand, a blue one a backhand. A high shuttle is a backhand only deep in the corner, when you stop short of running round it.": "Chạy vào vòng tròn trên sàn. Vòng vàng là thuận tay, vòng xanh dương là trái tay. Cầu cao chỉ phải ve trái tay ở góc cuối sân, khi bạn không kịp chạy vòng qua quả cầu.",
   "Hold for a drop, or a net shot at the front. Against a smash, run into the ring and tap or hold it to block. Let go on time to keep it tight.": "Giữ để bỏ nhỏ, hoặc gài lưới khi ở gần lưới. Khi bị đập, chạy vào vòng rồi bấm hoặc giữ để đỡ. Thả đúng lúc thì cầu rơi sát lưới.",
-  "Hold for a clear. A clean one pins your rival to the back line, where a smash loses its force. Aim it long, with W, and it flies fast and low: use it when they stand near the net. Low shuttles become a lift; against a smash, load it and let go on time or it falls short.": "Giữ để phông cầu ra cuối sân. Phông chuẩn thì đối thủ bị dồn về vạch cuối, đập yếu hẳn. Ngắm xa bằng W thì cầu bay nhanh và thấp: dùng khi đối thủ đang ở gần lưới. Cầu thấp thì thành hất cầu; khi bị đập, giữ đủ lực rồi thả đúng lúc, không thì cầu rơi ngắn.",
+  "Hold for a clear. A clean one pins your rival to the back line, where a smash loses its force. Aim it long, with {aimUp}, and it flies fast and low: use it when they stand near the net. Low shuttles become a lift; against a smash, load it and let go on time or it falls short.": "Giữ để phông cầu ra cuối sân. Phông chuẩn thì đối thủ bị dồn về vạch cuối, đập yếu hẳn. Ngắm xa bằng {aimUp} thì cầu bay nhanh và thấp: dùng khi đối thủ đang ở gần lưới. Cầu thấp thì thành hất cầu; khi bị đập, giữ đủ lực rồi thả đúng lúc, không thì cầu rơi ngắn.",
   "Hold for a smash. Below smash height it is a flat drive, and against a smash a counter-drive: fast, but riskier than a block.": "Giữ để đập cầu. Cầu thấp quá thì thành tạt cầu. Khi bị đập thì là phản tạt: nhanh, nhưng dễ hỏng hơn đỡ.",
   "While you hold a shot, or before you serve, steer where it goes. The mark stays inside the lines. Let go too early or too late, a shot comes short and weak; played on the run, it may go out. Orange is risky.": "Đang giữ phím đánh, hoặc trước khi giao cầu, thì dùng để chỉnh chỗ cầu rơi. Dấu ngắm luôn nằm trong sân. Thả sớm hay trễ thì cầu ngắn và yếu; vừa chạy vừa đánh thì dễ ra ngoài. Dấu màu cam là dễ ra ngoài.",
   "Let go": "Thả phím", "When the closing ring meets the circle. That is the whole timing.": "Khi vòng thu nhỏ chạm vào vòng tròn. Canh đúng lúc đó là được.",
-  "Jump, for a steeper smash. With J it makes a chop: a fast sliced drop that looks like a smash until the hit.": "Nhảy, để đập cắm hơn. Nhảy rồi đánh J thì thành chặt cầu: bỏ nhỏ nhanh, trông y như đập cho tới lúc chạm cầu.", "Leave a shuttle that is flying out.": "Bỏ quả cầu sắp ra ngoài.",
-  "The bar at your feet is stamina. Long rallies drain it: tired players run slower, hit softer and miss more. Arrow keys work too, with": "Thanh dưới chân là thể lực. Đánh bền sẽ tụt dần: mệt thì chạy chậm, đánh nhẹ và dễ hỏng hơn. Dùng phím mũi tên cũng được, đi với",
-  "for the shots.": "để đánh.", "pauses.": "để tạm dừng.", "Back": "Quay lại", "Start the lesson": "Vào bài học",
+  "Jump, for a steeper smash. With {drop} it makes a chop: a fast sliced drop that looks like a smash until the hit.": "Nhảy, để đập cắm hơn. Nhảy rồi đánh {drop} thì thành chặt cầu: bỏ nhỏ nhanh, trông y như đập cho tới lúc chạm cầu.", "Leave a shuttle that is flying out.": "Bỏ quả cầu sắp ra ngoài.",
+  "The bar at your feet is stamina. Long rallies drain it: tired players run slower, hit softer and miss more.": "Thanh dưới chân là thể lực. Đánh bền sẽ tụt dần: mệt thì chạy chậm, đánh nhẹ và dễ hỏng hơn.",
+  "Arrow keys work too. {pause} pauses.": "Dùng phím mũi tên cũng được. {pause} để tạm dừng.", "Back": "Quay lại", "Start the lesson": "Vào bài học",
 
   // Choosing
   "Player": "Nhân vật", "Racket": "Vợt", "Friend": "Bạn bè", "Height": "Chiều cao", "Weight": "Cân nặng", "Hand": "Tay thuận", "Right": "Phải", "Left": "Trái", "Balance": "Điểm cân bằng",
@@ -60,7 +63,7 @@ const VI = {
 
   // On court
   "on target": "trúng đích", "on target, best run {0}": "trúng đích, liên tiếp {0}", "Speed {0}%": "Tốc độ {0}%", "Mixed": "Trộn", "High": "Cầu cao", "Short": "Cầu ngắn", "Flat": "Cầu tạt",
-  "Middle": "Giữa", "Body": "Vào người", "Lines": "Sát biên", "[5] again: next place": "Bấm [5] nữa để đổi chỗ", "Faster after every {0} in a row": "Cứ {0} quả liền là nhanh hơn", "saved": "đỡ được", "in a row": "liên tiếp", "best run": "kỷ lục", "next km/h": "km/h tới",
+  "Middle": "Giữa", "Body": "Vào người", "Lines": "Sát biên", "{feed5} again: next place": "Bấm {feed5} nữa để đổi chỗ", "Faster after every {0} in a row": "Cứ {0} quả liền là nhanh hơn", "saved": "đỡ được", "in a row": "liên tiếp", "best run": "kỷ lục", "next km/h": "km/h tới",
   "Saved": "Đỡ được", "Not saved": "Không đỡ được", "faster": "nhanh hơn", "after {0} in a row": "sau {0} quả liên tiếp",
   "Rally": "Đường cầu", "Shots cost more": "Tốn sức hơn", "You, {0}": "Bạn, {0}",
   "High serve": "Giao cao", "Short serve": "Giao ngắn", "Clear": "Phông cầu", "Drop": "Bỏ nhỏ", "Chop": "Chặt cầu", "Drive": "Tạt cầu", "Net shot": "Gài lưới", "Lift": "Hất cầu", "Block": "Đỡ cầu", "Net kill": "Chụp lưới", "Counter-drive": "Phản tạt",
@@ -69,29 +72,29 @@ const VI = {
   "Perfect": "Hoàn hảo", "Perfect backhand": "Trái tay hoàn hảo", "Backhand {0}": "{0} trái tay", "Perfect block": "Đỡ hoàn hảo", "Missed": "Đánh hụt", "On target": "Trúng đích", "Match point": "Điểm quyết định", "Nice feint!": "Lừa đẹp!",
   "Dive": "Bay người", "Between the legs": "Qua háng", "Behind the back": "Sau lưng", "What a dive!": "Bay người cứu cầu!", "Between the legs!": "Đánh qua háng!", "Behind the back!": "Đánh sau lưng!",
   "Just out of reach? Keep running at it with a shot held: you may still save it": "Cầu hơi quá tầm? Cứ giữ phím đánh và chạy tới: vẫn có thể cứu được",
-  "Hold [L] and press [J] as the rings meet: a smash that turns into a drop": "Giữ [L], hai vòng vừa chạm nhau thì bấm [J]: giả đập thành bỏ nhỏ",
-  "Your serve: [W][A][S][D] aim, [J] short, [K] high": "Bạn giao cầu: [W][A][S][D] để ngắm, [J] ngắn, [K] cao", "[Shift] leaves a shuttle that is flying out": "[Shift] để bỏ quả cầu sắp ra ngoài", "Press [W] as you let go of a smash to follow it to the net": "Vừa thả phím đập vừa bấm [W] để lao theo lên lưới", "[Space] jumps for a steeper smash": "[Space] để nhảy, đập sẽ cắm hơn", "[Space] with [J] chops: it looks like a jump smash and falls short": "[Space] cùng [J] là chặt cầu: trông như nhảy đập mà cầu rơi ngắn",
-  "[K] aimed long with [W] clears fast over a rival at the net": "[K] rồi ngắm xa bằng [W]: phông nhanh qua đầu đối thủ đang ở gần lưới",
-  "Against a smash, run into the ring and press [J] to block": "Bị đập thì chạy vào vòng, bấm [J] để đỡ", "[L] sends a smash straight back, if you time it": "[L] trả thẳng cú đập, nếu canh đúng lúc",
+  "Hold {smash} and press {drop} as the rings meet: a smash that turns into a drop": "Giữ {smash}, hai vòng vừa chạm nhau thì bấm {drop}: giả đập thành bỏ nhỏ",
+  "Your serve: {aim} aim, {drop} short, {clear} high": "Bạn giao cầu: {aim} để ngắm, {drop} ngắn, {clear} cao", "{leave} leaves a shuttle that is flying out": "{leave} để bỏ quả cầu sắp ra ngoài", "Press {up} as you let go of a smash to follow it to the net": "Vừa thả phím đập vừa bấm {up} để lao theo lên lưới", "{jump} jumps for a steeper smash": "{jump} để nhảy, đập sẽ cắm hơn", "{jump} with {drop} chops: it looks like a jump smash and falls short": "{jump} cùng {drop} là chặt cầu: trông như nhảy đập mà cầu rơi ngắn",
+  "{clear} aimed long with {aimUp} clears fast over a rival at the net": "{clear} rồi ngắm xa bằng {aimUp}: phông nhanh qua đầu đối thủ đang ở gần lưới",
+  "Against a smash, run into the ring and press {drop} to block": "Bị đập thì chạy vào vòng, bấm {drop} để đỡ", "{smash} sends a smash straight back, if you time it": "{smash} trả thẳng cú đập, nếu canh đúng lúc",
   "run, aim": "chạy, ngắm", "drop, block": "bỏ nhỏ, đỡ", "clear, lift": "phông, hất", "smash, drive": "đập, tạt", "jump": "nhảy", "leave it": "bỏ cầu", "hide this": "ẩn bảng này",
 
   // The lesson
   "Run to the ring": "Chạy tới vòng tròn", "The shuttle comes down there. The ring turns green once you are in it.": "Cầu sẽ rơi ở đó. Vào trong vòng thì vòng chuyển sang xanh lá.",
-  "Hold a shot": "Giữ phím đánh", "Stop in the ring and hold [K]. Yellow is a forehand, blue a backhand.": "Dừng trong vòng và giữ [K]. Vàng là thuận tay, xanh dương là trái tay.",
-  "Let go on time": "Thả đúng lúc", "Keep [K] down. A white ring closes in: let go when it meets the circle.": "Giữ nguyên [K]. Một vòng trắng thu nhỏ dần: thả tay khi nó chạm vòng tròn.",
-  "Aim": "Ngắm hướng", "While you hold [K], steer the mark onto the orange circle. Hold a direction for far, tap it for a little.": "Đang giữ [K] thì di chuyển dấu ngắm vào vòng cam bên kia sân. Giữ phím hướng để đi xa, bấm nhẹ để nhích một chút.",
-  "Drop it short": "Bỏ nhỏ", "Same timing, with [J]. The shuttle falls just behind the net.": "Canh y như vậy, nhưng với [J]. Cầu sẽ rơi ngay sau lưới.",
-  "Same timing, with [L], while the shuttle is high. [Space] first makes you jump.": "Canh y như vậy, với [L], lúc cầu còn cao. Bấm [Space] trước để nhảy đập.",
-  "Fool them": "Đánh lừa", "Hold [L] as for a smash. Just as the white ring meets the circle, press [J]: it drops instead. Changing later fools better, sooner is safer.": "Giữ [L] như sắp đập. Đúng lúc vòng trắng chạm vòng tròn thì bấm [J]: cầu thành bỏ nhỏ. Đổi càng trễ càng dễ lừa, đổi sớm thì chắc hơn.",
-  "Block a smash": "Đỡ cú đập", "Now it comes fast. Run into the ring and hold [J]. The racket blocks by itself, best in the middle.": "Giờ cầu tới rất nhanh. Chạy vào vòng và giữ [J]. Vợt sẽ tự đỡ, đứng giữa vòng là tốt nhất.",
-  "You are ready": "Sẵn sàng rồi", "In a match, [J] serves short and [K] serves high, onto the marks that the direction keys move. Win a rally, win a point. The bar at your feet is stamina: it runs down in long rallies.": "Khi vào trận, [J] giao cầu ngắn, [K] giao cầu cao, rơi đúng dấu ngắm mà bạn chỉnh bằng phím hướng. Thắng một đường cầu được một điểm. Thanh dưới chân là thể lực, đánh bền sẽ tụt dần.",
+  "Hold a shot": "Giữ phím đánh", "Stop in the ring and hold {clear}. Yellow is a forehand, blue a backhand.": "Dừng trong vòng và giữ {clear}. Vàng là thuận tay, xanh dương là trái tay.",
+  "Let go on time": "Thả đúng lúc", "Keep {clear} down. A white ring closes in: let go when it meets the circle.": "Giữ nguyên {clear}. Một vòng trắng thu nhỏ dần: thả tay khi nó chạm vòng tròn.",
+  "Aim": "Ngắm hướng", "While you hold {clear}, steer the mark onto the orange circle. Aim with {aim}: hold it for far, tap it for a little.": "Đang giữ {clear} thì di chuyển dấu ngắm vào vòng cam bên kia sân. Ngắm bằng {aim}: giữ để đi xa, bấm nhẹ để nhích một chút.",
+  "Drop it short": "Bỏ nhỏ", "Same timing, with {drop}. The shuttle falls just behind the net.": "Canh y như vậy, nhưng với {drop}. Cầu sẽ rơi ngay sau lưới.",
+  "Same timing, with {smash}, while the shuttle is high. {jump} first makes you jump.": "Canh y như vậy, với {smash}, lúc cầu còn cao. Bấm {jump} trước để nhảy đập.",
+  "Fool them": "Đánh lừa", "Hold {smash} as for a smash. Just as the white ring meets the circle, press {drop}: it drops instead. Changing later fools better, sooner is safer.": "Giữ {smash} như sắp đập. Đúng lúc vòng trắng chạm vòng tròn thì bấm {drop}: cầu thành bỏ nhỏ. Đổi càng trễ càng dễ lừa, đổi sớm thì chắc hơn.",
+  "Block a smash": "Đỡ cú đập", "Now it comes fast. Run into the ring and hold {drop}. The racket blocks by itself, best in the middle.": "Giờ cầu tới rất nhanh. Chạy vào vòng và giữ {drop}. Vợt sẽ tự đỡ, đứng giữa vòng là tốt nhất.",
+  "You are ready": "Sẵn sàng rồi", "In a match, {drop} serves short and {clear} serves high, onto the marks. Move them with {aim}. Win a rally, win a point. The bar at your feet is stamina: it runs down in long rallies.": "Khi vào trận, {drop} giao cầu ngắn, {clear} giao cầu cao, rơi đúng dấu ngắm. Chỉnh dấu bằng {aim}. Thắng một đường cầu được một điểm. Thanh dưới chân là thể lực, đánh bền sẽ tụt dần.",
   "Skip this step": "Bỏ qua bước này", "Go on": "Tiếp tục", "Skip the lesson": "Bỏ qua bài học",
 
   // Pause and result
   "Paused": "Tạm dừng", "The match goes on": "Trận đấu vẫn tiếp tục", "Leave the match": "Rời trận", "Resume": "Chơi tiếp", "Start again": "Chơi lại từ đầu", "Keys on court": "Bảng phím trên sân", "Shown": "Hiện", "Hidden": "Ẩn", "Shuttles": "Loại cầu", "Smashes to": "Hướng đập",
   "Against a friend, first to {0}": "Đấu với bạn, chạm {0}", "You win": "Bạn thắng", "Your friend wins": "Bên kia thắng", "{0} wins": "{0} thắng", "Fastest smash": "Cú đập nhanh nhất", "Longest rally": "Đường cầu dài nhất",
   "None": "Chưa có", "{0} shots": "{0} chạm", "Play again": "Đấu lại", "Highlights": "Pha cầu hay", "1 point": "1 điểm", "{0} points": "{0} điểm", "Change player": "Đổi nhân vật",
-  "Watch again": "Xem lại", "Drag or use the arrows to look around, scroll or press + and - to zoom": "Kéo chuột hoặc dùng phím mũi tên để xoay, cuộn chuột hoặc bấm + và - để thu phóng",
+  "Watch again": "Xem lại", "Drag or use {turn} to look around, scroll or press {closer} and {away} to zoom": "Kéo chuột hoặc dùng {turn} để xoay, cuộn chuột hoặc bấm {closer} và {away} để thu phóng",
   "Previous": "Trước", "Next": "Sau", "Pause": "Dừng", "Play": "Chạy", "Skip": "Bỏ qua", "Save picture": "Lưu ảnh", "{0} of {1}": "{0} trên {1}", "{0}, {1} at {2} km/h after {3} shots": "{0}, {1} {2} km/h sau {3} chạm",
 
   // Against a friend
@@ -100,7 +103,7 @@ const VI = {
   "Connecting…": "Đang kết nối…", "Send the link to a friend and keep this page open.": "Gửi link cho bạn bè và giữ trang này mở.", "Opening a room…": "Đang mở phòng…",
   "{0} ms between you.": "Độ trễ {0} ms.", "Plays like a match in one hall.": "Mượt như đánh chung một sân.", "Good enough. A fast smash may jump now and then.": "Chơi ổn. Cú đập nhanh lâu lâu có thể bị giật.", "That is slow: shots will jump.": "Mạng chậm: cầu sẽ bị giật.",
   "If one of you uses a VPN, turn it off.": "Nếu ai đang bật VPN thì hãy tắt đi.", "Most of it is on your side: turn off any VPN, or try a cable.": "Chậm chủ yếu ở phía bạn: hãy tắt VPN hoặc cắm dây mạng.", "Most of it is on your friend's side: ask them to turn off any VPN.": "Chậm chủ yếu ở phía bên kia: nhắn họ tắt VPN.",
-  "Copied. Send it to your friend.": "Đã chép. Gửi cho bạn bè nhé.", "Press Enter to copy": "Bấm Enter để chép", "Press Enter to make a new room": "Bấm Enter để mở phòng mới", "Copy the link": "Chép link", "Waiting for your friend": "Đang chờ bên kia",
+  "Copied. Send it to your friend.": "Đã chép. Gửi cho bạn bè nhé.", "Press {ok} to copy": "Bấm {ok} để chép", "Press {ok} to make a new room": "Bấm {ok} để mở phòng mới", "Copy the link": "Chép link", "Waiting for your friend": "Đang chờ bên kia",
   "The match ended while you were away.": "Trận đấu đã kết thúc khi bạn vắng mặt.", "The match ended while you were away. Nobody wins.": "Trận đấu đã kết thúc khi bạn vắng mặt. Không ai thắng.", "Your friend left the match. Nobody wins.": "Bên kia đã rời trận. Không ai thắng.",
   "The match was about to start as something changed. Press Ready again.": "Có thay đổi ngay lúc trận sắp bắt đầu. Hãy bấm Sẵn sàng lại.", "Your friend's player is not known here. Reload the page on both computers.": "Máy này không biết nhân vật của bên kia. Hãy tải lại trang trên cả hai máy.",
   "The two computers no longer agree on the match. Reload the page on both.": "Hai máy không còn khớp nhau. Hãy tải lại trang trên cả hai máy.", "{0} was away for too long. Nobody wins.": "{0} vắng mặt quá lâu. Không ai thắng.", "The connection to your friend was lost. Nobody wins.": "Mất kết nối với bên kia. Không ai thắng.",
@@ -121,27 +124,38 @@ export const LANGS: Record<Lang, string> = { en: "English", vi: "Tiếng Việt"
 let lang: Lang = "en"
 export const spoken = () => lang
 
-export const t = (key: Key, ...values: (string | number)[]) => (lang === "vi" ? VI[key] : key).replace(/\{(\d)\}/g, (_, i) => String(values[i]))
+const fill = (key: Key, values: (string | number)[], name: (c: string) => string) => (lang === "vi" ? VI[key] : key).replace(/\{(\w+)\}/g, (_, k: string) => /^\d$/.test(k) ? String(values[Number(k)]) : name(k))
+// Two keys that do the same are an either-or, the others go together.
+const joined = (c: string, one: (cap: string) => string, gap: string): string => capsOf(c).map(one).join(c === "okOr" ? ` ${t("or")} ` : gap)
+/** A control as it is called now: in plain text, and as HTML. */
+export const nameOf = (c: Control): string => joined(c, cap => cap, " ")
+export const capOf = (c: Control) => joined(c, cap => `<kbd>${cap}</kbd>`, "")
+export const t = (key: Key, ...values: (string | number)[]): string => fill(key, values, c => nameOf(c as Control))
+/** The same as HTML, with its controls drawn as they look. Only for values that are safe there. */
+export const rich = (key: Key, ...values: (string | number)[]) => fill(key, values, c => capOf(c as Control))
 /** For a text from the server, which may be newer than this page. */
 export const told = (text: string) => Object.hasOwn(VI, text) ? t(text as Key) : text
-/** A text with its keys in brackets, as HTML. */
-export const caps = (text: string) => text.replace(/\[(\w+)\]/g, "<kbd>$1</kbd>")
 export const fixed = (n: number, digits: number) => n.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
-// The texts and labels that stand in index.html.
-let fixtures: { node: Node, raw: string, key: Key }[] | null = null
+// The texts and labels that stand in index.html. One with a control in it has its element to itself, and {smash}
+// alone is just that control.
+const ALONE = /^\{(\w+)\}$/
+let fixtures: (() => void)[] | null = null
 function collect() {
-  const found: typeof fixtures = [], add = (node: Node) => {
-    const raw = node.nodeValue!, key = raw.trim()
-    if (Object.hasOwn(VI, key)) found.push({ node, raw, key: key as Key })
-  }
+  const found: (() => void)[] = []
   for (const el of document.body.querySelectorAll("*")) {
-    for (const node of el.childNodes) if (node.nodeType === Node.TEXT_NODE) add(node)
-    const label = el.getAttributeNode("aria-label"); if (label) add(label)
+    const own = el.textContent.trim(), alone = ALONE.exec(own)?.[1], text = Object.hasOwn(VI, own) ? own as Key : null
+    if (!el.childElementCount && own.includes("{")) { if (alone || text) found.push(() => { el.innerHTML = text ? rich(text) : capOf(alone as Control) }) }
+    else for (const node of [...el.childNodes].filter(n => n.nodeType === Node.TEXT_NODE)) {
+      const raw = node.nodeValue!, key = raw.trim()
+      if (Object.hasOwn(VI, key)) found.push(() => { node.nodeValue = raw.replace(key, () => t(key as Key)) })
+    }
+    const label = el.getAttribute("aria-label")
+    if (label && Object.hasOwn(VI, label)) found.push(() => el.setAttribute("aria-label", t(label as Key)))
   }
   return found
 }
 export function speak(to: Lang) {
   lang = to; document.documentElement.lang = to
-  for (const { node, raw, key } of fixtures ??= collect()) node.nodeValue = raw.replace(key, () => t(key))
+  for (const write of fixtures ??= collect()) write()
 }

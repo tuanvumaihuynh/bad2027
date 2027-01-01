@@ -5,7 +5,7 @@ import { ownScene, sceneFor, type Athlete } from "./athlete"
 import type { Sound } from "./audio"
 import { Burst } from "./burst"
 import type { Cast } from "./cast"
-import type { Input } from "./input"
+import type { Source } from "./input"
 import { Machine } from "./machine"
 import { Bars, END, Marks, SIDE } from "./marks"
 import { Drill, type Saved } from "./drill"
@@ -81,7 +81,7 @@ export class Play {
   private stalled = 0
   private seen = { lands: 0, phase: -1, serve: true, swing: [0, 0], locked: false, mine: false }
 
-  constructor(private sim: Sim, private stage: Stage, private cast: Cast, private sound: Sound, private input: Input, private hooks: Hooks) {
+  constructor(private sim: Sim, private stage: Stage, private cast: Cast, private sound: Sound, private input: Source, private hooks: Hooks) {
     this.m = sim.m; this.me = sim.players[0]; this.sure = sim
     const s = this.layer; stage.scene.add(s)
     this.shuttle = new Shuttle(s); this.burst = new Burst(s); this.streaks = [new Streak(s), new Streak(s)]

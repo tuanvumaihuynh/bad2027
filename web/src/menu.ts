@@ -1,5 +1,6 @@
-// Every screen that is not the court: moving through them with the keyboard,
+// Every screen that is not the court: moving through them
 // and the choices they hold. The picture behind them belongs to main.ts.
+import type { Action } from "./actions"
 import { NAME, cleanName } from "./net/protocol"
 import { PLAYER_IDS, PLAYERS, RACKET_IDS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { LANGS, fixed, speak, spoken, t, type Lang } from "./words"
@@ -222,13 +223,13 @@ export class Menu {
   }
   pause() { this.at.pause = 0; this.show("pause") }
 
-  key(e: KeyboardEvent) {
-    if (e.metaKey || e.ctrlKey || e.altKey || this.screen === "hud" || this.screen === "loading") return
-    const k = e.code, y = Number(k === "ArrowDown" || k === "KeyS") - Number(k === "ArrowUp" || k === "KeyW"), x = Number(k === "ArrowRight" || k === "KeyD") - Number(k === "ArrowLeft" || k === "KeyA"), yes = k === "Enter" || k === "KeyJ" || k === "Space"
-    if (!x && !y && !yes && k !== "Escape") return
-    e.preventDefault()
-    if (yes) { if (!e.repeat) this.confirm(); return }
-    if (k === "Escape") { if (!e.repeat) this.back(); return }
+  /** `again` means it is held down and repeats. */
+  act(a: Action, again = false) {
+    if (this.screen === "hud" || this.screen === "loading") return
+    if (a === "confirm") { if (!again) this.confirm(); return }
+    if (a === "back") { if (!again) this.back(); return }
+    const y = Number(a === "down") - Number(a === "up"), x = Number(a === "right") - Number(a === "left")
+    if (!x && !y) return
     const c = this.choice, at = this.at
     if (this.screen === "howto") { at.howto = wrap(at.howto + (x || y), 2); this.draw(0); this.hooks.blip(); return }   // two buttons side by side
     if (this.screen === "player" || this.screen === "racket") return this.step(this.screen, x || y)

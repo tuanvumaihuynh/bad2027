@@ -1526,8 +1526,14 @@ fn straight(p: Player) -> f64 {
     if front(p) { clamp(p.cx, MARGIN - HALF_W, HALF_W - MARGIN) / WIDE } else { 0.0 }
 }
 
-// Bits: 1 left, 2 right, 4 up, 8 down, 16 clear, 32 drop, 64 smash, 128 jump, 256 leave.
-// A shot button is held to load the shot and released to swing.
+// Bits: 1 left, 2 right, 4 up, 8 down, 16 clear, 32 drop, 64 smash, 128 jump, 256 leave. They are the
+// ones of web/src/actions.ts. A shot button is held to load the shot and released to swing.
+// The aim has directions of its own, 512 left, 1024 right, 2048 up and 4096 down, for controls that run and
+// aim at once. They say so with 8192. One set of direction keys has to do both: that rule is `steering`.
+fn apart(input: u32) -> bool { bit(input, 8192) }
+// The directions that move the aim. Of keys that also run, those in `stale` were down from running and
+// count only after they are pressed again.
+fn steering(input: u32, stale: u32) -> u32 { if apart(input) { (input / 512) & 15 } else { input & 15 & (stale ^ 15) } }
 // The hand on whose side of the body the shuttle comes, in the backhand corner or when it is low.
 // Running round the shuttle changes that.
 fn own_hand(p: Player, was: f64) -> f64 {
@@ -1586,9 +1592,11 @@ fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32, fresh
     let away = std.f64.sqrt(ex * ex + ez * ez)
     m.fit = clamp(1.0 - (away - (if hard { 0.22 } else { RING })) / 0.8, 0.0, 1.0)
     let still = (input & 15) == 0
+    // Who runs and aims at once may turn at any time without meaning to aim.
+    let steers = if apart(input) { steering(input, 0) != 0 } else { (fresh_bits & 15) != 0 }
     let above = m.side > 0.0 && p.cy > 1.75
     let take = if m.side < 0.0 && p.cy > 1.75 { ROUND } else if front(p) { NET_TAKE } else if above && p.hold == B_SMASH { SMASH_TAKE } else { TAKE }
-    let set = if hard { away < (if p.leave > 0.5 { STRIDE } else { SHUFFLE }) } else { m.fit >= 1.0 && (still || (fresh_bits & 15) != 0) || above && m.fit > (if p.hold == B_SMASH { 0.5 } else { 0.7 }) || m.cue < take }
+    let set = if hard { away < (if p.leave > 0.5 { STRIDE } else { SHUFFLE }) } else { m.fit >= 1.0 && (still || steers) || above && m.fit > (if p.hold == B_SMASH { 0.5 } else { 0.7 }) || m.cue < take }
     if (p.hold > 0.0 || m.guard > 0.0) && m.lock < 0.5 && set {
         m.lock = 1.0
         m.stale = (input & 15 & (fresh_bits ^ 511)).to_f64()
@@ -1675,8 +1683,8 @@ fn human(mut m: Match, input: u32) {
             // A key still down from the rally does not aim. A tap moves the mark by a hand's breadth, holding on takes it across.
             if m.timer < 1.5 * DT { m.stale = input.to_f64() }
             m.stale = (m.stale.to_u32() & input & 15).to_f64()
-            let keys = input & (m.stale.to_u32() ^ 511)
-            m.lock = if (keys & 15) != 0 && may_serve(m) { m.lock + DT } else { 0.0 }
+            let keys = steering(input, m.stale.to_u32())
+            m.lock = if keys != 0 && may_serve(m) { m.lock + DT } else { 0.0 }
             let pace = if m.lock > 0.0 { (0.7 + 2.2 * smooth((m.lock - 0.12) / 0.4)) * DT } else { 0.0 }
             p.aim_x = clamp(p.aim_x + axis(keys, 1, 2) * pace, -1.0, 1.0)
             p.aim_z = clamp(p.aim_z + axis(keys, 8, 4) * pace, -1.0, 1.0)
@@ -1744,7 +1752,7 @@ fn human(mut m: Match, input: u32) {
     if m.lock > 0.5 { m.lock += DT }
     let stale = m.stale.to_u32() & input & (if m.lock > 1.0 + KEPT { 12 } else { 15 }) | (if swinging && p.stroke == SMASH { fresh_bits & 4 } else { 0 })
     m.stale = stale.to_f64()
-    let keys = input & (stale ^ 511)
+    let keys = steering(input, stale)
     // Holding drop since before the attack raises the racket as well.
     if hard && p.hold == B_DROP && m.guard == 0.0 && !swinging { m.guard = 1.0 }
     if m.lock > 0.5 && (swinging || p.hold > 0.0 || p.buffer > 0.0) {

@@ -2,12 +2,12 @@
 // safe, a daring one is a risk, and no place wins by itself. Usage: node serves.mjs [matches per level]
 import assert from "node:assert/strict"
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads"
-import { KEYS } from "../web/src/input.ts"
+import { BITS } from "../web/src/actions.ts"
 import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
 import { PHASE, SKILL, STROKES } from "../web/src/sim.ts"
 import { m, o, p, play, setM, setP, sim } from "./match.mjs"
 import { usual } from "./usual.mjs"
-const J = KEYS.KeyJ, K = KEYS.KeyK, KINDS = [["serveShort", J], ["serveHigh", K]], pc = (a, b) => (b ? (a / b * 100).toFixed(1) : "-").padStart(5) + "%"
+const J = BITS.drop, K = BITS.clear, KINDS = [["serveShort", J], ["serveHigh", K]], pc = (a, b) => (b ? (a / b * 100).toFixed(1) : "-").padStart(5) + "%"
 // Middle, wide, to the centre line, tight to the net or deep to the back, and the other way.
 const PLACES = { middle: [0, 0], wide: [1, 0], centre: [-1, 0], edge: [0, 1], other: [0, -1] }
 
@@ -44,7 +44,7 @@ else {
     start(5, odd); until(.5, 0)
     const from = sim.serve(kind)
     assert(sim.serving && from.x * p.x < 0, "the diagonal court")
-    until(.58, KEYS.KeyD | KEYS.KeyW)
+    until(.58, BITS.right | BITS.up)
     const tap = sim.serve(kind)
     assert(tap.x - from.x > .02 && tap.x - from.x < .12 && from.z - tap.z > 0 && from.z - tap.z < .12, `a tap moves it ${(tap.x - from.x).toFixed(3)} m`)
     until(1, 0); assert.deepEqual(sim.serve(kind), tap, "it stays where it was put")
@@ -61,7 +61,7 @@ else {
   // Between two people each sees their own serve, and the rival's is not theirs to see.
   for (const server of [0, 1]) {
     start(); sim.two(); setM({ server })
-    while (m.timer < 1.5) { const key = m.timer > .5 ? KEYS.KeyD : 0; sim.versus(server ? 0 : key, server ? key : 0) }
+    while (m.timer < 1.5) { const key = m.timer > .5 ? BITS.right : 0; sim.versus(server ? 0 : key, server ? key : 0) }
     assert.equal(sim.serving, !server); assert.equal([p, o][server].aim_x > .5, true, "both ends aim"); assert.equal([o, p][server].aim_x, 0); sim.turn(); assert.equal(sim.serving, !!server)
   }
   console.log("ok the keys move the mark, inside the service court only")

@@ -1,25 +1,27 @@
-// The keyboard as the bits the simulation reads.
-export const KEYS: Record<string, number> = {
-  ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8,
-  KeyJ: 32, KeyZ: 32, KeyK: 16, KeyX: 16, KeyL: 64, KeyC: 64, Space: 128, ShiftLeft: 256, ShiftRight: 256,
+// Where the actions on court come from.
+import { actionOf, BITS, isMove, type Move } from "./actions.ts"
+
+/** Something to play with. The game asks it once for every step. */
+export interface Source {
+  /** The bits of one step. */
+  take(): number
+  holds(move: Move): boolean
+  clear(): void
 }
 
-export class Input {
-  readonly down = new Set<string>()
+/** The keyboard. It is told of every key that goes down on court or comes up. */
+export class Keys implements Source {
+  private down = new Map<string, Move>()   // by key: two of them may do the same
   private tapped = 0
-  constructor() {
-    addEventListener("keyup", e => this.down.delete(e.code))
-    addEventListener("blur", () => this.down.clear())
+  press(code: string) {
+    const a = actionOf("court", code)
+    if (a && isMove(a)) { this.down.set(code, a); this.tapped |= BITS[a] }
   }
-  // Returns true when the key belongs to the game.
-  press(e: KeyboardEvent): boolean {
-    if (!(e.code in KEYS) || e.metaKey || e.ctrlKey) return false
-    e.preventDefault()
-    if (!e.repeat) { this.down.add(e.code); this.tapped |= KEYS[e.code] }
-    return true
-  }
-  tap(bits: number) { this.tapped |= bits }
+  release(code: string) { this.down.delete(code) }
+  /** Whatever is down comes up; a tap still counts. */
+  letGo() { this.down.clear() }
   // A tap shorter than one step still counts once.
-  take(): number { let b = this.tapped; this.tapped = 0; for (const k of this.down) b |= KEYS[k]; return b }
+  take() { let b = this.tapped; this.tapped = 0; for (const a of this.down.values()) b |= BITS[a]; return b }
+  holds(move: Move) { return [...this.down.values()].includes(move) }
   clear() { this.down.clear(); this.tapped = 0 }
 }

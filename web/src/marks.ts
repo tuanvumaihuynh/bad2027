@@ -2,6 +2,7 @@
 // and in practice the target to hit. Bars at the players' feet show stamina.
 import * as THREE from "three"
 import { RING, STROKES, type MatchState, type PlayerState, type Sim, type Stroke } from "./sim"
+import { nameOf } from "./words"
 
 export const SIDE = 2.59, END = 6.7
 const SHORT = 1.98   // the short service line
@@ -52,7 +53,7 @@ export class Marks {
     this.closing = flat(new THREE.RingGeometry(0.965, 1, 96), 0xffffff, 0.9)
     const mark = (): Mark => ({ dot: flat(new THREE.CircleGeometry(0.15, 28), 0xffffff, 0.95), stray: flat(new THREE.RingGeometry(0.88, 1, 64), 0xffffff, 0.95) })
     this.aim = mark()
-    this.serves = ([["serveShort", "J"], ["serveHigh", "K"]] as const).map(([stroke, letter]) => { const key = cap(letter); key.visible = false; scene.add(key)
+    this.serves = ([["serveShort", "drop"], ["serveHigh", "clear"]] as const).map(([stroke, move]) => { const key = cap(nameOf(move)); key.visible = false; scene.add(key)
       // The rival stands right where a high serve goes, so these show through.
       const m = mark(); for (const o of [m.dot, m.stray]) { o.material.depthTest = false; o.material.opacity = 0.8 }
       return { stroke, key, ...m }
