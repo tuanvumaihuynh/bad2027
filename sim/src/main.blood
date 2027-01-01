@@ -670,8 +670,9 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     let cross = sd * hand_sign(p)
     let vmax = top_speed(m, i)
     let none = Swing { ok: false, p: p }
-    // Smashes are worth little enough against the computer: it never saves one like this.
-    if m.plain > 0.5 || cpu && rapid(m) || p.y > 0.0 || p.vy > 0.0 || p.down > 0.0 || p.stam < 0.1 { return none }
+    // Against a smash the computer only dives. A kill or a counter-drive is past it before it can.
+    let smashed = cpu && m.last_stroke == SMASH
+    if m.plain > 0.5 || cpu && rapid(m) && !smashed || p.y > 0.0 || p.vy > 0.0 || p.down > 0.0 || p.stam < 0.1 { return none }
     let pace = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz)
     let span = SPAN + 0.6 * (p.height - 1.78)
     let s = m.s
@@ -691,7 +692,9 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
         let x = s.x
         let z = s.z
         let cost = abs(s.y - 0.4)
-        if p.vz * sd > 0.55 * vmax && t > 0.3 && s.y > 0.2 && s.y < 0.6 && s.z * sd > 4.0 && dz * sd > 0.0 {
+        if smashed {
+            // Nothing but the dive below.
+        } else if p.vz * sd > 0.55 * vmax && t > 0.3 && s.y > 0.2 && s.y < 0.6 && s.z * sd > 4.0 && dz * sd > 0.0 {
             // The shuttle comes down under the hips.
             z = s.z + sd * 0.05
             let far = std.f64.sqrt(dx * dx + (z - p.z) * (z - p.z))
@@ -708,7 +711,7 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
             if std.f64.sqrt(ex * ex + ez * ez) < 9.0 * t * t && gone < 1.05 * vmax * t { kind = BEHIND; cost = 0.0 - 1.5 - s.y }
         }
         // Nobody dives backwards, or from a standstill.
-        if kind == 0.0 && s.y < 1.0 && t > 0.2 && gap > 1.3 && along > 0.3 * vmax && dz * sd < 0.35 * gap {
+        if kind == 0.0 && s.y < 1.0 && t > 0.2 && gap > 1.3 && along > (if smashed { 0.1 } else { 0.3 }) * vmax && dz * sd < 0.35 * gap {
             // A runner cannot stop dead for it either, and needs room to stretch out.
             let need = std.f64.max(std.f64.max(0.0, along) * t * 0.9, gap - span)
             let run = vmax * std.f64.max(0.0, t - LEAP)
@@ -1011,7 +1014,10 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         let r = rand(mut m)
         let lost = CAUGHT * hard * r * r * r
         o.think += READ - 0.4 * m.level - read - 0.05 * clamp(hop / 0.4, 0.0, 1.0) + lost
-        if lost > 0.12 { o.want_x = o.x + (if m.land_x > o.x { -0.5 } else { 0.5 }) }
+        // One who is willing to dive does not lean: seeing it late, they throw themselves straight at it.
+        let late = 0.22 + 0.05 * rand(mut m)
+        if i < 0.5 && !auto && m.two < 0.5 && st == SMASH && o.think > late && rand(mut m) < 0.5 * dares(m) { o.think = late }
+        else if lost > 0.12 { o.want_x = o.x + (if m.land_x > o.x { -0.5 } else { 0.5 }) }
     }
     // Delay the visual cue for a disguised shot, unless the swing has already shown it.
     // Manual movement stays live.
@@ -1229,6 +1235,13 @@ fn misses(m: Match, i: f64) -> bool {
     true
 }
 
+// How often the computer throws itself at a shuttle that only a save still meets: this at Ace, and hardly ever at Rookie.
+const DARE: f64 = 1.0
+fn dares(m: Match) -> f64 {
+    let wit = clamp((m.level - 0.06) / 0.19, 0.0, 1.0)
+    DARE * (0.03 + 0.97 * wit * wit * wit)
+}
+
 fn bot(mut m: Match, i: f64) {
     let p = get(m, i)
     let sd = side(i)
@@ -1337,11 +1350,11 @@ fn bot(mut m: Match, i: f64) {
     let due = windup(p, hard)
     let lead = clamp(due - p.err, 0.09, 0.32)
     if p.shown <= 0.0 && bt < lead + POISE && !hard { pretend(mut m, i, by, bt - lead) }
-    // A last resort, now and then, more the better it plays. A smash never gets one: see `rescue`.
-    if p.save == 0.0 && bt < LEAP && by < 0.35 {
+    // A last resort, now and then, more the better it plays.
+    if p.save == 0.0 && bt < LEAP && (hard || by < 0.35) {
         let r = rescue(m, i, if m.s.x * sd > 0.0 { B_DROP } else { B_CLEAR }, true)
         if r.ok {
-            if misses(m, i) && rand(mut m) < 2.0 * m.level { put(mut m, i, r.p) } else {
+            if misses(m, i) && (hard || rand(mut m) < dares(m)) { put(mut m, i, r.p) } else {
                 let q = get(m, i)   // not `p`, which does not know of a feint begun just now
                 q.save = 0.0 - 1.0
                 put(mut m, i, q)
