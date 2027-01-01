@@ -5,38 +5,40 @@ import * as THREE from "three"
 import { actionOf, isMove, type Action, type Move, type Place } from "./actions"
 import { Sound } from "./audio"
 import { Cast } from "./cast"
+import { device } from "./device"
 import { Drill } from "./drill"
-import { Keys } from "./input"
+import { Input } from "./input"
 import { Lesson, type Card } from "./lesson"
 import { CODE as ROOM } from "./net/protocol"
 import { LATE, nameOf, Online } from "./online"
+import { shrunk } from "./marks"
 import { $, $$, alike, CODE, Menu, named, stripes, type Mode, type Screen } from "./menu"
 import { FEEDS, Play, SPEEDS, type Pick, type Tone } from "./play"
+import { Pads } from "./pads"
 import { PLAYER_IDS, PLAYERS, RACKETS, type PlayerId } from "./roster"
 import { Replayer } from "./replayer"
 import { Showcase } from "./showcase"
 import { LONG, NONE, PHASE, PLACES, RISE, Sim, SMASHES, type Stroke } from "./sim"
 import { Stage } from "./stage"
 import { WalkOn } from "./walkon"
-import { capOf, rich, t, type Key } from "./words"
+import { capOf, rich, speak, spoken, t, type Key } from "./words"
 
 // The picture that covers the page until the hall and both players are there. Its bar counts what has come.
 const boot = $("#boot"), PARTS = 7
 let come = 0
 const part = <T>(p: T | Promise<T>) => Promise.resolve(p).then(v => { boot.style.setProperty("--at", String((1 + ++come) / (1 + PARTS))); return v }, e => { boot.classList.add("is-broken"); throw e })
 
-// On touch screens the notice goes when a key is let go. Keys pressed while it or the cover shows, and their repeats, stay out of the game.
+// Keys pressed while the cover shows, and their repeats, stay out of the game.
 const kept = new Set<string>()
 addEventListener("keydown", e => {
   const covered = boot.isConnected && !boot.classList.contains("is-over")
-  if (covered || $("#no-keys").getClientRects().length) kept.add(e.code); else if (!e.repeat) kept.delete(e.code)
+  if (covered) kept.add(e.code); else if (!e.repeat) kept.delete(e.code)
   if (kept.has(e.code)) { if (!covered) e.preventDefault(); e.stopImmediatePropagation() }
 })
-addEventListener("keyup", () => document.body.classList.add("has-keys"), { once: true })
 
-const stage = new Stage($<HTMLCanvasElement>("#view"))
+const stage = new Stage($<HTMLCanvasElement>("#view"), device.graphics)
 const [sim, cast] = await Promise.all([part(Sim.load("/sim.wasm")), part(Cast.load(stage)), part(document.fonts.load("800 62px 'Archivo Variable'", "aế").catch(() => { /* the system's own face will do */ }))])
-const sound = new Sound(), input = new Keys(), showcase = new Showcase(stage, cast)
+const sound = new Sound(), input = new Input(), showcase = new Showcase(stage, cast)
 
 // ---- The display over the court ----
 let speedFor = 0, rally = -1
@@ -88,8 +90,8 @@ function card(c: Card | null) {
 function press() { for (const el of $$("#lesson-keys [data-move]")) el.classList.toggle("is-down", input.holds(el.dataset.move as Move)) }
 const lesson = new Lesson(play, card, () => learned())
 $("#lesson-next").onclick = () => lesson.next()
-const replayer: Replayer = new Replayer(play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
-const TIPS: Key[] = ["Your serve: {aim} aim, {drop} short, {clear} high", "{leave} leaves a shuttle that is flying out", "{jump} jumps for a steeper smash", "{jump} with {drop} chops: it looks like a jump smash and falls short", "Just out of reach? Keep running at it with a shot held: you may still save it", "Hold {smash} and press {drop} as the rings meet: a smash that turns into a drop", "Press {up} as you let go of a smash to follow it to the net", "{clear} aimed long with {aimUp} clears fast over a rival at the net", "Against a smash, run into the ring and press {drop} to block", "{smash} sends a smash straight back, if you time it"]
+const replayer: Replayer = new Replayer(device, play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
+const TIPS: Key[] = ["Your serve: {drop} short, {clear} high, aim with {aim}", "{leave} leaves a shuttle that is flying out", "{jump} jumps for a steeper smash", "{jump} with {drop} chops: it looks like a jump smash and falls short", "Just out of reach? Keep running at it with a shot held: you may still save it", "Hold {smash} and press {drop} as the rings meet: a smash that turns into a drop", "Use {up} as you let go of a smash to follow it to the net", "{clear} aimed long with {aimUp} clears fast over a rival at the net", "Against a smash, run into the ring and press {drop} to block", "{smash} sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
 
 // ---- Screens ----
@@ -102,7 +104,7 @@ const draw = (from: readonly PlayerId[]) => from[Math.floor(Math.random() * from
 const pair: PlayerId[] = [draw(PLAYER_IDS)]
 pair.push(draw(PLAYER_IDS.filter(p => p !== pair[0])))
 const demo = () => play.start("demo", pair.map(p => ({ player: p, racket: PLAYERS[p].racket })) as [Pick, Pick])
-const menu: Menu = new Menu({
+const menu: Menu = new Menu(device, {
   view(screen) {
     const c = menu.choice, them = screen === "lobby" ? friend() : null, key = `${screen}${c.player}${c.racket}${c.rival}${them?.player}${them?.racket}`
     if (key === shown) return
@@ -170,22 +172,27 @@ function tags() {
   for (const [who, i] of [["you", 0], ["opp", 1]] as const) {
     const t = $(`#tag-${who}`), to = play.picks[i].name ? play.below(i) : null
     t.hidden = !to
-    if (to) t.style.transform = `translate(${to.x.toFixed(1)}px, ${to.y.toFixed(1)}px) translate(-50%, 8px)`
+    if (to) t.style.transform = `translate(${to.x.toFixed(1)}px, ${to.y.toFixed(1)}px) translate(-50%, ${8 * Math.sqrt(shrunk())}px)`
   }
 }
 
 const LAST: Key[] = ["Dive", "Between the legs", "Behind the back"]   // by the number of the save, from 1
 // The shot being held, over the player's head: its name, the hand that will play it and how far it is loaded.
+let beside = 0   // the side of me that it is on, until the shot is over: that of the middle of the court
 function loading() {
   const l = menu.screen === "hud" ? play.loading : null, box = $("#loading")
   box.hidden = !l
-  if (!l) return
+  if (!l) { beside = 0; return }
   const name = t(l.save ? LAST[l.save - 1] : l.counter ? "Counter-drive" : NAMES[l.stroke]), said = l.back && !l.save ? t("Backhand {0}", name.toLowerCase()) : name, load = Math.round(l.load * 100)
   $("#loading-name").textContent = said[0].toUpperCase() + said.slice(1); $("#loading-val").textContent = `${load}%`
   box.classList.toggle("is-back", l.back); box.style.setProperty("--load", `${load}%`)
   // It clears the way for the shuttle, which must be seen all the way to the racket.
-  box.classList.toggle("is-faint", Math.abs(l.shuttle.x - l.at.x) < box.offsetWidth / 2 + 24 && l.shuttle.y < l.at.y + 24 && l.shuttle.y > l.at.y - box.offsetHeight - 24)
-  box.style.transform = `translate(${l.at.x.toFixed(1)}px, ${l.at.y.toFixed(1)}px) translate(-50%, -100%)`
+  // On a low screen the rival and their stamina are right over my head, so there it stands beside me.
+  const { offsetWidth: w, offsetHeight: h } = box
+  beside ||= l.low.x > innerWidth / 2 ? -1 : 1
+  const x = device.low ? l.low.x + beside * (w / 2 + 40) : l.at.x, y = device.low ? l.low.y : l.at.y
+  box.classList.toggle("is-faint", Math.abs(l.shuttle.x - x) < w / 2 + 24 && l.shuttle.y < y + 24 && l.shuttle.y > y - h - 24)
+  box.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
 }
 
 // ---- A match against a friend ----
@@ -257,15 +264,35 @@ function act(a: Action, again = false) {
 }
 addEventListener("keydown", e => {
   const at = place(), a = actionOf(at, e.code)
+  if (a) device.use("keys")
   if (!a || e.metaKey || e.ctrlKey || e.altKey && at !== "court" || !walkOn.on && replayer.keeps(e)) return
   e.preventDefault()
-  if (at === "court" && !walkOn.on && isMove(a)) { if (!e.repeat) input.press(e.code) } else act(a, e.repeat)
+  if (at === "court" && !walkOn.on && isMove(a)) { if (!e.repeat) input.keys.press(e.code) } else act(a, e.repeat)
 })
-addEventListener("keyup", e => input.release(e.code))
+addEventListener("keyup", e => input.keys.release(e.code))
 // A stopped replay stays in view for whoever leaves to take a picture of it.
-addEventListener("blur", () => { input.letGo(); walkOn.end(); if (play.tape.playing) play.pauseReplay(true); else if (menu.screen === "hud" && play.mode !== "online") menu.pause() })
+function rest() { input.keys.letGo(); pads.clear(); walkOn.end(); if (play.tape.playing) play.pauseReplay(true); else if (menu.screen === "hud" && play.mode !== "online") menu.pause() }
+addEventListener("blur", rest)
 
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { document.title = "BAD2027"; if (play.mode === "online") input.clear() } })
+// ---- Fingers ----
+const pads = new Pads(input.thumbs)
+for (const b of $$("[data-act]")) b.onclick = () => act(b.dataset.act as Action)
+// A tap anywhere goes on to the serve, and is not also a click on the pause button that then comes up. The tap that began the walk-on is used up already.
+addEventListener("touchend", e => { if (walkOn.on && !e.defaultPrevented) { if (e.cancelable) e.preventDefault(); walkOn.end() } }, { passive: false })
+$("#full").hidden = !device.fills; $("#full").onclick = () => void device.fill()
+// A phone lets sound start only as a finger comes up, and stops it while another app is in front.
+addEventListener("touchend", () => sound.start(), { capture: true, passive: true })
+// Every name of a control on the screen follows the hands.
+let hands = device.hands
+input.use(device.touch ? "thumbs" : "keys")
+device.changes(() => {
+  if (device.upright) rest()
+  if (hands === device.hands) return
+  hands = device.hands; input.use(device.touch ? "thumbs" : "keys")
+  speak(spoken(), hands); tip(""); menu.redraw(); lesson.redraw(); if (play.athletes) board(); lobby()
+})
+
+document.addEventListener("visibilitychange", () => { if (document.hidden && device.touch) rest(); if (!document.hidden) { document.title = "BAD2027"; if (play.mode === "online") input.clear() } })
 
 // ---- Frame ----
 const eye = new THREE.Vector3(), at = new THREE.Vector3()
@@ -279,6 +306,7 @@ function frame(now: number) {
 }
 function tick(real: number) {
   clock += real
+  pads.update(device.touch && !device.upright && place() === "court" && !walkOn.on, play.serving)
   online.update()
   // Someone who goes back to choose again is not ready.
   if (online.lobby.ready && menu.screen !== "lobby") online.tell({ ready: false })
@@ -327,4 +355,4 @@ requestAnimationFrame(t => { last = t; frame(t) })
 // The first frames send every picture to the graphics card, which takes a moment nobody needs to see.
 void part(new Promise(ok => { let n = 0; const wait = () => ++n < 4 ? requestAnimationFrame(wait) : ok(0); wait() })).then(() => { if (boot.classList.contains("is-broken")) return; boot.classList.add("is-over"); setTimeout(() => boot.remove(), 500) })
 void cast.ready(menu.choice.player).then(() => cast.warm())
-if (import.meta.env.DEV) Object.assign(window, { game: { sim, play, menu, stage, input, showcase, cast, lesson, tick, online, walkOn } })
+if (import.meta.env.DEV) Object.assign(window, { game: { device, pads, sound, sim, play, menu, stage, input, showcase, cast, lesson, tick, online, walkOn } })

@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="BAD2027 is a 3D badminton game for the keyboard. It runs in the browser.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="BAD2027 is a 3D badminton game for the keyboard, and for touch on phones. It runs in the browser.">
   <title>BAD2027</title>
   <meta property="og:type" content="website">
   <meta property="og:title" content="BAD2027">
-  <meta property="og:description" content="A 3D badminton game for the keyboard. Play the computer, or practise with the shuttle machine.">
+  <meta property="og:description" content="A 3D badminton game for the keyboard, and for touch on phones. Play the computer, or practise with the shuttle machine.">
   <meta property="og:url" content="https://%HOST%/">
   <meta property="og:image" content="https://%HOST%/share.jpg">
   <meta property="og:image:width" content="1200">
@@ -106,11 +106,26 @@
     </div>
   </section>
 
-  <!-- Shown by the style sheet on phones and tablets, until a key is pressed. -->
-  <section id="no-keys" aria-label="Keyboard needed">
-    <h2>Bring a keyboard</h2>
-    <p>BAD2027 is played with the keyboard. Open this page on a computer, or connect a keyboard and press any key.</p>
+  <!-- What keys do elsewhere, for fingers. The style sheet shows each where it is needed. -->
+  <div class="corner by-touch">
+    <button type="button" id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button type="button" data-act="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+    <button type="button" data-act="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 4v16M16 4v16"/></svg></button>
+  </div>
+  <section id="turn" class="by-touch" aria-label="Turn your phone">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="21" y="8" width="22" height="40" rx="4"/><path d="M8 40a26 26 0 0 0 18 17M26 57l-7 1M26 57l-3-7"/></svg>
+    <h2>Turn your phone</h2>
+    <p>The court needs the wide side. If nothing turns, switch off the rotation lock.</p>
   </section>
+
+  <!-- The thumbs of someone who plays by touch -->
+  <div id="pads" hidden>
+    <div id="stick" class="is-idle"><i></i></div>
+    <div class="pad" data-pad="clear"><i></i><b>CLEAR</b></div>
+    <div class="pad" data-pad="drop"><i></i><b>DROP</b></div>
+    <div class="pad" data-pad="smash"><i></i><b>SMASH</b></div>
+    <div class="pad" data-pad="jump"><b>JUMP</b></div>
+  </div>
 
   <!-- Secondary sheet: How to play -->
   <section id="screen-howto" class="screen" hidden aria-label="How to play">
@@ -118,6 +133,7 @@
       <header class="panel-head">
         <h2>How to play</h2>
       </header>
+      <p class="howto-touch by-touch">Put a thumb down anywhere on the left to run. Hold a shot with the other, drag it to where the shuttle should go and let go to hit. {jump} waits for its moment: tap it before the shot or while you hold it.</p>
       <dl class="controls-list">
         <div class="control-row"><dt>{run}</dt><dd>Run into the ring on the floor. A yellow ring is a forehand, a blue one a backhand. A high shuttle is a backhand only deep in the corner, when you stop short of running round it.</dd></div>
         <div class="control-row"><dt>{drop}</dt><dd>Hold for a drop, or a net shot at the front. Against a smash, run into the ring and tap or hold it to block. Let go on time to keep it tight.</dd></div>
@@ -128,7 +144,7 @@
         <div class="control-row"><dt>{jump}</dt><dd>Jump, for a steeper smash. With {drop} it makes a chop: a fast sliced drop that looks like a smash until the hit.</dd></div>
         <div class="control-row"><dt>{leave}</dt><dd>Leave a shuttle that is flying out.</dd></div>
       </dl>
-      <p class="howto-note">The bar at your feet is stamina. Long rallies drain it: tired players run slower, hit softer and miss more. <span>Arrow keys work too. {pause} pauses.</span></p>
+      <p class="howto-note">The bar at your feet is stamina. Long rallies drain it: tired players run slower, hit softer and miss more. <span class="by-keys">Arrow keys work too. {pause} pauses.</span></p>
       <div class="panel-actions">
         <button type="button" class="action-btn" data-howto-idx="0">Start the lesson</button>
         <button type="button" class="action-btn" data-howto-idx="1">Back</button>
@@ -499,14 +515,14 @@
         <li><button type="button" class="action-btn" data-pause-idx="2"><span>Shuttles</span><span class="quiet-val" id="pause-feed"></span></button></li>
         <li><button type="button" class="action-btn" data-pause-idx="3"><span>Smashes to</span><span class="quiet-val" id="pause-place"></span></button></li>
         <li><button type="button" class="action-btn" data-pause-idx="4"><span>Sound</span><span class="quiet-val" id="pause-sound">8 / 10</span></button></li>
-        <li><button type="button" class="action-btn" data-pause-idx="5"><span>Keys on court</span><span class="quiet-val" id="pause-keys"></span></button></li>
+        <li class="by-keys"><button type="button" class="action-btn" data-pause-idx="5"><span>Keys on court</span><span class="quiet-val" id="pause-keys"></span></button></li>
         <li><button type="button" class="action-btn" data-pause-idx="6" id="pause-leave">Main menu</button></li>
       </ul>
     </div>
   </section>
   <button type="button" id="repeat" hidden>Watch again <span>{repeat}</span></button>
   <section id="replay" hidden aria-label="Replay">
-    <p class="replay-title"><span id="replay-note"></span><span class="replay-hint"><span>Drag or use {turn} to look around, scroll or press {closer} and {away} to zoom</span></span></p>
+    <p class="replay-title"><span id="replay-note"></span><span class="replay-hint"><span class="by-keys">Drag or use {turn} to look around, scroll or press {closer} and {away} to zoom</span><span class="by-touch">Drag to look around, tap to stop</span></span></p>
     <div class="replay-bar">
       <button type="button" data-replay="previous">Previous <span>{previous}</span></button>
       <button type="button" data-replay="following">Next <span>{following}</span></button>

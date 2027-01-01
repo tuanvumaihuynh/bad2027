@@ -14,6 +14,15 @@ files (`main.ts`, `sim.ts`, `roster.ts`) go in on their own.
 
 Also untested: several keys held at once on a real keyboard.
 
+## Phones
+
+Done: a match against the computer, practice and the lesson by touch, with lighter graphics. Tried only with the touch events of Chrome.
+
+- Play on real phones: the feel of the sticks, sound on an iPhone, notches, heat and frame rate.
+- Two people by touch over a real connection, and the room screen with the keyboard of a phone.
+- Polish the menus for fingers, gestures in a replay, and an icon for the home screen.
+- Choosing the shuttles of the practice machine on court, and its pace, which has no button yet.
+
 ## Online play
 
 Two browsers run the same `sim.wasm`, send only key presses and roll back when a

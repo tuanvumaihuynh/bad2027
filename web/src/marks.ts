@@ -2,6 +2,7 @@
 // and in practice the target to hit. Bars at the players' feet show stamina.
 import * as THREE from "three"
 import { RING, STROKES, type MatchState, type PlayerState, type Sim, type Stroke } from "./sim"
+import type { Move } from "./actions"
 import { nameOf } from "./words"
 
 export const SIDE = 2.59, END = 6.7
@@ -11,16 +12,21 @@ const ATTACKS: Stroke[] = ["smash", "kill"]
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 type Mark = { dot: Flat, stray: Flat }
 
-// The letter of a key, drawn as on the cards of the display.
-function cap(letter: string): THREE.Sprite {
-  const c = document.createElement("canvas"), g = c.getContext("2d")!
-  c.width = c.height = 64
-  g.fillStyle = "#0b1016d0"; g.beginPath(); g.roundRect(4, 4, 56, 56, 13); g.fill()
+// What to press, drawn as on the cards of the display: the letter of a key, or the name of a button for a thumb.
+function cap(): THREE.Sprite {
+  const o = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
+  o.renderOrder = 3; o.visible = false; return o
+}
+function label(o: THREE.Sprite, text: string) {
+  if (o.name === text) return
+  const c = document.createElement("canvas"), g = c.getContext("2d")!, font = "700 38px 'Archivo Variable', sans-serif"
+  g.font = font; const w = c.width = text.length > 1 ? Math.ceil(g.measureText(text).width) + 36 : 64; c.height = 64
+  g.fillStyle = "#0b1016d0"; g.beginPath(); g.roundRect(4, 4, w - 8, 56, 13); g.fill()
   g.lineWidth = 3; g.strokeStyle = "#ffffffb0"; g.stroke()
-  g.fillStyle = "#fff"; g.font = "700 38px 'Archivo Variable', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(letter, 32, 34)
+  g.fillStyle = "#fff"; g.font = font; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, w / 2, 34)
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace
-  const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
-  o.scale.setScalar(0.36); o.renderOrder = 3; return o
+  o.material.map?.dispose(); o.material.map = map; o.material.needsUpdate = true; o.name = text
+  o.scale.set(0.36 * w / 64, 0.36, 1)
 }
 
 /** How far from the good spot a block still works at this speed: `lunge` times `reach` in main.blood. */
@@ -37,7 +43,7 @@ export class Marks {
   private rim: Flat
   readonly closing: Flat
   private aim: Mark
-  private serves: (Mark & { stroke: "serveShort" | "serveHigh", key: THREE.Sprite })[]
+  private serves: (Mark & { stroke: "serveShort" | "serveHigh", move: Move, key: THREE.Sprite })[]
   private shown = false
 
   constructor(scene: THREE.Object3D) {
@@ -53,10 +59,10 @@ export class Marks {
     this.closing = flat(new THREE.RingGeometry(0.965, 1, 96), 0xffffff, 0.9)
     const mark = (): Mark => ({ dot: flat(new THREE.CircleGeometry(0.15, 28), 0xffffff, 0.95), stray: flat(new THREE.RingGeometry(0.88, 1, 64), 0xffffff, 0.95) })
     this.aim = mark()
-    this.serves = ([["serveShort", "drop"], ["serveHigh", "clear"]] as const).map(([stroke, move]) => { const key = cap(nameOf(move)); key.visible = false; scene.add(key)
+    this.serves = ([["serveShort", "drop"], ["serveHigh", "clear"]] as const).map(([stroke, move]) => { const key = cap(); scene.add(key)
       // The rival stands right where a high serve goes, so these show through.
       const m = mark(); for (const o of [m.dot, m.stray]) { o.material.depthTest = false; o.material.opacity = 0.8 }
-      return { stroke, key, ...m }
+      return { stroke, move, key, ...m }
     })
   }
 
@@ -66,15 +72,17 @@ export class Marks {
     dot.material.color.set(c); stray.material.color.set(c)
   }
 
-  /** Where my serve will land: a mark for each key that serves, until one is pressed. Nobody else is shown them. */
-  serve(sim: Sim, live: boolean) {
+  /** Where my serve will land: a mark for each button that serves, until one is chosen. Nobody else is shown them.
+   * `held` is the one with which it is being aimed. */
+  serve(sim: Sim, live: boolean, held: Move | null) {
     const on = live && sim.serving, chosen = STROKES[sim.players[0].stroke]
     for (const s of this.serves) {
-      s.dot.visible = s.stray.visible = on && (chosen === s.stroke || chosen === "none"); s.key.visible = on && chosen === "none"
+      s.dot.visible = s.stray.visible = on && (chosen === s.stroke || chosen === "none" && (!held || held === s.move)); s.key.visible = on && chosen === "none" && !held
+      if (s.key.visible) label(s.key, nameOf(s.move))
       if (!s.dot.visible) continue
       const { x, z, stray } = sim.serve(s.stroke), out = Math.abs(x), far = -z
       this.put(s, x, z, stray, out + stray > SIDE || out < stray || far + stray > END || far - stray < SHORT ? 0xffb03a : 0xffffff)
-      s.key.position.set(x + Math.sign(x) * (0.3 + Math.max(0.22, stray)), 0.05, z)   // beside it, clear of the net tape and of the rival
+      s.key.position.set(x + Math.sign(x) * (0.12 + s.key.scale.x / 2 + Math.max(0.22, stray)), 0.05, z)   // beside it, clear of the net tape and of the rival
     }
   }
 
@@ -110,14 +118,22 @@ export class Marks {
 }
 
 // Bars of a fixed size on the screen: stamina at each player's feet.
-const PAD = 2, STAM = [74, 8]   // pixels
-const VERT = `uniform vec3 uShuttle; uniform vec2 uSize, uShift, uView; varying vec2 vPx, vGap;
+const PAD = 2, STAM = [74, 8], ROOM = 12   // pixels: the rim and the size of a bar, and how far round the shuttle it lets it through
+/** How much smaller things in pixels are on a low window, where the players are smaller too: 1 from a height of 730 up. */
+export const shrunk = () => Math.min(1, innerHeight / 730)
+// The width, height and rim of a bar. It gets thinner more slowly than shorter, and ends on whole pixels of the picture.
+function sized([w, h]: number[], ratio: number) {
+  const k = shrunk(), whole = (v: number) => Math.max(1, Math.round(v * ratio)) / ratio
+  return k === 1 ? [w, h, PAD] : [whole(Math.max(36, w * k)), whole(h * Math.sqrt(k)), whole(PAD * Math.sqrt(k))]
+}
+const VERT = `uniform vec3 uShuttle; uniform vec2 uSize, uShift, uView; uniform float uGrid; varying vec2 vPx, vGap;
 vec2 screen(vec4 p) { return (p.xy / p.w * .5 + .5) * uView; }
 void main() {
   vPx = uv * uSize;
   vec2 at = screen(projectionMatrix * modelViewMatrix * vec4(0., 0., 0., 1.)) + uShift;
   // At the back of the court the feet are at the edge of the picture: stay inside it.
-  at = clamp(floor(at), uSize * .5 + 6., uView - uSize * .5 - 6.) + position.xy * uSize;
+  at = floor((at - uSize * .5) * uGrid) / uGrid + uSize * .5;
+  at = clamp(at, uSize * .5 + 6., uView - uSize * .5 - 6.) + position.xy * uSize;
   vGap = at - screen(projectionMatrix * viewMatrix * vec4(uShuttle, 1.));
   // It is as deep as the place where the eye finds it, from any height and distance: a hand over the floor, or just before the net.
   vec2 on = at / uView * 2. - 1.;
@@ -125,10 +141,10 @@ void main() {
   vec4 d = projectionMatrix * vec4(0., 0., -min((.1 - cameraPosition.y) / way.y, (.05 - cameraPosition.z) / way.z), 1.);
   gl_Position = vec4(on, d.z / d.w, 1.);
 }`
-const FRAG = `uniform vec2 uSize; uniform float uFill, uCap; uniform vec3 uColor; varying vec2 vPx, vGap;
+const FRAG = `uniform vec2 uSize; uniform float uFill, uCap, uPad, uRoom; uniform vec3 uColor; varying vec2 vPx, vGap;
 void main() {
-  if (dot(vGap, vGap) < 144.) discard;   // the shuttle always shows through
-  vec2 in0 = vPx - ${PAD}., in1 = uSize - ${PAD}. - vPx, box = uSize - ${2 * PAD}.;
+  if (dot(vGap, vGap) < uRoom * uRoom) discard;   // the shuttle always shows through
+  vec2 in0 = vPx - uPad, in1 = uSize - uPad - vPx, box = uSize - 2. * uPad;
   bool rim = min(min(in0.x, in0.y), min(in1.x, in1.y)) < 0.;
   float k = in0.x / box.x;
   vec4 c = rim ? vec4(.03, .04, .06, .9) : k < uFill ? vec4(uColor, 1.) : k < uCap ? vec4(.62, .68, .7, .55) : vec4(.03, .04, .06, .8);
@@ -144,27 +160,29 @@ export class Bars {
   private stam: Bar[]
 
   constructor(scene: THREE.Object3D) {
-    const bar = ([w, h]: number[], y: number): Bar => {
+    const bar = (): Bar => {
       const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
         vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
-        uniforms: { uSize: { value: new THREE.Vector2(w, h) }, uShift: { value: new THREE.Vector2(0, y) }, uView: { value: this.view }, uShuttle: { value: this.shuttle }, uFill: { value: 1 }, uCap: { value: 1 }, uColor: { value: FRESH } },
+        uniforms: { uSize: { value: new THREE.Vector2() }, uShift: { value: new THREE.Vector2() }, uGrid: { value: 1 }, uPad: { value: PAD }, uRoom: { value: ROOM }, uView: { value: this.view }, uShuttle: { value: this.shuttle }, uFill: { value: 1 }, uCap: { value: 1 }, uColor: { value: FRESH } },
       }))
       // Under the floor marks, which must stay readable.
       o.frustumCulled = false; o.renderOrder = 2; o.visible = false; scene.add(o); return o
     }
-    this.stam = [bar(STAM, this.shift(0)), bar(STAM, this.shift(1))]
+    this.stam = [bar(), bar()]
   }
 
   /** Pixels from the feet up to the stamina bar. */
-  shift(i: 0 | 1) { return i ? -12 : -30 }
+  shift(i: number) { return (i ? -12 : -30) * shrunk() }
 
-  update(players: readonly PlayerState[], shuttle: THREE.Vector3, count: number, on: boolean) {
+  update(players: readonly PlayerState[], shuttle: THREE.Vector3, count: number, on: boolean, ratio: number) {
     this.view.set(innerWidth, innerHeight); this.shuttle.copy(shuttle)
     this.stam.forEach((b, i) => {
       b.visible = on && i < count
       if (!b.visible) return
       const p = players[i], u = b.material.uniforms
       b.position.set(p.x, 0, p.z)
+      const k = shrunk(), [w, h, pad] = sized(STAM, ratio)
+      u.uSize.value.set(w, h); u.uShift.value.set(0, this.shift(i)); u.uPad.value = pad; u.uRoom.value = ROOM * k; u.uGrid.value = k === 1 ? 1 : ratio
       u.uFill.value = p.stam; u.uCap.value = p.cap
       u.uColor.value = p.stam > 0.5 ? FRESH : p.stam > 0.25 ? TIRED : SPENT
     })
