@@ -2166,6 +2166,12 @@ body[data-screen="clips"] #view {
   pointer-events: none;
 }
 
+/* Here it ends above the player's head, which it would turn grey. */
+.select-screen::before {
+  height: 84px;
+  background: linear-gradient(rgba(7, 10, 16, 0.9), rgba(7, 10, 16, 0.72) 50%, transparent);
+}
+
 /* ---- The room of a match against a friend ---- */
 .lobby-note {
   margin: -4px 0 14px;

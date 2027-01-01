@@ -133,7 +133,7 @@ export function hairGeometry(l: Skull, h: Hair, seed: number): THREE.BufferGeome
       const u = (i * 0.7549 + rnd() * 0.12) % 1, v = (i + 0.5) / n
       const a = mix(c.from[0], c.to[0], c.both ? Math.abs(u * 2 - 1) : u) * RAD * (c.both && u < 0.5 ? -1 : 1), y = mix(c.from[1], c.to[1], v)
       const r = s.row(a, y), { p, n: nor, t } = s.at(a, Math.min(r, 136))
-      if (s.over(a, y) < (c.back ? -1.5 : 0) || h.under && t < -1) continue
+      if (s.over(a, y) < (c.back ? -1.5 : 0) || h.under && t < -1 && !c.low) continue
       const mess = (): V3 => [(rnd() - 0.5) * c.mess, (rnd() - 0.5) * c.mess, (rnd() - 0.5) * c.mess]
       const comb = add([c.comb[0] + (c.part ?? 0) * clamp(a / RAD / 24, -1, 1), c.comb[1], c.comb[2]], mess()), n2 = unit(add(nor, mess(), 0.5))
       // On the sides clumps lie closer, so the head keeps its round outline.

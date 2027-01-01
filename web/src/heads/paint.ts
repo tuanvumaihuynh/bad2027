@@ -23,7 +23,7 @@ const COMMON = /* glsl */`
 // The mouth opens around its line, lids roll over the eyeball, the brows drop, and loose hair trails.
 const MOVE = /* glsl */`
   vRest = rest; vFx = fx; vKind = lid.w; vAlong = normalMatrix * vec3(position.x, (position.y - 1.72) * .6, position.z + .02);
-  float gape = uGape + uGrit * 4.4, shut = max(uShut, .22 * uGrit);
+  float gape = uGape + uGrit * 5.8, shut = max(uShut, .22 * uGrit);
   vec3 transformed = position;
   transformed.y += (fx.x * gape + lid.x * shut + lid.z * uGrit * (1. - uShut)) * .001;
   transformed.z += (lid.y * shut + shut * (1. - shut) * min(4., -lid.x)) * .001;
@@ -118,7 +118,8 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
     float fade = mix(min(uBeard.z, 9.), uBeard.z, smoothstep(36., 56., x)), cut = smoothstep(-2.5, fade, vFx.z + grain * min(1., fade * .2));
     cut = max(cut, .7 * smoothstep(.45, .7, noise(vec2((vRest.x + vRest.z * .7) * 2.4, y * .16)) + (vFx.z - 1.) * .05) * smoothstep(-11., -1., vFx.z) * step(fade, 20.)); // a long fade needs none
     c = mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(.9, .8, .74), cut * .7);
-    c = mix(c, uHair * (.16 + .3 * noise(vec2((vRest.x + vRest.z) * 1.6, y * .35))), cut * uBuzz); gGloss = mix(gGloss, .9, cut); gSoft *= 1. - cut; gBump *= 1. - cut;
+    c = mix(c, uHair * (.16 + .3 * noise(vec2((vRest.x + vRest.z) * 1.6, y * .35))), cut * mix(uBuzz, .995, smoothstep(12., 32., vFx.z))); // clipped hair gets longer on the way up
+    gGloss = mix(gGloss, .9, cut); gSoft *= 1. - cut; gBump *= 1. - cut;
     if (face > 0. && ear == 0.) {
       // Nostrils and the crease of the wing.
       float nos = length(vec2((x - uNose.x * .47 - (y + 15.) * .3) / (uNose.x * .27), (y + 15.4 - x * .1) / 2.));
@@ -156,12 +157,13 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
     if (vKind > .02 && vKind < 1.98 && y < 0.) { c = uLipColor * vec3(.35, .2, .2); gGloss = .8; gBump = 0.; }
     if (vKind > 1.98 && vKind < 3.5) { // teeth, seen between parted lips
       float t = vKind - 2., gap = smoothstep(.92, .99, abs(sin(vRest.x * .46 + 1.57))) * .3;
-      c = mix(vec3(.84, .80, .71) * (1. - gap) * (1. - .8 * smoothstep(.4, .9, u)), vec3(.25, .10, .09), .7 * exp(-pow((t - .7) / .04, 2.))) * mix(.6, 1., smoothstep(0., .3, t)) * smoothstep(0., 3., uGape + uGrit * 4.4); gGloss = .4; // unseen behind shut lips
+      c = mix(vec3(.84, .80, .71) * (1. - gap) * (1. - .8 * smoothstep(.4, .9, u)), vec3(.25, .10, .09), .7 * exp(-pow((t - .7) / .04, 2.))) * mix(.6, 1., smoothstep(0., .3, t)) * smoothstep(0., 3., uGape + uGrit * 5.8); gGloss = .4; // unseen behind shut lips
  gSoft = 0.; gBump = 0.;
     }
     if (vKind > 3.9) { c = vec3(.02, .013, .011); gGloss = .8; gSoft = 0.; gBump = 0.; }
     // The skin of the body goes on below, plain.
     c = mix(c, uSkin, vMeet); gSoft *= 1. - vMeet; gBump *= 1. - vMeet;
+    if (!gl_FrontFacing) { c = vec3(.03, .010, .010); gSoft = 0.; gGloss = .9; } // the inside of the mouth
     diffuseColor.rgb = c;
   `, [["#include <lights_physical_pars_fragment>", SOFT], ["#include <roughnessmap_fragment>", "float roughnessFactor = gGloss;"], ["#include <aomap_fragment>", "reflectedLight.directSpecular *= smoothstep(.45, .95, vFx.w); // nothing glints in a corner"], ["#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.sheenColor *= gSoft;"],
     // Pores, the lines of the lips and the hairs of the brows stand out a little, in millimetres.

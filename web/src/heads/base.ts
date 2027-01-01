@@ -102,6 +102,10 @@ export function mould(f: Face): Mould {
     for (let c = 0; c < 3; c++) p[i * 3 + c] += d[c] * low
     if (i < t.middle) p[i * 3] = 0
   }
+  // Lips that are stretched come apart, so the edge of the lower one is tucked up behind the upper.
+  { const open = changes.get("open+")!; open.at.forEach((v, i) => { const y = r[v * 3 + 1] + 36; if (kinds[v * 3 + 1] < 2 && open.by[i * 3 + 1] * open.unit < -25 && r[v * 3 + 2] > 50) p[v * 3 + 1] += (0.5 + 0.1 * f.upH) * smooth(-4, -0.5, y) * smooth(1, 0, y) }) }
+  // The teeth meet a little below the line between the lips, whatever the warp did to them.
+  { let bite = 99; for (let i = 0; i < t.middle; i++) if (kinds[i * 3 + 1] === 2) bite = Math.min(bite, p[i * 3 + 1]); for (let i = 0; i < n; i++) if (kinds[i * 3 + 1] > 1) p[i * 3 + 1] += f.mouthY - 2.4 - bite + (kinds[i * 3 + 1] > 2 ? 1.1 : 0) }
   const right = n - t.middle
   for (let i = t.middle; i < n; i++) for (const q of [p, r]) { const a = i * 3, b = a + right * 3; q[b] = -q[a]; q[b + 1] = q[a + 1]; q[b + 2] = q[a + 2] }
   const a = point(m.inner), b = point(m.outer), edge = (ids: number[]) => { const q = [m.inner, ...ids, m.outer].map(point); return [1, 2].map(c => curve(q.map(v => [(v[0] - a[0]) / (b[0] - a[0]) * 2 - 1, v[c]]))) }
@@ -176,9 +180,9 @@ export function skinGeometry(m: Mould, over: (a: number, y: number) => number, t
       const w = clamp((x - m.lid(-1, true)[0]) / (2 * m.open.eyeW)) * 2 - 1, gap = m.lid(w, true)[1] - m.lid(w, false)[1], share = Math.min(1.1, shut[h * 2] / Math.min(-1, need(u)))
       dy = -share * (gap + 0.3); roll = share * (ball(x, y + dy) - ball(x, y))
     } else if (shut[h * 2] > 0) rise = Math.min(1, shut[h * 2]) * 0.8
-    const talk = jaw[h] / lip
+    const talk = jaw[h] / lip * (part === 3 ? 0 : 1) // teeth stay clenched while the lips part
     if (part > 1) kind = part === 2 ? 2.45 : 2.95
-    else if (!kind && ao < 0.12 && ry < -18 && rz > 50 && rx < P0.mouthW) kind = 1
+    else if (!kind && ao < 0.12 && ry < -18 && rz > (ry > -62 ? 0 : 50) && rx < P0.mouthW) kind = 1
     const brow = front * Math.exp(-(((ry - f.browY) / 9) ** 2)) * smooth(52, 30, rx) * smooth(28, 36, ry), line = ear || ry < -60 && rz > 0 ? -99 : over(a, y)
     buried[i] = !bald && line > 9 && !ear && thick(a, y) > 2 ? 1 : 0
     b.put([side * at[0], at[1], at[2]], [side * rx, ear ? 200 : ry, rz], [talk, brow, line, part > 1 ? 0.85 : Math.max(0.2, Math.min(1, ao * 1.15))], [dy, roll, rise, kind])
