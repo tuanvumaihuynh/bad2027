@@ -173,6 +173,7 @@ In `web/src`:
 sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves, turning the back and two thumbs, some minutes
 cd web && pnpm check          # types; no text or file but actions.ts names a key; keys and thumbs play the same shots
 pnpm screens                  # every screen at 1168x730, and by touch at 844x390 and 667x375: nothing outside, cut off, too small for a finger or held down; needs Chrome, or its path in CHROME
+node dev/gaps.mjs             # builds the page and lists the frames over 30 ms after the cover lifts, then on the way into a match; `built quick` uses the last build and does not wait
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
