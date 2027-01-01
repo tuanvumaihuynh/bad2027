@@ -5,12 +5,13 @@ import { ownScene, sceneFor, type Athlete } from "./athlete"
 import type { Sound } from "./audio"
 import { Burst } from "./burst"
 import type { Cast } from "./cast"
-import type { Source } from "./input"
+import { own, type Source } from "./input"
 import { Machine } from "./machine"
 import { Bars, END, Marks, SIDE } from "./marks"
 import { Drill, type Saved } from "./drill"
 import type { Duel } from "./net/duel"
 import { Fresh } from "./net/fresh"
+import { DELAY } from "./net/rollback"
 import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { Run } from "./run"
 import { Shuttle } from "./shuttle"
@@ -88,6 +89,8 @@ export class Play {
     this.marks = new Marks(s); this.bars = new Bars(s); this.machine = new Machine(s); this.tape = new Tape(sim)
   }
 
+  /** My own serve is up to me now. */
+  get serving() { return this.m.phase === PHASE.SERVE && this.m.server === 0 && this.me.stroke === 0 }
   /** The match both are sure of: the score and the end come from here. */
   get told() { return this.sure.m }
 
@@ -319,7 +322,7 @@ export class Play {
       this.acc += dt
       while (this.acc >= STEP) {
         this.acc -= STEP
-        const keys = live ? this.input.take() : 0
+        const keys = live ? this.input.take(() => own(sim)) : 0
         if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed, this.drill.place, this.drill.speed(this.feed)); this.key = keyOf(this.me, this.key) } else sim.step(keys)
         if (this.mode === "match") tape.record()
         this.events()
@@ -343,7 +346,7 @@ export class Play {
   private together(real: number, live: boolean) {
     const { duel, sim } = this
     this.slow = 0
-    duel!.tick(performance.now(), real, () => live ? this.input.take() : 0)
+    duel!.tick(performance.now(), real, () => live ? this.input.take(() => duel!.own, DELAY) : 0)
     duel!.show(sim); duel!.showSure(this.sure)
     this.events()
     this.draw(real, duel!.ahead, live)
@@ -371,7 +374,7 @@ export class Play {
     // Only a replay is slow and near enough to show the shuttle turn over.
     const by = sim.players[m.hitter], flips = tape.playing && by.stroke > 0 && by.hit > 0.5
     this.shuttle.update(dt, sim.shuttle, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, !tape.playing, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed, attack: m.served < 0.5 && FLAT.includes(STROKES[m.last_stroke]) })
-    if (tape.playing || this.mode === "demo") this.marks.hide(); else { this.marks.update(dt, m, me, rally && live); this.marks.serve(sim, live) }
+    if (tape.playing || this.mode === "demo") this.marks.hide(); else { this.marks.update(dt, m, me, rally && live); this.marks.serve(sim, live, this.input.serving) }
     this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER)
     if (m.hits !== this.drawn) {
       this.drawn = m.hits

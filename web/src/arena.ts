@@ -77,7 +77,8 @@ function treads(scene: THREE.Object3D): Arena["tread"] {
   }
 }
 
-export function buildArena(scene: THREE.Scene): Arena {
+/** `shadows` is the size of the map that holds them, in pixels. */
+export function buildArena(scene: THREE.Scene, shadows: number): Arena {
   const group = new THREE.Group()
   scene.add(group)
   scene.background = new THREE.Color(0x000001)
@@ -241,7 +242,7 @@ export function buildArena(scene: THREE.Scene): Arena {
   // Lights: one shadow-casting key over the court, soft fill, and a cool rim that lifts the players off the dark.
   const key = new THREE.DirectionalLight(0xfff4e4, 3.3)
   key.castShadow = true
-  key.shadow.mapSize.set(2048, 2048)
+  key.shadow.mapSize.setScalar(shadows)
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 10, bottom: -10, near: 2, far: 26 })
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 3
   const rim = new THREE.DirectionalLight(0x8fb8ff, 1.5)

@@ -2,6 +2,7 @@
 import * as THREE from "three"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { buildArena } from "./arena"
+import type { Graphics } from "./device"
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer
@@ -16,19 +17,20 @@ export class Stage {
   private eye = new THREE.Vector3(0, 4.4, 11.6)
   private at = new THREE.Vector3(0, 1, -1)
   private jolt = new THREE.Vector3()
-  private ratio = Math.min(devicePixelRatio, 2)
+  private ratio: number
   private frames = 0
   private spent = 0
   private clock = 0
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, graphics: Graphics) {
+    this.ratio = Math.min(devicePixelRatio, graphics.ratio)
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" })
     r.shadowMap.enabled = true
     r.toneMapping = THREE.ACESFilmicToneMapping
     r.toneMappingExposure = 1.05
     this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture
     this.scene.environmentIntensity = 0.32
-    this.arena = buildArena(this.scene)
+    this.arena = buildArena(this.scene, graphics.shadows)
     addEventListener("resize", () => this.resize())
     this.resize()
   }

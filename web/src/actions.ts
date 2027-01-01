@@ -1,5 +1,7 @@
-// Everything a player can do, and with which key. The game, the menus and the texts speak of actions only:
-// no other file knows a key.
+import type { Key } from "./words"
+
+// Everything a player can do, and with which key or button. The game, the menus and the texts speak of actions only:
+// no other file knows a key or the name of a button.
 
 /** What can be done on court, as the bits that one step of the simulation reads. Online, these are what is sent. */
 export const BITS = { left: 1, right: 2, up: 4, down: 8, clear: 16, drop: 32, smash: 64, jump: 128, leave: 256 } as const
@@ -50,4 +52,8 @@ export function capsOf(c: string): readonly string[] {
   if (Object.hasOwn(GROUPS, c)) return GROUPS[c as keyof typeof GROUPS]
   const found = (["court", "menu", "replay", "clips"] as const).map(p => cap(p, c as Action)).find(Boolean)
   return found ? [found] : []
+}
+/** The same for thumbs. What is missing has no name there: its button says what it does, or it is not needed. */
+export const BUTTONS: Partial<Record<Control, Key>> = {
+  drop: "DROP", clear: "CLEAR", smash: "SMASH", jump: "JUMP", run: "the left stick", aim: "a drag", aimUp: "a drag up", up: "the left stick up", leave: "Pressing nothing", ok: "here",
 }

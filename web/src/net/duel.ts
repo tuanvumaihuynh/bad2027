@@ -1,5 +1,6 @@
 // One player's side of an online match: the clock, the packets and the picture. It knows
 // nothing of the browser, so dev/netplay.ts can run both sides over a made-up network.
+import { own } from "../input"
 import { PHASE, STEP, type Sim } from "../sim"
 import { BACK, DELAY, print, Rollback } from "./rollback"
 
@@ -36,6 +37,9 @@ export class Duel {
 
   /** Seconds the picture lies past the last step. */
   get ahead() { return this.back.free && !this.held ? this.acc : 0 }
+
+  /** What this player's hands go by: the match as it is now, before any easing. */
+  get own() { return own(this.world, this.seat as 0 | 1) }
 
   hear(data: ArrayBuffer, now: number) {
     if (data.byteLength < HEAD) return
