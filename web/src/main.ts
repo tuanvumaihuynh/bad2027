@@ -90,7 +90,7 @@ function card(c: Card | null) {
 function press() { for (const el of $$("#lesson-keys [data-move]")) el.classList.toggle("is-down", input.holds(el.dataset.move as Move)) }
 const lesson = new Lesson(play, card, () => learned())
 $("#lesson-next").onclick = () => lesson.next()
-const replayer: Replayer = new Replayer(play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
+const replayer: Replayer = new Replayer(device, play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
 const TIPS: Key[] = ["Your serve: {drop} short, {clear} high, aim with {aim}", "{leave} leaves a shuttle that is flying out", "{jump} jumps for a steeper smash", "{jump} with {drop} chops: it looks like a jump smash and falls short", "Just out of reach? Keep running at it with a shot held: you may still save it", "Hold {smash} and press {drop} as the rings meet: a smash that turns into a drop", "Use {up} as you let go of a smash to follow it to the net", "{clear} aimed long with {aimUp} clears fast over a rival at the net", "Against a smash, run into the ring and press {drop} to block", "{smash} sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
 
@@ -277,7 +277,8 @@ addEventListener("blur", rest)
 // ---- Fingers ----
 const pads = new Pads(input.thumbs)
 for (const b of $$("[data-act]")) b.onclick = () => act(b.dataset.act as Action)
-addEventListener("pointerup", () => { if (device.touch && walkOn.on) walkOn.end() })   // a tap anywhere goes on to the serve
+// A tap anywhere goes on to the serve, and is not also a click on the pause button that then comes up.
+addEventListener("touchend", e => { if (walkOn.on) { if (e.cancelable) e.preventDefault(); walkOn.end() } }, { passive: false })
 $("#full").hidden = !device.fills; $("#full").onclick = () => void device.fill()
 // A phone lets sound start only as a finger comes up, and stops it while another app is in front.
 addEventListener("touchend", () => sound.start(), { capture: true, passive: true })

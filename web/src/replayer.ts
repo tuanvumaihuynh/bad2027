@@ -1,6 +1,7 @@
 // The controls of a replay, by action and by mouse: stop it, go through it step by
 // step, look around and save a picture.
 import type { Action } from "./actions"
+import type { Device } from "./device"
 import { $, $$, type Screen } from "./menu"
 import type { Play } from "./play"
 import type { Stroke } from "./sim"
@@ -17,10 +18,10 @@ export class Replayer {
   private bar = $("#replay")
   private range = $<HTMLInputElement>("#replay-at")
 
-  constructor(private play: Play, private stage: Stage, private names: Record<Stroke, Key>, private screen: () => Screen, private leave: () => void) {
+  constructor(private device: Device, private play: Play, private stage: Stage, private names: Record<Stroke, Key>, private screen: () => Screen, private leave: () => void) {
     for (const b of $$("[data-replay]")) b.onclick = () => this.act(b.dataset.replay as Action)
     $("#repeat").onclick = () => this.repeat()
-    this.range.oninput = () => { play.pauseReplay(true); play.seek(Number(this.range.value)); this.draw() }
+    this.range.oninput = () => { if (device.touch && this.early) return; play.pauseReplay(true); play.seek(Number(this.range.value)); this.draw() }
     // The picture itself: a click stops it, a drag turns it.
     const view = $("#view")
     let moved = 0
@@ -36,12 +37,15 @@ export class Replayer {
   open(at = 0) { this.at = at; this.play.watch(this.play.tape.clips[at], true) }
   repeat() { if (this.play.canRepeat) this.play.watch(this.play.tape.latest!, false) }
 
+  /** A replay has just started by itself, and the player may still be in the middle of the point. */
+  private get early() { const { asked, tape } = this.play; return !(asked || tape.paused || tape.place > 40) }
+
   /** Returns false for what is not meant for the replay. Only a key gives `again`: whether it is held down and repeats. */
   act(what: Action, again?: boolean): boolean {
     const { play } = this, { clips, paused } = play.tape, turn = TURNS[what], step = what === "stepBack" || what === "stepOn"
     if (what === "pause") return false
-    // Someone still running when a replay starts by itself does not mean to stop it or turn it.
-    if (again !== undefined && (turn || step) && !(play.asked || paused || play.tape.place > 40)) return true
+    // Someone still running does not mean to stop it or turn it, and a thumb that comes down then means its stick and no button.
+    if (this.early && (again === undefined ? this.device.touch : turn || step)) return true
     if (turn) { play.turn(...turn); return true }
     if (again && !(paused && step) && what !== "rewind") return true
     if (what === "play") play.pauseReplay()
