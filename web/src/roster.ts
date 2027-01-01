@@ -45,21 +45,21 @@ export interface Style {
   tempo?: number      // early contact, jumps, drives and low clears; below 0 it clears high and slowly
   corners?: number    // far into the corners, and no smash before the rival is tired or out of place
   feints?: number     // shows one overhead shot and plays another, and plays back to where the rival comes from
-  guard?: number      // gets everything back: waits a step further in, blocks smashes and throws itself at what it would miss; at -1 never does
   hold?: number       // the same at the net: shows a net shot and flicks, or a lift and plays it tight
+  guard?: number      // gets everything back: waits a step further in, blocks smashes and throws itself at what it would miss; at -1 never does
 }
 export const STYLES: Partial<Record<PlayerId, Style>> = {
   wey: { tempo: 0.9, net: -0.1 },
   hidaya: { backhand: 1, net: 0.1 },
   axelson: { smash: 0.8, guard: 0.1 },
   gaade: { hold: 1, smash: -0.3 },
-  momoto: { corners: 0.6, net: 0.15, guard: 0.5 },
+  momoto: { corners: 0.6, guard: 0.3 },
   zia: { smash: 0.7, backhand: 0.7, tempo: 0.2, net: -0.1 },
   yin: { feints: 0.7, smash: -0.3 },
   yong: { smash: -0.7, tempo: -1, guard: 0.4 },
   shinda: { tempo: 0.7, smash: -0.6 },
   mixy: { feints: 0.8, net: 0.3, smash: -0.5 },
-  minh: { corners: 0.5, net: 0.1, guard: 0.2 },
+  minh: { corners: 0.5, guard: 0.1 },
 }
 
 // Racket traits run from -1 to 1 and shift play by about ten percent at most.

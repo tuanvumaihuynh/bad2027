@@ -1668,8 +1668,8 @@ fn own_hand(p: Player, was: f64) -> f64 {
     if r < -0.05 - 0.1 * was { -1.0 } else { 1.0 }
 }
 
-// Which hand the computer uses, and anyone under attack. `keen`, 0..1, is how little it cares to run round. A forehand overhead needs the feet to get
-// round behind the shuttle; when the legs cannot make it, it is a backhand.
+// Which hand the computer uses, and anyone under attack. A forehand overhead needs the feet to get round behind the
+// shuttle; when the legs cannot make it, it is a backhand. `keen`, 0..1, is how little it cares to run round.
 fn hand_for(m: Match, i: f64, p: Player, left: f64, hard: bool, was: f64, keen: f64) -> f64 {
     let r = (p.cx - p.x) * side(i) * hand_sign(p)
     if p.cy > 1.75 {
