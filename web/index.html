@@ -157,7 +157,7 @@
     <header class="topbar">
       <ol class="crumbs" id="player-crumbs"></ol>
       <div class="topbar-hints">
-        <span>{sides} switch</span>
+        <span>{tiles} switch</span>
         <span>{okOr} confirm</span>
         <span>{back} back</span>
       </div>
@@ -194,9 +194,7 @@
       </div>
     </aside>
 
-    <div class="strip-wrap">
-      <div id="player-strip" class="roster-strip" role="listbox" aria-label="Players"></div>
-    </div>
+    <div id="player-tiles" class="roster-tiles" role="listbox" aria-label="Players"></div>
   </section>
 
   <!-- Screen 3: Racket Select -->
@@ -290,7 +288,7 @@
             <span class="setup-label">Opponent</span>
             <div class="stepper">
               <button type="button" class="step-arrow" data-step="-1" aria-label="Previous opponent">&lsaquo;</button>
-              <span id="s-opp-val" class="stepper-val">Viktor Axelson</span>
+              <button type="button" id="s-opp-val" class="stepper-val">Viktor Axelson</button>
               <button type="button" class="step-arrow" data-step="1" aria-label="Next opponent">&rsaquo;</button>
             </div>
           </div>

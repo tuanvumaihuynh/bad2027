@@ -9,7 +9,7 @@ export const VI = {
   "Match": "Thi đấu", "1v1 against computer": "1 đấu 1 với máy", "Play a friend": "Đấu với bạn", "1v1 online, by link": "Online, gửi link là vào",
   "Practice": "Tập luyện", "Shuttle machine and targets": "Máy bắn cầu và điểm ngắm", "Sound": "Âm thanh", "How to play": "Cách chơi", "Controls": "Điều khiển", "Language": "Ngôn ngữ",
   "{0} matches played": "{0} trận đã đánh",
-  "{rows} move": "{rows} di chuyển", "or": "hoặc", "{okOr} confirm": "{okOr} chọn", "{sides} switch": "{sides} đổi", "{back} back": "{back} quay lại", "{rows} row": "{rows} chọn dòng", "{sides} adjust": "{sides} chỉnh",
+  "{rows} move": "{rows} di chuyển", "or": "hoặc", "{okOr} confirm": "{okOr} chọn", "{sides} switch": "{sides} đổi", "{tiles} switch": "{tiles} đổi", "{back} back": "{back} quay lại", "{rows} row": "{rows} chọn dòng", "{sides} adjust": "{sides} chỉnh",
   "Turn your phone": "Xoay ngang điện thoại", "The court needs the wide side. If nothing turns, switch off the rotation lock.": "Sân cần màn hình ngang. Nếu xoay mà không đổi, hãy tắt khoá xoay màn hình.", "Full screen": "Toàn màn hình",
   // What the thumbs play with. The names in capitals are on the buttons.
   "DROP": "BỎ NHỎ", "CLEAR": "PHÔNG", "SMASH": "ĐẬP", "JUMP": "NHẢY", "the left stick": "cần trái", "a drag": "thao tác kéo", "a drag up": "thao tác kéo lên", "the left stick up": "cần trái đẩy lên", "Pressing nothing": "Đừng bấm gì", "here": "vào đây",
@@ -37,7 +37,7 @@ export const VI = {
 
   // Choosing
   "Player": "Nhân vật", "Racket": "Vợt", "Friend": "Bạn bè", "Height": "Chiều cao", "Weight": "Cân nặng", "Hand": "Tay thuận", "Right": "Phải", "Left": "Trái", "Balance": "Điểm cân bằng",
-  "Choose player": "Chọn nhân vật", "Choose racket": "Chọn vợt", "Starts with {0}": "Vợt mặc định: {0}", "{0}'s racket": "Vợt của {0}", "For {0}": "Cho {0}",
+  "Choose player": "Chọn nhân vật", "Choose opponent": "Chọn đối thủ", "Choose racket": "Chọn vợt", "Starts with {0}": "Vợt mặc định: {0}", "{0}'s racket": "Vợt của {0}", "For {0}": "Cho {0}",
   "{0} mm, head-heavy": "{0} mm, nặng đầu", "{0} mm, head-light": "{0} mm, nhẹ đầu", "{0} mm, even": "{0} mm, cân bằng",
   "Smash": "Đập cầu", "Speed": "Tốc độ", "Net": "Trên lưới", "Defence": "Phòng thủ", "Backhand": "Trái tay", "Guile": "Đánh lừa", "Stamina": "Thể lực",
   "Power": "Lực", "Swing speed": "Tốc độ vung", "Control": "Kiểm soát", "Touch": "Cảm giác", "Forgiveness": "Dễ đánh",

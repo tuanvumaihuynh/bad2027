@@ -4,10 +4,11 @@ import type { Action } from "./actions"
 import type { Device } from "./device"
 import { NAME, cleanName } from "./net/protocol"
 import { PLAYER_IDS, PLAYERS, RACKET_IDS, RACKETS, type PlayerId, type RacketId } from "./roster"
+import type { Room } from "./showcase"
 import { LANGS, fixed, speak, spoken, t, type Lang } from "./words"
 
 export const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector<T>(q)!
-export const $$ = (q: string) => [...document.querySelectorAll<HTMLElement>(q)]
+export const $$ = <T extends HTMLElement = HTMLElement>(q: string) => [...document.querySelectorAll<T>(q)]
 const wrap = (n: number, m: number) => ((n % m) + m) % m
 
 export const CODE: Record<string, string> = { Malaysia: "MAS", China: "CHN", Indonesia: "INA", Denmark: "DEN", Japan: "JPN", "Chinese Taipei": "TPE", "South Korea": "KOR", Spain: "ESP" }
@@ -19,6 +20,8 @@ const REDS: PlayerId[] = ["dang", "axelson", "yuki", "marinn"]
 export const stripes = (you: PlayerId, rival: PlayerId) => { const s = document.documentElement.style; s.setProperty("--kit-you", SHIRT[you]); s.setProperty("--kit-opp", you === rival || REDS.includes(you) && REDS.includes(rival) ? you === "yong" ? "#1c62d6" : "#f4f6f2" : SHIRT[rival]) }
 const STATS = [["smash", "Smash"], ["speed", "Speed"], ["net", "Net"], ["defence", "Defence"], ["backhand", "Backhand"], ["guile", "Guile"], ["stamina", "Stamina"]] as const
 const TRAITS = [["power", "Power"], ["swing", "Swing speed"], ["control", "Control"], ["touch", "Touch"], ["forgive", "Forgiveness"]] as const
+// The players stand in two rows. The second is set off by half a tile, so the tiles lie on a grid of half tiles.
+const COLS = Math.ceil(PLAYER_IDS.length / 2), HALVES = COLS * 2 + Number(PLAYER_IDS.length % 2 === 0), half = (i: number) => i < COLS ? 2 * i : 2 * (i - COLS) + 1
 export const LEVELS = ["Rookie", "Pro", "Ace"] as const
 
 export type Mode = "match" | "practice" | "lesson"
@@ -56,6 +59,7 @@ export class Menu {
   screen: Screen = "loading"
   mode: Mode | "online" = "match"
   readonly choice: Choice = { player: "wey", racket: "voltrix", rival: "axelson", level: 0, points: 11, volume: 8 }
+  picking: "player" | "rival" = "player"     // for whom the player screen chooses
   name = ""                                  // for matches against a friend; empty until given
   played = 0                                 // matches by anyone, 0 until the server has told
   private at = { welcome: 0, howto: 0, home: 0, setup: 0, lobby: 0, result: 0, pause: 0 }
@@ -73,9 +77,9 @@ export class Menu {
   }
   private save() { try { localStorage.setItem("bad2027.choice", JSON.stringify(this.choice)) } catch { /* private window */ } }
 
-  show(screen: Screen) {
+  show(screen: Screen, picking: "player" | "rival" = "player") {
     $("#l-name").blur()   // a match may start while a name is being typed
-    this.screen = screen; document.body.dataset.screen = screen
+    this.picking = picking; this.screen = screen; document.body.dataset.screen = screen
     for (const el of $$(".screen")) el.hidden = el.id !== `screen-${screen}` && !(screen === "pause" && el.id === "screen-hud")
     this.draw(0); this.hooks.view(screen)
   }
@@ -89,6 +93,13 @@ export class Menu {
     const to: Lang = spoken() === "en" ? "vi" : "en"
     speak(to, this.device.hands); try { localStorage.setItem("bad2027.lang", to) } catch { /* private window */ }
     this.draw(0); this.hooks.blip()
+  }
+  /** The picture of a player has been taken, for the tile. */
+  face(id: PlayerId, picture: HTMLCanvasElement) { $(`[data-p="${id}"]`).prepend(picture) }
+  /** What the card and the tiles leave free for the player behind them: see `Room`. */
+  get room(): Room {
+    const card = $("#player-dossier").getBoundingClientRect(), beside = card.left > innerWidth / 4
+    return { right: beside ? card.left / innerWidth : 1, top: $("#screen-player .topbar").offsetHeight / innerHeight, bottom: (beside ? $("#player-tiles").getBoundingClientRect() : card).top / innerHeight }
   }
   /** The keys on court, as the pause screen names them. */
   keysShown = true
@@ -121,7 +132,7 @@ export class Menu {
     if (!dir) return
     el.classList.remove("is-kick-left", "is-kick-right"); void el.offsetWidth; el.classList.add(dir > 0 ? "is-kick-right" : "is-kick-left")
   }
-  private strip(kind: "p" | "r", id: string) {
+  private light(kind: "p" | "r", id: string) {
     for (const t of $$(`[data-${kind}]`)) { const on = t.dataset[kind] === id; t.classList.toggle("is-focused", on); t.setAttribute("aria-selected", String(on)); if (on) t.scrollIntoView({ block: "nearest", inline: "center" }) }
   }
   private draw(dir: number) {
@@ -144,14 +155,17 @@ export class Menu {
       case "lobby": this.crumbs(2); this.focus("lobby", this.at.lobby); break
       case "result": this.focus("res", this.at.result); break
       case "player": {
-        this.crumbs(0)
-        set("#p-country", t(p.country)); set("#p-index", `${PLAYER_IDS.indexOf(c.player) + 1} / ${PLAYER_IDS.length}`); set("#p-name", p.name); set("#p-line", t(p.line))
+        const id = c[this.picking], p = PLAYERS[id], far = this.picking === "rival"
+        this.crumbs(far ? 2 : 0); set("#player-confirm", t(far ? "Choose opponent" : "Choose player"))
+        set("#p-country", t(p.country)); set("#p-index", `${PLAYER_IDS.indexOf(id) + 1} / ${PLAYER_IDS.length}`); set("#p-name", p.name); set("#p-line", t(p.line))
         set("#p-height", `${fixed(p.height, 2)} m`); set("#p-weight", `${p.weight} kg`); set("#p-hand", t(p.hand === "left" ? "Left" : "Right")); set("#p-racket-note", t("Starts with {0}", RACKETS[p.racket].name))
         $("#p-stats").innerHTML = STATS.map(([k, label]) => {
           const v = p.stats[k]
           return `<div class="stat-row ${v >= 9 ? "is-peak" : v <= 5 ? "is-low" : ""}"><span class="stat-label">${t(label)}</span><div class="stat-ticks" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? "on" : ""}"></i>`).join("")}</div><span class="stat-val">${v}</span></div>`
         }).join("")
-        this.kick($("#player-dossier"), dir); this.strip("p", c.player); break
+        // Nobody plays against themselves.
+        for (const b of $$<HTMLButtonElement>("[data-p]")) b.disabled = far && b.dataset.p === c.player
+        this.kick($("#player-dossier"), dir); this.light("p", id); break
       }
       case "racket": {
         this.crumbs(1)
@@ -164,7 +178,7 @@ export class Menu {
           return `<div class="trait-row"><span class="trait-label">${t(label)}</span><div class="trait-track">${fill}<span class="trait-zero"></span></div><span class="trait-val ${v >= 0.5 ? "is-pos" : v < 0 ? "is-neg" : v ? "" : "is-zero"}">${v > 0 ? "+" : ""}${fixed(v, 1)}</span></div>`
         }).join("")
         for (const t of $$("[data-r]")) t.querySelector<HTMLElement>(".tile-dot")!.hidden = t.dataset.r !== p.racket
-        this.kick($("#racket-dossier"), dir); this.strip("r", c.racket); break
+        this.kick($("#racket-dossier"), dir); this.light("r", c.racket); break
       }
       case "setup": {
         stripes(c.player, c.rival)
@@ -191,6 +205,17 @@ export class Menu {
     }
     this.changed(dir)
   }
+  private choose(id: PlayerId) {
+    const c = this.choice, d = PLAYER_IDS.indexOf(id) - PLAYER_IDS.indexOf(c[this.picking])
+    c[this.picking] = id
+    if (this.picking === "player") c.racket = PLAYERS[id].racket
+    this.changed(d)
+  }
+  // To the nearest player of the other row. Of two that are as near it takes the one in the same place of its row, so that the way back leads to the start.
+  private cross() {
+    const i = PLAYER_IDS.indexOf(this.choice[this.picking]), off = (k: number) => Math.abs(half(k) - half(i)) + Number(k % COLS !== i % COLS) / 2
+    this.choose(PLAYER_IDS[PLAYER_IDS.map((_, k) => k).filter(k => k < COLS !== i < COLS && (this.picking === "player" || PLAYER_IDS[k] !== this.choice.player)).sort((a, b) => off(a) - off(b))[0]])
+  }
   private volume(v: number) { this.choice.volume = Math.max(0, Math.min(10, v)); this.hooks.volume(this.choice.volume / 10); this.changed() }
   private confirm() {
     const c = this.choice, at = this.at
@@ -203,13 +228,13 @@ export class Menu {
         else if (at.home === 4) { at.howto = 0; this.show("howto") } else this.language()
         break
       case "howto": if (at.howto === 0) this.learn(); else this.show("home"); break
-      case "player": this.show("racket"); break
+      case "player": if (this.picking === "rival") { at.setup = 3; this.show("setup") } else this.show("racket"); break
       case "racket":
         if (this.mode === "practice") this.hooks.start("practice")
         else if (this.mode === "online") { this.show("lobby"); this.hooks.lobby() }
         else { if (c.rival === c.player) this.step("rival", 1); at.setup = 3; this.show("setup") }
         break
-      case "setup": if (at.setup === 3) this.hooks.start("match"); else { at.setup++; this.changed() } break
+      case "setup": if (at.setup === 3) this.hooks.start("match"); else if (at.setup === 0) this.show("player", "rival"); else { at.setup++; this.changed() } break
       case "lobby": if (at.lobby === 0) $("#l-name").focus(); else if (at.lobby === 1) this.hooks.invite(); else if (at.lobby === 2) this.hooks.points(); else this.hooks.ready(); break
       case "pause":
         if (at.pause === 0) this.hooks.resume(); else if (at.pause === 1) this.hooks.again(); else if (at.pause < 4) this.machine(1)
@@ -225,6 +250,7 @@ export class Menu {
   private home() { if (this.mode === "online") this.hooks.leave(); this.show("home") }
   private back() {
     const to: Partial<Record<Screen, Screen>> = { howto: "home", racket: "player", setup: "racket", lobby: "racket" }
+    if (this.picking === "rival") { this.hooks.blip(); this.show("setup"); return }
     if (this.screen === "player" || this.screen === "result") { this.hooks.blip(); this.home(); return }
     if (this.screen === "pause") this.hooks.resume(); else if (to[this.screen]) { this.hooks.blip(); this.show(to[this.screen]!) }
   }
@@ -239,7 +265,8 @@ export class Menu {
     if (!x && !y) return
     const c = this.choice, at = this.at
     if (this.screen === "howto") { at.howto = wrap(at.howto + (x || y), 2); this.draw(0); this.hooks.blip(); return }   // two buttons side by side
-    if (this.screen === "player" || this.screen === "racket") return this.step(this.screen, x || y)
+    if (this.screen === "player") return y ? this.cross() : this.step(this.picking, x)
+    if (this.screen === "racket") return this.step("racket", x || y)
     if (y) {
       if (this.screen === "home") at.home = wrap(at.home + y, 6)
       else if (this.screen === "welcome") at.welcome = wrap(at.welcome + y, 3)
@@ -287,10 +314,11 @@ export class Menu {
   private build() {
     const field = $<HTMLInputElement>("#l-name")
     this.typing(field)
-    $("#player-strip").innerHTML = PLAYER_IDS.map((id, i) => `<button type="button" tabindex="-1" class="strip-tile" role="option" data-p="${id}"><span class="tile-meta"><span>${CODE[PLAYERS[id].country]}</span><span>${i + 1}</span></span><span class="tile-name">${SHORT[id]}</span></button>`).join("")
+    const tiles = $("#player-tiles"); tiles.style.setProperty("--cols", String(COLS)); tiles.style.setProperty("--halves", String(HALVES))
+    tiles.innerHTML = PLAYER_IDS.map((id, i) => `<button type="button" tabindex="-1" class="face-tile" role="option" data-p="${id}" style="grid-area: ${i < COLS ? 1 : 2} / ${half(i) + 1} / auto / span 2"><span class="tile-name">${SHORT[id]}</span></button>`).join("")
     $("#racket-strip").innerHTML = RACKET_IDS.map(id => `<button type="button" tabindex="-1" class="strip-tile" role="option" data-r="${id}"><span class="tile-meta"><span>${RACKETS[id].grams} g</span><span class="tile-dot" hidden></span></span><span class="tile-name">${RACKETS[id].name}</span></button>`).join("")
     const c = this.choice
-    for (const t of $$("[data-p]")) t.onclick = () => { const id = t.dataset.p as PlayerId; if (id === c.player) this.confirm(); else { const d = PLAYER_IDS.indexOf(id) - PLAYER_IDS.indexOf(c.player); c.player = id; c.racket = PLAYERS[id].racket; this.changed(d) } }
+    for (const t of $$("[data-p]")) t.onclick = () => { const id = t.dataset.p as PlayerId; if (id === c[this.picking]) this.confirm(); else this.choose(id) }
     for (const t of $$("[data-r]")) t.onclick = () => { const id = t.dataset.r as RacketId; if (id === c.racket) this.confirm(); else { const d = RACKET_IDS.indexOf(id) - RACKET_IDS.indexOf(c.racket); c.racket = id; this.changed(d) } }
     for (const q of ["#player-confirm", "#racket-confirm"]) $(q).onclick = () => this.confirm()
     for (const [kind, key] of [["welcome", "welcome"], ["howto", "howto"], ["home", "home"], ["pause", "pause"], ["res", "result"], ["lobby", "lobby"]] as const) for (const b of $$(`[data-${kind}-idx]`)) {
@@ -304,6 +332,7 @@ export class Menu {
     for (const b of $$("[data-far-points]")) b.onclick = e => { e.stopPropagation(); this.at.lobby = 2; if (!b.classList.contains("is-selected")) this.hooks.points() }
     for (const b of $$("[data-level]")) b.onclick = () => { c.level = Number(b.dataset.level); this.changed() }
     for (const b of $$("[data-points]")) b.onclick = () => { c.points = Number(b.dataset.points); this.changed() }
+    $("#s-opp-val").onclick = () => { this.at.setup = 0; this.confirm() }
     $("#setup-start").onclick = () => { this.at.setup = 3; this.confirm() }
     // Focus stays with this class, so a click never leaves a second highlight behind.
     // The controls of a replay are no menu, so Tab reaches them.

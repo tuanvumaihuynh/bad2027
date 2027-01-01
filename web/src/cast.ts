@@ -13,9 +13,11 @@ import type { Stage } from "./stage"
 export class Cast {
   private made = new Map<string, Athlete>()
   private meshed = new Map<PlayerId, Promise<void>>()
-  private painted = new Map<PlayerId, Promise<void>>()
+  private done = new Map<PlayerId, Promise<void>>()
   private free = [0, 1].map(() => new Worker(new URL("./mesher.ts", import.meta.url), { type: "module" }))
   private waiting: ((w: Worker) => void)[] = []
+  /** Called once for each player, as soon as they can be drawn without a stutter. */
+  painted = (_: Athlete) => { /* nobody waits */ }
   private constructor(private model: THREE.Object3D, private stage: Stage) {}
   static async load(stage: Stage): Promise<Cast> { return new Cast((await new GLTFLoader().loadAsync("/models/athlete.glb")).scene, stage) }
 
@@ -33,13 +35,14 @@ export class Cast {
   }
   // Resolves when the player can appear without a stutter.
   ready(id: PlayerId): Promise<void> {
-    let p = this.painted.get(id)
-    if (!p) this.painted.set(id, p = this.mesh(id).then(async () => {
+    let p = this.done.get(id)
+    if (!p) this.done.set(id, p = this.mesh(id).then(async () => {
       const a = this.get(id, 1, PLAYERS[id].racket), shown = a.root.visible
       a.root.visible = true
       const done = this.stage.renderer.compileAsync(a.root, this.stage.camera, this.stage.scene)
       a.root.visible = shown
       await done
+      this.painted(a)
     }))
     return p
   }

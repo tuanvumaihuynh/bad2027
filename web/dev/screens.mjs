@@ -10,7 +10,8 @@ const only = process.argv.find(a => /^\d+x\d+$/.test(a)), lang = process.argv.in
 const SIZES = [[1168, 730, false], [844, 390, true], [667, 375, true]].filter(([w, h]) => !only || only === `${w}x${h}`), TAP = 44
 process.env.VITE_ROOMS = "http://127.0.0.1:9"   // no room is opened anywhere: the page shows that nobody answers
 await mkdir(OUT, { recursive: true })
-const server = await createServer({ root: new URL("..", import.meta.url).pathname, server: { port: 0, host: "127.0.0.1", hmr: false }, logLevel: "error" }); await server.listen()
+// Each language has a cache of its own, so both can run at once.
+const server = await createServer({ root: new URL("..", import.meta.url).pathname, cacheDir: `node_modules/.vite/screens-${lang}`, server: { port: 0, host: "127.0.0.1", hmr: false }, logLevel: "error" }); await server.listen()
 const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }), args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] })
 
 /** What is wrong with the screen as it stands. Runs in the page. */
@@ -28,6 +29,8 @@ function look(tap) {
   }
   const line = document.querySelector("#home-played")
   if (seen(line)) { const a = line.getBoundingClientRect(); for (const el of document.querySelectorAll(".home-column, .corner button")) { const b = el.getBoundingClientRect(); if (seen(el) && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) wrong.push(`${name(line)} covers ${name(el)}`) } }
+  // All there is to know about a player shows without scrolling.
+  for (const el of document.querySelectorAll("#player-dossier, #racket-dossier")) if (seen(el) && el.scrollHeight > el.clientHeight + 1) wrong.push(`does not fit its card: ${name(el)}, ${el.scrollHeight} in ${el.clientHeight}`)
   // The buttons of a match cover nothing that can be read, and nothing on the court.
   const pads = [...document.querySelectorAll(".pad")].filter(seen).map(p => { const r = p.getBoundingClientRect(); return { what: p.dataset.pad, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2 } })
   const over = (x, y, what) => { for (const p of pads) if (Math.hypot(x - p.x, y - p.y) < p.r) wrong.push(`${p.what} covers ${what}`) }
@@ -57,7 +60,9 @@ async function tour(w, h, touch) {
   await pause(); await see("lesson-pause"); await ev(() => game.menu.show("home")); await see("home"); await counted(1234567)
   await press("[data-action=howto]"); await see("howto"); await back()
   await press("[data-action=online]"); await wait(500); await press("#player-confirm"); await press("#racket-confirm"); await wait(700); await see("friend"); await back(); await back(); await back()
-  await press("[data-action=match]"); await wait(400); await see("player"); await press("#player-confirm"); await see("racket"); await press("#racket-confirm"); await see("setup")
+  await press("[data-action=match]"); await wait(400); await see("player")
+  if (!touch) { await page.setViewportSize({ width: w, height: 600 }); await see("player-low"); await page.setViewportSize({ width: w, height: h }) }   // a small laptop
+  await press("#player-confirm"); await see("racket"); await press("#racket-confirm"); await see("setup"); await press("#s-opp-val"); await see("rival"); await press("[data-p='momoto']"); await press("#player-confirm"); assert.deepEqual(await ev(() => [game.menu.screen, game.menu.choice.rival]), ["setup", "momoto"], "the opponent is chosen from the tiles")
   await press("[data-level='0']"); await press("#setup-start"); await wait(700); await see("walkon"); await (touch ? page.touchscreen.tap(w - 33, 31) : page.keyboard.press("Enter")); await wait(700); await see("serve"); assert.equal(await ev(() => game.menu.screen), "hud", "skipping the walk-on pauses nothing")
   if (touch) await fingers()
   await run("game.play.sim.m.phase === 1 && game.play.sim.m.rally > 0"); await see("rally"); await pause(); await see("pause"); await press("[data-pause-idx='0']")
