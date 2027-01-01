@@ -38,7 +38,7 @@ export const GAITS: Record<PlayerId, Gait> = {
   // Quick and springy, straightening the strings, and only then up at the hall.
   wey: { speed: 1.23, pace: 2.2, wide: 0.075, toe: 0.12, lift: 0.07, bob: 0.018, sway: 0.012, act(t, s) {
     const up = rise(1.9, 2.4, t), pick = 0.012 * sin(t * 9)   // fingertips on the strings, and the arm behind them
-    return act(go(s, 0, 0.9, { lean: 7 - 3 * up, grip: [0.127, 1.242, 0.243], dir: [-0.687, 0.382, 0.456], face: [0.061, 1.058, -0.512], elbow: [-0.125, -0.693, -0.265], off: [-0.304 + pick, 1.308, 0.273] }), up > 0.3 ? [0, 1.62, 5] : [-0.15, 1.05, 1.0], 0.1)
+    return act(go(s, 0, 0.9, { lean: 7 - 3 * up, grip: [0.13, 1.22, 0.24], dir: [-0.70, 0.35, 0.40], face: [0.061, 1.058, -0.512], elbow: [-0.125, -0.693, -0.265], off: [-0.34 + pick, 1.28, 0.27] }), up > 0.3 ? [0, 1.62, 5] : [-0.15, 1.05, 1.0], 0.1)
   } },
   // Upright and unhurried, chest out, eyes straight ahead.
   dang: { speed: 1.03, pace: 1.72, wide: 0.085, toe: 0.20, lift: 0.045, bob: 0.011, sway: 0.016, act: (_, s) => act(go(s, 0.75, 0.8, { lean: -3 }), [0, 1.72, 5], 0.15) },
