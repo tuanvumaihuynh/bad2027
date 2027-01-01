@@ -368,7 +368,7 @@ export const rise = (a: number, b: number, t: number) => { const x = max(0, min(
 export const pumps = (t: number, gap = 0.5, n = 3) => { const i = Math.floor(max(0, t - 0.3) / gap); return t < 0.3 || i >= n ? 0 : sin(PI * min(1, ((t - 0.3) % gap) / (gap * 0.7))) ** 2 * (1 - i * 0.22) }
 const ready = (o: Partial<Key>): Key => ({ ...clone(READY), ...o })
 // The racket hangs from a loose arm.
-const HANG: Pick<Key, "grip" | "dir" | "face" | "elbow"> = { grip: [0.31, 0.86, 0.10], dir: [0.12, -0.72, 0.62], face: [0.9, 0.1, 0.2], elbow: [0.6, -0.2, -0.8] }
+const HANG: Pick<Key, "grip" | "dir" | "face" | "elbow"> = { grip: [0.34, 0.86, 0.12], dir: [0.36, -0.72, 0.60], face: [0.9, 0.1, 0.2], elbow: [0.6, -0.2, -0.8] }
 export const stand = (o: Partial<Key>): Key => ({ t: 0, turn: 0, hip: 0, chest: 0, lean: 4, roll: 0, sink: 0.02, ...HANG, off: [-0.28, 0.90, 0.08], ...o })
 
 // The plain player of the first version.
@@ -397,7 +397,7 @@ export const MANNERS: Record<PlayerId, Manner> = {
   // Loose and almost lazy, weight on one leg; opens his arms to the crowd.
   hidaya: {
     ready: ready({ lean: 17, sink: 0.085, elbow: [0.57, -0.78, -0.23], grip: [0.26, 1.04, 0.41], dir: [-0.30, 0.50, 0.80], off: [-0.30, 0.98, 0.26], roll: 2 }), wide: -0.01, bounce: 0.004, pace: 1.7,
-    wait: t => act(stand({ hip: 10, chest: 2, lean: 3, roll: 5, sink: 0.035, elbow: [0.60, -0.16, -0.80], grip: [0.40, 0.84, -0.02], dir: [0.60 + 0.16 * sin(t * 1.6), -0.80, 0.35], off: [-0.27, 0.88, 0.02] }), [1.2, 1.4, 3]),
+    wait: t => act(stand({ hip: 10, chest: 2, lean: 3, roll: 5, sink: 0.035, elbow: [0.60, -0.16, -0.80], grip: [0.44, 0.90, 0.06], dir: [0.75 + 0.14 * sin(t * 1.6), -0.80, 0.35], off: [-0.27, 0.88, 0.02] }), [1.2, 1.4, 3]),
     cheer: t => { const o = rise(0.1, 0.7, t); return act(stand({ lean: -7, chest: 8 * sin(t * 1.5), grip: [0.34 + 0.10 * o, 0.9 + 0.86 * o, 0.10 + 0.08 * o], dir: [0.12, 0.95, -0.12], face: [0, 0.1, 1], elbow: [0.9, -0.5, 0], off: [-0.30 - 0.18 * o, 0.92 + 0.34 * o, 0.12 + 0.14 * o] }), [0.5, 2.2, 3], 0, 0.15) },
   },
   // Wide and deep for his height; hands on hips; a roar with both arms braced.

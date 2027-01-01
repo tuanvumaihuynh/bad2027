@@ -44,7 +44,8 @@ function skin(a: Athlete) {
 let failed = false
 const say = (id: string, when: string, frames: number, seen: Map<string, number>) => { const part = Math.max(0, ...seen.values()) / frames; if (part <= 0.02) return; failed = true; console.log(`${id.padEnd(8)} ${when.padEnd(8)} in ${Math.round(100 * part)}% of the pictures: ${[...seen.keys()].join(", ")}`) }
 for (const id of who) {
-  for (const screen of ["alone", "pair", "won"]) {
+  dice = 1   // the same for one player alone as among all
+  for (const screen of ["alone", "alone", "alone", "pair", "won"]) {   // alone three times: how they stand depends a little on the dice
     const made = new Map<PlayerId, Athlete>(), cast = { show() {}, get(id: PlayerId) { let a = made.get(id); if (!a) made.set(id, a = new Athlete(clone(gltf.scene), id, 1)); return a } }
     const show = new Showcase(stage as any, cast as any), friend = PLAYER_IDS[(PLAYER_IDS.indexOf(id) + 3) % PLAYER_IDS.length]
     show.players((screen === "pair" ? [id, friend] : [id]).map(p => [p, PLAYERS[p].racket]), 0.3, screen === "won")
