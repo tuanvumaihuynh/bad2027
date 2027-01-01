@@ -1,8 +1,7 @@
 # Faces
 
-Every face is a set of numbers in `web/src/heads/data.ts`, corrected by the
-measurements in `fit.json`. `base.ts` bends one common head to them, `hair.ts` grows
-the hair and `paint.ts` colours the skin, brows, lips and eyes.
+Every face is a set of numbers in `web/src/heads/data.ts`. `base.ts` bends one common
+head to them, `hair.ts` grows the hair and `paint.ts` colours the skin, brows, lips and eyes.
 
 ## The common head
 
@@ -16,13 +15,16 @@ A player gets their face in two steps:
 2. The lengths, such as `eyeX`, `mouthW` or `jawW`, then say where things are, in
    millimetres, and a smooth warp carries the features there.
 
+`neck.ts` runs the head's own neck onto the body under the collar, where it bends with the
+body's bones. There is no second neck; `bun dev/neckcheck.ts` in `web/` proves it.
+
 The skin is painted on a face that is the same for everyone (`PAINTED`), so brows and
 beard are placed there and move with the shape.
 
 A player should be recognisable with the name hidden. Stay close to life and push
 what sets a person apart only slightly past it. No photo is ever used as a texture.
 
-![All faces before and after the resting references](faces.jpg)
+![All faces, at rest](faces.jpg)
 
 ## Pick resting pictures
 
@@ -44,13 +46,15 @@ The tools need macOS (Apple Vision), Google Chrome, ffmpeg and `pnpm install` in
 3. `node tools/face/browser.mjs shot.png` renders all faces at rest.
 4. `node tools/face/side.mjs shot.png ref/side.png` puts each photo beside the model.
    Keep the result in `ref/`, which Git ignores: it shows the photos.
-5. `node tools/face/fit.mjs shot.png` moves `fit.json` one step towards the targets.
-   Repeat from step 3 until the errors settle. It overwrites corrections made by
-   hand, so commit first.
+5. `/heads.html?id=wey&view=front&turn=-20&pitch=5&face={"noseW":18}` shows one face from the
+   side a photo was taken, and tries other numbers without touching the file.
+
+Start with the outline and where things sit, then eyes and brows, the mouth, the hair. Hair is
+half of the likeness: a thin cap with many thin locks that run along the head.
 
 The detector pulls eyes, brows, noses and lips towards an average face, and takes
-a neck for a jaw when they are equally wide. So `fit.mjs` only places the features
-and fits the outlines it can see; the rest is judged by eye in `data.ts`.
+a neck for a jaw when they are equally wide. So the check only
+measures places and the outlines it can see; the rest is judged by eye.
 Outlines and brows set by hand are listed under `UNSEEN` in `measure.mjs`.
 
 ## Check

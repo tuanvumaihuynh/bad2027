@@ -441,7 +441,7 @@ export const MANNERS: Record<PlayerId, Manner> = {
   // Light on her feet, racket low and loose; twirls it; a bow over joined hands.
   yin: {
     ready: ready({ lean: 19, sink: 0.10, grip: [0.26, 0.98, 0.38], dir: [-0.36, 0.42, 0.82], off: [-0.30, 1.08, 0.26] }), wide: -0.02, bounce: 0.012, pace: 6,
-    wait: t => act(stand({ lean: 4, roll: 3, hip: 6, grip: [0.25, 1.16, 0.38], dir: [0.00 + 0.30 * sin(t * 5), 0.70, 0.50 + 0.30 * sin(t * 5 + 1.57)], elbow: [0.91, -0.71, -0.2], off: [-0.26, 0.90, 0.08] }), [0.3, 1.3, 2], 0, 0, 1.5 * sin(t * 5)),
+    wait: t => act(stand({ lean: 4, roll: 3, hip: 6, grip: [0.34, 1.12, 0.36], dir: [0.42 + 0.30 * sin(t * 5), 0.70, 0.50 + 0.30 * sin(t * 5 + 1.57)], elbow: [0.91, -0.71, -0.2], off: [-0.26, 0.90, 0.08] }), [0.3, 1.3, 2], 0, 0, 1.5 * sin(t * 5)),
     cheer: t => { const j = rise(0.15, 0.5, t), b = rise(0.6, 0.95, t) * (1 - rise(1.6, 2.0, t)); return act(stand({ lean: 2 + 26 * b, sink: 0.02 + 0.03 * b, grip: [0.40 - 0.265 * j, 0.96 + 0.42 * j - 0.05 * b, 0.13 + 0.19 * j + 0.07 * b], dir: [0.35, 0.86, 0.10], face: [0.8, 0, 0.5], elbow: [0.78, -0.67, 0.08], off: [-0.22 + 0.24 * j, 0.98 + 0.45 * j - 0.05 * b, 0.11 + 0.21 * j + 0.07 * b] }), [0, 1.5 - 0.8 * b, 2.4], -0.3) },
   },
   // Solid and patient, elbows in; leans on her knee for breath; both arms thrown up.
