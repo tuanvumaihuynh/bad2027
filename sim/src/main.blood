@@ -775,7 +775,7 @@ fn blunt(p: Player) -> f64 {
 }
 // Speed of a person's smash, m/s: some 240 km/h from the floor for a man with a good racket and 300 with a jump.
 fn force(p: Player, load: f64, q: f64) -> f64 {
-    (1.0 + 0.09 * p.power) * rating(p.smash) * (35.0 + 18.0 * load + 10.0 * q + 24.0 * std.f64.min(p.y, 0.5)) * blunt(p)
+    (1.0 + 0.09 * p.power) * rating(p.smash) * (35.0 + 18.0 * load + 10.0 * q + 24.0 * std.f64.min(p.y, 0.5)) * (1.0 - 0.3 * (1.0 - q)) * blunt(p)
 }
 // Speed of a chop, m/s. The strings slide across the cork, so little of the swing goes into it,
 // and less from close in, where it would fly on too far.
@@ -839,7 +839,8 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let power = load * (1.0 - 0.3 * fatigue(p))
     let rushed = 1.0 - q
     // A rushed or unloaded clear falls short, and a rushed net shot sits up.
-    if st == CLEAR || st == LIFT { depth -= std.f64.max(0.0, 0.62 - power) * 1.7 + rushed * 1.5 }
+    if st == CLEAR || st == LIFT { depth -= std.f64.max(0.0, 0.62 - power) * 1.7 + rushed * (if free { 1.2 } else { 1.5 }) }
+    if st == SMASH && free { depth -= rushed * 0.4 }
     if st == NET || st == BLOCK || st == DROP { depth = (depth + rushed * 1.1) / (rating(p.net) + 0.09 * p.touch) }
     depth += hang(st, p.cz)
     // Every net shot in a row is harder to keep down, so a duel at the net
@@ -854,20 +855,23 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let tx = ax * width * sd
     let serving = st == SERVE_HIGH || st == SERVE_SHORT
     // Loose timing and a long stretch cost accuracy.
-    let slack = slack_for(m, p, st, q)
-    slack += 0.8 * botch
-    // How the human misses: a late swing drags the shuttle out to the racket
-    // side, an early one pulls it across and down, and a run carries it along.
+    let slack = slack_for(m, p, st, if free { 1.0 - 0.73 * rushed } else { q })
+    slack += (if free { 1.07 } else { 0.8 }) * botch
+    // What bad timing costs a person. Met behind the body or too far in front the shuttle gets no weight: it comes short,
+    // slow and high, and not as wide as it was meant, so there is something for the rival to attack. Only a swing that is
+    // far off, or tired, sends it out: a late one to the racket side, an early one across or into the net. The computer's misses are
+    // drawn, not made: they go out more often, or its rallies would not end. A run carries the shuttle along.
     let early: f64 = 0.0
     if !serving {
-        let grace = window(p, st, rapid(m))
-        let off = clamp((abs(p.grade) - grace) / 0.10, 0.0, 1.0)
+        let off = clamp((abs(p.grade) - window(p, st, rapid(m))) / 0.10, 0.0, 1.0)
         let out = sd * hand_sign(p) * (if p.backhand > 0.5 { -1.0 } else { 1.0 })
-        if p.grade > 0.0 {
-            tx += out * 1.0 * off
-            // Met behind the body, a clear flies long.
-            if st == CLEAR || st == LIFT { depth += rushed * 1.5 + 0.7 * off }
-        } else { tx -= out * 0.7 * off }
+        if free {
+            tx = tx * (1.0 - 0.15 * rushed) + out * std.f64.max(0.0, off - 0.28 * (1.0 - fatigue(p))) * (if p.grade > 0.0 { 1.0 } else { -0.8 })
+            if p.grade > 0.0 && (st == CLEAR || st == LIFT) { depth += 2.5 * off * fatigue(p) }   // arms that no longer hold it back
+        } else {
+            tx += out * off * (if p.grade > 0.0 { 1.0 } else { -0.7 })
+            if p.grade > 0.0 && (st == CLEAR || st == LIFT) { depth += rushed * 1.5 + 0.7 * off }
+        }
         if p.grade < 0.0 { early = off }
         tx += p.vx * 0.13 * hurry(p)
     }
@@ -886,7 +890,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let net = dist * abs(p.cz / dz)
     let hop = p.y
     // Poor contact clips the tape now and then.
-    let safe = 0.10 - (1.0 - q) * 0.16 * rand(mut m) - early * (if soft(st) { 0.24 } else { 0.34 })
+    let safe = 0.10 - (1.0 - q) * 0.16 * rand(mut m) - early * (if soft(st) { 0.24 } else if free { 0.22 } else { 0.34 })
     let pace = (1.0 + 0.09 * p.power) * rating(p.smash)
     let l = if st == SMASH && free {
         let full = force(p, load, q)
@@ -903,7 +907,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else if st == CLEAR {
         shuttle.lofted(p.cy, 0.78 - 0.48 * swift(az, hop, free) - 0.24 * std.f64.min(0.0, az) + rushed * 0.2, dist, net, 0.3)
     } else if st == LIFT {
-        shuttle.lofted(p.cy, 0.98 - 0.14 * az, dist, net, 0.3)
+        shuttle.lofted(p.cy, 0.98 - 0.14 * az + (if free { rushed * 0.1 } else { 0.0 }), dist, net, 0.3)
     } else if st == DROP {
         shuttle.lofted(p.cy, 0.04 + rushed * 0.45 - 0.2 * std.f64.max(0.0, p.cy - 2.5) + 0.12 * pinned(p.cz), dist, net, safe + 0.03)
     } else if st == CHOP {
@@ -967,7 +971,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     o.think += 0.09 * (o.height - 1.78)
     // A drive shows its direction at once.
     if st == DRIVE { o.think -= 0.2 }
-    let hard = if st == SMASH || st == KILL { trouble(m, p, o, l.speed) } else { 0.0 }
+    let hard = if st == SMASH || st == KILL { trouble(m, p, o, l.speed) * (if free { 1.0 - rushed } else { 1.0 }) } else { 0.0 }   // a mistimed one sits up
     if st == SMASH || st == KILL {
         // The swing gives a smash away, to the computer as to the user in `telling`: the better it plays, the more of
         // that moment it uses. Mostly it sees the smash early, and now and then it leans the wrong way first.
@@ -1059,7 +1063,7 @@ const CAUGHT: f64 = 0.62
 // whether the defender is running the other way.
 fn trouble(m: Match, p: Player, o: Player, speed: f64) -> f64 {
     let way = if m.land_x > o.x { 1.0 } else { -1.0 }
-    0.8 + 0.05 * (p.smash - 8.0) + 0.4 * clamp((speed - 45.0) / 30.0, 0.0, 1.3) + 0.35 * smooth((abs(m.land_x) - 1.4) / 0.9) + 0.4 * clamp(0.0 - o.vx * way / LEGS, 0.0, 1.0)
+    0.8 + 0.05 * (p.smash - 8.0) + 0.4 * clamp((speed - 45.0) / 30.0, 0.0, 1.3) + 0.22 * smooth((abs(m.land_x) - 1.4) / 0.9) + 0.4 * clamp(0.0 - o.vx * way / LEGS, 0.0, 1.0)
 }
 
 fn is_in(m: Match, x: f64, z: f64) -> bool {
