@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { STROKES } from "../web/src/sim.ts"
 import { PLAYER_IDS, PLAYERS } from "../web/src/roster.ts"
 import { sim, play, m, p, o, setP, setM, setS } from "./match.mjs"
-import { done, jobOf, pool } from "./pool.mjs"
+import { done, jobOf, part, pool, total } from "./pool.mjs"
 import { usual } from "./usual.mjs"
 const SMASH = 64, CLEAR = 16, JUMP = 128, UP = 4, AIM = 15, SIDE = 2.59, job = jobOf(import.meta.url), MEN = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m"), LEVELS = ["Rookie", "Pro", "Ace"]
 const pc = v => Math.round(v*100) + "%"
@@ -52,18 +52,22 @@ function clearer(seed) {
   const base = usual(seed)
   return () => { let k = base(); if (k & (SMASH | 32)) k = k & ~(SMASH | 32) | CLEAR; return m.shot === 3 && m.lock && !m.stale ? k & ~12 | (m.mark_z > -6.45 ? UP : 0) : k }
 }
-function games(level, n, player) {
+// `even`: every man meets every other equally often, in as many matches as it takes, from match `from` on.
+function games(level, n, player, even, from = 0) {
   const mix = {}; let wins = 0, hits = 0, all = 0
   const watch = { reset() { hits = 0 }, point() {}, observe() { if (m.hits === hits) return; hits = m.hits; if (m.hitter && !m.served) { const st = STROKES[m.last_stroke]; mix[st] = (mix[st] || 0) + 1; all++ } } }
-  for (let g = 0; g < n; g++) wins += play(87 + 47*g, level, player(325 + 123*g), [MEN[g % MEN.length], MEN[(g*3 + 1 + Math.floor(g/8)) % MEN.length]], watch)
+  for (let g = from; g < from + n; g++) wins += play(87 + 47*g, level, player(325 + 123*g), [MEN[g % MEN.length], MEN[(even ? Math.floor(g/MEN.length) : g*3 + 1 + Math.floor(g/8)) % MEN.length]], watch)
   return { won: wins/n, drives: mix.drive/all, high: (mix.lift + mix.clear)/all }
 }
 
 const USERS = { liner, jumper, clearer }
-if (job) done(games(job.level, job.n, USERS[job.user]))
+if (job) done(games(job.level, job.n, USERS[job.user], job.even, job.from))
 else {
   // Whole matches take the longest: they run on their own threads beside the rest.
-  const matches = pool(import.meta.url, [["liner", 1, 120], ["liner", 2, 480], ["jumper", 1, 240], ["jumper", 2, 240], ["clearer", 1, 30]].map(([user, level, n]) => ({ user, level, n })))
+  // What smashing at the lines wins at Ace lies right at its limit, on average over all pairs: 18.05% of 2000 matches, with
+  // the styles and before them. Fewer matches only show luck.
+  const SPLIT = 8, aces = Array.from({ length: SPLIT }, (_, i) => ({ user: "liner", level: 2, even: true, ...part(2000, SPLIT, i) }))
+  const matches = pool(import.meta.url, [...[["liner", 1, 120], ["jumper", 1, 240], ["jumper", 2, 240], ["clearer", 1, 30]].map(([user, level, n]) => ({ user, level, n })), ...aces])
   const back = LEVELS.map((name, level) => {
     const [middle, line, same] = [smashes(level, .6), smashes(level, 2.3), smashes(level, 2.3, .8)]
     console.log(name.padEnd(6), `returns a smash in the middle ${pc(middle.back)}, at the line ${pc(line.back)} (${line.wide.toFixed(2)} m wide), always the same line ${pc(same.back)}`, JSON.stringify(line.strokes))
@@ -83,7 +87,8 @@ else {
   assert(fast.quality < clean.quality - .1 && caught.quality < fast.quality - .05, "a fast clear must hurry it, most of all from the net")
   assert(caught.smashed < .7*clean.smashed)
 
-  const [pro, ace, proUp, aceUp, only] = await matches
+  const [pro, proUp, aceUp, only, ...parts] = await matches, ace = total(parts)
+  for (const k in ace) ace[k] /= SPLIT
   for (const [name, r, up, lo, hi] of [["Pro", pro, proUp, .6, .9], ["Ace", ace, aceUp, .18, .45]]) {
     console.log(name, `loses ${pc(r.won)} of its matches to smashes at the lines, ${pc(up.won)} to jump smashes; it drives ${pc(r.drives)} and lifts or clears ${pc(r.high)}`)
     assert(r.won >= lo && r.won <= hi, `smashing at the lines wins ${pc(r.won)} at ${name}`)

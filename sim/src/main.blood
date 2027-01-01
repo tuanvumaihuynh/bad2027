@@ -1416,7 +1416,7 @@ fn bot(mut m: Match, i: f64) {
     if p.backhand < 0.5 && by > 2.35 && bt < 0.36 && bt > 0.28 && p.y <= 0.0 && p.leave > -0.5 && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.7 {
         p.leave = -1.0
         // Who lives by the smash goes up for it: from the floor it wins no more points than a drop.
-        let eager = (if fed(m, i) { 0.95 } else { 0.25 + 0.7 * urge(m, p, get(m, 1.0 - i)) }) + 0.2 * m.level + 0.3 * (std.f64.max(0.0, p.taste_tempo) + std.f64.max(0.0, p.taste_smash))
+        let eager = (if fed(m, i) { 0.95 } else { 0.25 + 0.7 * urge(m, p, get(m, 1.0 - i)) }) + 0.2 * m.level + 0.3 * std.f64.max(0.0, p.taste_tempo) + 0.15 * std.f64.max(0.0, p.taste_smash)
         if rand(mut m) < eager * (1.0 - fatigue(p)) {
             p.vy = 3.35
             spend(mut p, HOP_COST)
