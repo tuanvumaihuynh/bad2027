@@ -9,7 +9,7 @@ const J = 32, K = 16, L = 64, FASTEST = pace(1e3)
 let seed = 1
 const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
 const steer = () => (m.spot_x < p.x-.12 ? 1 : m.spot_x > p.x+.12 ? 2 : 0) | (m.spot_z < p.z-.12 ? 4 : m.spot_z > p.z+.12 ? 8 : 0)
-const start = who => { sim.init({ seed: 77, level: 1, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[who]); sim.racket(0, RACKETS[PLAYERS[who].racket]) }
+const start = who => { sim.init({ seed: 77, level: 1, target: 11, need: 1 }); sim.player(0, PLAYERS[who]); sim.racket(0, RACKETS[PLAYERS[who].racket]) }
 // Someone who waits where the feet go by themselves, reads the ring `react` seconds after it shows, runs in and plays `key`.
 // J is tapped, the others are let go up to `off` seconds from the best moment.
 function drill(who, place, speed, n, key = J, react = .25, tap = key === J, off = .03) {

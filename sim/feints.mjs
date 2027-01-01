@@ -17,7 +17,7 @@ const FEEDS = {
 /** Plays a shuttle, showing `a` until `left` seconds before the hit and then changing to `b`, with a person's timing. `wary` is what the rival already knows. */
 function one(k, [a, b, feed], left, level, guile, wary = 0) {
   seed = 77 + 7919*k; rnd(); const f = FEEDS[feed](), err = (rnd() + rnd() - 1)*.05, aim = (rnd() < .5 ? -1 : 1)*(1.5 + .5*rnd()), wrong = (rnd() - .5)*.05
-  sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS.dang)
+  sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS.dang)
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: f.last, timer: 0 }); setS(f.s)
   setP(0, { x: 0, z: f.z, think: 0, guile, wary_k: wary, wary_j: wary, wary_l: wary }); setP(1, { x: 0, z: -3.7, want_x: 0, want_z: -3.7 })
   let over = false, t = 0
@@ -125,7 +125,7 @@ if (job) {
   // Runs a held smash on a high shuttle, with `more(cue, left)` adding or taking keys, and says what came of it.
   const slip = more => {
     seed = 5; const f = FEEDS.high()
-    sim.init({ seed: 9, level: 1, style: 0, target: 11, need: 1 }); setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 3 }); setS(f.s); setP(0, { x: 0, z: 4.6, think: 0 }); setP(1, { x: 0, z: -3.7 })
+    sim.init({ seed: 9, level: 1, target: 11, need: 1 }); setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 3 }); setS(f.s); setP(0, { x: 0, z: 4.6, think: 0 }); setP(1, { x: 0, z: -3.7 })
     let n = 0
     while (m.phase === 1 && m.hitter === 1) { const held = m.cue > 0 && m.cue < .6 ? L : 0; if (held) n++; sim.step(more(held, m.cue, p.stroke ? p.lead - p.t : 9, n)) }
     return { stroke: STROKES[p.stroke], trick: p.trick, quality: m.last_quality, speed: m.last_speed }
@@ -140,6 +140,6 @@ if (job) {
   console.log("slips of the hand cost nothing")
 
   // ---- What a rival learns wears off ----
-  sim.init({ seed: 3, level: 1, style: 0, target: 11, need: 1 })
+  sim.init({ seed: 3, level: 1, target: 11, need: 1 })
   one(1, KINDS["smash > drop"], .2, 1, 7); const after = p.wary_l; assert(after > .5, `a trick is remembered, ${after}`)
 }

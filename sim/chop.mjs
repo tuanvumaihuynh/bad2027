@@ -14,7 +14,7 @@ const rnd = () => (seed = seed*16807 % 2147483647)/2147483647, pc = v => (Number
 /** A high shuttle to `from`, played with `key` out of a jump so long before the letting go (none below 0), and what the rival makes of it. `roll` shows a smash first. */
 function one(k, key, { from = "midcourt", level = 1, jump = .12, off = 0, wary = 0, roll = false, depth = 0, stam = 1, guile = 7, side } = {}) {
   seed = 77 + 7919*k; rnd(); const f = FROM[from], err = off + (rnd() + rnd() - 1)*.05, aim = side ?? (rnd() < .5 ? -1 : 1)*(1.6 + .6*rnd())
-  sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS[MEN[k % MEN.length]])
+  sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS[MEN[k % MEN.length]])
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 3, timer: 0 }); setS({ x: (rnd() - .5)*2.4, vx: 0, ...f.s, vz: f.v + 1.5*rnd() })
   setP(0, { x: 0, z: f.z, think: 0, guile, wary_k: wary, wary_j: wary, wary_l: wary, stam }); setP(1, { x: rnd() - .5, z: -3.7, want_x: 0, want_z: -3.7 })
   let over = false, named = 0, mark

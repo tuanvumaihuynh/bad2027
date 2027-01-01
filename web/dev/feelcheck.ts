@@ -76,7 +76,7 @@ const draw = (s: Shuttle) => {
   s.update(STEP, b, 0, m.phase === PHASE.RALLY, m.phase === PHASE.SERVE, cam, false, { n: m.hits, since: by.stroke > 0 && by.hit > 0.5 ? by.t - by.lead : Infinity, speed: m.last_speed })
   return s.cork.angleTo(v.set(b.vx, b.vy, b.vz))
 }
-sim.init({ seed: 7, level: 1, style: 0, target: 11, need: 1 })
+sim.init({ seed: 7, level: 1, target: 11, need: 1 })
 const shuttle = new Shuttle(new THREE.Group()), states: Float64Array[] = []
 let since = 1, hits = 0, turned = 0, serves = 0
 for (let i = 0; i < 120 * 150; i++) {
@@ -116,7 +116,7 @@ assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${tur
   const marks = new Marks(new THREE.Group()), { serves } = marks as unknown as { serves: { stroke: string, dot: Marks["spot"], key: THREE.Object3D }[] }
   const seen = () => { marks.update(STEP, m, sim.players[0], m.phase === PHASE.RALLY); marks.serve(sim, true); return serves.filter(s => s.dot.visible).map(s => s.stroke) }
   for (const [key, stroke] of [[32, "serveShort"], [16, "serveHigh"]] as const) {
-    sim.init({ seed: 3, level: 1, style: 0, target: 21, need: 1 })
+    sim.init({ seed: 3, level: 1, target: 21, need: 1 })
     assert.deepEqual(seen(), [], "none before one may serve")
     while (m.timer < 0.6) sim.step(0)
     assert.deepEqual(seen(), ["serveShort", "serveHigh"])
@@ -126,7 +126,7 @@ assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${tur
     assert(Math.abs(m.land_x - at.x) < 0.35 && Math.abs(m.land_z - at.z) < 0.35, `it lands on its mark: ${m.land_x}, ${m.land_z} for ${at.x}, ${at.z}`)
     assert.deepEqual(seen(), [], "none once it is hit")
   }
-  sim.init({ seed: 3, level: 1, style: 0, target: 21, need: 1 }); sim.two()
+  sim.init({ seed: 3, level: 1, target: 21, need: 1 }); sim.two()
   for (let i = 0; i < 160; i++) sim.versus(0, 0)
   const mine = m.server === 0; assert.equal(seen().length, mine ? 2 : 0); sim.turn(); assert.equal(seen().length, mine ? 0 : 2, "online only the one who serves sees them")
 }
@@ -136,7 +136,7 @@ assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${tur
   const me = sim.players[0], marks = new Marks(new THREE.Group()), tried = [0, 0], green = (o: Marks["spot"]) => o.material.color.getHex() === 0x5dff9b
   let stop = 0, right = 0
   for (let seed = 1; seed <= 24; seed++) {
-    sim.init({ seed, level: 2, style: 0, target: 21, need: 1 })
+    sim.init({ seed, level: 2, target: 21, need: 1 })
     for (let i = 0, hits = 0; i < 120 * 180 && m.phase !== PHASE.OVER; i++) {
       const hard = m.tell > 0.5 || m.hitter === 1 && (["smash", "kill"].includes(STROKES[m.last_stroke]) || m.counter > 0.5), dx = m.spot_x - me.x, dz = m.spot_z - me.z, gap = Math.hypot(dx, dz)
       if (m.hits !== hits) { hits = m.hits; stop = hits * 0.37 % 1.2 }   // it stops short, now more and now less

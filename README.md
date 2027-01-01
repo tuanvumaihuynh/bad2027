@@ -82,7 +82,7 @@ shot comes: L to J is a smash that drops, J to K a drop or net shot that goes lo
 nothing much happens, but the shot is safe. Press the second button as the rings meet, or up to a tenth of a second before the
 hit, and the rival believes the first shot most often; the second is then harder to place and now and then dies in the net.
 A rival sent the wrong way needs a moment to turn. The same trick again soon is hardly believed; other shots
-in between make it work again. Guile says how well a player does all this. At Ace the computer feints back now and then. Watch its racket: for a false
+in between make it work again. Guile says how well a player does all this. At Ace the computer feints back now and then, Zu Yin and Gaade from Pro on and much more. Watch its racket: for a false
 shot it goes up a moment early and waits. Against a friend nobody is made to stumble: they only see what you show.
 
 Jump and play J, and the drop becomes a chop: a fast drop with the body and arm of a jump smash, whose strings slice
@@ -125,6 +125,12 @@ when both are ready. Nobody needs an account; a name is asked for and may stay e
 can stop the other's game. Whoever loses the connection has ten seconds to come back. Switching to another tab, or
 hiding the window, holds the match for up to two minutes in all.
 
+The computer plays eight of the players in a way of their own. Hidaya turns his back in the deep corner instead of running round, Zi Jya
+attacks from there too, Axelson smashes steeply from everywhere, and Chong Wey takes the shuttle early and jumps. Momoto moves you through
+the corners and finishes once you are tired or out of place. Se Yong hardly smashes and gets everything back, high and deep. Zu Yin shows
+one overhead shot and plays another, or plays back to where you come from, and Gaade does the same at the net. It changes what they
+choose, not how strong they are, and nothing changes for you when you play them.
+
 ## How it fits together
 
 `sim/src/shuttle.blood` flies the shuttle: gravity and quadratic drag, 120 steps
@@ -152,7 +158,7 @@ In `web/src`:
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `walkon.ts` holds the walk-on before a match against the computer: how each player walks, the tunnel and the camera. It plays while one of the two has not been seen yet since the page opened, and any key of the game skips it.
 - `drill.ts` counts the saves against the machine's smashes.
-- `roster.ts` lists players and rackets with their stats.
+- `roster.ts` lists players and rackets with their stats, and in `STYLES` how the computer likes to play each of them.
 - `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
 - `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` has everyone ready about a second after the page opens.
 - `outfits.ts` paints the clothes, `heads/` sculpts the faces, `racket.ts` builds the rackets.
@@ -162,12 +168,13 @@ In `web/src`:
 - **An action.** It has to work with keys and by touch. Give it a key in `actions.ts`, under the place where it counts: on court, in a menu or in a replay. Something the match itself reads also needs a bit in `BITS`, and its meaning in `human` of `main.blood`. Anything else is handled in `act` of `main.ts`, `menu.ts` or `replayer.ts`. For touch it needs something to press: in a menu the item itself, on court a button in `index.html` (`data-act="pause"` shows how) with its name in `BUTTONS`. Then play it in `dev/inputcheck.ts`.
 - **A text.** Write it in English where it is used and add it to `words.ts` with its translation. Name what to press by its action, as in "Hold {smash}". `t` gives plain text and `rich` draws the key. `{run}` and `{aim}` stand for the directions. By touch the same text names the button. Only where the advice itself differs, `by-keys` and `by-touch` in `index.html` show one or the other.
 - **A screen.** One layout serves all sizes: build it in `index.html` and `style.css`, and let the block for low screens at the end of `style.css` tighten it. Keep clear of `--safe-top` and its three siblings, and give what a finger presses at least `--tap`. Every screen needs a way out without a key: an item in it, or the back button, whose screens are listed under "The corner" in `style.css`. Then add it to the tour in `dev/screens.mjs`.
+- **A style.** One row in `STYLES` of `roster.ts`, from a few sliders, and one in `OWN` of `sim/styles.mjs` with the numbers that set it apart. Only `bot` and what it calls in `main.blood` read the sliders.
 - **A graphics setting.** Add a column to `GRAPHICS` in `device.ts`, with the value of today under `full`, and read it from `device.graphics` where the thing is built.
 
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves, turning the back and two thumbs, some minutes
+sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves, turning the back, two thumbs and the styles of the computer, some minutes
 cd web && pnpm check          # types; no text or file but actions.ts names a key; keys and thumbs play the same shots
 pnpm screens                  # every screen at 1168x730, and by touch at 844x390 and 667x375: nothing outside, cut off, too small for a finger or held down; needs Chrome, or its path in CHROME
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed

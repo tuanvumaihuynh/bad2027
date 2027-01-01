@@ -36,7 +36,7 @@ if (!isMainThread) parentPort.postMessage(points(workerData.level, workerData.co
 else {
   const count = Number(process.argv[2] || 80)
   const tallies = SKILL.map((_, level) => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { level, count } }).on("message", ok).on("error", no)))
-  const start = (seed = 5, odd = 0) => { sim.init({ seed, level: 1, style: 0, target: 11, need: 1 }); if (odd) { setM({ phase: PHASE.DEAD, server: 0, score0: 1, timer: 2.09 }); while (m.phase !== PHASE.SERVE) sim.step(0) } }
+  const start = (seed = 5, odd = 0) => { sim.init({ seed, level: 1, target: 11, need: 1 }); if (odd) { setM({ phase: PHASE.DEAD, server: 0, score0: 1, timer: 2.09 }); while (m.phase !== PHASE.SERVE) sim.step(0) } }
   const until = (t, keys) => { while (m.timer < t) sim.step(keys) }
 
   // ---- The keys: a tap is fine work, holding on takes the mark across and never out of the court ----

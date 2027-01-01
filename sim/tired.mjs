@@ -27,7 +27,7 @@ assert(mean.every((v, i) => !i || v < mean[i-1]), "longer rallies must tire more
 assert(groups.every(g => g.next/g.n > .85), "a point's rest brings the breath back")
 assert(short.tank > .66 && short.tank < .8 && long.tank > .42 && long.tank < .6, "a match must cost what it should")
 // Practice lasts as long as you like.
-sim.init({ seed: 7, level: 1, style: 0, target: 11, need: 1 })
+sim.init({ seed: 7, level: 1, target: 11, need: 1 })
 for (let i=0; i<120*120; i++) sim.feed(m.hitter === 1 && m.cue < .3 && m.cue > 0 ? 16 : 0, 1)
 assert(m.hits > 20)
 assert(p.tank > .99)

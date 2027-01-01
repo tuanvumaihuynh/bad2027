@@ -12,7 +12,7 @@ function answers(level, n, make) {
   const r = { met: 0, back: 0, wide: 0, out: 0, quality: 0, kmh: 0, strokes: {} }
   for (let k = 0; k < n; k++) {
     const { shot, foe, x, z, match = {} } = make(k)
-    sim.init({ seed: 1 + k*7919, level, style: 0, target: 11, need: 1 }); sim.player(1, PLAYERS[MEN[k % MEN.length]])
+    sim.init({ seed: 1 + k*7919, level, target: 11, need: 1 }); sim.player(1, PLAYERS[MEN[k % MEN.length]])
     setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 8, timer: 0, ...match }); setS({ x, y: 2.6, z, vx: 0, vy: 0, vz: 0 })
     setP(0, { x: x - .15, z: z + .38, cx: x, cy: 2.6, cz: z, lead: .12, t: 0, hit: 0, charge: 1, ...shot }); setP(1, foe)
     const hits = m.hits

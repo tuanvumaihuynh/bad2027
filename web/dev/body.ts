@@ -9,7 +9,7 @@ import { Athlete, sceneFor, type Scene } from "../src/athlete"
 import { shapeOf } from "../src/kit"
 import { PART, shape, type Made } from "../src/mesh"
 import { OUTFITS } from "../src/outfits"
-import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
+import { PLAYER_IDS, PLAYERS, STYLES, type PlayerId } from "../src/roster"
 import { Sim, STEP, STROKES, type PlayerState, type Stroke } from "../src/sim"
 ;(globalThis as any).self = globalThis
 const args = process.argv.slice(2) as PlayerId[], who = args.length ? args : PLAYER_IDS
@@ -127,8 +127,8 @@ function posed(mesh: THREE.SkinnedMesh, sway: THREE.Vector3) {
 const wasm = await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()
 async function wring(pair: PlayerId[], secs: number, seed: number) {
   const sim = await Sim.from(wasm), was = new Map<string, THREE.Quaternion[]>(), wrung = [0, 0], jumps = [0, 0], sleeve = [0, 0]
-  sim.init({ seed, level: 1, style: 0, target: 21, need: 9 })
-  pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
+  sim.init({ seed, level: 1, target: 21, need: 9 })
+  pair.forEach((id, i) => { sim.player(i, PLAYERS[id]); sim.style(i, STYLES[id] ?? {}) })
   const on = pair.map((id, i) => new Athlete(clone(gltf.scene), id, i as 0 | 1)), rigs = on.map(a => { let s!: THREE.Skeleton; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) s = (o as THREE.SkinnedMesh).skeleton }); return s })
   sim.players.forEach((p, i) => on[i].place(p.x, p.z))
   for (let n = 0; n < secs / STEP; n++) {

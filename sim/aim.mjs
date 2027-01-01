@@ -7,7 +7,7 @@ const LEFT = 1, RIGHT = 2, UP = 4, CLEAR = 16, DROP = 32, SMASH = 64, LINE = 2.5
 // A high shuttle to the back, or one that drops short at `x`. `aim` puts the user in the ring.
 const BACKCOURT = { last: 3, z: 5.6, s: { y: 2.4, z: -5, vy: 16, vz: 23 } }, NET = { last: 7, z: 2, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }
 function feed({ last, z, s }, x = 0, at = x, seed = 5) {
-  sim.init({ seed, level: 1, style: 0, target: 11, need: 1 })
+  sim.init({ seed, level: 1, target: 11, need: 1 })
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: last, timer: 0 }); setS({ x, vx: 0, ...s }); setP(0, { x: at, z, think: 0 }); setP(1, { x: 0, z: -4 })
 }
 // Loads a shot, waits for the lock and returns the mark after every step of `keys(k)`.

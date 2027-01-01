@@ -5,7 +5,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete, sceneFor, type Scene } from "../src/athlete"
-import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
+import { PLAYER_IDS, PLAYERS, STYLES, type PlayerId } from "../src/roster"
 import { PHASE, Sim, STEP, type PlayerState } from "../src/sim"
 import { Sound } from "../src/audio"
 ;(globalThis as any).self = globalThis
@@ -100,7 +100,7 @@ for (const [slow, fps] of [[0.12, 60], [0.12, 120], [0.12, 240]]) {
 // ---- A match: how much is heard ----
 {
   const sim = await Sim.from(await buf("../public/sim.wasm")), a = [new Athlete(clone(model), "wey", 0), new Athlete(clone(model), "yin", 1)]
-  sim.init({ seed: 9, level: 1, style: 0, target: 21, need: 9 }); sim.player(0, PLAYERS.wey); sim.player(1, PLAYERS.yin); a.forEach((b, i) => b.place(sim.players[i].x, sim.players[i].z))
+  sim.init({ seed: 9, level: 1, target: 21, need: 9 }); sim.player(0, PLAYERS.wey); sim.player(1, PLAYERS.yin); a.forEach((b, i) => b.place(sim.players[i].x, sim.players[i].z))
   let steps = 0, grips = 0, pushes = 0, lunges = 0, rally = 0, deep = 0
   for (let i = 0; i < 60 * 60; i++) {
     sim.auto(); sim.auto(); if (sim.m.phase === PHASE.RALLY) rally += STEP * 2
@@ -134,7 +134,7 @@ for (const [slow, fps] of [[0.12, 60], [0.12, 120], [0.12, 240]]) {
   let cuts = 0, most = 0, where = "", cost = 0
   for (const [n, id] of PLAYER_IDS.entries()) {
     const pair = [id, PLAYER_IDS[(n + 1) % PLAYER_IDS.length]], a = pair.map((id, i) => body(id, i as 0 | 1)), first: THREE.Quaternion[][] = [], feet: THREE.Vector3[][] = []
-    sim.init({ seed: 9 + n, level: 1, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id])); a.forEach((b, i) => b.place(sim.players[i].x, sim.players[i].z))
+    sim.init({ seed: 9 + n, level: 1, target: 21, need: 9 }); pair.forEach((id, i) => { sim.player(i, PLAYERS[id]); sim.style(i, STYLES[id] ?? {}) }); a.forEach((b, i) => b.place(sim.players[i].x, sim.players[i].z))
     for (let i = 0, was = -1; i < 60 * 180; i++) {
       sim.auto(); sim.auto()
       const { phase, timer } = sim.m, cut = phase === PHASE.SERVE && was === PHASE.DEAD; was = phase

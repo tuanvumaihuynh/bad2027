@@ -76,6 +76,9 @@ pub struct Player {
     down: f64          // seconds until the body is up, or turned round, after one
     height: f64, weight: f64, left: f64
     power: f64, swing: f64, control: f64, touch: f64, forgive: f64
+    // What the computer likes to do with this player, -1..1. Only `bot` and what it calls may read these: they change its
+    // choices, never what a body can do. All at 0 is the all-round player. STYLES in web/src/roster.ts says what each means.
+    taste_smash: f64, taste_net: f64, taste_backhand: f64, taste_tempo: f64, taste_corners: f64, taste_feints: f64, taste_hold: f64
 }
 
 @repr(C) @derive(Copy)
@@ -108,7 +111,6 @@ pub struct Match {
     winner: f64        // of the last point
     fastest: f64
     longest: f64
-    style: f64         // bot: 0 all-round, 1 attacker, 2 net player, 3 wall
     plain: f64         // 1 plays without saves, so that a test can see what they take the place of
     cue: f64           // human: seconds until the best moment to release, 9 when none
     mark_x: f64, mark_z: f64    // human: where the loaded shot is aimed
@@ -180,6 +182,7 @@ fn fresh(x: f64, z: f64) -> Player {
         smash: 5.0, speed: 5.0, net: 5.0, defence: 5.0, bh: 6.0, guile: 5.0, stamina: 5.0,
         show: 0.0, shown: 0.0, late: 0.0, trick: 0.0, fooled: 0.0, wary_k: 0.0, wary_j: 0.0, wary_l: 0.0, save: 0.0, down: 0.0,
         height: 1.78, weight: 70.0, left: 0.0, power: 0.0, swing: 0.0, control: 0.0, touch: 0.0, forgive: 0.0,
+        taste_smash: 0.0, taste_net: 0.0, taste_backhand: 0.0, taste_tempo: 0.0, taste_corners: 0.0, taste_feints: 0.0, taste_hold: 0.0,
     }
 }
 
@@ -208,6 +211,19 @@ pub fn sim_racket(mut m: Match, i: f64, power: f64, swing: f64, control: f64, to
     p.control = control
     p.touch = touch
     p.forgive = forgive
+    put(mut m, i, p)
+}
+
+@export("sim_style")
+pub fn sim_style(mut m: Match, i: f64, smash: f64, net: f64, backhand: f64, tempo: f64, corners: f64, feints: f64, hold: f64) {
+    let p = get(m, i)
+    p.taste_smash = smash
+    p.taste_net = net
+    p.taste_backhand = backhand
+    p.taste_tempo = tempo
+    p.taste_corners = corners
+    p.taste_feints = feints
+    p.taste_hold = hold
     put(mut m, i, p)
 }
 
@@ -244,6 +260,13 @@ fn reset_player(old: Player, x: f64, z: f64) -> Player {
     p.control = old.control
     p.touch = old.touch
     p.forgive = old.forgive
+    p.taste_smash = old.taste_smash
+    p.taste_net = old.taste_net
+    p.taste_backhand = old.taste_backhand
+    p.taste_tempo = old.taste_tempo
+    p.taste_corners = old.taste_corners
+    p.taste_feints = old.taste_feints
+    p.taste_hold = old.taste_hold
     p.prev = old.prev   // a key still down from the rally does not serve
     p.wary_k = old.wary_k
     p.wary_j = old.wary_j
@@ -310,7 +333,7 @@ fn hold_shuttle(mut m: Match) {
 pub fn sim_size() -> u32 { std.mem.size_of<Match>().to_u32() }
 
 @export("sim_init")
-pub fn sim_init(mut m: Match, seed: f64, level: f64, style: f64, target: f64, need: f64) {
+pub fn sim_init(mut m: Match, seed: f64, level: f64, target: f64, need: f64) {
     m = Match {
         s: shuttle.Body { x: 0.0, y: 1.0, z: 3.0, vx: 0.0, vy: 0.0, vz: 0.0 },
         p0: fresh(0.6, 3.6), p1: fresh(-0.6, -3.6),
@@ -322,7 +345,7 @@ pub fn sim_init(mut m: Match, seed: f64, level: f64, style: f64, target: f64, ne
         hits: 0.0, nets: 0.0, lands: 0.0, whiffs: 0.0,
         last_stroke: NONE, last_speed: 0.0, last_quality: 0.0,
         land_x: 0.0, land_z: 0.0, land_t: 0.0, land_in: 0.0,
-        winner: 0.0, fastest: 0.0, longest: 0.0, style: style, plain: 0.0,
+        winner: 0.0, fastest: 0.0, longest: 0.0, plain: 0.0,
         cue: 9.0, mark_x: 0.0, mark_z: 0.0, chance: 0.0, habit_x: 0.0, habit_s: 0.0, habit_d: 0.3, habit_w: 0.2, duel: 0.0,
         spot_x: 0.0, spot_z: 3.4, side: 0.0, lock: 0.0, stale: 0.0, fit: 0.0, stray: 0.0, guard: 0.0, tell: 0.0, counter: 0.0, clean: 0.0, shot: NONE, near: 0.0,
         two: 0.0, far_cue: 9.0, far_mark_x: 0.0, far_mark_z: 0.0, far_chance: 0.0, far_spot_x: 0.0, far_spot_z: 3.4, far_side: 0.0,
@@ -1128,6 +1151,9 @@ fn predict(mut m: Match) {
 
 // ---- Bot ----
 
+// Whether the user keeps lifting to a computer that likes to attack that.
+fn fed(m: Match, i: f64, p: Player) -> bool { i > 0.5 && m.habit_d < 0.15 && p.taste_smash > -0.5 && p.taste_corners < 0.5 }
+
 // Picks the shot and the aim when the bot starts its swing.
 fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     let p = get(m, i)
@@ -1141,12 +1167,15 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     p.aim_x = if rand(mut m) < smart { away * (0.55 + 0.45 * rand(mut m)) } else { spread(mut m) }
     p.aim_x *= 0.84 + 0.32 * std.f64.min(0.5, m.level)
     p.aim_z = spread(mut m) * 0.7
-    if i > 0.5 && m.habit_d < 0.15 && cy > 1.95 {
+    // Who likes corners plays wide and away from the rival, who likes to deceive back to where the rival comes from.
+    if p.taste_corners > 0.0 && rand(mut m) < p.taste_corners { p.aim_x = away * (0.66 + 0.14 * rand(mut m)) }
+    if p.taste_feints > 0.0 && abs(o.vx) > 0.8 && rand(mut m) < 0.7 * p.taste_feints { p.aim_x = (if o.vx * sd > 0.0 { -1.0 } else { 1.0 }) * (0.6 + 0.3 * rand(mut m)) }
+    if fed(m, i, p) && cy > 1.95 {
         // Take recurring lifts early, alternate a steep smash and a tight drop.
         // Smashing on when tired is what the lifts are fishing for: drop more, but not for ever.
         p.aim_x = away * (0.83 + 0.11 * rand(mut m))
         p.aim_z = -0.9
-        p.button = if r < 0.68 * (1.0 - 0.8 * fatigue(p)) + 0.01 * std.f64.max(0.0, m.rally - 20.0) { B_SMASH } else { B_DROP }
+        p.button = if r < (0.68 + 0.22 * p.taste_smash) * (1.0 - 0.8 * fatigue(p)) + 0.01 * std.f64.max(0.0, m.rally - 20.0) { B_SMASH } else { B_DROP }
         return p
     }
     if rapid(m) && cy <= 1.95 {
@@ -1154,8 +1183,8 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
         // while the rival is still close behind the shot. Otherwise block or lift.
         // Pressed, whoever defends just gets it up, and from there it comes back short and high.
         let ease = 1.0 - clamp((std.f64.max(abs(p.err), abs(p.x - p.want_x) + abs(p.z - p.want_z) - 0.3) - 0.05) / 0.15, 0.0, 1.0)
-        let bold = (0.08 + 1.1 * std.f64.min(0.5, m.level) + (if abs(o.z) < 3.6 { 0.06 } else { 0.0 })) * (0.4 + 0.6 * ease)
-        p.button = if cy > 0.75 && r < bold { B_SMASH } else if r < bold + (1.0 - bold) * (0.2 + 0.38 * ease) { B_DROP } else { B_CLEAR }
+        let bold = (0.08 + 1.1 * std.f64.min(0.5, m.level) + (if abs(o.z) < 3.6 { 0.06 } else { 0.0 }) + 0.2 * p.taste_tempo) * (0.4 + 0.6 * ease)
+        p.button = if cy > 0.75 && r < bold { B_SMASH } else if r < bold + (1.0 - bold) * (0.2 + (0.38 + 0.25 * p.taste_net) * ease) { B_DROP } else { B_CLEAR }
         return p
     }
     let deep = abs(o.z) > 3.1
@@ -1163,28 +1192,41 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     let front = clamp((abs(o.z) + 0.25 * o.vz * side(1.0 - i) - 3.4) / 1.6, -1.0, 1.0)
     // Still on the run when the shuttle is there: no time to load a smash.
     let late = clamp((abs(p.x - p.want_x) + abs(p.z - p.want_z) - 0.4) / 0.6, 0.0, 1.0)
-    let hunger = 0.21 - 0.1 * std.f64.max(0.0, 1.0 - 2.0 * m.level) + 0.025 * (p.smash - p.net) + 0.45 * m.level + (if m.style == 1.0 { 0.22 } else if m.style == 3.0 { -0.25 } else { 0.0 })
+    let hunger = 0.21 - 0.1 * std.f64.max(0.0, 1.0 - 2.0 * m.level) + 0.025 * (p.smash - p.net) + 0.45 * m.level + 0.4 * p.taste_smash
         + 0.012 * m.rally - std.f64.max(0.0, 0.4 - p.stam) * 1.2
         // A short lift is an invitation.
         + (if depth < 4.6 { 0.35 } else { 0.0 })
-    let soft = 0.5 + 0.035 * (p.net - p.smash) + (if m.style == 2.0 { 0.25 } else if m.style == 3.0 { -0.2 } else { 0.0 }) - 0.10 * m.duel + wit * (0.08 + 0.35 * front)
+        // Patience: it finishes only a rival who is short of breath or far from the middle.
+        + p.taste_corners * (0.7 * open(o) - 0.5)
+    let soft = 0.5 + 0.035 * (p.net - p.smash) + 0.3 * p.taste_net - 0.10 * m.duel + wit * (0.08 + 0.35 * front) + 0.5 * p.taste_corners * front
     if cy > 1.62 && depth < 1.5 {
         // A novice often plays safe instead of putting away a loose net reply.
         p.button = if r < 0.35 - 0.7 * m.level { B_CLEAR } else { B_SMASH }
+        // The patient one keeps a rival running who is not ready to be finished.
+        if p.taste_corners > 0.0 && rand(mut m) < 0.6 * p.taste_corners * (1.0 - open(o)) { p.button = if front > 0.0 { B_DROP } else { B_CLEAR } }
     }
     else if cy > 1.95 {
         if depth < 2.6 { p.button = B_SMASH }
         else if p.y > 0.1 && r < 0.85 { p.button = B_SMASH }
-        else if r < hunger - 0.35 * pinned(depth) - 0.5 * late { p.button = B_SMASH }
+        else if r < hunger - (0.35 * pinned(depth) + 0.5 * late) * (1.0 - 0.7 * std.f64.max(0.0, p.taste_smash)) { p.button = B_SMASH }
         else if deep && r < hunger + (1.0 - hunger) * soft { p.button = B_DROP }
         else { p.button = B_CLEAR }
     // At body height it drives or pushes, a drive most of all. A lift is an invitation to smash.
-    } else if cy > 1.1 && depth > 1.2 && r < 0.35 + 0.8 * m.level + (if m.last_stroke == DRIVE { 0.2 } else { 0.0 }) {
+    } else if cy > 1.1 && depth > 1.2 && r < 0.35 + 0.8 * m.level + (if m.last_stroke == DRIVE { 0.2 } else { 0.0 }) + 0.4 * p.taste_tempo {
         p.button = B_SMASH
     } else if r < soft + (if cy > 0.8 && depth < 2.0 { 0.2 } else { 0.0 }) { p.button = B_DROP } else { p.button = B_CLEAR }
     // The better it plays, the closer to the net or the back line it puts the shuttle.
     if p.button != B_SMASH { p.aim_z += ((if p.button == B_CLEAR { 0.7 } else { -0.6 }) - p.aim_z) * wit * rand(mut m) }
+    if p.button == B_SMASH { p.aim_z -= 0.5 * std.f64.max(0.0, p.taste_smash) }
+    // A high tempo clears low and fast over the rival, a slow one high, to win time.
+    if p.button == B_CLEAR { p.aim_z += ((if p.taste_tempo > 0.0 { 0.7 } else { -0.1 }) - p.aim_z) * abs(p.taste_tempo) }
     p
+}
+
+// 0..1, how ready the rival is to be finished: out of breath, or far from the middle of the court.
+fn open(o: Player) -> f64 {
+    let dz = abs(o.z) - 3.5
+    std.f64.max(fatigue(o), clamp((std.f64.sqrt(o.x * o.x + dz * dz) - 1.0) / 0.9, 0.0, 1.0))
 }
 
 // At the top level the computer feints now and then, the more the better its hand. It shows a smash
@@ -1196,10 +1238,13 @@ fn pretend(mut m: Match, i: f64, cy: f64, left: f64) {
     p.shown = DT   // decided, once for every shuttle
     let low = cy < 1.7
     // At the net the last stride is still under way as the racket goes out.
-    if m.level > 0.2 && left > (if low { 0.6 } else { 0.8 }) * POISE && abs(p.x - p.want_x) + abs(p.z - p.want_z) < (if low { 1.8 } else { 0.8 })
-        && rand(mut m) < (0.05 + 0.024 * (p.guile - 5.0)) * (if low { 0.3 } else { 1.0 }) {
+    // Who lives by it does it from Pro on, and much more often.
+    let taste = std.f64.max(0.0, if low { p.taste_hold } else { p.taste_feints })
+    if m.level > (if taste > 0.0 { 0.1 } else { 0.2 }) && left > (if low { 0.6 } else { 0.8 }) * POISE && abs(p.x - p.want_x) + abs(p.z - p.want_z) < (if low { 1.8 } else { 0.8 })
+        && rand(mut m) < (0.05 + 0.024 * (p.guile - 5.0)) * (if low { 0.3 } else { 1.0 }) + 0.5 * taste {
         if cy > 1.95 && p.backhand < 0.5 { p.hold = if rand(mut m) < 0.6 { B_SMASH } else { B_DROP } }
-        else if low { p.hold = B_DROP }
+        // Held at the net: the long flick out of a net shot, or the net shot out of a lift.
+        else if low { p.hold = if taste > 0.0 && rand(mut m) < 0.5 { B_CLEAR } else { B_DROP } }
     }
     put(mut m, i, p)
 }
@@ -1248,7 +1293,7 @@ fn bot(mut m: Match, i: f64) {
         if p.stroke == NONE || p.hit > 0.5 {
             p.want_x = m.land_x * COVER + (if i > 0.5 { m.habit_x * (0.45 + 0.35 * m.level) } else { 0.0 })
             p.want_z = sd * (base(m.last_stroke)
-                - (if i > 0.5 { 1.3 * std.f64.max(0.0, m.habit_d - 0.5) } else { 0.0 }))
+                - (if i > 0.5 { 1.3 * std.f64.max(0.0, m.habit_d - 0.5) } else { 0.0 }) - 0.3 * p.taste_net)
         }
         put(mut m, i, p)
         return
@@ -1301,7 +1346,12 @@ fn bot(mut m: Match, i: f64) {
         candidate.cx = s.x
         candidate.cy = s.y
         candidate.cz = s.z
-        let hand = hand_for(m, i, candidate, t, hard, 0.0)
+        let hand = hand_for(m, i, candidate, t, hard, 0.0, p.taste_backhand)
+        // A backhand by choice needs time to turn the body and has to be within reach. Otherwise the legs decide.
+        if p.taste_backhand > 0.0 && hand < 0.0 && s.y > 1.75 && !turned_back {
+            let b = stance(i, p, p.x, s.x, s.y, s.z, hand)
+            if t < 0.55 || !gets_to(m, i, p, b.x, b.z, t) { hand = hand_for(m, i, candidate, t, hard, 0.0, 0.0) }
+        }
         // Nobody gets their back to the net from one moment to the next.
         if hand < 0.0 && s.y > 1.75 && t < 0.35 && !turned_back { continue }
         if hand < 0.0 && s.y > 2.5 + (p.height - 1.78) { continue }
@@ -1311,7 +1361,7 @@ fn bot(mut m: Match, i: f64) {
         let dx = st.x - p.x
         let dz = st.z - p.z
         let late = std.f64.max(0.0, std.f64.sqrt(dx * dx + dz * dz) - vmax * 0.85 * t)
-        let cost = late * 6.0 + t * 0.9 + (2.62 - s.y) * 0.55
+        let cost = late * 6.0 + t * (0.9 + 1.2 * std.f64.max(0.0, p.taste_tempo)) + (2.62 - s.y) * 0.55
         if cost < best {
             best = cost
             bt = t
@@ -1327,7 +1377,7 @@ fn bot(mut m: Match, i: f64) {
     // Leave the floor early enough to meet a high shuttle at the top. Nobody jumps with the back to the net.
     if p.backhand < 0.5 && by > 2.35 && bt < 0.36 && bt > 0.28 && p.y <= 0.0 && p.leave > -0.5 && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.7 {
         p.leave = -1.0
-        let eager = (if i > 0.5 && m.habit_d < 0.15 { 0.95 } else { 0.25 }) + 0.2 * m.level + (if m.style == 1.0 { 0.25 } else { 0.0 })
+        let eager = (if fed(m, i, p) { 0.95 } else { 0.25 }) + 0.2 * m.level + 0.3 * p.taste_smash + 0.3 * p.taste_tempo - 0.25 * p.taste_corners
         if rand(mut m) < eager && p.stam > 0.25 {
             p.vy = 3.35
             spend(mut p, HOP_COST)
@@ -1352,7 +1402,7 @@ fn bot(mut m: Match, i: f64) {
     if bt > lead { return }
     let c = choose(mut m, i, by, abs(m.s.z))
     if c.hold > 0.0 {
-        c.button = if c.hold == B_SMASH { B_DROP } else { B_CLEAR }
+        c.button = if c.hold != B_DROP { B_DROP } else { B_CLEAR }
         c.show = c.hold
         c.hold = 0.0
         c.late = 0.5   // it has had time to plan this
@@ -1580,16 +1630,16 @@ fn own_hand(p: Player, was: f64) -> f64 {
     if r < -0.05 - 0.1 * was { -1.0 } else { 1.0 }
 }
 
-// Which hand the computer uses, and anyone under attack. A forehand overhead needs the feet to get
+// Which hand the computer uses, and anyone under attack. `keen`, 0..1, is how little it cares to run round. A forehand overhead needs the feet to get
 // round behind the shuttle; when the legs cannot make it, it is a backhand.
-fn hand_for(m: Match, i: f64, p: Player, left: f64, hard: bool, was: f64) -> f64 {
+fn hand_for(m: Match, i: f64, p: Player, left: f64, hard: bool, was: f64, keen: f64) -> f64 {
     let r = (p.cx - p.x) * side(i) * hand_sign(p)
     if p.cy > 1.75 {
         if r > -0.30 || !cornered(p, was) { return 1.0 }
         let dx = r - 0.15
         let dz = p.cz + side(i) * 0.38 - p.z
         let far = std.f64.sqrt(dx * dx + dz * dz) - 0.25
-        let run = top_speed(m, i) * 0.6 * std.f64.max(0.0, left - 0.20 - 0.35 * (p.height - 1.78))
+        let run = top_speed(m, i) * 0.6 * std.f64.max(0.0, left - 0.20 - 0.35 * (p.height - 1.78)) * (1.0 - keen)
         return if far > run - (if was < 0.0 { 0.25 } else { 0.0 }) { -1.0 } else { 1.0 }
     }
     // At the body the backhand is the quicker hand.
@@ -1607,7 +1657,7 @@ fn settle(mut m: Match, mut p: Player, at: Player, hard: bool, input: u32, fresh
     p.cx = at.cx
     p.cy = at.cy
     p.cz = at.cz
-    if m.lock < 0.5 || m.side < 0.0 && p.cy > 1.75 && p.y > 0.0 { m.side = if hard { hand_for(m, 0.0, p, at.lead, hard, m.side) } else { own_hand(p, m.side) } }
+    if m.lock < 0.5 || m.side < 0.0 && p.cy > 1.75 && p.y > 0.0 { m.side = if hard { hand_for(m, 0.0, p, at.lead, hard, m.side, 0.0) } else { own_hand(p, m.side) } }
     p.backhand = if m.side < 0.0 { 1.0 } else { 0.0 }
     if !hard {
         // The middle of all the places from which either hand reaches it.

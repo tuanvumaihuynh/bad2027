@@ -17,7 +17,7 @@ const RUSH = [5, 10]
 export function setUp(sim: Sim, what: string, id: PlayerId, seed = 1, late = 0) {
   const { stroke, from: [fx, fy, fz], aim, me: at, wait, key } = MOMENTS[what], p = sim.players[0], m = sim.m
   const mirror = PLAYERS[id].hand === "left" ? -1 : 1, names = Object.keys(p), rest = Object.keys(m), raw = () => sim.raw()
-  sim.init({ seed: 1 + seed * 7919, level: 1, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS.dang)
+  sim.init({ seed: 1 + seed * 7919, level: 1, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS.dang)
   const set = (base: number, all: string[], v: Record<string, number>) => { for (const k in v) raw()[base + all.indexOf(k)] = v[k] }
   set(0, ["x", "y", "z", "vx", "vy", "vz"], { x: fx * mirror, y: fy, z: fz, vx: 0, vy: 0, vz: 0 })
   set(6, names, { ...at, x: at.x * mirror, vx: (at.vx ?? 0) * mirror, leave: 1 })

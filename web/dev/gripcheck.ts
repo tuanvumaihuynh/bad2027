@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete, ownScene, sceneFor } from "../src/athlete"
 import { BUTT, handleRadius, makeRacket } from "../src/racket"
-import { PLAYER_IDS, PLAYERS, RACKET_IDS, type PlayerId } from "../src/roster"
+import { PLAYER_IDS, PLAYERS, STYLES, RACKET_IDS, type PlayerId } from "../src/roster"
 import { HELD, SCALE } from "../src/shuttle"
 import { Sim, STEP, STROKES } from "../src/sim"
 import { sim as played } from "../../sim/match.mjs"
@@ -135,7 +135,7 @@ function turner(who: string) {
 // Computer matches, at 60 and at 120 frames a second, and at the level at which it feints.
 for (const [every, level] of [[2, 1], [1, 1], [2, 2]]) for (let n = 0; n < ids.length; n++) {
   const pair = [ids[n], ids[(n + 1) % ids.length]], sim = await Sim.from(wasm)
-  sim.init({ seed: 5 + n, level, style: 0, target: 21, need: 9 }); pair.forEach((id, i) => sim.player(i, PLAYERS[id]))
+  sim.init({ seed: 5 + n, level, target: 21, need: 9 }); pair.forEach((id, i) => { sim.player(i, PLAYERS[id]); sim.style(i, STYLES[id] ?? {}) })
   const as = pair.map((id, i) => athlete(id, i as 0 | 1)), eyes = pair.map(watch), minds = pair.map(turner); sim.players.forEach((p, i) => as[i].place(p.x, p.z))
   let hits = sim.m.hits, waited = 0; const tips: (THREE.Vector3 | undefined)[] = []
   for (let i = 0; i < 130 * 120; i += every) {
@@ -162,7 +162,7 @@ for (const [every, level] of [[2, 1], [1, 1], [2, 2]]) for (let n = 0; n < ids.l
 // The same for an ordinary user, whose feet may get round to the forehand late. Every other one feints whenever there is time.
 for (const [n, id] of ids.entries()) {
   const sim = played, a = athlete(id, 0), mind = turner(`user ${id}`)
-  sim.init({ seed: 5 + n, level: 1, style: 0, target: 21, need: 9 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS[ids[(n + 1) % ids.length]]); a.place(sim.players[0].x, sim.players[0].z)
+  sim.init({ seed: 5 + n, level: 1, target: 21, need: 9 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS[ids[(n + 1) % ids.length]]); a.place(sim.players[0].x, sim.players[0].z)
   const keys = (n % 2 ? feinter(1) : usual)(325 + 123 * n); let hits = 0, eye = watch(id)
   for (let i = 0; i < 130 * 60; i++) {
     let by = -1
@@ -174,7 +174,7 @@ for (const [n, id] of ids.entries()) {
 // Between two people, each sees the other shape up just as they do themselves, also when they let a shuttle go.
 {
   const sim = await Sim.from(wasm), over = await Sim.from(wasm), hands = [usual(155), usual(385)]; let differ = 0, backs = 0
-  sim.init({ seed: 5, level: 0, style: 0, target: 21, need: 9 }); sim.two()
+  sim.init({ seed: 5, level: 0, target: 21, need: 9 }); sim.two()
   const keys = (i: number) => { played.restore(sim.raw()); if (i) played.turn(); return hands[i]() }
   for (let i = 0; i < 120 * 600; i++) {
     sim.versus(keys(0), keys(1)); over.restore(sim.raw()); over.turn()
@@ -185,14 +185,14 @@ for (const [n, id] of ids.entries()) {
 }
 // Back from a replay into a serve: the first picture already shows the shuttle in the hand.
 for (const id of ids) for (const won of [0, 1]) {
-  const sim = await Sim.from(wasm), a = athlete(id, 0), me = sim.players[0]; sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); sim.step(0); a.place(me.x, me.z)
+  const sim = await Sim.from(wasm), a = athlete(id, 0), me = sim.players[0]; sim.init({ seed: 5, level: 1, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); sim.step(0); a.place(me.x, me.z)
   const sc = sceneFor(sim, 0); for (let i = 0; i < 90; i++) a.update(1 / 60, me, { ...sc, phase: 2, serving: false, won })
   a.place(me.x, me.z); for (let i = 0; i < 8; i++) { a.update(1 / 60, me, sc); pinch(a, sim.shuttle) }
 }
 // Practice feeds, which bring out the backhands and the waiting poses.
 for (const id of ids) {
   const sim = await Sim.from(wasm), m = sim.m, me = sim.players[0], a = athlete(id, 0), eye = watch(id)
-  sim.init({ seed: 5, level: 0, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); a.place(me.x, me.z)
+  sim.init({ seed: 5, level: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); a.place(me.x, me.z)
   let hits = 0, wait = 0
   for (let i = 0; i < 120 * 100; i++) {
     const kind = [1, 5, 2, 3, 4][Math.floor(i / (120 * 20))]

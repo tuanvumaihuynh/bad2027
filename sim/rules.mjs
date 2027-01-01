@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises"
 import { sim, m, p, o, setP, setM, setS } from "./match.mjs"
 import { usual } from "./usual.mjs"
 const CLEAR = 3, SMASH = 5, DRIVE = 6, LIFT = 8, KILL = 10
-const init = (seed = 5, level = 1) => sim.init({ seed, level, style: 0, target: 11, need: 1 })
+const init = (seed = 5, level = 1) => sim.init({ seed, level, target: 11, need: 1 })
 const near = (a, b, what, eps = 1e-9) => assert(Math.abs(a - b) < eps, `${what}: ${a} against ${b}`)
 const done = name => console.log("ok", name)
 
@@ -30,7 +30,7 @@ assert.throws(() => init(5, .5), "only levels of the menu can be played")
   assert((await read("src/main.ts")).includes('play.start(mode === "match" ? mode : "practice", [pick(), rival()], menu.choice.level, menu.choice.points)'))
   const start = await read("src/play.ts")
   assert(start.includes('start(mode: "demo" | "match" | "practice", picks: [Pick, Pick], level = 1, target = 21) {'))
-  assert(start.includes("this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, style: 0, target, "))
+  assert(start.includes("this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, target, "))
   assert.equal(start.match(/\blevel\b/g).length, 2, "nothing else touches the level")
 }
 // The ring turns green by the same reach as the block has.
@@ -46,7 +46,7 @@ done("one table of levels")
 {
   const twin = await Sim.from(await readFile(new URL("../web/public/sim.wasm", import.meta.url)))
   const run = (salt, s) => {
-    s.init({ seed: 77, level: 1, style: 0, target: 11, need: 1 })
+    s.init({ seed: 77, level: 1, target: 11, need: 1 })
     let k = salt, keys = 0
     const trail = []
     for (let i = 0; i < 120*90; i++) {
@@ -271,7 +271,7 @@ done("rest, both bars and a new match")
 
 // ---- What the hall reacts to: the point that may end a match, and a clean hit ----
 for (const target of [11, 21]) for (let g = 0; g < 12; g++) {
-  sim.init({ seed: 900 + g*13, level: 1, style: 0, target, need: 1 })
+  sim.init({ seed: 900 + g*13, level: 1, target, need: 1 })
   let tense = false
   while (m.phase !== PHASE.OVER) { if (m.phase === PHASE.SERVE) tense = atMatchPoint(m); sim.auto() }
   assert(tense, "a match ends on a match point")
@@ -294,7 +294,7 @@ done("match points and clean hits")
   for (const [way, [step, soonest]] of Object.entries(ways)) {
     let serves = 0
     for (let g = 0; g < 12; g++) {
-      sim.init({ seed: 40 + g*31, level: 1, style: 0, target: 11, need: g % 3 ? 1 : 2 }); if (way === "friends") sim.two()
+      sim.init({ seed: 40 + g*31, level: 1, target: 11, need: g % 3 ? 1 : 2 }); if (way === "friends") sim.two()
       for (let was = m.phase, swung = 0; m.phase !== PHASE.OVER; was = m.phase) {
         const over = m.timer, dark = dip(m), server = sim.players[m.server]
         if (was === PHASE.SERVE) {

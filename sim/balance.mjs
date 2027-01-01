@@ -4,7 +4,7 @@ import { PLAYERS, RACKETS } from "../web/src/roster.ts"
 import { sim, play, report, m, p } from "./match.mjs"
 
 // Cancel a load even while the shot key stays down, with no release on key-up.
-sim.init({ seed: 19, level: 1, style: 0, target: 11, need: 1 })
+sim.init({ seed: 19, level: 1, target: 11, need: 1 })
 for (let i=0; i<400 && m.phase !== 1; i++) sim.feed(0, 1)
 sim.feed(64, 1)
 assert.equal(p.hold, 3)

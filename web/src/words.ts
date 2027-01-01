@@ -46,7 +46,7 @@ export const VI = {
   "The backhand other players dream about": "Cú trái tay ai cũng thèm",
   "Hits down from a height nobody else reaches": "Đập từ độ cao không ai với tới",
   "Shows you one shot and plays another": "Giả một kiểu, đánh một kiểu",
-  "Owns the net and gives nothing away": "Làm chủ mặt lưới, không cho không điểm nào",
+  "Moves you from corner to corner until you crack": "Điều cầu bốn góc cho đến khi bạn đuối",
   "All-out attack, from the backhand side too": "Tấn công tổng lực, kể cả bên trái tay",
   "Absorbs the attack, then takes the net": "Hoá giải đòn tấn công rồi chiếm lưới",
   "You never know where the shuttle is going": "Không ai đoán được cầu sẽ đi đâu",

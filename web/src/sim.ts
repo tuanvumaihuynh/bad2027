@@ -1,4 +1,4 @@
-import type { PlayerInfo, RacketInfo } from "./roster"
+import type { PlayerInfo, RacketInfo, Style } from "./roster"
 
 // Loads the Blood match and gives its fields names. The order must match
 // `Match` in sim/src/main.blood; `load` checks the size.
@@ -11,10 +11,12 @@ const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "c
   "show", "shown", "late", "trick", "fooled", "wary_k", "wary_j", "wary_l",
   // Which of SAVES is being played, and seconds until the body is up again after it.
   "save", "down", "height", "weight", "left",
-  "power", "swing", "control", "touch", "forgive"] as const
+  "power", "swing", "control", "touch", "forgive",
+  // What the computer likes to do with this player: STYLES in roster.ts.
+  "taste_smash", "taste_net", "taste_backhand", "taste_tempo", "taste_corners", "taste_feints", "taste_hold"] as const
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
-  "land_in", "winner", "fastest", "longest", "style", "plain",
+  "land_in", "winner", "fastest", "longest", "plain",
   "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "habit_w", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean", "shot", "near",
   // 1 in a match between two people, then what the fields above say for the second one.
   "two", "far_cue", "far_mark_x", "far_mark_z", "far_chance", "far_spot_x", "far_spot_z", "far_side", "far_lock", "far_stale", "far_fit", "far_stray", "far_guard", "far_tell", "far_clean", "far_shot", "far_near", "far_fastest"] as const
@@ -78,11 +80,12 @@ interface Exports {
   __wasm_call_ctors?(): void
   blood_alloc(n: number, align: number): number
   sim_size(): number
-  sim_init(p: number, seed: number, level: number, style: number, target: number, need: number): void
+  sim_init(p: number, seed: number, level: number, target: number, need: number): void
   sim_step(p: number, input: number): void
   sim_auto(p: number): void
   sim_player(p: number, i: number, smash: number, speed: number, net: number, defence: number, backhand: number, guile: number, stamina: number, height: number, weight: number, left: number): void
   sim_racket(p: number, i: number, power: number, swing: number, control: number, touch: number, forgive: number): void
+  sim_style(p: number, i: number, smash: number, net: number, backhand: number, tempo: number, corners: number, feints: number, hold: number): void
   sim_feed(p: number, input: number, kind: number, place: number, speed: number): void
   sim_two(p: number): void
   sim_versus(p: number, near: number, far: number): void
@@ -94,7 +97,7 @@ interface Exports {
 }
 
 // `level` is the place in SKILL, as the menu gives it.
-export interface Settings { seed: number, level: number, style: number, target: number, need: number }
+export interface Settings { seed: number, level: number, target: number, need: number }
 
 export class Sim {
   readonly shuttle: Body
@@ -130,7 +133,7 @@ export class Sim {
   init(s: Settings) {
     const skill = SKILL[s.level]
     if (skill === undefined) throw new Error(`No level ${s.level}`)
-    this.e.sim_init(this.ptr, s.seed, skill, s.style, s.target, s.need)
+    this.e.sim_init(this.ptr, s.seed, skill, s.target, s.need)
   }
   player(i: number, info: PlayerInfo) {
     const s = info.stats
@@ -138,6 +141,10 @@ export class Sim {
   }
   racket(i: number, info: RacketInfo) {
     this.e.sim_racket(this.ptr, i, info.power, info.swing, info.control, info.touch, info.forgive)
+  }
+  /** How the computer plays the character. Never called for a person, for whom it would change nothing. */
+  style(i: number, s: Style) {
+    this.e.sim_style(this.ptr, i, s.smash ?? 0, s.net ?? 0, s.backhand ?? 0, s.tempo ?? 0, s.corners ?? 0, s.feints ?? 0, s.hold ?? 0)
   }
   step(input: number) { this.e.sim_step(this.ptr, input) }
   /** A step with the machine. `place`, one of `PLACES`, and `speed`, in m/s, are for its smashes. */

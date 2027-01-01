@@ -33,7 +33,7 @@ for (const net of NETS) {
     let seed = 11 + g * 97 + net.delay
     const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
     const pair = [PLAYER_IDS[g % PLAYER_IDS.length], PLAYER_IDS[(g * 3 + 1) % PLAYER_IDS.length]]
-    worlds.forEach(w => { w.init({ seed: 5 + g * 41, level: 0, style: 0, target: 11, need: 1 }); w.two(); pair.forEach((id, i) => { w.player(i, PLAYERS[id]); w.racket(i, RACKETS[PLAYERS[id].racket]) }) })
+    worlds.forEach(w => { w.init({ seed: 5 + g * 41, level: 0, target: 11, need: 1 }); w.two(); pair.forEach((id, i) => { w.player(i, PLAYERS[id]); w.racket(i, RACKETS[PLAYERS[id].racket]) }) })
     const wires: { at: number, data: ArrayBuffer }[][] = [[], []], hands = [g % 2 ? usual(325 + 123 * g) : byThumb(325 + 123 * g, () => duels[0].own, DELAY), feinter(.5)(991 + 77 * g)]
     let now = 0, dark = -1
     const count = [0, 0], duels = [0, 1].map(i => new Duel(worlds[i], i, 7, data => {
