@@ -64,13 +64,12 @@ export class Play {
   private acc = 0
   private slow = 0
   private replayed = true
-  private good = false        // the last point is worth showing without being asked
+  private good = false        // the last point was won by a fine shot
   private fooled = -1         // the hit with which the rival was last sent the wrong way
   private rescued = -1        // the hit with which I last saved a shuttle that was out of reach, and how
   private feat = 0
   private snap = false        // the camera cuts back to the match instead of travelling
   private held = false        // the replay waits at its end instead of returning to the match
-  asked = false               // the player called for the replay, so every key is meant for it
   private duel: Duel | null = null
   // What is certain. Online the picture runs ahead on a guess, so points are called from here.
   private sure: Sim
@@ -129,8 +128,8 @@ export class Play {
   private place() { this.sim.players.forEach((p, i) => { const a = this.athletes[i]; if (this.m.phase === PHASE.SERVE) a.arrive(p, sceneFor(this.sim, i as 0 | 1)); else a.place(p.x, p.z) }); this.shuttle.reset(this.sim.shuttle, true); this.shuttle.shine(this.golden); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
 
   // ---- Replays ----
-  watch(clip: Clip, hold: boolean, asked = true) {
-    this.tape.play(clip); this.held = hold; this.asked = asked; this.want = 0; this.look = { yaw: 0, pitch: 0, zoom: 1 }
+  watch(clip: Clip, hold: boolean) {
+    this.tape.play(clip); this.held = hold; this.want = 0; this.look = { yaw: 0, pitch: 0, zoom: 1 }
     this.place(); this.drawn = this.m.hits; this.hooks.replay()
   }
   // The last point can be seen again until the next rally starts.
@@ -291,7 +290,7 @@ export class Play {
         if (atMatchPoint(m)) this.hooks.say(t("Match point"), "", true)
       }
       if (m.phase === PHASE.OVER) { this.sound.cheer(1); if (this.mode === "demo") this.start("demo", this.picks); else { this.hooks.over(); this.hooks.replay() } }
-      if (m.phase === PHASE.RALLY && this.tape.latest) { this.tape.latest = null; this.hooks.replay() }
+      if (m.phase === PHASE.RALLY) { this.tape.served(); if (this.tape.latest) { this.tape.latest = null; this.hooks.replay() } }
       seen.phase = m.phase
     }
   }
@@ -327,9 +326,7 @@ export class Play {
         if (this.slow > 0) { this.acc = 0; break }
       }
       if (this.mode === "match" && !this.replayed && (m.phase === PHASE.DEAD || m.phase === PHASE.OVER) && m.timer > 0.85) {
-        this.replayed = true; tape.cut(this.good, this.trick)
-        // The last point of a match waits on the result screen.
-        if (this.good && m.phase === PHASE.DEAD) this.watch(tape.latest!, false, false); else this.hooks.replay()
+        this.replayed = true; tape.cut(this.good, this.trick); this.hooks.replay()
       }
       ahead = this.acc
     }
@@ -409,14 +406,15 @@ export class Play {
   private at = new THREE.Vector3()
   private ball = new THREE.Spherical()
   private view = new View()
-  // The match camera, and the low side view of a replay.
+  // The match camera, and the view of a replay from the side: the whole court first, then low and near for the last two hits.
   camera(real: number) {
     const s = this.sim.shuttle, me = this.me, st = this.stage, t = this.tape
     if (t.clip) {
       const { yaw, pitch, zoom } = this.look, own = yaw !== 0 || pitch !== 0 || zoom !== 1
       // Low enough to keep the players clear of the controls while the shuttle is high.
-      this.at.set(0, 0.75 + Math.min(s.y, 4.5) * 0.2, s.z * 0.86)
-      this.ball.setFromVector3(this.eye.set(t.clip.side * 5.6, 1.3, 1.6 + s.z * 0.35).sub(this.at))
+      const mix = (far: number, near: number) => far + (near - far) * t.near
+      this.at.set(0, mix(1.9 + Math.max(0, s.y - 4) * 0.25, 0.75 + Math.min(s.y, 4.5) * 0.2), s.z * mix(0.12, 0.86))
+      this.ball.setFromVector3(this.eye.set(t.clip.side * mix(11 + st.back * 0.6, 5.6), mix(2.9, 1.3), mix(0.6, 1.6 + s.z * 0.35)).sub(this.at))
       this.ball.theta += yaw; this.ball.phi = Math.max(0.12, this.ball.phi - pitch); this.ball.radius *= zoom
       this.eye.setFromSpherical(this.ball).add(this.at); this.eye.y = Math.max(0.2, this.eye.y)
       this.seat(!own && t.clip.side < 0, !own && t.clip.side > 0)

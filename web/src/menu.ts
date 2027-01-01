@@ -11,12 +11,12 @@ export const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.qu
 export const $$ = <T extends HTMLElement = HTMLElement>(q: string) => [...document.querySelectorAll<T>(q)]
 const wrap = (n: number, m: number) => ((n % m) + m) % m
 
-export const CODE: Record<string, string> = { Malaysia: "MAS", China: "CHN", Indonesia: "INA", Denmark: "DEN", Japan: "JPN", "Chinese Taipei": "TPE", "South Korea": "KOR", Spain: "ESP" }
-const SHORT: Record<PlayerId, string> = { wey: "Chong Wey", dang: "Lin Dang", hidaya: "Hidaya", axelson: "Axelson", gaade: "Gaade", momoto: "Momoto", zia: "Zi Jya", yuki: "Shi Yuki", yin: "Zu Yin", yong: "Se Yong", marinn: "Marinn" }
+export const CODE: Record<string, string> = { Malaysia: "MAS", China: "CHN", Indonesia: "INA", Denmark: "DEN", Japan: "JPN", "Chinese Taipei": "TPE", "South Korea": "KOR", Spain: "ESP", Vietnam: "VIE" }
+const SHORT: Record<PlayerId, string> = { wey: "Chong Wey", dang: "Lin Dang", hidaya: "Hidaya", axelson: "Axelson", gaade: "Gaade", momoto: "Momoto", zia: "Zi Jya", yuki: "Shi Yuki", yin: "Zu Yin", yong: "Se Yong", marinn: "Marinn", shinda: "Shinda", mixy: "Độ Mixy", minh: "Tiến Minh" }
 // The shirt, for the stripe beside a name.
-export const SHIRT: Record<PlayerId, string> = { wey: "#f7cb08", dang: "#ee2a1f", hidaya: "#3a45e0", axelson: "#d3121b", gaade: "#e6c065", momoto: "#3340d8", zia: "#5277c9", yuki: "#ff4d5c", yin: "#1e8fc4", yong: "#f3f4f6", marinn: "#d21a2b" }
+export const SHIRT: Record<PlayerId, string> = { wey: "#f7cb08", dang: "#ee2a1f", hidaya: "#3a45e0", axelson: "#d3121b", gaade: "#e6c065", momoto: "#3340d8", zia: "#5277c9", yuki: "#ff4d5c", yin: "#1e8fc4", yong: "#f3f4f6", marinn: "#d21a2b", shinda: "#ec4f9a", mixy: "#35d6a4", minh: "#e5281e" }
 // Two shirts of one colour would give two equal stripes, so the rival's turns white, or blue beside a white one.
-const REDS: PlayerId[] = ["dang", "axelson", "yuki", "marinn"]
+const REDS: PlayerId[] = ["dang", "axelson", "yuki", "marinn", "minh"]
 export const stripes = (you: PlayerId, rival: PlayerId) => { const s = document.documentElement.style; s.setProperty("--kit-you", SHIRT[you]); s.setProperty("--kit-opp", you === rival || REDS.includes(you) && REDS.includes(rival) ? you === "yong" ? "#1c62d6" : "#f4f6f2" : SHIRT[rival]) }
 const STATS = [["smash", "Smash"], ["speed", "Speed"], ["net", "Net"], ["defence", "Defence"], ["backhand", "Backhand"], ["guile", "Guile"], ["stamina", "Stamina"]] as const
 const TRAITS = [["power", "Power"], ["swing", "Swing speed"], ["control", "Control"], ["touch", "Touch"], ["forgive", "Forgiveness"]] as const
@@ -139,7 +139,7 @@ export class Menu {
     const c = this.choice, p = PLAYERS[c.player], r = RACKETS[c.racket], set = (q: string, t: string) => { $(q).textContent = t }
     switch (this.screen) {
       case "home": this.focus("home", this.at.home); set("#home-sound-val", `${c.volume} / 10`); set("#home-lang", LANGS[spoken()])
-        $("#home-played").hidden = !this.played; set("#home-played", t("{0} matches played", fixed(this.played, 0))); break
+        $("#home-played").hidden = !this.played; $("#home-played").innerHTML = t("{0} matches played", `<b>${fixed(this.played, 0)}</b>`); break
       case "welcome": this.focus("welcome", this.at.welcome); set("#welcome-lang", LANGS[spoken()])
         set("#welcome-text", t(this.awaited ? "Your friend's room is waiting. Learn to play first, in about two minutes." : "Learn it on court in about two minutes.")); break
       case "howto": this.focus("howto", this.at.howto); break

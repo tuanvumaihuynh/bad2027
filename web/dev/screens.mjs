@@ -66,13 +66,10 @@ async function tour(w, h, touch) {
   await press("[data-level='0']"); await press("#setup-start"); await wait(700); await see("walkon"); await (touch ? page.touchscreen.tap(w - 33, 31) : page.keyboard.press("Enter")); await wait(700); await see("serve"); assert.equal(await ev(() => game.menu.screen), "hud", "skipping the walk-on pauses nothing")
   if (touch) await fingers()
   await run("game.play.sim.m.phase === 1 && game.play.sim.m.rally > 0"); await see("rally"); await pause(); await see("pause"); await press("[data-pause-idx='0']")
-  if (touch) {
-    // A replay that starts by itself, and a thumb that is still in the middle of the point.
-    await run("game.play.tape.latest")
-    const [on, off] = await ev(() => { const { play } = game, { tape } = play, tap = () => { for (const k of ["play", "close"]) document.querySelector(`[data-replay=${k}]`).click(); return tape.playing && !tape.paused }; play.watch(tape.latest, false, false); const down = () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
-      down(); tape.show(60); const on = tap(); down(); return [on, tap()] })
-    if (!on || off) wrong.push(`${w}x${h}: a replay that starts by itself ${on ? "cannot be closed" : "is stopped by a thumb that still plays"}`)
-  }
+  // No replay starts by itself, and the one that is asked for begins at the serve.
+  await run("game.play.canRepeat"); if (await ev(() => game.play.tape.playing)) wrong.push(`${w}x${h}: a replay started by itself`)
+  await press("#repeat"); if (!await ev(() => { const { tape } = game.play; return tape.playing && tape.clip.steps[0] && game.play.sim.m.phase === 0 })) wrong.push(`${w}x${h}: a replay does not begin at the serve`)
+  await see("replay"); await press("[data-replay=close]")
   await run("game.menu.screen === 'result'"); await see("result"); if (reports !== 1) wrong.push(`${w}x${h}: one match was reported ${reports} times`); await press("[data-res-action=clips]"); await see("highlights")
   const clip = async (n, paused, what) => { const s = await ev(() => { const { tape } = game.play; return [tape.clips.indexOf(tape.clip), tape.paused] }); if (s[0] !== n || s[1] !== paused) wrong.push(`${w}x${h} highlights after ${what}: number ${s[0] + 1}, ${s[1] ? "stopped" : "running"}`) }
   await clip(0, false, "opening"); await press("[data-replay=following]"); await clip(1, false, "next"); await press("[data-replay=previous]"); await clip(0, false, "previous")

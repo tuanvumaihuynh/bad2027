@@ -4,7 +4,7 @@ A 3D badminton game for the keyboard, and for touch on phones, made for fun and 
 
 - Focus on what is inside the court: strokes, movement, players. The hall can stay simple.
 - Played with the keyboard, and by touch on phones, on the same page. Every new feature must work with both. Two modes: a match against the computer and practice with the machine.
-- Players must be recognisable at a glance: face, hair, skin, outfit and manner. Closer is better. Names stay altered and logos are invented.
+- Players must be recognisable at a glance: face, hair, skin, outfit and manner. Closer is better. Names stay altered, except Nguyễn Tiến Minh, as the user wants, and logos are invented.
 - Women are weaker than men in some respect, never in all.
 - Never commit reference photos. They live in `ref/`, which Git ignores.
 - Everything is made in code, apart from the CC0 skeleton and hands and the CC0 recordings of squeaking shoes (`web/src/sounds`): no photo textures, downloaded models or other sound files.

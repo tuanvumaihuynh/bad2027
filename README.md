@@ -4,7 +4,7 @@
 
 BAD2027 is a 3D badminton game that runs in the browser, for the keyboard and for touch on phones. Play
 singles against the computer or a friend, or practise against a shuttle machine. There are
-11 players, each with their own look, build and strengths, and 8 rackets.
+14 players, each with their own look, build and strengths, and 8 rackets.
 
 The match runs in [Blood](https://blood-lang.org), compiled to 77 KB of
 WebAssembly. Three.js draws it. There are no animation files: strokes are posed in
@@ -180,6 +180,7 @@ In `web/src`:
 sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves, turning the back, two thumbs and the styles of the computer, some minutes
 cd web && pnpm check          # types; no text or file but actions.ts names a key; keys and thumbs play the same shots
 pnpm screens                  # every screen at 1168x730, and by touch at 844x390 and 667x375: nothing outside, cut off, too small for a finger or held down; needs Chrome, or its path in CHROME
+node dev/gaps.mjs             # builds the page and lists the frames over 30 ms after the cover lifts, then on the way into a match; `built quick` uses the last build and does not wait
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
@@ -256,7 +257,7 @@ them: `worker/src/index.ts` hints at Southeast Asia.
 Blood is pre-alpha and changes without backward compatibility. The project is
 written for 0.0.26. Players do not change ends, and there are no doubles.
 
-This is a fan-made game. Players and rackets are caricatures under altered names.
+This is a fan-made game. Players and rackets are caricatures under altered names; Nguyễn Tiến Minh alone keeps his.
 It has no connection with, or approval from, any athlete, brand or federation.
 
 ## Credits

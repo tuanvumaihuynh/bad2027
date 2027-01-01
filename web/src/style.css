@@ -263,12 +263,24 @@ kbd {
   position: absolute;
   right: calc(var(--pad-x) + var(--safe-right));
   bottom: calc(var(--pad-y) + var(--safe-bottom));
-  padding: 5px 10px;
-  background: var(--bg-plate-soft);
-  font-size: 13px;
-  font-weight: 540;
+  padding: 10px 18px 12px;
+  background: var(--bg-plate);
+  border-right: 4px solid var(--accent);
+  font-size: 16px;
+  font-weight: 640;
+  text-align: right;
+  color: var(--ink);
+}
+
+.home-played b {
+  display: block;
+  font-size: 40px;
+  font-weight: 860;
+  font-stretch: 118%;
+  line-height: 1;
+  letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-dim);
+  color: var(--accent);
 }
 
 .hint-gap {
@@ -734,6 +746,7 @@ kbd {
 
 .confirm-chip {
   padding: 9px 14px;
+  white-space: nowrap;
   background: var(--accent);
   color: var(--ink-dark);
   border-radius: var(--cut);
@@ -962,7 +975,7 @@ kbd {
 .matchup-info strong {
   font-size: 17px;
   font-weight: 800;
-  font-stretch: 96%;
+  font-stretch: 88%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -974,6 +987,11 @@ kbd {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Friends see their own names above, so the player and the racket share this line: a long pair takes two. */
+#screen-lobby .matchup-sub {
+  white-space: normal;
 }
 
 .matchup-vs {
@@ -1764,6 +1782,7 @@ body:has(#replay:not([hidden])) .keys {
     display: flex;
     align-items: baseline;
     gap: 6px;
+    white-space: nowrap;
   }
 
   #player-dossier .bio-grid dt {
@@ -1780,7 +1799,7 @@ body:has(#replay:not([hidden])) .keys {
     top: auto;
     bottom: calc(var(--faces) + 12px);
     transform: none;
-    max-height: max(50vh, 100vh - var(--faces) - 200px);
+    max-height: max(50vh, 100vh - var(--faces) - 150px);
   }
 
   #racket-dossier {
@@ -2677,6 +2696,18 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
     font-size: 24px;
   }
 
+  /* Under the menu there is room for one line. */
+  .home-played {
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+
+  .home-played b {
+    display: inline;
+    margin-right: 2px;
+    font-size: 24px;
+  }
+
   /* Home: the modes on the left, the rest beside them. */
   .home-column {
     width: min(620px, 100%);
@@ -2840,11 +2871,11 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
 
   .dossier-name {
     margin-top: 0;
-    font-size: 21px;
+    font-size: clamp(17px, 2.75vw, 21px);
   }
 
   .dossier-line {
-    margin-top: 2px;
+    margin-top: 5px;
     font-size: 13px;
     min-height: 0;
   }
@@ -3019,6 +3050,7 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   .sb-name {
     padding-left: 8px;
     font-size: 13px;
+    font-stretch: 88%;
   }
 
   .sb-pts {

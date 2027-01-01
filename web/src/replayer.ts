@@ -1,7 +1,6 @@
 // The controls of a replay, by action and by mouse: stop it, go through it step by
 // step, look around and save a picture.
 import type { Action } from "./actions"
-import type { Device } from "./device"
 import { $, $$, type Screen } from "./menu"
 import type { Play } from "./play"
 import type { Stroke } from "./sim"
@@ -15,20 +14,18 @@ const TURNS: Partial<Record<Action, [number, number, number]>> = { turnLeft: [16
 export class Replayer {
   private at = 0      // the highlight on screen
   private stirred = 0
-  private astray = false   // the finger on the glass came down for the match, just as a replay started by itself
   private bar = $("#replay")
   private range = $<HTMLInputElement>("#replay-at")
 
-  constructor(device: Device, private play: Play, private stage: Stage, private names: Record<Stroke, Key>, private screen: () => Screen, private leave: () => void) {
+  constructor(private play: Play, private stage: Stage, private names: Record<Stroke, Key>, private screen: () => Screen, private leave: () => void) {
     for (const b of $$("[data-replay]")) b.onclick = () => this.act(b.dataset.replay as Action)
     $("#repeat").onclick = () => this.repeat()
-    this.range.oninput = () => { if (this.astray) return; play.pauseReplay(true); play.seek(Number(this.range.value)); this.draw() }
-    addEventListener("pointerdown", () => { this.astray = device.touch && play.tape.playing && this.early }, { capture: true, passive: true })
+    this.range.oninput = () => { play.pauseReplay(true); play.seek(Number(this.range.value)); this.draw() }
     // The picture itself: a click stops it, a drag turns it.
     const view = $("#view")
     let moved = 0
     view.onpointerdown = e => { if (play.tape.playing && !e.button) { moved = 0; view.setPointerCapture(e.pointerId) } }
-    view.onpointermove = e => { if (!this.astray && view.hasPointerCapture(e.pointerId)) { moved += Math.abs(e.movementX) + Math.abs(e.movementY); if (moved > 4) play.turn(e.movementX, e.movementY, 0) } }
+    view.onpointermove = e => { if (view.hasPointerCapture(e.pointerId)) { moved += Math.abs(e.movementX) + Math.abs(e.movementY); if (moved > 4) play.turn(e.movementX, e.movementY, 0) } }
     view.onpointerup = e => { if (view.hasPointerCapture(e.pointerId) && moved <= 4) this.act("play") }
     view.addEventListener("wheel", e => { if (play.tape.playing) play.turn(0, 0, e.deltaY) }, { passive: true })
     for (const kind of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(kind, () => { this.stirred = performance.now() }, { passive: true })
@@ -39,16 +36,10 @@ export class Replayer {
   open(at = 0) { this.at = at; this.play.watch(this.play.tape.clips[at], true) }
   repeat() { if (this.play.canRepeat) this.play.watch(this.play.tape.latest!, false) }
 
-  /** A replay has just started by itself, and the player may still be in the middle of the point. */
-  private get early() { const { asked, tape } = this.play; return !(asked || tape.paused || tape.place > 40) }
-
   /** Returns false for what is not meant for the replay. Only a key gives `again`: whether it is held down and repeats. */
   act(what: Action, again?: boolean): boolean {
     const { play } = this, { clips, paused } = play.tape, turn = TURNS[what], step = what === "stepBack" || what === "stepOn"
     if (what === "pause") return false
-    // Someone still running does not mean to stop it or turn it.
-    if (this.early && again !== undefined && (turn || step)) return true
-    if (this.astray && again === undefined) return true
     if (turn) { play.turn(...turn); return true }
     if (again && !(paused && step) && what !== "rewind") return true
     if (what === "play") play.pauseReplay()

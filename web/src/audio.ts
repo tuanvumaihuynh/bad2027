@@ -38,7 +38,8 @@ const vary = (by: number) => 1 + (Math.random() * 2 - 1) * by
 const SCALE = [0, 2, 4, 7, 9]   // semitones: every clean hit in a row rings one step higher, for two octaves
 
 export class Sound {
-  private c: AudioContext | null = null
+  private c: AudioContext | null = null      // null until someone has pressed something
+  private made: AudioContext | null = null
   private out!: GainNode
   private noise!: AudioBuffer
   private crowd!: GainNode
@@ -48,9 +49,15 @@ export class Sound {
   private last: Cut[] = []   // the squeaks heard last, which wait for their next turn
   volume = 0.8
 
+  /** Lets the sound be heard, which browsers allow only once someone has pressed something. */
   start() {
-    if (this.c) { void this.c.resume(); return }
-    const c = this.c = new AudioContext()
+    if (!this.c) { this.prepare(); this.c = this.made!; this.out.gain.value = this.volume }
+    void this.c.resume()
+  }
+  /** Builds the hall's sound ahead. It takes a moment, which would show at the first press. */
+  prepare() {
+    if (this.made) return
+    const c = this.made = new AudioContext()
     const comp = new DynamicsCompressorNode(c, { threshold: -14, ratio: 5 })
     this.out = new GainNode(c, { gain: this.volume })
     // The compressor lets the first milliseconds of a crack through, so a soft
