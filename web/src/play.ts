@@ -26,7 +26,7 @@ export interface Pick { player: PlayerId, racket: RacketId, name?: string }   //
 export type Tone = "" | "good" | "bad"
 export interface Hooks {
   say(text: string, tone: Tone, small: boolean): void
-  speed(kmh: number, stroke: Stroke, mine: boolean, counter: boolean): void
+  speed(kmh: number, mine: boolean): void
   board(): void
   over(): void
   replay(): void   // a replay began or ended
@@ -210,18 +210,16 @@ export class Play {
       this.timed = isClean(m, me); this.row = this.run.upTo(m.hits)
       if (this.timed) { this.sound.sweet(st, s.x, this.row); if (!hard) this.slow *= 1.5; this.stage.punch = hard ? 1.6 : 0.5 }
     }
-    if (this.mode !== "demo" && (mine || !practice)) this.hooks.speed(m.last_speed * 3.6, st, mine, m.counter > 0.5)
-    if (mine && this.mode !== "demo") {
-      if (m.served < 0.5) {
-        const late = me.grade, stood = me.err > 0.45, back = me.backhand > 0.5, ms = Math.round(Math.abs(late) * 1000)
-        const off = Math.abs(late) > m.clean ? (practice ? t(late > 0 ? "Late by {0} ms" : "Early by {0} ms", ms) : t(late > 0 ? "Late" : "Early")) + (back ? `, ${t("backhand")}` : "") : ""
-        // Nothing to time: a raised racket blocked by itself. Only one let go on time is praised.
-        if (me.save > 0) this.hooks.say(t(FEATS[this.feat]), "good", true)
-        else if (this.fooled === m.hits) this.hooks.say(t("Nice feint!"), "good", true)
-        else if (m.clean === 0) this.hooks.say(m.guard < 0 ? this.praise("Perfect block") : t(stood ? "Stretched" : "Block"), m.guard < 0 ? "good" : stood ? "bad" : "", true)
-        else if (off || stood) this.hooks.say(off ? off + (stood ? `, ${t("badly placed")}` : "") : t("Badly placed"), "bad", true)
-        else this.hooks.say(this.praise(back ? "Perfect backhand" : "Perfect"), "good", true)
-      }
+    if (st === "smash" && this.mode !== "demo" && (mine || !practice)) this.hooks.speed(m.last_speed * 3.6, mine)
+    // How a shot was hit is told in practice only. In a match a clean one is heard and felt, and nothing covers the court.
+    if (mine && practice && m.served < 0.5) {
+      const late = me.grade, stood = me.err > 0.45, back = me.backhand > 0.5, ms = Math.round(Math.abs(late) * 1000)
+      const off = Math.abs(late) > m.clean ? t(late > 0 ? "Late by {0} ms" : "Early by {0} ms", ms) + (back ? `, ${t("backhand")}` : "") : ""
+      // Nothing to time: a raised racket blocked by itself. Only one let go on time is praised.
+      if (me.save > 0) this.hooks.say(t(FEATS[this.feat]), "good", true)
+      else if (m.clean === 0) this.hooks.say(m.guard < 0 ? this.praise("Perfect block") : t(stood ? "Stretched" : "Block"), m.guard < 0 ? "good" : stood ? "bad" : "", true)
+      else if (off || stood) this.hooks.say(off ? off + (stood ? `, ${t("badly placed")}` : "") : t("Badly placed"), "bad", true)
+      else this.hooks.say(this.praise(back ? "Perfect backhand" : "Perfect"), "good", true)
     }
     if (mine) { this.by = this.key; this.key = 0 }
     this.seen.mine = mine
@@ -275,7 +273,7 @@ export class Play {
     this.run.settle(this.sure.m, this.sure.players[0])
     if (is("hit")) this.struck()
     if (is("net")) { this.sound.net(sim.shuttle.vy > 0, sim.shuttle.x); this.stage.arena.shakeNet(sim.shuttle.x, 0.10) }
-    if (is("whiff")) { this.sound.swish(0.6, this.me.x); if (this.mode !== "demo" && m.hitter === 1) this.hooks.say(t("Missed"), "bad", true) }
+    if (is("whiff")) { this.sound.swish(0.6, this.me.x); if (this.mode === "practice" && m.hitter === 1) this.hooks.say(t("Missed"), "bad", true) }
     this.points()
     const locked = this.mode !== "demo" && m.lock > 0.5 && this.me.hold > 0
     if (locked && !seen.locked) this.sound.click()

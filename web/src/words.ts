@@ -9,7 +9,6 @@ export const VI = {
   "Match": "Thi đấu", "1v1 against computer": "1 đấu 1 với máy", "Play a friend": "Đấu với bạn", "1v1 online, by link": "Online, gửi link là vào",
   "Practice": "Tập luyện", "Shuttle machine and targets": "Máy bắn cầu và điểm ngắm", "Sound": "Âm thanh", "How to play": "Cách chơi", "Controls": "Điều khiển", "Language": "Ngôn ngữ",
   "{rows} move": "{rows} di chuyển", "or": "hoặc", "{okOr} confirm": "{okOr} chọn", "{sides} switch": "{sides} đổi", "{back} back": "{back} quay lại", "{rows} row": "{rows} chọn dòng", "{sides} adjust": "{sides} chỉnh",
-  "A fan-made game with altered names. No connection with any athlete, brand or federation.": "Game do người hâm mộ làm, tên đã được đổi. Không liên quan đến vận động viên, thương hiệu hay liên đoàn nào.",
   "Turn your phone": "Xoay ngang điện thoại", "The court needs the wide side. If nothing turns, switch off the rotation lock.": "Sân cần màn hình ngang. Nếu xoay mà không đổi, hãy tắt khoá xoay màn hình.", "Full screen": "Toàn màn hình",
   // What the thumbs play with. The names in capitals are on the buttons.
   "DROP": "BỎ NHỎ", "CLEAR": "PHÔNG", "SMASH": "ĐẬP", "JUMP": "NHẢY", "the left stick": "cần trái", "a drag": "thao tác kéo", "a drag up": "thao tác kéo lên", "the left stick up": "cần trái đẩy lên", "Pressing nothing": "Đừng bấm gì", "here": "vào đây",
@@ -32,7 +31,7 @@ export const VI = {
   "Let go": "Thả tay", "When the closing ring meets the circle. That is the whole timing.": "Khi vòng thu nhỏ chạm vào vòng tròn. Canh đúng lúc đó là được.",
   "Jump, for a steeper smash. With {drop} it makes a chop: a fast sliced drop that looks like a smash until the hit.": "Nhảy, để đập cắm hơn. Nhảy rồi đánh {drop} thì thành chặt cầu: bỏ nhỏ nhanh, trông y như đập cho tới lúc chạm cầu.", "Leave a shuttle that is flying out.": "Bỏ quả cầu sắp ra ngoài.",
   "Put a thumb down anywhere on the left to run. Hold a shot with the other, drag it to where the shuttle should go and let go to hit. {jump} waits for its moment: tap it before the shot or while you hold it.": "Đặt ngón cái vào bất kỳ đâu bên trái để chạy. Ngón kia giữ nút đánh, kéo về phía muốn cầu rơi rồi thả để đánh. {jump} tự canh đúng lúc: chạm trước khi đánh hoặc trong lúc giữ nút đánh.",
-  "The bar at your feet is stamina. Long rallies drain it: tired players run slower, hit softer and miss more.": "Thanh dưới chân là thể lực. Đánh bền sẽ tụt dần: mệt thì chạy chậm, đánh nhẹ và dễ hỏng hơn.",
+  "The bar at your feet is your breath: smashes, jumps and sprints drain it, a high clear or lift buys time to get it back. The thin bar under it is your strength for the whole match, and hardly comes back. Tired players run slower, hit softer and miss more.": "Thanh dưới chân là hơi: đập, nhảy và chạy nước rút thì tụt nhanh, phông hay hất cầu cao thì có thời gian thở lại. Thanh mảnh bên dưới là sức cho cả trận, gần như không hồi. Mệt thì chạy chậm, đánh nhẹ và dễ hỏng hơn.",
   "Arrow keys work too. {pause} pauses.": "Dùng phím mũi tên cũng được. {pause} để tạm dừng.", "Back": "Quay lại", "Start the lesson": "Vào bài học",
 
   // Choosing
@@ -68,10 +67,10 @@ export const VI = {
   "on target": "trúng đích", "on target, best run {0}": "trúng đích, liên tiếp {0}", "Speed {0}%": "Tốc độ {0}%", "Mixed": "Trộn", "High": "Cầu cao", "Short": "Cầu ngắn", "Flat": "Cầu tạt",
   "Middle": "Giữa", "Body": "Vào người", "Lines": "Sát biên", "{feed5} again: next place": "Bấm {feed5} nữa để đổi chỗ", "Faster after every {0} in a row": "Cứ {0} quả liền là nhanh hơn", "saved": "đỡ được", "in a row": "liên tiếp", "best run": "kỷ lục", "next km/h": "km/h tới",
   "Saved": "Đỡ được", "Not saved": "Không đỡ được", "faster": "nhanh hơn", "after {0} in a row": "sau {0} quả liên tiếp",
-  "Rally": "Đường cầu", "Shots cost more": "Tốn sức hơn", "You, {0}": "Bạn, {0}",
+  "Rally": "Đường cầu", "You, {0}": "Bạn, {0}",
   "High serve": "Giao cao", "Short serve": "Giao ngắn", "Clear": "Phông cầu", "Drop": "Bỏ nhỏ", "Chop": "Chặt cầu", "Drive": "Tạt cầu", "Net shot": "Gài lưới", "Lift": "Hất cầu", "Block": "Đỡ cầu", "Net kill": "Chụp lưới", "Counter-drive": "Phản tạt",
   "Into the net": "Vướng lưới", "Service fault": "Lỗi giao cầu", "Out, {0} cm wide": "Ra biên dọc {0} cm", "Out, {0} cm long": "Ra biên ngang {0} cm", "In": "Trong sân",
-  "Late": "Trễ", "Early": "Sớm", "Late by {0} ms": "Trễ {0} ms", "Early by {0} ms": "Sớm {0} ms", "backhand": "trái tay", "Badly placed": "Đứng sai chỗ", "badly placed": "đứng sai chỗ", "Stretched": "Với quá xa",
+  "Late by {0} ms": "Trễ {0} ms", "Early by {0} ms": "Sớm {0} ms", "backhand": "trái tay", "Badly placed": "Đứng sai chỗ", "badly placed": "đứng sai chỗ", "Stretched": "Với quá xa",
   "Perfect": "Hoàn hảo", "Perfect backhand": "Trái tay hoàn hảo", "Backhand {0}": "{0} trái tay", "Perfect block": "Đỡ hoàn hảo", "Missed": "Đánh hụt", "On target": "Trúng đích", "Match point": "Điểm quyết định", "Nice feint!": "Lừa đẹp!",
   "Dive": "Bay người", "Between the legs": "Qua háng", "Behind the back": "Sau lưng", "What a dive!": "Bay người cứu cầu!", "Between the legs!": "Đánh qua háng!", "Behind the back!": "Đánh sau lưng!",
   "Just out of reach? Keep running at it with a shot held: you may still save it": "Cầu hơi quá tầm? Cứ giữ cú đánh và chạy tới: vẫn có thể cứu được",
@@ -90,7 +89,7 @@ export const VI = {
   "Same timing, with {smash}, while the shuttle is high. {jump} first makes you jump.": "Canh y như vậy, với {smash}, lúc cầu còn cao. Bấm {jump} trước để nhảy đập.",
   "Fool them": "Đánh lừa", "Hold {smash} as for a smash. Just as the white ring meets the circle, press {drop}: it drops instead. Changing later fools better, sooner is safer.": "Giữ {smash} như sắp đập. Đúng lúc vòng trắng chạm vòng tròn thì bấm {drop}: cầu thành bỏ nhỏ. Đổi càng trễ càng dễ lừa, đổi sớm thì chắc hơn.",
   "Block a smash": "Đỡ cú đập", "Now it comes fast. Run into the ring and hold {drop}. The racket blocks by itself, best in the middle.": "Giờ cầu tới rất nhanh. Chạy vào vòng và giữ {drop}. Vợt sẽ tự đỡ, đứng giữa vòng là tốt nhất.",
-  "You are ready": "Sẵn sàng rồi", "In a match, {drop} serves short and {clear} serves high, onto the marks. Move them with {aim}. Win a rally, win a point. The bar at your feet is stamina: it runs down in long rallies.": "Khi vào trận, {drop} giao cầu ngắn, {clear} giao cầu cao, rơi đúng dấu ngắm. Chỉnh dấu bằng {aim}. Thắng một đường cầu được một điểm. Thanh dưới chân là thể lực, đánh bền sẽ tụt dần.",
+  "You are ready": "Sẵn sàng rồi", "In a match, {drop} serves short and {clear} serves high, onto the marks. Move them with {aim}. Win a rally, win a point. The bar at your feet is your breath for the rally, the thin one under it your strength for the match.": "Khi vào trận, {drop} giao cầu ngắn, {clear} giao cầu cao, rơi đúng dấu ngắm. Chỉnh dấu bằng {aim}. Thắng một đường cầu được một điểm. Thanh dưới chân là hơi trong đường cầu, thanh mảnh bên dưới là sức cho cả trận.",
   "Skip this step": "Bỏ qua bước này", "Go on": "Tiếp tục", "Skip the lesson": "Bỏ qua bài học",
 
   // Pause and result

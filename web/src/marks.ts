@@ -1,7 +1,7 @@
 // Marks on the floor: where to stand, when to let go, where the shot will go,
-// and in practice the target to hit. Bars at the players' feet show stamina.
+// and in practice the target to hit. Two bars at the players' feet show stamina: for the rally, and thin under it for the match.
 import * as THREE from "three"
-import { RING, STROKES, type MatchState, type PlayerState, type Sim, type Stroke } from "./sim"
+import { brim, LOW_TANK, RING, STROKES, type MatchState, type PlayerState, type Sim, type Stroke } from "./sim"
 import type { Move } from "./actions"
 import { nameOf } from "./words"
 
@@ -118,7 +118,7 @@ export class Marks {
 }
 
 // Bars of a fixed size on the screen: stamina at each player's feet.
-const PAD = 2, STAM = [74, 8], ROOM = 12   // pixels: the rim and the size of a bar, and how far round the shuttle it lets it through
+const PAD = 2, STAM = [74, 8], TANK = [74, 7], ROOM = 12   // pixels: the rim and the size of a bar, and how far round the shuttle it lets it through
 /** How much smaller things in pixels are on a low window, where the players are smaller too: 1 from a height of 730 up. */
 export const shrunk = () => Math.min(1, innerHeight / 730)
 // The width, height and rim of a bar. It gets thinner more slowly than shorter, and ends on whole pixels of the picture.
@@ -152,12 +152,13 @@ void main() {
 }`
 type Bar = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
 const srgb = (hex: number) => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace)   // the shader writes screen colours
-const FRESH = srgb(0x5dff9b), TIRED = srgb(0xffb03a), SPENT = srgb(0xff5a45)
+const MATCH = srgb(0xd6ecff), FRESH = srgb(0x5dff9b), TIRED = srgb(0xffb03a), SPENT = srgb(0xff5a45)
 
 export class Bars {
   private view = new THREE.Vector2()
   private shuttle = new THREE.Vector3()
   private stam: Bar[]
+  private tank: Bar[]
 
   constructor(scene: THREE.Object3D) {
     const bar = (): Bar => {
@@ -169,6 +170,7 @@ export class Bars {
       o.frustumCulled = false; o.renderOrder = 2; o.visible = false; scene.add(o); return o
     }
     this.stam = [bar(), bar()]
+    this.tank = [bar(), bar()]
   }
 
   /** Pixels from the feet up to the stamina bar. */
@@ -177,13 +179,18 @@ export class Bars {
   update(players: readonly PlayerState[], shuttle: THREE.Vector3, count: number, on: boolean, ratio: number) {
     this.view.set(innerWidth, innerHeight); this.shuttle.copy(shuttle)
     this.stam.forEach((b, i) => {
-      b.visible = on && i < count
+      const t = this.tank[i], v = t.material.uniforms
+      b.visible = t.visible = on && i < count
       if (!b.visible) return
       const p = players[i], u = b.material.uniforms
-      b.position.set(p.x, 0, p.z)
-      const k = shrunk(), [w, h, pad] = sized(STAM, ratio)
-      u.uSize.value.set(w, h); u.uShift.value.set(0, this.shift(i)); u.uPad.value = pad; u.uRoom.value = ROOM * k; u.uGrid.value = k === 1 ? 1 : ratio
-      u.uFill.value = p.stam; u.uCap.value = p.cap
+      const k = shrunk(), [w, h, pad] = sized(STAM, ratio), [, thin] = sized(TANK, ratio), y = this.shift(i)
+      // The thin one goes right under the other, sharing its rim.
+      for (const [o, size, down] of [[b, h, 0], [t, thin, (h + thin) / 2 - pad]] as const) {
+        const u = o.material.uniforms
+        o.position.set(p.x, 0, p.z); u.uSize.value.set(w, size); u.uShift.value.set(0, y - down); u.uPad.value = pad; u.uRoom.value = ROOM * k; u.uGrid.value = k === 1 ? 1 : ratio
+      }
+      u.uFill.value = p.stam; u.uCap.value = brim(p)
+      v.uFill.value = v.uCap.value = p.tank; v.uColor.value = p.tank > LOW_TANK / 2 ? MATCH : TIRED
       u.uColor.value = p.stam > 0.5 ? FRESH : p.stam > 0.25 ? TIRED : SPENT
     })
   }

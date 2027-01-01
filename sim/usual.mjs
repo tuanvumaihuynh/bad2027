@@ -42,7 +42,7 @@ const job = jobOf(import.meta.url), PARTS = 5
 const pc = (a, b) => (b ? Math.round(a/b*100) + "%" : "-").padStart(4)
 export function measure(level, count, player = usual, from = 0) {
   const ids = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m")
-  const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, cap: 0, counters: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0, high: 0, back: 0, corner: 0, cornered: 0, wrong: 0, swings: 0, misnamed: 0 }
+  const r = { wins: 0, points: 0, total: 0, soft: 0, softIn: 0, softNet: 0, softOut: 0, softKilled: 0, softWon: 0, smash: 0, smashWon: 0, smashWeak: 0, best: 0, bestWon: 0, bestWeak: 0, stam: 0, tank: 0, counters: 0, faced: 0, met: 0, longest: 0, long: 0, longStam: 0, high: 0, back: 0, corner: 0, cornered: 0, wrong: 0, swings: 0, misnamed: 0 }
   const also = attacks()
   for (let g = from; g < from + count; g++) {
     let hits = 0, last = null, shown = 0
@@ -75,7 +75,7 @@ export function measure(level, count, player = usual, from = 0) {
           last = ["smash", "kill"].includes(st) ? (r.faced++, { kind: "faced" }) : null
         }
       },
-      point() { also.point(); settle(m.winner === 0); last = null; r.stam += p.stam; r.cap += p.cap; r.total++; r.points += m.winner === 0; r.longest = Math.max(r.longest, m.rally); if (m.rally >= 15) { r.long++; r.longStam += p.stam } },
+      point() { also.point(); settle(m.winner === 0); last = null; r.stam += p.stam; r.tank += p.tank; r.total++; r.points += m.winner === 0; r.longest = Math.max(r.longest, m.rally); if (m.rally >= 15) { r.long++; r.longStam += p.stam } },
     }
     r.wins += play(87 + 47*g, level, player(325 + 123*g), [ids[g % ids.length], ids[(g*3 + 1 + Math.floor(g/8)) % ids.length]], watch)
     also.over()
@@ -83,7 +83,7 @@ export function measure(level, count, player = usual, from = 0) {
   r.attacks = also.r
   return r
 }
-export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) cap ${(r.cap/r.total).toFixed(2)} longest ${r.longest} | overhead backhands ${pc(r.back, r.high)}, in the corner ${pc(r.cornered, r.corner)} of ${r.corner} | misnamed ${r.misnamed} of ${r.swings}`
+export const line = r => `points ${pc(r.points, r.total)} | J in ${pc(r.softIn, r.soft)} net ${pc(r.softNet, r.soft)} out ${pc(r.softOut, r.soft)} attacked ${pc(r.softKilled, r.soft)} won ${pc(r.softWon, r.soft)} | smash won ${pc(r.smashWon, r.smash)} weak reply ${pc(r.smashWeak, r.smash)}, good ones ${pc(r.bestWon, r.best)} ${pc(r.bestWeak, r.best)} (${r.best}/${r.smash}) | smashes met ${pc(r.met, r.faced)} of ${r.faced} | its counters ${r.counters} | stamina ${(r.stam/r.total).toFixed(2)}, after 15+ ${(r.longStam/r.long).toFixed(2)} (${r.long}) tank ${(r.tank/r.total).toFixed(2)} longest ${r.longest} | overhead backhands ${pc(r.back, r.high)}, in the corner ${pc(r.cornered, r.corner)} of ${r.corner} | misnamed ${r.misnamed} of ${r.swings}`
 if (job) done(measure(job.level, job.n, usual, job.from))
 else if (import.meta.main) {
   const count = Number(process.argv[2] || 300), jobs = SKILL.flatMap((_, level) => Array.from({ length: PARTS }, (_, i) => ({ level, ...part(count, PARTS, i) }))), got = await pool(import.meta.url, jobs)

@@ -125,15 +125,6 @@ kbd {
   padding: var(--pad-y) clamp(28px, 6vw, 96px);
 }
 
-.fan-note {
-  margin-top: 8px;
-  padding: 8px 14px;
-  background: var(--bg-plate-soft);
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--ink-dim);
-}
-
 .home-column {
   width: min(412px, 100%);
 }
@@ -1235,20 +1226,6 @@ kbd {
   font-weight: 840;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-}
-
-.rally-dock em {
-  margin-left: auto;
-  font-style: normal;
-}
-
-.rally-dock.is-long {
-  border-left-color: var(--accent);
-}
-
-.rally-dock.is-long strong,
-.rally-dock.is-long em {
-  color: var(--accent);
 }
 
 /* ---- The lesson, and the keys beside the court ---- */
@@ -2569,11 +2546,6 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
 
   .mode-note {
     font-size: 13px;
-  }
-
-  .fan-note {
-    padding: 5px 10px;
-    font-size: 11px;
   }
 
   /* Panels with a list of choices: two of them side by side. */

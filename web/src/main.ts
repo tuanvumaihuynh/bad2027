@@ -18,7 +18,7 @@ import { Pads } from "./pads"
 import { PLAYER_IDS, PLAYERS, RACKETS, type PlayerId } from "./roster"
 import { Replayer } from "./replayer"
 import { Showcase } from "./showcase"
-import { LONG, NONE, PHASE, PLACES, RISE, Sim, SMASHES, type Stroke } from "./sim"
+import { NONE, PHASE, PLACES, RISE, Sim, SMASHES, type Stroke } from "./sim"
 import { Stage } from "./stage"
 import { WalkOn } from "./walkon"
 import { capOf, rich, speak, spoken, t, type Key } from "./words"
@@ -69,8 +69,8 @@ function board() {
 const NAMES: Record<Stroke, Key> = { [NONE]: "None", serveHigh: "High serve", serveShort: "Short serve", clear: "Clear", drop: "Drop", smash: "Smash", drive: "Drive", net: "Net shot", lift: "Lift", block: "Block", kill: "Net kill", chop: "Chop" }
 const play: Play = new Play(sim, stage, cast, sound, input, {
   say, board,
-  speed(kmh, stroke, mine, counter) {
-    $("#hud-speed-val").textContent = String(Math.round(kmh)); $("#hud-speed-label").textContent = t(counter ? "Counter-drive" : NAMES[stroke])
+  speed(kmh, mine) {
+    $("#hud-speed-val").textContent = String(Math.round(kmh))
     $("#hud-speed").classList.toggle("is-rival", !mine); $("#hud-speed").classList.add("is-visible"); speedFor = 1.6
   },
   replay() { replayer.draw() },
@@ -330,7 +330,6 @@ function tick(real: number) {
   else if (play.mode !== "practice") {
     if (m.rally !== rally) {
       rally = m.rally; $("#hud-rally-val").textContent = String(rally)
-      const long = rally >= LONG - 1; $("#hud-rally").classList.toggle("is-long", long); $("#hud-rally-note").hidden = !long
     }
     // A few reminders between the first points. A replay goes through the phases again and counts for none.
     if (m.phase !== phase && !play.tape.playing && !online.waiting) {

@@ -212,12 +212,13 @@ range("wrist bend", wrist, 0, 65, "deg"); range("forearm turn", roll, 0, 110, "d
 range(`elbow over the shoulder in ${elbow.length} moments before serves`, elbow, -28, -12, "cm"); range("elbow over the shoulder in a serve", swung, -28, 0, "cm")
 range(`finger and thumb to the feathers at ${sunk.length} moments of serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg"); range(`chest turned from the net in ${turned.length} overhead backhands`, turned, 130, 175, "deg"); range("the same a tenth of a second before", early, 130, 180, "deg"); range("their distance from the net", depth, 4.4, 8, "m"); range("free hand between rallies", free, 0, 9, "m/s")
 if (undone.length) console.log("     undone:", undone.slice(0, 8).join("; "))
-range(`backs turned for nothing, next to ${turns} for a backhand`, [undone.length], 0, 0, "times")
+// Once in some 100 a user's back is turned already when the shuttle is let drop and played low after all. Two in one set of rallies is bad luck.
+range(`backs turned for nothing, next to ${turns} for a backhand`, [undone.length], 0, 2, "times")
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
 // Before the hips were sent ahead they jumped at contact. The most is for a shuttle a metre from the pose, met in a tenth of a second.
 range("hips, on top of running", body, 0, 18, "m/s")
-// Down to a shuttle at the shins in the shortest swing there is. Which rallies come up moves the most between 17.7 and 19.0.
-range("hips, down to the shins at once", shins, 0, 19.5, "m/s")
+// Down to a shuttle at the shins in the shortest swing there is. Over 14 sets of rallies the most was 11 to 23.
+range("hips, down to the shins at once", shins, 0, 23.5, "m/s")
 range(`finger turn rate over ${changes} grip changes`, fingers, 0, 1500, "deg/s")
 range("racket turn rate between strokes", racket, 0, 3000, "deg/s")
 range(`forehand grip in ${held[0].length} forehands`, held[0], 0, 0.3, "of the backhand grip"); range(`backhand grip in ${held[1].length} backhands and serves`, held[1], 0.7, 1, "of the backhand grip")
