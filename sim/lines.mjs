@@ -57,7 +57,7 @@ function games(level, n, player, even, from = 0) {
   const mix = {}; let wins = 0, hits = 0, all = 0
   const watch = { reset() { hits = 0 }, point() {}, observe() { if (m.hits === hits) return; hits = m.hits; if (m.hitter && !m.served) { const st = STROKES[m.last_stroke]; mix[st] = (mix[st] || 0) + 1; all++ } } }
   for (let g = from; g < from + n; g++) wins += play(87 + 47*g, level, player(325 + 123*g), [MEN[g % MEN.length], MEN[(even ? Math.floor(g/MEN.length) : g*3 + 1 + Math.floor(g/8)) % MEN.length]], watch)
-  return { won: wins/n, drives: mix.drive/all, high: (mix.lift + mix.clear)/all }
+  return { wins, won: wins/n, drives: mix.drive/all, high: (mix.lift + mix.clear)/all }
 }
 
 const USERS = { liner, jumper, clearer }
@@ -89,6 +89,7 @@ else {
 
   const [pro, proUp, aceUp, only, ...parts] = await matches, ace = total(parts)
   for (const k in ace) ace[k] /= SPLIT
+  ace.won = total(parts).wins/2000   // whole matches: a sum of shares can land just below the limit
   for (const [name, r, up, lo, hi] of [["Pro", pro, proUp, .6, .9], ["Ace", ace, aceUp, .18, .45]]) {
     console.log(name, `loses ${pc(r.won)} of its matches to smashes at the lines, ${pc(up.won)} to jump smashes; it drives ${pc(r.drives)} and lifts or clears ${pc(r.high)}`)
     assert(r.won >= lo && r.won <= hi, `smashing at the lines wins ${pc(r.won)} at ${name}`)
