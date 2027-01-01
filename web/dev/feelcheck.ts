@@ -77,11 +77,11 @@ const draw = (s: Shuttle) => {
   return s.cork.angleTo(v.set(b.vx, b.vy, b.vz))
 }
 sim.init({ seed: 7, level: 1, style: 0, target: 11, need: 1 })
-const shuttle = new Shuttle(new THREE.Group()), states: Float64Array[] = []
+const shuttle = new Shuttle(new THREE.Group())
 let since = 1, hits = 0, turned = 0, serves = 0
 for (let i = 0; i < 120 * 150; i++) {
   const nets = m.nets
-  sim.auto(); states.push(sim.raw().slice())
+  sim.auto()
   if (nets !== m.nets) since = -9   // the tape turns a shuttle in its own way
   if (m.hits !== hits) { hits = m.hits; since = 0 } else since += STEP
   if (m.phase === PHASE.SERVE && m.timer < STEP * 1.5) shuttle.reset(sim.shuttle, true)   // as at the end of a replay
@@ -95,20 +95,40 @@ for (let i = 0; i < 120 * 150; i++) {
 }
 assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${turned} of ${hits} hits`)
 
-// ---- A replay slows down round the hit, and is no longer than it was ----
+// ---- A replay shows the whole point from just before the serve, as it was played until its last two hits, which are slow ----
 {
-  const tape = new Tape(sim), read = (i: number) => { sim.restore(states[i]); return { phase: m.phase, hits: m.hits } }
-  // A point that ends less than a second after its last hit, so that the hit is on the tape.
-  const end = states.findIndex((_, i) => i > 300 && read(i).phase === PHASE.DEAD && read(i).hits > read(i - 110).hits) + 100
-  tape.play({ steps: states.slice(end - 250, end), side: 1, stroke: "smash", kmh: 0, shots: 9, good: true, trick: "", score: [1, 0] })
-  let real = 0, at = 0, seenHits = m.hits, before = sim.raw().slice(0, 3), slowest = 1
-  while (tape.step(1 / 60) >= 0) {
-    real += 1 / 60; at = Math.max(at, tape.rate); slowest = Math.min(slowest, tape.rate)
-    if (m.hits !== seenHits) { seenHits = m.hits; assert(tape.rate < 0.15, "a hit is shown at the slowest"); assert(v.fromArray(sim.raw()).distanceTo(new THREE.Vector3(...before)) < 0.25, "the shuttle does not jump at a hit") }
-    before = sim.raw().slice(0, 3)
+  const tape = new Tape(sim), steps = () => tape.latest!.steps
+  let phase = -1, points = 0, longest = 0
+  sim.init({ seed: 3, level: 1, style: 0, target: 21, need: 1 }); tape.clear()
+  for (let i = 0; i < 120 * 400 && points < 12; i++) {
+    sim.auto(); tape.record()
+    if (m.phase === phase) continue
+    if (m.phase === PHASE.SERVE) tape.begin()
+    if (m.phase === PHASE.RALLY) tape.served()
+    phase = m.phase
+    if (phase !== PHASE.DEAD) continue
+    for (let k = 0; k < 100; k++) { sim.auto(); tape.record() }
+    const shots = m.rally; points++; tape.cut(true, "")
+    tape.play(tape.latest!)
+    assert(m.phase === PHASE.SERVE, "a replay begins before the serve"); const wait = steps().findIndex(s => { sim.restore(s); return m.phase === PHASE.RALLY }); assert(wait > 20 && wait <= 100, `and not long before it: ${wait} steps`); tape.show(0)
+    const hits = steps().flatMap((s, k) => { const n = m.hits; sim.restore(s); return k && m.hits > n ? [k] : [] }); tape.show(0)
+    assert.equal(hits.length, shots, "every hit is on it")
+    let real = 0, seenHits = m.hits, hit = 0, before = sim.raw().slice(0, 3)
+    while (tape.step(1 / 60) >= 0) {
+      real += 1 / 60
+      if (m.hits !== seenHits) {
+        seenHits = m.hits; hit++
+        // Two smashes may follow so closely that the one before the last two is caught in their slowness.
+        if (hit > shots - 2) { assert(tape.rate < 0.15, "the last two hits are shown at the slowest"); assert(v.fromArray(sim.raw()).distanceTo(new THREE.Vector3(...before)) < 0.25, "the shuttle does not jump at a hit") }
+        else if (hit < hits.length - 2 && hits[shots - 2] - hits[hit - 1] > 70) assert.equal(tape.rate, 1, "the others as they were")
+      }
+      before = sim.raw().slice(0, 3)
+    }
+    const played = steps().length * STEP; longest = Math.max(longest, played)
+    assert(real > played && real < played * 1.5 + 4.5, `a point of ${played.toFixed(1)} s is shown in ${real.toFixed(1)}`)
+    tape.stop()
   }
-  assert(slowest < 0.15 && at > 0.6, "slow at the hit, quick elsewhere")
-  assert(real > 3 && real < 5.5, `a replay takes a few seconds, not ${real.toFixed(1)}`)
+  assert(points === 12 && longest > 8, `long points are among them: ${longest.toFixed(1)} s`)
 }
 // ---- The marks of a serve: both until a key is pressed, then the one it hits, and none for the rival's serve ----
 ;(globalThis as any).document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) }   // the letters are drawn on a canvas

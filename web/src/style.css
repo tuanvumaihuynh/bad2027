@@ -263,12 +263,24 @@ kbd {
   position: absolute;
   right: calc(var(--pad-x) + var(--safe-right));
   bottom: calc(var(--pad-y) + var(--safe-bottom));
-  padding: 5px 10px;
-  background: var(--bg-plate-soft);
-  font-size: 13px;
-  font-weight: 540;
+  padding: 10px 18px 12px;
+  background: var(--bg-plate);
+  border-right: 4px solid var(--accent);
+  font-size: 16px;
+  font-weight: 640;
+  text-align: right;
+  color: var(--ink);
+}
+
+.home-played b {
+  display: block;
+  font-size: 40px;
+  font-weight: 860;
+  font-stretch: 118%;
+  line-height: 1;
+  letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-dim);
+  color: var(--accent);
 }
 
 .hint-gap {
@@ -2674,6 +2686,18 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
 
   .panel-head h2 {
     margin-bottom: 10px;
+    font-size: 24px;
+  }
+
+  /* Under the menu there is room for one line. */
+  .home-played {
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+
+  .home-played b {
+    display: inline;
+    margin-right: 2px;
     font-size: 24px;
   }
 

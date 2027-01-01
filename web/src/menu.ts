@@ -139,7 +139,7 @@ export class Menu {
     const c = this.choice, p = PLAYERS[c.player], r = RACKETS[c.racket], set = (q: string, t: string) => { $(q).textContent = t }
     switch (this.screen) {
       case "home": this.focus("home", this.at.home); set("#home-sound-val", `${c.volume} / 10`); set("#home-lang", LANGS[spoken()])
-        $("#home-played").hidden = !this.played; set("#home-played", t("{0} matches played", fixed(this.played, 0))); break
+        $("#home-played").hidden = !this.played; $("#home-played").innerHTML = t("{0} matches played", `<b>${fixed(this.played, 0)}</b>`); break
       case "welcome": this.focus("welcome", this.at.welcome); set("#welcome-lang", LANGS[spoken()])
         set("#welcome-text", t(this.awaited ? "Your friend's room is waiting. Learn to play first, in about two minutes." : "Learn it on court in about two minutes.")); break
       case "howto": this.focus("howto", this.at.howto); break
