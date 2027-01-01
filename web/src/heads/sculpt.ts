@@ -80,7 +80,7 @@ export function loft(f: Face): Loft {
   // Nose: how far it stands out along the middle, and the half widths of its
   // flat ridge and of its foot.
   const ridge = curve([[46, 0], [37, f.bridge * 0.45], [27, f.bridge], [17, mix(f.bridge, f.noseH, 0.24) + f.hump * 0.6], [7, mix(f.bridge, f.noseH, 0.56) + f.hump], [-2, f.noseH * 0.9], [-7.5, f.noseH], [-11, f.noseH * 0.9], [-14, f.noseH * 0.55], [-17, 2.4], [-22, 0]])
-  const flatW = curve([[36, 3], [26, f.bridgeW * 0.42], [8, f.bridgeW * 0.55], [-7, f.tipW * 0.45], [-16, 2.4]])
+  const flatW = curve([[36, 2], [26, f.bridgeW * 0.28], [8, f.bridgeW * 0.36], [-7, f.tipW * 0.4], [-16, 2.4]])
   const foot = curve([[40, 11], [27, f.bridgeW + 5.5], [8, f.bridgeW + 9], [-6, f.noseW * 0.9], [-17, f.noseW * 0.72]])
   const nose = (x: number, Y: number) => {
     const d = flatW(Y), t = clamp((x - d) / (foot(Y) - d))
@@ -88,15 +88,23 @@ export function loft(f: Face): Loft {
     const q = (x / (f.tipW * 0.98)) ** 2 + ((Y + 7.6 - f.tipUp) / 8) ** 2
     if (q < 1) z = smax(z, f.noseH + f.ball * 0.5 - 7 + 7 * Math.sqrt(1 - q), 2.5)
     const u = x - f.noseW + 5.6, v = Y + 10.2, w = ((u + v * 0.12) / 6) ** 2 + ((v - u * 0.15) / 7.2) ** 2
-    if (w < 1) z = smax(z, 0.4 + f.wing * Math.sqrt(1 - w), 3)
-    return z - 0.5 * bell(Math.sqrt(w) - 1.2, 0.22) * smooth(f.noseW - 5, f.noseW, x + 0.5 * v) * smooth(-19, -14, Y)
+    if (w < 1) z = smax(z, (f.wing + 1.6) * Math.sqrt(1 - w) - 1.8, 2.6)
+    return z - 0.35 * bell(Math.sqrt(w) - 1.1, 0.25) * smooth(f.noseW - 5, f.noseW, x + 0.5 * v) * smooth(-19, -14, Y)
   }
   const upper = curve([[0, 0.1], [0.14, 0.66], [0.38, 1], [0.7, 0.84], [1, 0.46], [1.2, 0.24], [2, 0]]), lower = curve([[0, 0.05], [0.14, 0.66], [0.42, 1], [0.75, 0.78], [1, 0.36], [1.3, 0.1], [2, 0]])
 
+  // A muscle runs down each side of the neck, from behind the ear to the pit of
+  // the throat, with the voice box between the two.
+  const neck = (a: number, y: number, o: V3) => {
+    const c = Math.cos(a), n = Math.sin(a), d = Math.abs(a) / RAD, on = smooth(-80, -98, y), path = mix(30, 96, smooth(-146, -78, y))
+    const out = on * (f.throat * 0.7 + 1.5) * (bell(d - path, 15) - 0.7 * bell(d - path + 27, 14)) + on * f.throat * bell(d, 11) * bell(y + 113, 10)
+    o[0] += n * out; o[2] += c * out
+  }
   // y as it is on the common face, with the lips shut along y = -36.
   const skin = (a: number, y: number, o: V3): V3 => {
     bare(a, y, o)
     const front = smooth(0.05, 0.45, Math.cos(a))
+    if (y < -80) neck(a, y, o)
     if (front === 0 || y < -100 || y > 120) return o
     const X = o[0], x = Math.abs(X), side = Math.sign(X), Y = y, cheeks = smooth(0.22, 0.75, Math.cos(a))
     let z = 0, dx = 0, dy = bend(X, y)
@@ -125,9 +133,9 @@ export function loft(f: Face): Loft {
     z -= f.dimple * bell(x - f.mouthW - 13 - (Y + 36) * 0.12, 3.4) * smooth(-64, -48, Y) * smooth(-12, -28, Y)
     // Nose with its nostrils, and the two edges of the philtrum under it.
     z += smax(0, nose(x, Y), 2.2)
-    dy -= 1.6 * bell(X, 4) * bell(Y + 15, 3.5)
+    dy -= 0.9 * bell(X, 7) * bell(Y + 15, 3.5)
     const hole = ((x - f.noseW * 0.47 - (Y + 15) * 0.3) / (f.noseW * 0.3)) ** 2 + ((Y + 15.4 - x * 0.1) / 2.6) ** 2
-    z -= 5 * Math.exp(-(hole ** 1.5))
+    z -= 4 * Math.exp(-(hole ** 1.5))
     z += (0.5 * bell(x - 5, 2.8) - 0.45 * bell(X, 3)) * bell(Y + 25, 6)
     // Lips: full in the middle, and sunk into the cheek at the corners.
     const v = Y + 36, [up, lo] = lips(f, x), open = Math.max(0, 1 - (x / f.mouthW) ** 2) ** 0.55
@@ -202,7 +210,7 @@ export class Build {
 type Row = { y: number } | { lip: number, in?: boolean } | { lid: number, in?: boolean }
 const at = (...ys: number[]): Row[] => ys.map(y => ({ y }))
 const ROWS: Row[] = [
-  ...at(-140, -120, -105, -95, -88, -83, -79, -76, -73.5, -71, -68, -64.5, -61),
+  ...at(-140, -130, -120, -112, -105, -96, -88, -83, -79, -76, -73.5, -71, -68, -64.5, -61),
   ...[-2, -1.7, -1.4, -1.2, -1.07, -0.95, -0.78, -0.58, -0.38, -0.2, -0.07, -0.001].map(lip => ({ lip })), { lip: -0.001, in: true },
   { lip: 0.001, in: true }, ...[0.001, 0.08, 0.22, 0.42, 0.65, 0.85, 0.97, 1.1, 1.35, 1.7, 2].map(lip => ({ lip })),
   ...at(-19.5, -18.2, -17, -16, -15, -14, -12.5, -10.5, -8.5, -6, -3, 0, 3.5),
@@ -240,11 +248,11 @@ export function skinGeometry(l: Loft, over: (a: number, y: number) => number, th
     const x = Math.abs(p[0]), front = Math.cos(a) > 0 ? 1 : 0
     let y = near, back = 0, kind = 0, shut = 0, rise = 0
     if ("lip" in row) {
-      const t = Math.abs(row.lip), up = row.lip > 0, far = 1.6 * smooth(f.mouthW, f.mouthW + 20, x), tall = lips(f, x)[up ? 0 : 1] + far * (up ? 3 : 4), end = up ? 15 : 23
+      const t = Math.abs(row.lip), up = row.lip > 0, far = 1.6 * smooth(f.mouthW - 2, f.mouthW + 11, x), tall = lips(f, x)[up ? 0 : 1] + far * (up ? 3 : 4), end = up ? 15 : 23
       y = -36 + (up ? 1 : -1) * (t <= 1 ? t * tall : mix(tall, end, t - 1))
       if (row.in) { back = 6 * smooth(1, 0.8, x / f.mouthW) * front; kind = up ? 2 : 3 }
     } else if ("lid" in row) {
-      const t = Math.abs(row.lid), up = row.lid > 0, [top, low] = lids(f, x), far = smooth(f.eyeW, f.eyeW + 14, Math.abs(x - f.eyeX)), c = mix(fold(f, x), 3.2, far)
+      const t = Math.abs(row.lid), up = row.lid > 0, [top, low] = lids(f, x), far = smooth(f.eyeW, f.eyeW + 9, Math.abs(x - f.eyeX)), c = mix(fold(f, x), 3.2, far)
       const from = up ? top + far * 0.6 : low - far * 0.6
       y = up ? t <= 1.4 ? from + t * c : mix(from + 1.4 * c, 37, (t - 1.4) / 0.6) : mix(from, 7, t)
       const gap = top - low
@@ -279,9 +287,12 @@ export function skinGeometry(l: Loft, over: (a: number, y: number) => number, th
   // The teeth face forwards, whatever the folds of the lips around them do.
   for (let v = 0; v < rows * cols; v++) if (b.lid[v * 4 + 3] >= 2) { const a = b.pos[v * 3] * 12, l = Math.hypot(a, 1); b.nor[v * 3] = a / l; b.nor[v * 3 + 1] = 0; b.nor[v * 3 + 2] = 1 / l }
   cavities(b, cols, rows)
-  for (const s of [1, -1]) lashes(b, l, s)
   for (const s of [1, -1]) ear(b, l, s)
-  return b.geometry()
+  const bare = b.index.length
+  for (const s of [1, -1]) lashes(b, l, s)
+  const g = b.geometry()
+  g.userData.bare = bare // the face without its lashes, for tools/face/check.mjs
+  return g
 }
 
 // Less light reaches a point that lies deeper than the skin around it.

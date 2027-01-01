@@ -66,11 +66,11 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
   // Cap. Its edge dissolves into single hairs, so it notes how far each point is inside.
   const cols = 46, rows = 13
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const a = (i / cols * 2 - 1) * Math.PI, y0 = s.row(a, line(Math.abs(a) / RAD) - 3), low = Math.max(0, MID - y0), far = (j / (rows - 1)) ** 1.15 * (low + 115)
+    const a = (i / cols * 2 - 1) * Math.PI, y0 = s.row(a, line(Math.abs(a) / RAD) - (pull ? 1 : 2)), low = Math.max(0, MID - y0), far = (j / (rows - 1)) ** 1.15 * (low + 115)
     const y = far < low ? y0 + far : Math.max(y0, MID + 76 * Math.sin(clamp((far - low) / 115) * Math.PI / 2))
     const { p, n, t } = s.at(a, y), way = axis ? unit(cross(n, cross(axis, add(p, heart, -1)))) // along the meridians that meet at the tie
        : unit(flat([0, 0.3, 1], n))
-    b.put(p, way, [0, 0, strand(p), pull ? mix(0.7, 0.95, smooth(0, 3, j)) : 0.55], [0, 0, 0, Math.min(far, h.under || h.clipped ? t * 4 : 99) * (pull ? 2 : 1)])
+    b.put(p, way, [0, 0, strand(p), pull ? mix(0.7, 0.95, smooth(0, 3, j)) : 0.55], [0, 0, 0, Math.min(far, h.under || h.clipped ? t * 4 : 99)])
   }
   b.grid(0, cols, rows, true)
   b.shade(0, 0)
@@ -126,12 +126,13 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
       const u = (i * 0.7549 + rnd() * 0.12) % 1, v = (i + 0.5) / n
       const a = mix(c.from[0], c.to[0], c.both ? Math.abs(u * 2 - 1) : u) * RAD * (c.both && u < 0.5 ? -1 : 1), y = mix(c.from[1], c.to[1], v)
       const r = s.row(a, y), { p, n: nor } = s.at(a, Math.min(r, 136))
-      if (s.over(a, y) < 0) continue
+      if (s.over(a, y) < (c.back ? -1.5 : 0)) continue
       const mess = (): V3 => [(rnd() - 0.5) * c.mess, (rnd() - 0.5) * c.mess, (rnd() - 0.5) * c.mess]
       const comb = add([c.comb[0] + (c.part ?? 0) * Math.sign(a), c.comb[1], c.comb[2]], mess()), n2 = unit(add(nor, mess(), 0.5))
       // On the sides clumps lie closer, so the head keeps its round outline.
       const dir = unit(add(unit(flat(comb, nor)), n2, c.lift * mix(0.3, 1, smooth(0.1, 0.75, nor[1])))), len = mix(c.len[0], c.len[1], rnd()) * mix(0.62, 1, smooth(0.15, 0.8, nor[1] + nor[2] * 0.5))
-      if (c.drape) fall(add(p, nor, -1.5), dir, mix(c.len[0], c.len[1], rnd()), c.wide * mix(0.6, 1.2, rnd()), c.sway ?? 0.8, c.dim ?? 0.8, c.drape, -c.bend[1] / 10)
+      if (c.back && axis) fall(add(p, nor, 0.2), unit(add(unit(cross(nor, cross(axis, add(p, heart, -1)))), mess())), mix(c.len[0], c.len[1], rnd()), c.wide * mix(0.5, 1.2, rnd()), 0, c.dim ?? 0.8, c.drape ?? 0.6, 0)
+      else if (c.drape) fall(add(p, nor, -1.5), dir, mix(c.len[0], c.len[1], rnd()), c.wide * mix(0.6, 1.2, rnd()), c.sway ?? 0.8, c.dim ?? 0.8, c.drape, -c.bend[1] / 10)
       else clump(add(p, nor, -2.5), dir, c.bend, nor, len, c.wide * 1.25 / FINE * mix(0.7, 1.25, rnd()), c.sway ?? 0.35, c.dim, c.peak)
     }
   }
@@ -182,7 +183,7 @@ export function onFace(l: Loft, x: number, y: number): V3 {
   return o
 }
 
-const GOLD = new THREE.Color("#e8b84a")
+const GOLD = new THREE.Color("#e8b84a"), PALE = new THREE.Color("#dcc48c")
 // Headbands, hair ties and earrings, coloured per vertex; null when there are none.
 export function clothGeometry(l: Loft, h: Hair): THREE.BufferGeometry | null {
   const b = new Build(), s = scalp(l, h), paint: number[] = []
@@ -219,6 +220,16 @@ export function clothGeometry(l: Loft, h: Hair): THREE.BufferGeometry | null {
     b.shade(from, first)
   }
   if (h.tie) ring(h.tie.at, h.tie.axis, h.tie.r, h.tie.thick, new THREE.Color(h.tie.color))
+  // Hair slides: thin gold bars that lie on the hair.
+  for (const [deg, y, tilt] of h.pins ?? []) {
+    const first = b.count, from = b.index.length, n = 9
+    for (let j = 0; j < 4; j++) for (let i = 0; i < n; i++) {
+      const t = i / (n - 1) * 2 - 1, a = deg * RAD + t * 0.12 * Math.cos(tilt), { p, n: nor } = s.at(a, s.row(a, y + t * 11 * Math.sin(tilt) * Math.sign(deg) * Math.sign(tilt)))
+      b.put(add(add(p, nor, [-0.5, 1.9, 1.9, -0.5][j]), [0, [-1, -0.7, 0.7, 1][j], 0]), [0, 0, 0], [0, 0, 0, 1]); tint(PALE)
+    }
+    b.grid(first, n, 4, false)
+    b.shade(from, first)
+  }
   if (h.studs) for (const k of [1, -1]) { const p: V3 = [0, 0, 0]; l.bare(94 * RAD, 2, p); ring([k * (p[0] + 4 + 6 * Math.sin(l.f.earOut * RAD)), l.level(10) - 27 * l.f.ear, p[2] + 7], h.studs === "hoop" ? [1, 0, 0] : [0, 0, 1], h.studs === "hoop" ? 3.6 : 1.2, h.studs === "hoop" ? 0.8 : 1.2, GOLD) }
   if (!b.count) return null
   const g = b.geometry()
