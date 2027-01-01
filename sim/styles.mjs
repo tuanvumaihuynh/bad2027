@@ -50,14 +50,17 @@ const SHOW = {
 }
 // What sets each style apart, as [number, sign, limit]: above or below the mean of all at that level by that much, or, with "=", the number itself.
 const OWN = {
-  wey: [["jump %", ">", 12], ["smash %", ">", 3], ["in air s", "<", -.07]],
+  wey: [["jump %", ">", 12], ["in air s", "<", -.07]],
   hidaya: [["corner bh %", ">=", 70]],
-  axelson: [["smash %", ">", 7], ["lands m", "<", -.25]],
+  axelson: [["smash %", ">", 8], ["lands m", "<", -.3]],
   gaade: [["low feint %", ">=", 7]],
-  momoto: [["away m", ">", .15], ["user runs m", ">", .07], ["rally", ">", .8], ["smash %", "<", -4]],
-  zia: [["smash %", ">", 5], ["corner bh %", ">=", 40], ["of it smash %", ">=", 50]],
-  yin: [["feint %", ">=", 20]],
-  yong: [["smash %", "<=", 7], ["long %", ">", 12], ["in air s", ">", .18], ["rally", ">", 1.5]],
+  momoto: [["away m", ">", .1], ["smash %", "<", -4]],
+  zia: [["smash %", ">", 6], ["corner bh %", ">=", 50], ["of it smash %", ">=", 50]],
+  yin: [["feint %", ">=", 18]],
+  yong: [["smash %", "<", -3], ["in air s", ">", .07], ["rally", ">", .5]],
+  shinda: [["flat %", ">", 2], ["in air s", "<", -.08]],
+  mixy: [["feint %", ">=", 18]],
+  minh: [["away m", ">", .07], ["smash %", "<", -3]],
 }
 /** A person never notices a style: matches with every slider at its end give the same to the last bit, for both of two people. */
 function unseen() {

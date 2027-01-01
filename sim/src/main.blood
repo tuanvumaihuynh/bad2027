@@ -1220,7 +1220,7 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     // The better it plays, the closer to the net or the back line it puts the shuttle.
     if p.button != B_SMASH { p.aim_z += ((if p.button == B_CLEAR { 0.7 } else { -0.6 }) - p.aim_z) * wit * rand(mut m) }
     // Corners are deep or tight as well as wide. A short lift is the one thing the patient cannot afford.
-    if p.button != B_SMASH && p.taste_corners > 0.0 { p.aim_z += ((if p.button == B_CLEAR { 0.7 } else { -0.6 }) - p.aim_z) * p.taste_corners }
+    if p.button != B_SMASH && p.taste_corners > 0.0 { p.aim_z += ((if p.button != B_CLEAR { -0.6 } else if cy <= 1.75 { 0.7 } else { 0.1 }) - p.aim_z) * p.taste_corners }
     if p.button == B_SMASH { p.aim_z -= 0.5 * std.f64.max(0.0, p.taste_smash) }
     // A high tempo clears low and fast over the rival, a slow one high, to win time. Only a clear gets flatter when it is aimed deep: a lift goes there high.
     if p.button == B_CLEAR { p.aim_z += ((if p.taste_tempo > 0.0 { 0.7 } else if cy <= 1.75 { 0.6 } else { -0.1 }) - p.aim_z) * abs(p.taste_tempo) }

@@ -49,17 +49,17 @@ export interface Style {
   hold?: number       // the same at the net: shows a net shot and flicks, or a lift and plays it tight
 }
 export const STYLES: Partial<Record<PlayerId, Style>> = {
-  wey: { tempo: 1, smash: 0.2, net: -0.1 },
+  wey: { tempo: 0.9, net: -0.1 },
   hidaya: { backhand: 1, net: 0.1 },
-  axelson: { smash: 1, guard: 0.3 },
-  gaade: { hold: 1, smash: -0.2 },
-  momoto: { corners: 0.6, net: 0.1, guard: 0.8 },
-  zia: { smash: 0.7, backhand: 0.7, tempo: 0.3 },
-  yin: { feints: 0.8 },
-  yong: { smash: -0.7, tempo: -1, guard: 0.3 },
+  axelson: { smash: 0.8, guard: 0.1 },
+  gaade: { hold: 1, smash: -0.3 },
+  momoto: { corners: 0.6, net: 0.15, guard: 0.5 },
+  zia: { smash: 0.7, backhand: 0.7, net: -0.15 },
+  yin: { feints: 0.7, smash: -0.3 },
+  yong: { smash: -0.7, tempo: -1, guard: 0.4 },
   shinda: { tempo: 0.7, net: 0.15, smash: -0.5 },
-  mixy: { feints: 0.8, net: 0.3, smash: -0.4 },
-  minh: { corners: 0.5, net: 0.2, guard: 0.5 },
+  mixy: { feints: 0.8, net: 0.3, smash: -0.5 },
+  minh: { corners: 0.5, net: 0.1, guard: 0.2 },
 }
 
 // Racket traits run from -1 to 1 and shift play by about ten percent at most.
