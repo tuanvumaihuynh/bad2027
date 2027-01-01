@@ -1,5 +1,6 @@
 // Fails when a part of a player goes through the strings or the shaft of their own racket while they stand, wait, cheer
-// or walk on. In a stroke and for the second after it the racket is too quick to see it. Usage: bun dev/handcheck.ts [player ...]
+// or walk on. In a stroke, for the second after it and for the first second of a screen the racket is too quick to see it.
+// Usage: bun dev/handcheck.ts [player ...]
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
@@ -42,22 +43,34 @@ function skin(a: Athlete) {
   }
 }
 let failed = false
-const say = (id: string, when: string, frames: number, seen: Map<string, number>) => { const part = Math.max(0, ...seen.values()) / frames; if (part <= 0.02) return; failed = true; console.log(`${id.padEnd(8)} ${when.padEnd(8)} in ${Math.round(100 * part)}% of the pictures: ${[...seen.keys()].join(", ")}`) }
+/** Counts the pictures in which any part goes through; a few among many may. */
+function tally(id: string, when: string) {
+  const seen = new Set<string>(); let frames = 0, bad = 0
+  return {
+    add(through: Set<string>) { frames++; if (through.size) bad++; for (const s of through) seen.add(s) },
+    say() { if (bad <= 0.02 * frames) return; failed = true; console.log(`${id.padEnd(8)} ${when.padEnd(8)} in ${Math.round(100 * bad / frames)}% of the pictures: ${[...seen].join(", ")}`) },
+  }
+}
+// A player's clock starts anywhere in ten seconds and decides how they sway, so the first wait alone is seen from starts spread evenly over it.
+const STARTS = 30
 for (const id of who) {
   dice = 1   // the same for one player alone as among all
-  for (const screen of ["alone", "alone", "alone", "pair", "won"]) {   // alone three times: how they stand depends a little on the dice
+  const alone = tally(id, "alone")
+  for (let n = 0; n < STARTS + 2; n++) {
+    const screen = ["pair", "won"][n - STARTS] ?? "alone", count = screen === "alone" ? alone : tally(id, screen)
     const made = new Map<PlayerId, Athlete>(), cast = { show() {}, get(id: PlayerId) { let a = made.get(id); if (!a) made.set(id, a = new Athlete(clone(gltf.scene), id, 1)); return a } }
     const show = new Showcase(stage as any, cast as any), friend = PLAYER_IDS[(PLAYER_IDS.indexOf(id) + 3) % PLAYER_IDS.length]
     show.players((screen === "pair" ? [id, friend] : [id]).map(p => [p, PLAYERS[p].racket]), 0.3, screen === "won")
-    const a = cast.get(id), st = (show as any).on[0].st, seen = new Map<string, number>()
-    show.update(DT); const look = skin(a); let frames = 0, calm = -1.1
-    for (let i = 0; i < 8 / DT; i++) { show.update(DT); calm = st.stroke ? -1.1 : calm + DT; if (calm > 0 && i % EVERY === 0) { frames++; for (const s of look()) seen.set(s, (seen.get(s) ?? 0) + 1) } }
-    say(id, screen, frames, seen)
+    const a = cast.get(id), st = (show as any).on[0].st; if (screen === "alone") (a as any).time = 10 * n / STARTS
+    show.update(DT); const look = skin(a); let calm = -1.1
+    for (let i = 0; i < (screen === "alone" ? 3.1 : 8) / DT; i++) { show.update(DT); calm = st.stroke ? -1.1 : calm + DT; if (calm > 0 && i % EVERY === 0) count.add(look()) }
+    if (count !== alone) count.say()
   }
-  const a = new Athlete(clone(gltf.scene), id, 1), go = walker(a, 0, 5), seen = new Map<string, number>()
+  alone.say()
+  const a = new Athlete(clone(gltf.scene), id, 1), go = walker(a, 0, 5), walk = tally(id, "walk")
   go.warm(0)
-  const look = skin(a); let frames = 0
-  for (let t = 0; t < LONG; t += DT) { go.to(t, DT); if (Math.round(t / DT) % EVERY === 0) { frames++; for (const s of look()) seen.set(s, (seen.get(s) ?? 0) + 1) } }
-  say(id, "walk", frames, seen)
+  const look = skin(a)
+  for (let t = 0; t < LONG; t += DT) { go.to(t, DT); if (Math.round(t / DT) % EVERY === 0) walk.add(look()) }
+  walk.say()
 }
 console.log(failed ? "a player goes through the racket" : "ok, nobody goes through their racket"); if (failed) process.exit(1)
