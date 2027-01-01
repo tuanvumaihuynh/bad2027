@@ -130,7 +130,8 @@ for (const [from, shot] of [[NET, DROP], [NET, CLEAR], [NET, SMASH], [BACKCOURT,
 }
 
 // Someone who runs up with the keys down and needs a tenth of a second to change over still has time to aim, both ways.
-{
+// That is about the keys, so the rival plays all-round. Who takes everything early leaves less time, but still enough for most.
+for (const styles of [{}, undefined]) {
   const rows = { drop: [], clear: [], net: [], lift: [] }, mid = a => a.sort((x, y) => x - y)[a.length >> 1]
   let shots = 0, missed = 0, turned = 0
   for (let g = 1; g <= 36; g++) {
@@ -152,11 +153,12 @@ for (const [from, shot] of [[NET, DROP], [NET, CLEAR], [NET, SMASH], [BACKCOURT,
     }, ["dang", "wey"], { reset() {}, point() {}, observe() {
       if (m.hits === hits || m.hitter || m.served || hits < 0 || !from) return
       shots++; turned += side && (p.backhand ? -1 : 1) !== side; rows[STROKES[m.last_stroke]]?.push([(t - from)/120, m.mark_x*to])
-    } })
+    } }, 11, styles)
     missed += m.whiffs
   }
   const time = Object.fromEntries(Object.entries(rows).map(([k, a]) => [k, mid(a.map(r => r[0]))])), out = Object.fromEntries(Object.entries(rows).map(([k, a]) => [k, a.filter(r => r[1] > 2).length/a.length]))
-  console.log("running with the keys down, seconds to aim:", Object.entries(time).map(([k, v]) => `${k} ${v.toFixed(2)} (${Math.round(out[k]*100)}% reach the side)`).join(", "), `| ${turned} other hands than shown, ${missed} missed in ${shots}`)
+  console.log(`running with the keys down${styles ? "" : " against a fast rival"}, seconds to aim:`, Object.entries(time).map(([k, v]) => `${k} ${v.toFixed(2)} (${Math.round(out[k]*100)}% reach the side)`).join(", "), `| ${turned} other hands than shown, ${missed} missed in ${shots}`)
+  if (!styles) { assert(out.drop > .6 && out.clear > .85, "a fast rival leaves no time to aim"); continue }
   assert(time.drop >= .8 && time.clear >= .8 && time.net >= .4 && time.lift >= .4, "the keys go over to aiming too late")
   // Some low shuttles come too fast for the far line; at the net half a second is just enough. Everything else leaves time for both.
   assert(out.drop > .75 && out.clear > .9 && out.net > .5 && out.lift > .35, "a side line is out of reach in time")

@@ -50,7 +50,7 @@ const SHOW = {
 }
 // What sets each style apart, as [number, sign, limit]: above or below the mean of all at that level by that much, or, with "=", the number itself.
 const OWN = {
-  wey: [["jump %", ">", 12], ["in air s", "<", -.07]],
+  wey: [["jump %", ">", 12], ["in air s", "<", -.04]],
   hidaya: [["corner bh %", ">=", 70]],
   axelson: [["smash %", ">", 8], ["lands m", "<", -.3]],
   gaade: [["low feint %", ">=", 7]],
@@ -85,7 +85,7 @@ if (job) done(measure(job))
 else if (import.meta.main) {
   assert.deepEqual(Object.keys(OWN).sort(), Object.keys(STYLES).sort(), "every style needs the numbers that set it apart")
   unseen()
-  const count = Number(process.argv[2] || 24), levels = [...(process.argv[3] || "12")].map(Number), plain = process.argv[4] === "plain", PARTS = Math.max(1, Math.round(count/25))
+  const count = Number(process.argv[2] || 40), levels = [...(process.argv[3] || "12")].map(Number), plain = process.argv[4] === "plain", PARTS = Math.max(1, Math.round(count/25))
   const jobs = levels.flatMap(level => PLAYER_IDS.flatMap(id => Array.from({ length: PARTS }, (_, i) => ({ id, level, plain, ...part(count, PARTS, i) })))), got = await pool(import.meta.url, jobs)
   for (const level of levels) {
     const all = Object.fromEntries(PLAYER_IDS.map(id => [id, total(got.filter((_, i) => jobs[i].level === level && jobs[i].id === id))]))

@@ -1155,8 +1155,8 @@ fn predict(mut m: Match) {
 
 // ---- Bot ----
 
-// Whether the user keeps lifting to a computer that likes to attack that.
-fn fed(m: Match, i: f64, p: Player) -> bool { i > 0.5 && m.habit_d < 0.15 && p.taste_smash > -0.5 && p.taste_corners < 0.5 }
+// Whether the user does nothing but lift. Everyone attacks that, the patient too, or such a rally would not end.
+fn fed(m: Match, i: f64) -> bool { i > 0.5 && m.habit_d < 0.15 }
 
 // Picks the shot and the aim when the bot starts its swing.
 fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
@@ -1174,12 +1174,12 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     // Who likes corners plays wide and away from the rival, who likes to deceive back to where the rival comes from.
     if p.taste_corners > 0.0 && rand(mut m) < p.taste_corners { p.aim_x = away * (0.66 + 0.14 * rand(mut m)) }
     if p.taste_feints > 0.0 && abs(o.vx) > 0.8 && rand(mut m) < 0.7 * p.taste_feints { p.aim_x = (if o.vx * sd > 0.0 { -1.0 } else { 1.0 }) * (0.6 + 0.3 * rand(mut m)) }
-    if fed(m, i, p) && cy > 1.95 {
+    if fed(m, i) && cy > 1.95 {
         // Take recurring lifts early, alternate a steep smash and a tight drop.
         // Smashing on when tired is what the lifts are fishing for: drop more, but not for ever.
         p.aim_x = away * (0.83 + 0.11 * rand(mut m))
         p.aim_z = -0.9
-        p.button = if r < (0.68 + 0.22 * p.taste_smash) * (1.0 - 0.8 * fatigue(p)) + 0.01 * std.f64.max(0.0, m.rally - 20.0) { B_SMASH } else { B_DROP }
+        p.button = if r < (0.68 + 0.22 * std.f64.max(0.0, p.taste_smash)) * (1.0 - 0.8 * fatigue(p)) + 0.01 * std.f64.max(0.0, m.rally - 20.0) { B_SMASH } else { B_DROP }
         return p
     }
     if rapid(m) && cy <= 1.95 {
@@ -1196,7 +1196,7 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     let front = clamp((abs(o.z) + 0.25 * o.vz * side(1.0 - i) - 3.4) / 1.6, -1.0, 1.0)
     // Still on the run when the shuttle is there: no time to load a smash.
     let late = clamp((abs(p.x - p.want_x) + abs(p.z - p.want_z) - 0.4) / 0.6, 0.0, 1.0)
-    let hunger = 0.21 - 0.1 * std.f64.max(0.0, 1.0 - 2.0 * m.level) + 0.025 * (p.smash - p.net) + 0.45 * m.level + urge(p, o)
+    let hunger = 0.21 - 0.1 * std.f64.max(0.0, 1.0 - 2.0 * m.level) + 0.025 * (p.smash - p.net) + 0.45 * m.level + urge(m, p, o)
         + 0.012 * m.rally - 0.48 * fatigue(p)
         // A short lift is an invitation.
         + (if depth < 4.6 { 0.35 } else { 0.0 })
@@ -1227,9 +1227,13 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     p
 }
 
+// 1 until thirty shots of a rally, 0 after sixty. Nobody waits, or spares their legs, for ever.
+fn stays(m: Match) -> f64 { clamp((60.0 - m.rally) / 30.0, 0.0, 1.0) }
+
 // What taste adds to the wish to smash. Who holds back does so until the rival is open, and then finishes.
-fn urge(p: Player, o: Player) -> f64 {
-    0.4 * p.taste_smash * (if p.taste_smash < 0.0 { 1.0 - 2.0 * open(o) } else { 1.0 }) + p.taste_corners * (1.5 * open(o) - 0.5)
+fn urge(m: Match, p: Player, o: Player) -> f64 {
+    let wish = 0.4 * p.taste_smash * (if p.taste_smash < 0.0 { 1.0 - 2.0 * open(o) } else { 1.0 }) + p.taste_corners * (1.5 * open(o) - 0.5)
+    if wish < 0.0 { wish * stays(m) } else { wish }
 }
 
 // 0..1, how ready the rival is to be finished: out of breath, or far from the middle of the court.
@@ -1248,7 +1252,7 @@ fn pretend(mut m: Match, i: f64, cy: f64, left: f64) {
     let low = cy < 1.7
     // At the net the last stride is still under way as the racket goes out.
     // Who lives by it does it from Pro on, and much more often.
-    let taste = std.f64.max(0.0, if low { p.taste_hold } else { p.taste_feints })
+    let taste = if fed(m, i) { 0.0 } else { std.f64.max(0.0, if low { p.taste_hold } else { p.taste_feints }) }
     if m.level > (if taste > 0.0 { 0.1 } else { 0.2 }) && left > (if low { 0.6 } else { 0.8 }) * POISE && abs(p.x - p.want_x) + abs(p.z - p.want_z) < (if low { 1.8 } else { 0.8 })
         && rand(mut m) < (0.05 + 0.024 * (p.guile - 5.0)) * (if low { 0.3 } else { 1.0 }) + 0.5 * taste {
         if cy > 1.95 && p.backhand < 0.5 { p.hold = if rand(mut m) < 0.6 { B_SMASH } else { B_DROP } }
@@ -1379,7 +1383,7 @@ fn bot(mut m: Match, i: f64) {
         candidate.cx = s.x
         candidate.cy = s.y
         candidate.cz = s.z
-        let hand = hand_for(m, i, candidate, t, hard, 0.0, p.taste_backhand)
+        let hand = hand_for(m, i, candidate, t, hard, 0.0, p.taste_backhand * stays(m))
         // A backhand by choice needs time to turn the body and has to be within reach. Otherwise the legs decide.
         if p.taste_backhand > 0.0 && hand < 0.0 && s.y > 1.75 && !turned_back {
             let b = stance(i, p, p.x, s.x, s.y, s.z, hand)
@@ -1410,7 +1414,7 @@ fn bot(mut m: Match, i: f64) {
     // Leave the floor early enough to meet a high shuttle at the top. Nobody jumps with the back to the net.
     if p.backhand < 0.5 && by > 2.35 && bt < 0.36 && bt > 0.28 && p.y <= 0.0 && p.leave > -0.5 && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.7 {
         p.leave = -1.0
-        let eager = (if fed(m, i, p) { 0.95 } else { 0.25 }) + 0.2 * m.level + 0.7 * urge(p, get(m, 1.0 - i)) + 0.3 * std.f64.max(0.0, p.taste_tempo)
+        let eager = (if fed(m, i) { 0.95 } else { 0.25 + 0.7 * urge(m, p, get(m, 1.0 - i)) }) + 0.2 * m.level + 0.3 * std.f64.max(0.0, p.taste_tempo)
         if rand(mut m) < eager * (1.0 - fatigue(p)) {
             p.vy = 3.35
             spend(mut p, HOP_COST)
