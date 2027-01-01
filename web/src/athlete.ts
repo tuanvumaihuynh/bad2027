@@ -417,8 +417,10 @@ export class Athlete {
     // Speeds are differences over dt, so an empty frame would break the pose.
     if (dt <= 0) return
     const p = { ...now0 }
-    // Once the shuttle is hit, or missed, the player may already be lining up the next one. This stroke ends as it was played.
-    if (p.stroke > 0 && p.hit > 0.5 && this.wasHit && this.played) Object.assign(p, this.played); else this.played = { backhand: p.backhand, cx: p.cx, cy: p.cy, cz: p.cz }
+    // Once the shuttle is hit, or missed, the player may already be lining up the next one. This stroke ends as it was played,
+    // and after a miss from the first frame on: the shuttle is still coming, and the next contact can be at the other end of the
+    // body. A hit says itself where it was; online, the stroke shown before it may have been a wrong guess.
+    if (p.stroke > 0 && p.hit > 0.5 && (this.wasHit || sc.incoming && p.t > dt + 0.02) && this.played) Object.assign(p, this.played); else this.played = { backhand: p.backhand, cx: p.cx, cy: p.cy, cz: p.cz }
     if (ahead > 0) {
       p.x += p.vx * ahead; p.z += p.vz * ahead
       if (p.y > 0) p.y = Math.max(0.002, p.y + p.vy * ahead)
@@ -547,13 +549,13 @@ export class Athlete {
     const grip = fromAuthor(this.t1, pose.grip), dir = fromAuthor(this.t2, pose.dir).normalize()
     const pull = swinging ? smooth(-Math.min(0.17, p.lead), -0.008, t) * (1 - smooth(0.02, 0.15, t)) : 0
     this.quick = swinging ? 30 + 30 * pull : 16
-    const shift = this.t3.set(0, 0, 0), key0 = lie ? tipped(clone(this.landing.key), this.landing) : contactKey(keys)
+    const shift = this.t3.set(0, 0, 0), whole = new V(), key0 = lie ? tipped(clone(this.landing.key), this.landing) : contactKey(keys)
     if (swinging && t < 0.15) {
       const c = lie ? this.toLying(this.t4, p, t) : this.toLocal(this.t4, this.t5.set(p.cx, p.cy, p.cz))
       const d0 = fromAuthor(this.t5, key0.dir).normalize()
       shift.copy(c).addScaledVector(d0, -this.sweet)
       shift.x += key0.grip[0]; shift.y -= key0.grip[1]; shift.z -= key0.grip[2]
-      shift.clampLength(0, 1.7)
+      whole.copy(shift); shift.clampLength(0, 1.7)
       grip.addScaledVector(shift, pull)
     }
 
@@ -609,9 +611,10 @@ export class Athlete {
     const faceOf = (k: Key) => fromAuthor(new V(), k.face).multiplyScalar(thumbed ? -1 : 1), square = Math.max(swinging ? smooth(-Math.min(0.16, p.lead), -0.02, t) * (1 - smooth(0.05, 0.2, t)) : 0,
       lie && p.hit > 0.5 ? 0.6 * smooth(40, 80, lie.tip) : 0)   // on the floor the racket lies flat
     // The contact is worked out ahead, body and all, so that the hips can be on
-    // their way there instead of being dragged along when the arm falls short.
+    // their way there instead of being dragged along when the arm falls short. What
+    // the feet still cover comes off the whole way, before any limit on the stretch.
     if (swinging && t <= 0) {
-      const key = key0, run = new V(vx, up ? (p.vy + 4.9 * t) / this.size : 0, vz).multiplyScalar(lie ? 0 : -t), lack = shift.clone().sub(run), meet = fromAuthor(new V(), key.grip).add(lack), down = lie ? 0 : clamp(-lack.y, 0, 0.8)
+      const key = key0, run = new V(vx, up ? (p.vy + 4.9 * t) / this.size : 0, vz).multiplyScalar(lie ? 0 : -t), lack = whole.clone().sub(run).clampLength(0, 1.7), meet = fromAuthor(new V(), key.grip).add(lack), down = lie ? 0 : clamp(-lack.y, 0, 0.8)
       const from = lie ? new V(0, this.pelvis.y, 0) : new V(lack.x * 0.18, this.hips - key.sink - down * dip, lack.z * 0.15), to = fromAuthor(new V(), key.dir).normalize(), face = faceOf(key), body = this.body, arm = this.ahead
       const search = (rounds: number) => {
         let cost = 0

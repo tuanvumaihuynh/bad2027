@@ -4,7 +4,7 @@ import { spawn } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { here } from "./measure.mjs"
+import { COLS, here } from "./measure.mjs"
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 // Resolves with the first match in what a program prints.
@@ -29,10 +29,10 @@ export async function launch() {
     let n = 0; const waiting = new Map()
     ws.onmessage = e => { const m = JSON.parse(e.data), w = waiting.get(m.id); if (w) { waiting.delete(m.id); m.error ? w[1](new Error(m.error.message)) : w[0](m.result) } }
     const send = (method, params = {}, sessionId) => new Promise((r, f) => { waiting.set(++n, [r, f]); ws.send(JSON.stringify({ id: n, method, params, sessionId })) })
-    const open = async (url, scale = 1) => {
+    const open = async (url, scale = 1, width = 1168) => {
       const { targetId } = await send("Target.createTarget", { url: "about:blank" }), { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true }), to = (m, p) => send(m, p, sessionId)
       await to("Page.enable")
-      await to("Emulation.setDeviceMetricsOverride", { width: 1168, height: 730, deviceScaleFactor: scale, mobile: false })
+      await to("Emulation.setDeviceMetricsOverride", { width, height: 730, deviceScaleFactor: scale, mobile: false })
       // Gaze and blinks are random in play; a fixed seed makes a picture repeatable.
       // Three announces its scenes to developer tools, which hands us the heads.
       await to("Page.addScriptToEvaluateOnNewDocument", { source: "globalThis.scenes = []; globalThis.__THREE_DEVTOOLS__ = new EventTarget(); __THREE_DEVTOOLS__.addEventListener('observe', e => { if (e.detail.isScene) scenes.push(e.detail) }); { let s = 7; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647 }" })
@@ -44,7 +44,7 @@ export async function launch() {
     }
     // Every face at rest, or clenched with effort 1; turned ones stand further back to fit.
     const faces = async (file, effort = 0, turn = 0, bald = false) => {
-      const p = await open(`/heads.html?names=0&still=1&effort=${effort}${turn ? `&dist=1.5&turn=${turn}` : ""}`, 2)
+      const p = await open(`/heads.html?names=0&still=1&effort=${effort}${turn ? `&dist=1.5&turn=${turn}` : ""}`, 2, Math.round(COLS * 1168 / 6)) // wide enough that no head touches the next
       await p.until(`document.title === "ready"`)
       if (bald) await p.run(`(() => { let n = 0; for (const s of scenes) s.traverse(o => { if (/head-(hair|cloth)/.test(o.material?.customProgramCacheKey())) { o.visible = false; n++ } }); if (!n) throw new Error("no hair to take off") })()`)
       await p.run("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")

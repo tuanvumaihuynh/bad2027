@@ -9,12 +9,12 @@ const run = (target, games) => {
     observe() { if (m.phase === 1 && phase !== 1) { const now = [p.stam, o.stam]; now.forEach((v, i) => back.push(v - end[i])); at = now } phase = m.phase },
     point() { end = [p.stam, o.stam]; end.forEach((v, i) => took.push(at[i] - v)) },
   }
-  for (let g = 0; g < games; g++) { const pair = [ids[g % 11], ids[(g*3 + 1) % 11]]; play(501 + g*31, 1, null, pair, watch, target); left.push(...at) }
+  for (let g = 0; g < games; g++) { const pair = [ids[g % ids.length], ids[(g*3 + 1) % ids.length]]; play(501 + g*31, 1, null, pair, watch, target); left.push(...at) }
   const mean = a => a.reduce((s, v) => s + v, 0)/a.length
   console.log(`to ${target}: ${pct(mean(left), 1)} at the last serve, at least ${pct(Math.min(...left), 1)}; a rally takes ${pct(mean(took), 1)}, at most ${pct(Math.max(...took), 1)}, its end gives back ${pct(mean(back), 1)}`)
   return { all: mean(left), took: mean(took), back: mean(back) }
 }
-const short = run(11, 66), long = run(21, 44)
+const short = run(11, 6*ids.length), long = run(21, 4*ids.length)
 assert(short.all > .57 && short.all < .68, "a match to 11 leaves about 60 to 65%")
 assert(long.all > .31 && long.all < .43, "a match to 21 leaves about 35 to 40%")
 // Who lasts longer in the same match: the wall of the game against three who like to hit.

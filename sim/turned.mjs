@@ -30,7 +30,7 @@ for (const [level, name] of ["Rookie", "Pro", "Ace"].entries()) {
     // A moment of doubt right after the shot does not show yet.
     point() { points++; wasted += m.hitter === 0 && !swung && turned > 18 },
   }
-  for (let g = 0; g < count; g++) play(87 + 47*g, level, corner(325 + 123*g), [PLAYER_IDS[g % 11], PLAYER_IDS[(g*3 + 1) % 11]], watch)
+  for (let g = 0; g < count; g++) play(87 + 47*g, level, corner(325 + 123*g), [PLAYER_IDS[g % PLAYER_IDS.length], PLAYER_IDS[(g*3 + 1) % PLAYER_IDS.length]], watch)
   console.log(name.padEnd(6), `fast clears to the backhand corner: ${played} overhead backhands in ${points} points, ${wasted} times it turned its back and played nothing`)
   assert(played > points/2, "these matches must be full of overhead backhands")
   assert.equal(wasted, 0, "it turned its back for a stroke it never played")
