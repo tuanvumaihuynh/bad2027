@@ -9,6 +9,7 @@ import { device } from "./device"
 import { Drill } from "./drill"
 import { Input } from "./input"
 import { Lesson, type Card } from "./lesson"
+import { matches } from "./net/link"
 import { CODE as ROOM } from "./net/protocol"
 import { LATE, nameOf, Online } from "./online"
 import { shrunk } from "./marks"
@@ -75,7 +76,8 @@ const play: Play = new Play(sim, stage, cast, sound, input, {
     $("#hud-speed").classList.toggle("is-rival", !mine); $("#hud-speed").classList.add("is-visible"); speedFor = 1.6
   },
   replay() { replayer.draw() },
-  over() { ending = 2.2 },
+  // A match against a friend ends on two computers, and the one that opened the room reports it.
+  over() { ending = 2.2; if (play.mode === "match" || online.lobby.host) void matches(true).then(n => menu.count(n)); else behind = true },
 })
 function card(c: Card | null) {
   const box = $("#hud-lesson")
@@ -94,6 +96,7 @@ $("#lesson-next").onclick = () => lesson.next()
 const replayer: Replayer = new Replayer(device, play, stage, NAMES, () => menu.screen, () => { sound.click(); menu.show("result") })
 const TIPS: Key[] = ["Your serve: {drop} short, {clear} high, aim with {aim}", "{leave} leaves a shuttle that is flying out", "{jump} jumps for a steeper smash", "{jump} with {drop} chops: it looks like a jump smash and falls short", "Just out of reach? Keep running at it with a shot held: you may still save it", "Hold {smash} and press {drop} as the rings meet: a smash that turns into a drop", "Use {up} as you let go of a smash to follow it to the net", "{clear} aimed long with {aimUp} clears fast over a rival at the net", "Against a smash, run into the ring and press {drop} to block", "{smash} sends a smash straight back, if you time it"]
 let ending = 0, served = 0, phase = -1
+let behind = true   // the matches played are not known yet, or a friend has reported one since
 
 // ---- Screens ----
 const pick = (): Pick => ({ player: menu.choice.player, racket: menu.choice.racket })
@@ -110,6 +113,7 @@ const menu: Menu = new Menu(device, {
     const c = menu.choice, them = screen === "lobby" ? friend() : null, key = `${screen}${c.player}${c.racket}${c.rival}${them?.player}${them?.racket}${menu.picking}`
     if (key === shown) return
     const fresh = !shown.startsWith(screen); shown = key
+    if (screen === "home" && behind) void matches().then(n => { behind = !n; menu.count(n) })
     if (COVERED.includes(screen)) {
       if (fresh) play.leave()
       if (screen === "player") { const id = c[menu.picking]; showcase.fit(menu.room); showcase.players([[id, PLAYERS[id].racket]], 0) }

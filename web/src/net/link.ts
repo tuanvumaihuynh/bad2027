@@ -27,6 +27,11 @@ export async function makeRoom(): Promise<string> {
   if (!reply.code || !CODE.test(reply.code)) throw new Error(reply.why ? told(reply.why) : t("The server could not make a room."))
   return reply.code
 }
+/** How many matches have been played anywhere, after adding the one that is over now if `played`. 0 when the server does not tell. */
+export async function matches(played = false): Promise<number> {
+  // It may be sent while the page closes. Without a body or headers it needs no second request to ask for leave.
+  try { const n = (await (await fetch(`${SERVER}/matches`, { method: played ? "POST" : "GET", keepalive: played })).json()).matches; return Number.isSafeInteger(n) ? n : 0 } catch { return 0 }
+}
 
 export class Link {
   rtt = 0                   // ms to the friend and back, 0 until known

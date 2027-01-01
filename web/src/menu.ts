@@ -61,6 +61,7 @@ export class Menu {
   readonly choice: Choice = { player: "wey", racket: "voltrix", rival: "axelson", level: 0, points: 11, volume: 8 }
   picking: "player" | "rival" = "player"     // for whom the player screen chooses
   name = ""                                  // for matches against a friend; empty until given
+  played = 0                                 // matches by anyone, 0 until the server has told
   private at = { welcome: 0, howto: 0, home: 0, setup: 0, lobby: 0, result: 0, pause: 0 }
 
   constructor(private device: Device, private hooks: MenuHooks) {
@@ -84,6 +85,8 @@ export class Menu {
   }
   /** Asks for the picture again after something else than a choice here has changed. */
   look() { this.hooks.view(this.screen) }
+  /** What the server says has been played by now. Answers may overtake each other, and the number only goes up. */
+  count(n: number) { this.played = Math.max(this.played, n); if (this.screen === "home") this.draw(0) }
   /** Writes the screen again, after the names of the controls have changed. */
   redraw() { this.draw(0) }
   private language() {
@@ -135,7 +138,8 @@ export class Menu {
   private draw(dir: number) {
     const c = this.choice, p = PLAYERS[c.player], r = RACKETS[c.racket], set = (q: string, t: string) => { $(q).textContent = t }
     switch (this.screen) {
-      case "home": this.focus("home", this.at.home); set("#home-sound-val", `${c.volume} / 10`); set("#home-lang", LANGS[spoken()]); break
+      case "home": this.focus("home", this.at.home); set("#home-sound-val", `${c.volume} / 10`); set("#home-lang", LANGS[spoken()])
+        $("#home-played").hidden = !this.played; set("#home-played", t("{0} matches played", fixed(this.played, 0))); break
       case "welcome": this.focus("welcome", this.at.welcome); set("#welcome-lang", LANGS[spoken()])
         set("#welcome-text", t(this.awaited ? "Your friend's room is waiting. Learn to play first, in about two minutes." : "Learn it on court in about two minutes.")); break
       case "howto": this.focus("howto", this.at.howto); break
