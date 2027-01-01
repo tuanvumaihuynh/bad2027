@@ -977,6 +977,11 @@ kbd {
   text-overflow: ellipsis;
 }
 
+/* Friends see their own names above, so the player and the racket share this line: a long pair takes two. */
+#screen-lobby .matchup-sub {
+  white-space: normal;
+}
+
 .matchup-vs {
   font-size: 14px;
   font-weight: 800;
