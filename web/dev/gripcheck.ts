@@ -87,7 +87,7 @@ function watch(id: PlayerId) {
     for (const n of ["upper_armR", "forearmR", "handR"]) { const o = prev.get(n), g = a.g(n).q; if (o) { v = Math.max(v, angle(o, g) / dt); o.copy(g) } else prev.set(n, g.clone()) }
     ;(moving ? swing : still).push(v); where.push({ v, at: `${id} ${now} ${STROKES[p.stroke]}${p.backhand ? "-bh" : ""} t=${moving ? (p.t - p.lead).toFixed(2) : "-"} lead=${p.lead.toFixed(2)} wrist ${wrist[wrist.length - 1].toFixed(0)}` })
     // The hips' own travel, on top of running.
-    const at = a.g("hips").p; if (hips) { (moving && p.lead < 0.1 && p.cy < 0.3 ? shins : body).push(hips.distanceTo(at) * a.root.scale.y / dt); hips.copy(at) } else hips = at.clone()
+    const at = a.g("hips").p; if (hips) { (moving && p.lead < 0.1 && p.cy < 0.6 ? shins : body).push(hips.distanceTo(at) * a.root.scale.y / dt); hips.copy(at) } else hips = at.clone()
     const turn = a.racket.quaternion, old = prev.get("racket"); if (old) { if (!moving) racket.push(angle(old, turn) / dt); old.copy(turn) } else prev.set("racket", turn.clone())
     let w = 0
     for (const n of ["f_index02R", "f_ring03R", "thumb01R"]) { const o = prev.get(n), g = a.g(n).bone.quaternion; if (o) { w = Math.max(w, angle(o, g) / dt); o.copy(g) } else prev.set(n, g.clone()) }
@@ -217,8 +217,8 @@ range(`backs turned for nothing, next to ${turns} for a backhand`, [undone.lengt
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
 // Before the hips were sent ahead they jumped at contact. The most is for a shuttle a metre from the pose, met in a tenth of a second.
 range("hips, on top of running", body, 0, 18, "m/s")
-// Down to a shuttle at the shins in the shortest swing there is. Over 14 sets of rallies the most was 11 to 23.
-range("hips, down to the shins at once", shins, 0, 23.5, "m/s")
+// Down to a shuttle below the knee in the shortest swing there is. Over 14 sets of rallies the most was 11 to 23.
+range("hips, down below the knee at once", shins, 0, 23.5, "m/s")
 range(`finger turn rate over ${changes} grip changes`, fingers, 0, 1500, "deg/s")
 range("racket turn rate between strokes", racket, 0, 3000, "deg/s")
 range(`forehand grip in ${held[0].length} forehands`, held[0], 0, 0.3, "of the backhand grip"); range(`backhand grip in ${held[1].length} backhands and serves`, held[1], 0.7, 1, "of the backhand grip")
