@@ -97,7 +97,7 @@ export const VI = {
   "Paused": "Tạm dừng", "The match goes on": "Trận đấu vẫn tiếp tục", "Leave the match": "Rời trận", "Resume": "Chơi tiếp", "Start again": "Chơi lại từ đầu", "Keys on court": "Bảng phím trên sân", "Shown": "Hiện", "Hidden": "Ẩn", "Shuttles": "Loại cầu", "Smashes to": "Hướng đập",
   "Against a friend, first to {0}": "Đấu với bạn, chạm {0}", "You win": "Bạn thắng", "Your friend wins": "Bên kia thắng", "{0} wins": "{0} thắng", "Fastest smash": "Cú đập nhanh nhất", "Longest rally": "Đường cầu dài nhất",
   "None": "Chưa có", "{0} shots": "{0} chạm", "Play again": "Đấu lại", "Highlights": "Pha cầu hay", "1 point": "1 điểm", "{0} points": "{0} điểm", "Change player": "Đổi nhân vật",
-  "Watch again": "Xem lại", "Drag or use the arrows to look around, scroll or press + and - to zoom": "Kéo chuột hoặc dùng phím mũi tên để xoay, cuộn chuột hoặc bấm + và - để thu phóng",
+  "Watch again": "Xem lại", "Drag or use {turn} to look around, scroll or press {closer} and {away} to zoom": "Kéo chuột hoặc dùng {turn} để xoay, cuộn chuột hoặc bấm {closer} và {away} để thu phóng",
   "Drag to look around, tap to stop": "Kéo để xoay, chạm để dừng",
   "Previous": "Trước", "Next": "Sau", "Pause": "Dừng", "Play": "Chạy", "Skip": "Bỏ qua", "Save picture": "Lưu ảnh", "{0} of {1}": "{0} trên {1}", "{0}, {1} at {2} km/h after {3} shots": "{0}, {1} {2} km/h sau {3} chạm",
 
