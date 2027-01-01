@@ -403,7 +403,7 @@ export const MANNERS: Record<PlayerId, Manner> = {
   // Wide and deep for his height; hands on hips; a roar with both arms braced.
   axelson: {
     ready: ready({ lean: 32, sink: 0.205, grip: [0.27, 1.02, 0.47], dir: [-0.28, 0.52, 0.80], off: [-0.34, 1.03, 0.42] }), wide: 0.07, bounce: 0.006, pace: 4,
-    wait: () => act(stand({ lean: 1, hip: -4, off: [-0.205, 1.00, 0.02], grip: [0.35, 0.87, 0.10] }), [-0.5, 1.3, 3], 0.4),
+    wait: () => act(stand({ lean: 1, hip: -4, off: [-0.205, 1.00, 0.02], grip: [0.31, 0.87, 0.08] }), [-0.5, 1.3, 3], 0.4),
     cheer: t => {
       const p = rise(0.1, 0.35, t), s = 0.012 * sin(t * 38) * exp(-t), b = rise(1.5, 2.2, t)
       return act(stand({ lean: 19 * p - 25 * b, sink: 0.13 * p - 0.11 * b, grip: [0.39 + 0.12 * b, 1.15 + 0.46 * b + s, 0.33 - 0.05 * b], dir: [0.15, 0.80, 0.55 - 0.4 * b], face: [0.9, 0, 0.3], elbow: [0.88, -0.33, -0.19], off: [-0.38 - 0.10 * b, 1.06 + 0.46 * b + s, 0.28 - 0.05 * b] }), [0, 1.6 + 0.5 * b, 3], 1.1, p)
