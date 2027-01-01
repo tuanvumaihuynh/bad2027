@@ -176,6 +176,7 @@ pnpm screens                  # every screen at 1168x730, and by touch at 844x39
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
+bun dev/handcheck.ts               # fails if a player goes through their own racket while waiting, cheering or walking on
 bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor, a joint snaps or shakes, or the free arm goes through the strings
 bun dev/savecheck.ts               # fails if a dive or another save misses, or puts the body, clothes or racket through the floor, the net or the trunk
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
