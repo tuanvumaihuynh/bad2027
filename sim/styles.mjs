@@ -95,6 +95,7 @@ else if (import.meta.main) {
       const a = PLAYER_IDS.map(k => SHOW[name](all[k])), mean = a.reduce((x, y) => x + y)/a.length, v = SHOW[name](all[id]), far = way.length > 1 ? v : v - mean
       assert(way[0] === ">" ? far >= by : far <= by, `${id}: ${name} is ${v.toFixed(2)} with a mean of ${mean.toFixed(2)}, wanted ${way} ${by}`)
     }
+    if (!plain) { const most = PLAYER_IDS.reduce((a, b) => SHOW["smash %"](all[b]) > SHOW["smash %"](all[a]) ? b : a); assert.equal(most, "axelson", `${most} smashes more than Axelson`) }
     for (const id of PLAYER_IDS) assert.equal(all[id].strayed, 0, `${id} plays overhead backhands away from the corner`)
   }
 }

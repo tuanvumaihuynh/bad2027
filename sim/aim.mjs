@@ -130,7 +130,8 @@ for (const [from, shot] of [[NET, DROP], [NET, CLEAR], [NET, SMASH], [BACKCOURT,
 }
 
 // Someone who runs up with the keys down and needs a tenth of a second to change over still has time to aim, both ways.
-// That is about the keys, so the rival plays all-round. Who takes everything early leaves less time, but still enough for most.
+// That is about the keys, so the rival plays all-round. The real Chong Wey clears low and fast and smashes more: he leaves less
+// time and wins more shuttles outright, within limits of his own. The keys go over as surely as before.
 for (const styles of [{}, undefined]) {
   const rows = { drop: [], clear: [], net: [], lift: [] }, mid = a => a.sort((x, y) => x - y)[a.length >> 1]
   let shots = 0, missed = 0, turned = 0
@@ -158,11 +159,17 @@ for (const styles of [{}, undefined]) {
   }
   const time = Object.fromEntries(Object.entries(rows).map(([k, a]) => [k, mid(a.map(r => r[0]))])), out = Object.fromEntries(Object.entries(rows).map(([k, a]) => [k, a.filter(r => r[1] > 2).length/a.length]))
   console.log(`running with the keys down${styles ? "" : " against a fast rival"}, seconds to aim:`, Object.entries(time).map(([k, v]) => `${k} ${v.toFixed(2)} (${Math.round(out[k]*100)}% reach the side)`).join(", "), `| ${turned} other hands than shown, ${missed} missed in ${shots}`)
-  if (!styles) { assert(out.drop > .6 && out.clear > .85, "a fast rival leaves no time to aim"); continue }
+  assert(!turned, "taking over early costs the hand")
+  if (!styles) {
+    assert(time.drop >= .55 && time.clear >= .7 && time.net >= .4 && time.lift >= .4, "a fast rival leaves no time to aim")
+    assert(out.drop > .7 && out.clear > .9 && out.net > .45 && out.lift > .35, "a side line is out of reach against a fast rival")
+    assert(missed < .08*shots, "a fast rival wins too many shuttles outright")
+    continue
+  }
   assert(time.drop >= .8 && time.clear >= .8 && time.net >= .4 && time.lift >= .4, "the keys go over to aiming too late")
   // Some low shuttles come too fast for the far line; at the net half a second is just enough. Everything else leaves time for both.
   assert(out.drop > .75 && out.clear > .9 && out.net > .5 && out.lift > .35, "a side line is out of reach in time")
-  assert(!turned && missed < .05*shots, "taking over early costs the hand or the shuttle")
+  assert(missed < .05*shots, "taking over early costs the shuttle")
 }
 // Keys that never come up do not aim at first. Then a sideways one joins in, but not one along the court.
 for (const [key, moves] of [[RIGHT, true], [LEFT, true], [UP, false], [8, false]]) {
