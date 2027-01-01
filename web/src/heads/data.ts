@@ -203,6 +203,34 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
     hair: { color: "#2a1a12", shine: 0.7, fade: 3, ramp: 14, line: [[0, 85], [18, 83], [34, 75], [46, 61], [58, 45], [70, 18], [80, 12], [90, 26], [102, 32], [116, 8], [130, -26], [150, -46], [180, -48]], cap: [2, 3, 4.5, 5], clumps: [wisps(18, [46, 78])],
       pull: [0, 100, -98], tail: { at: [0, 99, -92], out: [-0.75, 0.25, -0.75], len: 230, r: 27 }, tie: { at: [0, 101, -96], axis: [0, -0.35, 1], r: 11, thick: 3.2, color: "#c8202c" }, studs: "stud" },
   },
+  // Slim oval face, fair skin, soft straight brows, brown hair parted in the middle with two loose strands, low ponytail.
+  shinda: {
+    face: {
+      ...WOMAN, skin: "#dcab90", iris: "#3a2418", chinY: -84, mouthY: -47, noseY: -20, jawW: 50, cheekW: 69, templeW: 69, skullW: 72, chinP: 1.9, jawUp: 27, jawK: 0.9, chin: 3.5, chinW: 10, cheek: 4, full: 3.5, brow: 0.6, socket: 4,
+      eyeW: 14.6, lidUp: 6.4, lidLo: 4, slant: 1, hood: 0.7, crease: 2.8, lash: 2, irisR: 6.8, browY: 43, browTall: 2.5, browSlant: 1, browArch: 1.8, browIn: 13, browOut: 52, browColor: "#5a3d2c",
+      noseW: 14.5, noseH: 18, bridge: 4.5, bridgeW: 6, tipW: 8.4, ball: 2.8, wing: 5.2, tipUp: 0.6, mouthW: 27, upH: 4.4, loH: 7, smile: 0.9, lip: "#c9736f", lipZ: 2.8, ear: 0.74, earOut: 26, blush: 0.55,
+    },
+    hair: { color: "#2f1f17", tips: "#4d3426", shine: 0.6, fade: 3, ramp: 13, line: [[0, 90], [7, 86], [15, 82], [30, 74], [44, 62], [56, 46], [68, 18], [80, 12], [90, 26], [102, 32], [116, 8], [130, -26], [150, -46], [180, -48]], cap: [3, 5, 5, 6], clumps: [
+      wisps(18, [50, 80]),
+      // Two loose strands beside the forehead.
+      { n: 12, from: [20, 82], to: [30, 88], both: true, len: [50, 74], wide: 1.7, lift: 0.4, comb: [0, -0.5, 0.5], part: 1.1, mess: 0.12, bend: [0, -7, -1.5], dim: 0.9, peak: 1, sway: 1 }],
+      pull: [0, 22, -106], tail: { at: [0, 20, -104], out: [0, 0.1, -1], len: 190, r: 21 }, tie: { at: [0, 20, -106], axis: [0, 0, 1], r: 10, thick: 3, color: "#1f2450" }, studs: "stud" },
+  },
+  // Young broad face, arched brows, flat wide nose, full lips, a mole by the jaw, hair swept up to a crest over clipped sides.
+  mixy: {
+    face: {
+      ...MAN, skin: "#c8966f", lip: "#b56a62", chinY: -80, mouthY: -42, noseY: -18, jawW: 57, cheekW: 71, templeW: 70, skullW: 73, chinP: 2.05, jawUp: 29, jawK: 0.95, chin: 4.5, chinW: 13, cheek: 4, full: 2.5, hollow: 1, fold: 0.6,
+      eyeX: 32, eyeW: 14, lidUp: 5.6, lidLo: 3.8, slant: 0.2, hood: 1, crease: 3, bag: 1, browY: 43, browTall: 4, browSlant: 1.4, browArch: 4.6, browIn: 14, browOut: 52,
+      noseW: 20, noseH: 18, bridge: 3, bridgeW: 7, tipW: 11.5, ball: 4, wing: 8, mouthW: 26.5, upH: 6, loH: 9, lipZ: 4, smile: 0.7, ear: 0.9, earOut: 36, beard: 0.06, moustache: 0.08, mole: [36, -48, 1.5],
+    },
+    hair: { color: "#1b1412", tips: "#3d2722", shine: 0.6, fade: 8, ramp: 10, buzz: 0.9, line: [[0, 80], [18, 81], [32, 84], [43, 74], [54, 52], [66, 32], [76, -6], [84, -6], [90, 24], [102, 32], [116, 8], [130, -30], [150, -48], [180, -50]], cap: [5, 11, 1, 2], under: [58, 34], clumps: [
+      // A crest that leans to the middle, highest over the forehead and lower step by step to the sides and the back.
+      { n: 110, from: [0, 84], to: [20, 130], both: true, len: [30, 44], wide: 4.6, lift: 0.85, comb: [0.1, 1, -0.3], part: -0.3, mess: 0.4, bend: [0, 0, -5], dim: 0.4, sway: 0.3 },
+      { n: 110, from: [14, 84], to: [46, 132], both: true, len: [22, 34], wide: 4.6, lift: 0.8, comb: [0.1, 1, -0.3], part: -0.7, mess: 0.4, bend: [0, 0, -4], dim: 0.4, sway: 0.2 },
+      { n: 150, from: [38, 84], to: [150, 135], both: true, len: [13, 21], wide: 4.2, lift: 0.4, comb: [0, 0.8, -0.35], part: -0.9, mess: 0.4, bend: [0, 0, 0], dim: 0.4 },
+      { n: 90, from: [140, 84], to: [180, 135], both: true, len: [16, 25], wide: 4.2, lift: 0.6, comb: [0, 0.5, -0.5], part: -0.5, mess: 0.4, bend: [0, -2, 0], dim: 0.4 },
+      sides(110, [7, 11], 46)] },
+  },
 }
 
 // Corrections measured from photos: the proportions above were judged by eye.

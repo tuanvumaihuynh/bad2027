@@ -13,7 +13,7 @@ const run = (target, games) => {
     },
     point() { last = groups.find(g => m.rally <= g.hi); last.n++; last.stam += (p.stam + o.stam)/2 },
   }
-  for (let g = 0; g < games; g++) { play(501 + g*31, 1, null, [ids[g % 11], ids[(g*3 + 1) % 11]], watch, target); r.tank += (p.tank + o.tank)/2/games; r.time += m.time/games }
+  for (let g = 0; g < games; g++) { play(501 + g*31, 1, null, [ids[g % ids.length], ids[(g*3 + 1) % ids.length]], watch, target); r.tank += (p.tank + o.tank)/2/games; r.time += m.time/games }
   console.log(`to ${target}: the tank ends at ${pct(r.tank, 1)}, someone short of breath in ${pct(r.slow, r.steps)} of play, ${Math.round(r.time)} s`)
   return r
 }

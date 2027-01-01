@@ -2,7 +2,7 @@ import type { Key } from "./words"
 
 // The players and rackets to choose from. Stats run from 0 to 10. Every man adds
 // up to 52 and every woman to 47: choosing a player is choosing a style.
-export const PLAYER_IDS = ["wey", "dang", "hidaya", "axelson", "gaade", "momoto", "zia", "yuki", "yin", "yong", "marinn"] as const
+export const PLAYER_IDS = ["wey", "dang", "hidaya", "axelson", "gaade", "momoto", "zia", "yuki", "yin", "yong", "marinn", "shinda", "mixy"] as const
 export type PlayerId = (typeof PLAYER_IDS)[number]
 export const RACKET_IDS = ["astrax", "voltrix", "ninety", "ryuka", "nanoflash", "arcsabre", "feather", "bamboo"] as const
 export type RacketId = (typeof RACKET_IDS)[number]
@@ -31,6 +31,8 @@ export const PLAYERS: Record<PlayerId, PlayerInfo> = {
   yin: { name: "Tai Zu Yin", country: "Chinese Taipei", sex: "w", height: 1.63, weight: 57, hand: "right", line: "You never know where the shuttle is going", racket: "feather", stats: s(4, 6, 8, 6, 8, 10, 5) },
   yong: { name: "Ahn Se Yong", country: "South Korea", sex: "w", height: 1.70, weight: 62, hand: "right", line: "Everything comes back, all day long", racket: "nanoflash", stats: s(4, 7, 7, 10, 5, 5, 9) },
   marinn: { name: "Karolina Marinn", country: "Spain", sex: "w", height: 1.72, weight: 65, hand: "left", line: "Loud, quick, and unstoppable on a run", racket: "astrax", stats: s(5, 8, 7, 7, 4, 7, 9) },
+  shinda: { name: "Chiharu Shinda", country: "Japan", sex: "w", height: 1.62, weight: 54, hand: "right", line: "First to every shuttle at the net", racket: "nanoflash", stats: s(5, 10, 9, 7, 5, 5, 6) },
+  mixy: { name: "Độ Mixy", country: "Vietnam", sex: "m", height: 1.70, weight: 65, hand: "right", line: "A trick for every shot, and breath for half of them", racket: "bamboo", stats: s(8, 7, 8, 7, 7, 10, 5) },
 }
 
 // Racket traits run from -1 to 1 and shift play by about ten percent at most.

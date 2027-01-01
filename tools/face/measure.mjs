@@ -4,15 +4,18 @@ import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 export const here = p => fileURLToPath(new URL(p, import.meta.url)), CROPS = here("../../ref/crops/")
 export const IDS = ["wey", "dang", "hidaya", "axelson", "gaade", "momoto", "zia", "yuki", "yin", "yong", "marinn"]
+// Everyone on the sheet of heads, in its order. The last two were set by eye, as no resting
+// pictures of them were found: nothing to fit, but no holes or teeth either.
+export const ALL = [...IDS, "shinda", "mixy"], COLS = Math.ceil(ALL.length / 2)
 // How many resting pictures each player has: <player>_rest0.png and up.
 export const photos = id => fs.readdirSync(CROPS).filter(f => f.startsWith(id + "_rest")).sort().map(f => CROPS + f)
 const mean = a => a.reduce((s, p) => [s[0] + p[0] / a.length, s[1] + p[1] / a.length], [0, 0])
 export function scan(...f) { return JSON.parse(execFileSync(here("scan"), f, { stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1e8 })) }
 export const largest = f => scan(f).sort((a, b) => b.box[2] - a.box[2])[0]
-// The faces of a heads.html screenshot, by player: two rows of six.
+// The faces of a heads.html screenshot, by player, in two rows.
 export function sheet(shot) {
-  const png = fs.readFileSync(shot), W = png.readUInt32BE(16) / 6, H = png.readUInt32BE(20) / 2
-  return Object.fromEntries(scan(shot).map(r => [IDS[(r.box[1] > H ? 6 : 0) + Math.floor((r.box[0] + r.box[2] / 2) / W)], r]))
+  const png = fs.readFileSync(shot), W = png.readUInt32BE(16) / COLS, H = png.readUInt32BE(20) / 2
+  return Object.fromEntries(scan(shot).map(r => [ALL[(r.box[1] > H ? COLS : 0) + Math.floor((r.box[0] + r.box[2] / 2) / W)], r]))
 }
 // What the resting pictures say, as numbers only: refs.mjs writes it.
 export const TARGETS = here("targets.json"), WOMEN = ["yin", "yong", "marinn"]

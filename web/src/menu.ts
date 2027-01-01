@@ -11,10 +11,10 @@ export const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.qu
 export const $$ = <T extends HTMLElement = HTMLElement>(q: string) => [...document.querySelectorAll<T>(q)]
 const wrap = (n: number, m: number) => ((n % m) + m) % m
 
-export const CODE: Record<string, string> = { Malaysia: "MAS", China: "CHN", Indonesia: "INA", Denmark: "DEN", Japan: "JPN", "Chinese Taipei": "TPE", "South Korea": "KOR", Spain: "ESP" }
-const SHORT: Record<PlayerId, string> = { wey: "Chong Wey", dang: "Lin Dang", hidaya: "Hidaya", axelson: "Axelson", gaade: "Gaade", momoto: "Momoto", zia: "Zi Jya", yuki: "Shi Yuki", yin: "Zu Yin", yong: "Se Yong", marinn: "Marinn" }
+export const CODE: Record<string, string> = { Malaysia: "MAS", China: "CHN", Indonesia: "INA", Denmark: "DEN", Japan: "JPN", "Chinese Taipei": "TPE", "South Korea": "KOR", Spain: "ESP", Vietnam: "VIE" }
+const SHORT: Record<PlayerId, string> = { wey: "Chong Wey", dang: "Lin Dang", hidaya: "Hidaya", axelson: "Axelson", gaade: "Gaade", momoto: "Momoto", zia: "Zi Jya", yuki: "Shi Yuki", yin: "Zu Yin", yong: "Se Yong", marinn: "Marinn", shinda: "Shinda", mixy: "Độ Mixy" }
 // The shirt, for the stripe beside a name.
-export const SHIRT: Record<PlayerId, string> = { wey: "#f7cb08", dang: "#ee2a1f", hidaya: "#3a45e0", axelson: "#d3121b", gaade: "#e6c065", momoto: "#3340d8", zia: "#5277c9", yuki: "#ff4d5c", yin: "#1e8fc4", yong: "#f3f4f6", marinn: "#d21a2b" }
+export const SHIRT: Record<PlayerId, string> = { wey: "#f7cb08", dang: "#ee2a1f", hidaya: "#3a45e0", axelson: "#d3121b", gaade: "#e6c065", momoto: "#3340d8", zia: "#5277c9", yuki: "#ff4d5c", yin: "#1e8fc4", yong: "#f3f4f6", marinn: "#d21a2b", shinda: "#ec4f9a", mixy: "#35d6a4" }
 // Two shirts of one colour would give two equal stripes, so the rival's turns white, or blue beside a white one.
 const REDS: PlayerId[] = ["dang", "axelson", "yuki", "marinn"]
 export const stripes = (you: PlayerId, rival: PlayerId) => { const s = document.documentElement.style; s.setProperty("--kit-you", SHIRT[you]); s.setProperty("--kit-opp", you === rival || REDS.includes(you) && REDS.includes(rival) ? you === "yong" ? "#1c62d6" : "#f4f6f2" : SHIRT[rival]) }

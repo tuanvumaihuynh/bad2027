@@ -4,7 +4,7 @@
 
 BAD2027 is a 3D badminton game that runs in the browser, for the keyboard and for touch on phones. Play
 singles against the computer or a friend, or practise against a shuttle machine. There are
-11 players, each with their own look, build and strengths, and 8 rackets.
+13 players, each with their own look, build and strengths, and 8 rackets.
 
 The match runs in [Blood](https://blood-lang.org), compiled to 77 KB of
 WebAssembly. Three.js draws it. There are no animation files: strokes are posed in

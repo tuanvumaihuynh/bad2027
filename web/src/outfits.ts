@@ -17,7 +17,7 @@ export const KITS: Record<string, Kit> = {
 }
 
 export interface Shoe { upper: string, toe: string, panel: string, sole: string, gum: string, lace: string }
-export type Flag = "my" | "cn" | "id" | "dk" | "jp" | "kr" | "es"
+export type Flag = "my" | "cn" | "id" | "dk" | "jp" | "kr" | "es" | "vn"
 export interface Outfit {
   skin: string, hair: string, build: Build, cut: Cut
   bands: (Band & { color: string })[]
@@ -300,6 +300,52 @@ export const OUTFITS: Record<PlayerId, Outfit> = {
       vec3 black = ${c("#1a1a20")} * (1. + .25 * step(.8, noise(p.xy * 420.)));
       col = vPart > 5. ? ${c("#d81a2b")} : black;`,
     print: { name: "MARINN", country: "SPAIN", ink: "#f5f5f5", flag: "es", mark: "#f5f5f5" },
+  },
+  // Pink that deepens to plum, with falling cherry blossoms, a navy skirt and black sleeves on both calves.
+  shinda: {
+    skin: "#ecc4a8", hair: "#4a3022", build: build("shinda", { legs: 0.014, shoulders: 0.0, chest: 0.98, waist: 0.98, leg: 1.0, arm: 1.0 }), cut: cut({ sleeve: 0.245, hem: 0.855, shorts: 0.70, skirt: 0.680, sock: 0.175, chain: 0.0014 }),
+    bands: [{ on: "leg", side: "R", from: 0.235, to: 0.455, thick: 0.0035, color: "#17181d" }, { on: "leg", side: "L", from: 0.235, to: 0.455, thick: 0.0035, color: "#17181d" }],
+    neck: { v: 0.040, trim: "#1f2450", width: 0.009 }, chain: "#d9b45a", sock: WHITE,
+    shoe: { upper: "#24345e", toe: "#24345e", panel: "#5fd8c6", sole: "#f1f4f6", gum: "#5fd8c6", lace: "#5fd8c6" },
+    shirt: `
+      vec3 pink = ${c("#ee5a9f")}, plum = ${c("#a81f63")};
+      col = mix(plum, pink, smoothstep(.90, 1.30, y + p.x * .18));
+      // Blossoms fall from her left shoulder to the right hip, whole ones and loose petals. The name on the back stays clear.
+      float fall = smoothstep(.17, .02, abs(y - 1.27 - p.x * 1.15)) * max(step(0., z), step(y, 1.20)), soft = fwidth(p.x) + fwidth(p.y);
+      for (int i = 0; i < 2; i++) {
+        float k = float(i), cell = .066 - k * .030; vec2 q = p.xy + k * .019, g = floor(q / cell), u = (fract(q / cell) - .5) * cell;
+        float n = hash(g + k * 17.); u = rot(u + .010 * (1. - k) * (vec2(hash(g + 5.), hash(g + 9.)) - .5), n * 6.28);
+        float turn = atan(u.x, u.y), petal = abs(fract(turn / 1.2566 + .5) - .5) * 1.2566, far = length(u);
+        // Five round petals, each with a nick in its tip; or a single one.
+        float bloom = .0205 * (.66 + .34 * cos(petal * 5.)) - .0035 * smoothstep(.16, .0, petal) - far, loose = .0085 - length(vec2(u.x * (1.6 + u.y * 60.), u.y));
+        float there = step(1. - fall * (.72 - k * .28), hash(g * 1.3 + 2. + k));
+        col = mix(col, ${c("#ffd3e4")}, smoothstep(-soft, soft, k < .5 ? bloom : loose) * there);
+        col = mix(col, plum, smoothstep(-soft, soft, .0032 - far) * there * (1. - k));
+      }
+      col = mix(col, ${c("#1f2450")}, on(.030 - abs(z + .030) - (1.405 - y) * .10) * on(1.405 - y) * on(x - .1));
+      col = mix(col, ${c("#1f2450")}, on(x - .234));`,
+    shorts: `col = ${c("#1f2450")}; col = mix(col, ${c("#ee5a9f")}, line(y - .694, .0030) * step(5., vPart));`,
+    print: { name: "C. SHINDA", country: "JAPAN", ink: "#ffffff", flag: "jp", mark: "#ffffff" },
+  },
+  // Made up for him: a black shirt that falls apart into the blocks of an old video game.
+  mixy: {
+    skin: "#d8a884", hair: "#1d1614", build: build("mixy", { shoulders: 0.002, chest: 1.0, waist: 0.99, arm: 1.02, leg: 1.0 }), cut: cut({ sleeve: 0.395, hem: 0.83, shorts: 0.60, wide: 1.07, chain: 0.0034 }),
+    bands: [wrist("L", "#35d6a4", 0.055)], neck: { v: 0, trim: "#35d6a4", width: 0.010 }, chain: "#d4d8dd", sock: "#15161b",
+    shoe: { upper: "#f2f4f5", toe: "#f2f4f5", panel: "#35d6a4", sole: "#f2f4f5", gum: "#8a5cf0", lace: "#1a1b21" },
+    shirt: `
+      col = ${c("#15161c")};
+      vec2 side = vec2(x > .24 ? p.x * 1. : p.x + p.z * .5, y), g = floor(side / .0235), u = fract(side / .0235);
+      // Full at the hem, and the last loose blocks reach the chest.
+      float full = smoothstep(1.24, .86, y + .05 * sin(p.x * 11. + 1.)), n = hash(g + 3.);
+      float block = min(min(u.x, 1. - u.x), min(u.y, 1. - u.y)) - .05;
+      vec3 tint = n < .5 ? ${c("#35d6a4")} : n < .8 ? ${c("#1f8f86")} : ${c("#8a5cf0")};
+      col = mix(col, tint, on(block * .02) * step(1. - full, hash(g * 1.7 + 11.)) * step(x, .24));
+      col = mix(col, ${c("#35d6a4")}, line(x - .378, .0045));`,
+    shorts: `
+      col = ${c("#15161c")};
+      vec2 g = floor(vec2(z, y) / .0235);
+      col = mix(col, hash(g + 7.) < .6 ? ${c("#35d6a4")} : ${c("#8a5cf0")}, step(.45, hash(g * 1.7 + 4.)) * on(.036 - abs(z)) * on(x - .1));`,
+    print: { name: "ĐỘ MIXY", country: "VIETNAM", ink: "#f3f4f6", flag: "vn", mark: "#35d6a4" },
   },
 }
 

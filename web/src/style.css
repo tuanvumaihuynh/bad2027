@@ -721,6 +721,7 @@ kbd {
 
 .confirm-chip {
   padding: 9px 14px;
+  white-space: nowrap;
   background: var(--accent);
   color: var(--ink-dark);
   border-radius: var(--cut);
@@ -1751,6 +1752,7 @@ body:has(#replay:not([hidden])) .keys {
     display: flex;
     align-items: baseline;
     gap: 6px;
+    white-space: nowrap;
   }
 
   #player-dossier .bio-grid dt {
@@ -1767,7 +1769,7 @@ body:has(#replay:not([hidden])) .keys {
     top: auto;
     bottom: calc(var(--faces) + 12px);
     transform: none;
-    max-height: max(50vh, 100vh - var(--faces) - 200px);
+    max-height: max(50vh, 100vh - var(--faces) - 150px);
   }
 
   #racket-dossier {

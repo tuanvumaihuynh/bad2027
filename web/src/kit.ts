@@ -255,6 +255,7 @@ function flag(g: CanvasRenderingContext2D, of: Flag, x: number, y: number, w: nu
   if (of === "id") { box("#ce1126", 0, 0, 1, 0.5); box("#ffffff", 0, 0.5, 1, 0.5) }
   if (of === "dk") { box("#c8102e", 0, 0, 1, 1); box("#ffffff", 0.32, 0, 0.12, 1); box("#ffffff", 0, 0.42, 1, 0.16) }
   if (of === "jp") { box("#ffffff", 0, 0, 1, 1); disc("#bc002d", 0.5, 0.5, 0.31) }
+  if (of === "vn") { box("#da251d", 0, 0, 1, 1); star("#ffdd00", 0.5, 0.52, 0.32) }
   if (of === "es") { box("#c60b1e", 0, 0, 1, 1); box("#ffc400", 0, 0.25, 1, 0.5); box("#b5722a", 0.24, 0.36, 0.12, 0.28) }
   // Red shirts need an edge around red flags.
   if (of === "cn" || of === "es" || of === "dk") { g.strokeStyle = of === "dk" ? "#ffffff" : "#ffd95a"; g.lineWidth = 5; g.strokeRect(x, y, w, h) }

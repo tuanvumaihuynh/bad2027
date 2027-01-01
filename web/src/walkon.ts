@@ -85,6 +85,16 @@ export const GAITS: Record<PlayerId, Gait> = {
     const w = between(0.9, 3.1, t, 0.35), p = pumps(t - 0.9, 0.62, 3)
     return act(into(go(s, 0.75, 1.1, { lean: 5 }), { off: [-0.25, 1.30 - 0.17 * p, 0.34], lean: 6 + 7 * p }, w), [0, 1.65, 5], 0.1 + 0.9 * w, w * (0.35 + 0.65 * p))
   } },
+  // Quick small steps, and a wave low beside her face, first to one side and then to the other.
+  shinda: { speed: 1.16, pace: 2.25, wide: 0.055, toe: 0.06, lift: 0.06, bob: 0.017, sway: 0.016, act(t, s) {
+    const w = between(0.5, 3.1, t, 0.45)
+    return act(into(go(s, 0.9, 0.9, { lean: 3 }), { off: [-0.33 + 0.05 * sin(t * 12), 1.40, 0.30] }, w, 0.05), w > 0.4 ? [t < 1.8 ? -1.2 : 1.1, 1.6, 3.5] : [0, 1.55, 5], -0.2 * w)
+  } },
+  // Strolls in as if he lived here, swinging from the shoulders, and lifts his hand to everyone.
+  mixy: { speed: 1.06, pace: 1.78, wide: 0.10, toe: 0.22, lift: 0.05, bob: 0.016, sway: 0.028, act(t, s) {
+    const w = between(0.8, 2.9, t, 0.5)
+    return act(into(go(s, 1.25, 1.5, { lean: 1, roll: -3.5 * s }), { off: [-0.40, 1.50 + 0.04 * sin(t * 6), 0.30] }, w, 0.12), w > 0.4 ? [-1.1 + 0.9 * sin(t * 2), 1.8, 3.5] : [0.4, 1.6, 4], -0.15 * w)
+  } },
 }
 
 // ---- Feet and hips ----

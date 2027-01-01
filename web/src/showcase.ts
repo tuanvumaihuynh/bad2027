@@ -56,7 +56,7 @@ export class Showcase {
   fit(room: Room) { this.room = { ...room, bottom: Math.max(0.4, room.bottom) } }
   /** Takes the picture of a player for `then`, at once or as soon as they have left the court. */
   picture(a: Athlete, then: (picture: HTMLCanvasElement) => void) {
-    if (a.root.visible && !this.on.some(m => m.a === a)) setTimeout(() => this.picture(a, then), 500); else then(this.portrait(a))
+    if (a.root.visible && !this.on.some(m => m.a === a && !m.sc.won)) setTimeout(() => this.picture(a, then), 500); else then(this.portrait(a))
   }
   // The head and shoulders. It is drawn where the next frame goes, so nobody sees it there, and with the lights and paint of the game, so nothing has to be compiled.
   private portrait(a: Athlete): HTMLCanvasElement {

@@ -454,4 +454,16 @@ export const MANNERS: Record<PlayerId, Manner> = {
     wait: t => { const u = rise(0.3, 0.8, t % 4) * (1 - rise(2.2, 2.7, t % 4)); return act(stand({ lean: 5, chest: 6 * sin(t * 1.3), off: [-0.27 + 0.14 * u, 0.92 + 0.80 * u, 0.10 - 0.02 * u] }), [0.6 * sin(t * 0.9), 1.4, 3], 0.3) },
     cheer: t => { const o = rise(0.05, 0.3, t), s = 0.012 * sin(t * 40) * exp(-t * 0.8), p = pumps(t, 0.6, 3); return act(stand({ lean: 22 * o - 8 * p, sink: 0.10 * o + 0.03 * p, chest: 14, hip: 8, grip: [0.33, 1.14 + s, 0.32], dir: [0.20, 0.72, 0.62], face: [0.9, 0, 0.3], elbow: [0.9, 0, -0.72], off: [-0.24, 1.24 + 0.14 * p + s, 0.34] }), [0, 1.75, 3], 1.2, o) },
   },
+  // Up on her toes with the racket before her face, as at the net in doubles; taps the strings; two hops with small fists.
+  shinda: {
+    ready: ready({ lean: 23, sink: 0.12, grip: [0.20, 1.16, 0.46], dir: [-0.14, 0.78, 0.60], off: [-0.25, 1.16, 0.40] }), wide: 0.0, bounce: 0.013, pace: 7.5,
+    wait: t => act(stand({ lean: 5, roll: 2, hip: 4, grip: [0.20, 1.05, 0.28], dir: [-0.62, 0.62, 0.42], face: [0.3, 0.2, -0.9], elbow: [0.66, -0.73, -0.2], off: [-0.13, 1.28 + 0.018 * sin(t * 7), 0.40] }), [0.35 * sin(t * 0.8), 1.35, 2.5]),
+    cheer: t => { const o = rise(0.05, 0.35, t), p = pumps(t, 0.5, 2); return act(stand({ lean: 3 + 5 * p, sink: 0.03 + 0.05 * p, grip: [0.29, 0.90 + 0.34 * o - 0.08 * p, 0.28], dir: [0.16, 0.90, 0.30], face: [0.9, 0, 0.3], elbow: [0.9, -0.5, -0.4], off: [-0.22, 0.95 + 0.38 * o - 0.08 * p, 0.32] }), [0.3 * sin(t * 2), 1.5, 3], 1, 0.4 * p) },
+  },
+  // Loose, one shoulder low, the racket anywhere; wipes his brow, out of breath; a dance with both arms up.
+  mixy: {
+    ready: ready({ lean: 20, sink: 0.13, roll: 3, grip: [0.29, 0.96, 0.40], dir: [-0.40, 0.34, 0.85], off: [-0.34, 1.00, 0.30] }), wide: 0.02, bounce: 0.008, pace: 4.2,
+    wait: t => { const u = rise(0.6, 1.1, t % 5) * (1 - rise(2.6, 3.1, t % 5)); return act(stand({ lean: 9 - 4 * u + 1.5 * sin(t * 4.5), roll: -2, sink: 0.03, hip: -6, off: [-0.28 + 0.13 * u, 0.90 + 0.80 * u, 0.06 + 0.16 * u], grip: [0.32, 0.84, 0.08] }), [0.2, 1.3, 3]) },
+    cheer: t => { const o = rise(0.1, 0.5, t), w = sin(t * 7); return act(stand({ lean: -3, roll: 5 * w * o, hip: 9 * w * o, chest: -7 * w * o, sink: 0.05 + 0.02 * w * w, grip: [0.38, 0.90 + (0.60 + 0.08 * w) * o, 0.16], dir: [0.22, 0.92, 0.12], face: [0, 0, 1], elbow: [1, -0.2, -0.3], off: [-0.38, 0.92 + (0.60 - 0.08 * w) * o, 0.16] }), [0.5 * w, 1.8, 3], 0.5, 0.35 * o) },
+  },
 }
