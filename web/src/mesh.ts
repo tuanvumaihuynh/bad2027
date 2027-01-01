@@ -171,8 +171,8 @@ function figure({ build: b, cut, v, bands }: Shape): Figure {
     const a = Math.abs(x)
     const one = tights ? leg0(a, y, z) - 0.005 : blend(tube(a, y, z) - 0.0030 * flutes(a - 0.095, y, z, 0.82, cut.shorts), leg0(a, y, z) - 0.004, 0.012)
     // Each leg stops short of the other, by more than a cell of the grid so that they
-    // come apart; the seat bridges them.
-    return blend(Math.max(seat(a, y, z), 0.785 - y), -blend(-one, a - 0.004 - 0.010 * smooth(0.785, 0.745, y), 0.012), 0.028)
+    // come apart; the seat bridges them, lower under a skirt, where a lunge pulls it up past the skin.
+    return blend(Math.max(seat(a, y, z), (cut.skirt ? 0.760 : 0.785) - y), -blend(-one, a - 0.004 - 0.010 * smooth(0.785, 0.745, y), 0.012), 0.028)
   }
   const S = limb("y", [[cut.skirt - 0.03, 0, 0, 0.220 * s, 0.186 * s], [0.80, 0, -0.004, 0.188 * s, 0.153 * s], [0.90, 0, -0.005, 0.168 * s, 0.131 * s], [0.99, 0, -0.002, 0.150 * s, 0.112 * s], [1.14, 0, 0, 0.100 * s, 0.070 * s]], [], 2.2)
   // Pleats: folds with a sharper outer edge than a sine has.

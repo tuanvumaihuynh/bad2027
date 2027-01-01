@@ -32,12 +32,13 @@ function holes(file) {
   })
   return found
 }
-// Share of tooth-coloured points in the box around each mouth, in percent.
+// Share of tooth-coloured points in the oval around each mouth, in percent. Fair skin at the corners of the lips still counts for up to 1.5.
 function teeth(file, faces) {
   const { W, px } = pixels(file)
   return Object.fromEntries(ALL.map(id => {
     const xs = faces[id].pts.lips.map(p => Math.round(p[0])), ys = faces[id].pts.lips.map(p => Math.round(p[1])); let white = 0, all = 0
-    for (let y = Math.min(...ys); y <= Math.max(...ys); y++) for (let x = Math.min(...xs); x <= Math.max(...xs); x++) { const i = (y * W + x) * 3; all++; if (px[i + 2] > 170 && px[i] - px[i + 2] < 45) white++ }
+    const [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) { if (((2 * x - l - r) / (r - l)) ** 2 + ((2 * y - t - b) / (b - t)) ** 2 > 1) continue; const i = (y * W + x) * 3; all++; if (px[i + 2] > 170 && px[i] - px[i + 2] < 45) white++ }
     return [id, 100 * white / all]
   }))
 }
@@ -74,7 +75,7 @@ try {
     check(!moved, "two runs give the same measurements", moved)
     // The detector sees shut lips on a rendered face even when the teeth show, so count
     // the teeth. Clenched faces must have them, or finding none at rest proves nothing.
-    const rested = teeth(one, R), bared = teeth(clench, E), some = list(ALL, id => rested[id] > 1 && `${id} ${rested[id].toFixed(1)}%`), none = list(ALL, id => bared[id] < 10 && `${id} ${bared[id].toFixed(1)}%`)
+    const rested = teeth(one, R), bared = teeth(clench, E), some = list(ALL, id => rested[id] > 2 && `${id} ${rested[id].toFixed(1)}%`), none = list(ALL, id => bared[id] < 10 && `${id} ${bared[id].toFixed(1)}%`)
     check(!some, "no teeth show at rest", some || `at most ${Math.max(...Object.values(rested)).toFixed(1)}% of the mouth`)
     check(!none, "teeth show with effort", none || `at least ${Math.min(...Object.values(bared)).toFixed(1)}% of the mouth`)
     console.log("     " + "error, mm".padEnd(9) + FITTED.map(k => k.padStart(8)).join(""))

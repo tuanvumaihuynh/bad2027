@@ -92,8 +92,8 @@ export const GAITS: Record<PlayerId, Gait> = {
   } },
   // Strolls in as if he lived here, swinging from the shoulders, and lifts his hand to everyone.
   mixy: { speed: 1.06, pace: 1.78, wide: 0.10, toe: 0.22, lift: 0.05, bob: 0.016, sway: 0.028, act(t, s) {
-    const w = between(0.8, 2.9, t, 0.5)
-    return act(into(go(s, 1.25, 1.5, { lean: 1, roll: -3.5 * s }), { off: [-0.40, 1.50 + 0.04 * sin(t * 6), 0.30] }, w, 0.12), w > 0.4 ? [-1.1 + 0.9 * sin(t * 2), 1.8, 3.5] : [0.4, 1.6, 4], -0.15 * w)
+    const w = between(0.7, 3.0, t, 0.7)
+    return act(into(go(s, 1.15, 1.35, { lean: 1, roll: -3.5 * s }), { off: [-0.40, 1.50 + 0.04 * sin(t * 6), 0.30] }, w, 0.12), w > 0.4 ? [-1.1 + 0.9 * sin(t * 2), 1.8, 3.5] : [0.4, 1.6, 4], -0.15 * w)
   } },
 }
 
