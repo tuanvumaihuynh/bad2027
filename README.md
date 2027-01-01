@@ -97,8 +97,8 @@ still save it. They throw themselves at a low one ahead or to the side, play one
 between the legs, and one at the wrong hip behind the back. That only happens when no ordinary stroke gets
 there any more. Against a smash only J does it: keep it down and keep running after the block has failed.
 The reply is weak, a dive costs stamina and about 1.2 seconds on the floor, and you do not
-dive from a standstill. The computer throws itself too, mostly at smashes wide of it that it reads too late: once or twice
-a match at Ace, in about one match of three at Pro, hardly ever at Rookie, and never at a kill. Its reply then sits up: play on.
+dive from a standstill. The computer throws itself too, mostly at smashes wide of it that it reads too late: about once
+a match at Ace, in about one match of five at Pro, hardly ever at Rookie, and never at a kill. Its reply then sits up: play on.
 `DARE` in `main.blood` is how willing it is.
 
 A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
