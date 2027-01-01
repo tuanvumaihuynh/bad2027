@@ -1,5 +1,7 @@
 // Face proportions in units of the distance between the eyes, times 64 (so roughly mm).
 import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 export const here = p => fileURLToPath(new URL(p, import.meta.url)), CROPS = here("../../ref/crops/")
@@ -12,10 +14,17 @@ export const photos = id => fs.readdirSync(CROPS).filter(f => f.startsWith(id + 
 const mean = a => a.reduce((s, p) => [s[0] + p[0] / a.length, s[1] + p[1] / a.length], [0, 0])
 export function scan(...f) { return JSON.parse(execFileSync(here("scan"), f, { stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1e8 })) }
 export const largest = f => scan(f).sort((a, b) => b.box[2] - a.box[2])[0]
-// The faces of a heads.html screenshot, by player, in two rows.
+// The faces of a heads.html screenshot, by player, in two rows. Each is looked at alone: among others the detector's
+// answer moves by millimetres when somebody joins the sheet.
 export function sheet(shot) {
-  const png = fs.readFileSync(shot), W = png.readUInt32BE(16) / COLS, H = png.readUInt32BE(20) / 2
-  return Object.fromEntries(scan(shot).map(r => [ALL[(r.box[1] > H ? COLS : 0) + Math.floor((r.box[0] + r.box[2] / 2) / W)], r]))
+  const png = fs.readFileSync(shot), W = png.readUInt32BE(16) / COLS, H = png.readUInt32BE(20) / 2, dir = fs.mkdtempSync(path.join(os.tmpdir(), "sheet-"))
+  const cells = ALL.map((id, i) => ({ id, file: path.join(dir, `${id}.png`), x: Math.floor(i % COLS * W), y: Math.floor(i / COLS) * H }))
+  execFileSync("ffmpeg", ["-loglevel", "error", "-i", shot, ...cells.flatMap(c => ["-vf", `crop=${Math.floor(W)}:${H}:${c.x}:${c.y}`, "-frames:v", "1", c.file])])
+  const faces = scan(...cells.map(c => c.file)); fs.rmSync(dir, { recursive: true })
+  return Object.fromEntries(faces.map(r => {
+    const c = cells.find(c => c.file === r.file), move = ([x, y]) => [x + c.x, y + c.y]
+    return [c.id, { ...r, box: [...move(r.box), r.box[2], r.box[3]], pts: Object.fromEntries(Object.entries(r.pts).map(([k, q]) => [k, q.map(move)])) }]
+  }))
 }
 // What the resting pictures say, as numbers only: refs.mjs writes it.
 export const TARGETS = here("targets.json"), WOMEN = ["yin", "yong", "marinn"]

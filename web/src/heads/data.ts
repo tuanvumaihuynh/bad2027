@@ -188,7 +188,7 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
   // Round soft face, sleepy single-lidded eyes, full lips, patterned headband, low ponytail.
   yong: {
     face: {
-      ...WOMAN, skin: "#ca987a", chinY: -88, jawW: 57, cheekW: 74, templeW: 73, chinP: 1.95, jawK: 1, cheek: 4, full: 6.5, eyeW: 13.8, lidUp: 3.9, lidLo: 2.9, slant: 1.8, hood: 2.8, crease: 3.6, lash: 1.6, socket: 3, eyeIn: 5,
+      ...WOMAN, skin: "#ca987a", chinY: -88, mouthY: -38.5, noseY: -17.2, jawW: 57, cheekW: 74, templeW: 73, chinP: 1.95, jawK: 1, cheek: 4, full: 6.5, eyeW: 13.8, lidUp: 3.9, lidLo: 2.9, slant: 1.8, hood: 2.8, crease: 3.6, lash: 1.6, socket: 3, eyeIn: 5,
       browY: 42.5, browTall: 3, browSlant: 0.6, browArch: 1, browIn: 13, browOut: 55, noseW: 16.5, noseH: 16.5, bridge: 2, bridgeW: 8, tipW: 12, ball: 5.2, wing: 6.4, mouthW: 24.5, upH: 7, loH: 9.6, lipZ: 5.4, smile: 0.3, gape: 0, lip: "#bd6c6a", ear: 0.75, earOut: 26, skullW: 74, jawUp: 25, mole: [-10, 4, 1],
     },
     hair: { color: "#16120f", shine: 0.6, fade: 3, ramp: 14, line: [[0, 78], [24, 77], [40, 70], [52, 56], [62, 44], [72, 16], [82, 14], [90, 26], [102, 32], [116, 8], [130, -26], [150, -46], [180, -48]], cap: [3, 5, 5, 6], clumps: [wisps(16, [52, 72])],
