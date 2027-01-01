@@ -2144,6 +2144,8 @@ fn feed_drill(mut m: Match, mut f: Player, place: f64, speed: f64) {
     feed_ready(mut m)
     m.p0.button = 0.0
     m.p0.buffer = 0.0
+    // A shot key pressed since the last shuttle fell counts from here, or whoever holds it early would wait in vain.
+    if flat { m.p0.prev = (m.p0.prev.to_u32() & (511 ^ 112)).to_f64() }
 }
 
 // The user waits for a smash as after a lift. Whoever let the last one through goes back there too.

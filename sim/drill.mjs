@@ -11,7 +11,7 @@ const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
 const steer = () => (m.spot_x < p.x-.12 ? 1 : m.spot_x > p.x+.12 ? 2 : 0) | (m.spot_z < p.z-.12 ? 4 : m.spot_z > p.z+.12 ? 8 : 0)
 const start = who => { sim.init({ seed: 77, level: 1, target: 11, need: 1 }); sim.player(0, PLAYERS[who]); sim.racket(0, RACKETS[PLAYERS[who].racket]) }
 // Someone who waits where the feet go by themselves, reads the ring `react` seconds after it shows, runs in and plays `key`.
-// J is tapped, the others are let go up to `off` seconds from the best moment.
+// J is tapped, the others are let go up to `off` seconds from the best moment. Below 0 `react` has the key down since the last hit.
 function drill(who, place, speed, n, key = J, react = .25, tap = key === J, off = .03, feed = SMASHES) {
   start(who); seed = 5
   const r = { n, met: 0, saved: 0, x: [], past: 0, air: 0, told: 0, depth: 0, fed: 0, peak: 0, flaws: {} }, d = new Drill(feed, place)
@@ -19,7 +19,7 @@ function drill(who, place, speed, n, key = J, react = .25, tap = key === J, off 
   while (m.lands < n) {
     const on = m.tell || m.hitter === 1 && m.phase === 1
     if (on) since += 1/120; else { since = 0; done = held = false; err = (rnd() + rnd() - 1)*off }
-    let keys = 0
+    let keys = react < 0 && !on ? key : 0
     if (on && since > react) {
       if (held && (tap || m.cue <= err)) done = true
       if (p.hold) held = true
@@ -125,14 +125,14 @@ assert.deepEqual([0, 2, 3, 21, 99].map(n => Math.round(pace(n)*3.6)), [209, 209,
   const first = pace(0, FLATS), last = pace(1e3, FLATS), places = DRILLS[FLATS].places.slice(1), flat = (who, place, speed, key, react, off, n = 30) => drill(who, place, speed, n, key, react, false, off, FLATS)
   const total = { beginner: [0, 0], lost: [0, 0], good: [0, 0], ready: [0, 0] }, peaks = []
   for (const who of Object.keys(PLAYERS)) for (const place of places) {
-    const name = `${who}, ${PLACES[place]}`, beginner = flat(who, place, first, L, .45, .12), lost = flat(who, place, last, L, .45, .12), good = flat(who, place, last, L, .2, .03), ready = flat(who, place, last, L, 0, .03)   // the shot held as the machine fires
+    const name = `${who}, ${PLACES[place]}`, beginner = flat(who, place, first, L, .45, .12), lost = flat(who, place, last, L, .45, .12), good = flat(who, place, last, L, .2, .03), ready = flat(who, place, last, L, -1, .03)   // the shot held since the last one
     for (const [k, r] of Object.entries({ beginner, lost, good, ready })) { total[k][0] += r.saved; total[k][1] += r.n; peaks.push(r.peak) }
     assert(beginner.saved > .75*beginner.n, `slow feet and hands cannot answer the first drives: ${name}, ${beginner.saved} of ${beginner.n} ${JSON.stringify(beginner.flaws)}`)
     assert(good.saved > .85*good.n && ready.saved > .9*ready.n, `the fastest drives are too much for a good player: ${name}, ${good.saved} and ${ready.saved} of ${good.n} ${JSON.stringify(good.flaws)}`)
     const right = { Left: x => x < -1 && x > -2.3, Right: x => x > 1 && x < 2.3, Body: () => good.past < .1 }[PLACES[place]]
     assert(beginner.x.every(right) && good.x.every(right), PLACES[place] + " goes elsewhere")
   }
-  console.log(`drives: of the first, ${Math.round(first*3.6)} km/h, a beginner drives back`, pc(...total.beginner), `; of the fastest, ${Math.round(last*3.6)} km/h, the same beginner`, pc(...total.lost), ", a good player", pc(...total.good), ", or with the shot held in time", pc(...total.ready), `; they peak at ${Math.max(...peaks).toFixed(1)} m at most`)
+  console.log(`drives: of the first, ${Math.round(first*3.6)} km/h, a beginner drives back`, pc(...total.beginner), `; of the fastest, ${Math.round(last*3.6)} km/h, the same beginner`, pc(...total.lost), ", a good player", pc(...total.good), ", or with the shot held early", pc(...total.ready), `; they peak at ${Math.max(...peaks).toFixed(1)} m at most`)
   assert(Math.max(...peaks) < 2.5, "what counts goes back flat")
   // In, but not as a drive: nothing else counts.
   for (const key of [J, K]) for (const place of places) { const r = flat("wey", place, first, key, .25, .03); assert(r.met === r.n && !r.saved && r.flaws.stroke > .9*r.n, `${key === J ? "a net shot or block" : "a lift"} counted: ${JSON.stringify(r)}`) }
