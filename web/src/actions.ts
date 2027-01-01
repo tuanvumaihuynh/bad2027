@@ -35,12 +35,12 @@ export const isMove = (a: Action): a is Move => Object.hasOwn(BITS, a)
 // ---- Their names, for the texts: "Hold {smash}" ----
 const cap = (place: Place, action: Action, nth = 0) => {
   const code = Object.keys(TABLES[place]).filter(code => TABLES[place][code] === action)[nth]
-  return code && (({ ShiftLeft: "Shift", Escape: "Esc" } as Record<string, string>)[code] ?? code.replace(/^(Key|Digit)/, ""))
+  return code && (({ ShiftLeft: "Shift", Escape: "Esc", Equal: "+", Minus: "-", ArrowUp: "↑", ArrowLeft: "←", ArrowDown: "↓", ArrowRight: "→" } as Record<string, string>)[code] ?? code.replace(/^(Key|Digit)/, ""))
 }
-const WAYS = (["up", "left", "down", "right"] as const).map(a => cap("court", a))
+const WAYS = (["up", "left", "down", "right"] as const).map(a => cap("court", a)), TURNS = (["turnUp", "turnLeft", "turnDown", "turnRight"] as const).map(a => cap("clips", a))
 // Names of several actions together, or of one in a certain place. Every action also has its own name.
 const GROUPS = {
-  run: WAYS, aim: WAYS, aimUp: [cap("court", "up")], rows: [cap("menu", "up"), cap("menu", "down")], sides: [cap("menu", "left"), cap("menu", "right")],
+  run: WAYS, aim: WAYS, turn: TURNS, aimUp: [cap("court", "up")], rows: [cap("menu", "up"), cap("menu", "down")], sides: [cap("menu", "left"), cap("menu", "right")],
   ok: [cap("menu", "confirm")], okOr: [cap("menu", "confirm"), cap("menu", "confirm", 1)], closeClips: [cap("clips", "close")],
 }
 /** What a text can name in braces. */

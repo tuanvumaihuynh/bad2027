@@ -1,6 +1,7 @@
 // Plays the same shots through every source of input and fails when they come out differently, or when something
 // stays held. Usage: bun dev/inputcheck.ts
 import assert from "node:assert/strict"
+import { BITS } from "../src/actions"
 import { Keys } from "../src/input"
 import { STROKES } from "../src/sim"
 // @ts-expect-error the harness of the simulation is plain JavaScript
@@ -40,6 +41,10 @@ async function play(h: Hands, { from, shot, x, z, jump }: (typeof RALLY)[0]) {
   h.letGo(shot); h.run(0, 0)
   return { stroke: m.hitter ? "none" : STROKES[m.last_stroke], up: up > 0, side: Math.abs(mark[0]) < .7 ? 0 : Math.sign(mark[0]) }
 }
+
+// A key that is down for less than a step still counts, once.
+const tap = new Keys(); tap.press("KeyL"); tap.release("KeyL")
+assert.deepEqual([tap.take(), tap.take()], [BITS.smash, 0], "a short tap")
 
 const SOURCES = { keyboard }
 for (const [name, make] of Object.entries(SOURCES)) {

@@ -1,7 +1,6 @@
-import type { Action } from "./actions"
-
 // The controls of a replay, by action and by mouse: stop it, go through it step by
 // step, look around and save a picture.
+import type { Action } from "./actions"
 import { $, $$, type Screen } from "./menu"
 import type { Play } from "./play"
 import type { Stroke } from "./sim"
@@ -37,12 +36,12 @@ export class Replayer {
   open(at = 0) { this.at = at; this.play.watch(this.play.tape.clips[at], true) }
   repeat() { if (this.play.canRepeat) this.play.watch(this.play.tape.latest!, false) }
 
-  /** Returns false for what is not meant for the replay. `again` means it is held down and repeats. */
-  act(what: Action, again = false): boolean {
+  /** Returns false for what is not meant for the replay. Only a key gives `again`: whether it is held down and repeats. */
+  act(what: Action, again?: boolean): boolean {
     const { play } = this, { clips, paused } = play.tape, turn = TURNS[what], step = what === "stepBack" || what === "stepOn"
     if (what === "pause") return false
     // Someone still running when a replay starts by itself does not mean to stop it or turn it.
-    if ((turn || step) && !(play.asked || paused || play.tape.place > 40)) return true
+    if (again !== undefined && (turn || step) && !(play.asked || paused || play.tape.place > 40)) return true
     if (turn) { play.turn(...turn); return true }
     if (again && !(paused && step) && what !== "rewind") return true
     if (what === "play") play.pauseReplay()
