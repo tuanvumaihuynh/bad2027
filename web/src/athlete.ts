@@ -773,13 +773,11 @@ export class Athlete {
       return null
     }
     if (!this.dive) {
-      // Towards where they meet the shuttle. A picture that cuts in later has to work out the time on the floor
-      // for itself, like `recovery` in the match.
-      let x = p.cx - p.x, z = p.cz - p.z
-      const long = Math.hypot(x, z)
-      if (long < 0.05) { x = 0; z = this.facing === 0 ? -1 : 1 } else { x /= long; z /= long }
+      // A picture that cuts in later has to work out the time on the floor for itself, like `recovery` in the match, and
+      // by then the place of the hit and the hand may be those of the next stroke.
+      const long = Math.hypot(p.fall_x, p.fall_z), x = p.fall_x / long, z = p.fall_z / long, back = (this.facing ? -1 : 1) * hand * x < 0
       let turn = Math.atan2(x, z) - base; turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI))
-      this.dive = { rows: dive(p.cy / size, p.backhand > 0.5, Math.hypot(p.cx - p.want_x, p.cz - p.want_z) / size), turn, x, z, whole: before ? 0 : 1.15 + 0.35 * fatigue(p), hips: this.pelvis.y + this.give.y, feet: this.feet.map(f => f.pos.clone()), from: before ? -p.lead : -1, down: !before }
+      this.dive = { rows: dive(p.cy / size, back, long / size), turn, x, z, whole: before ? 0 : 1.15 + 0.35 * fatigue(p), hips: this.pelvis.y + this.give.y, feet: this.feet.map(f => f.pos.clone()), from: before ? -p.lead : -1, down: !before }
       lying(this.landing, this.dive.rows, 0, p.lead)
     }
     const d = this.dive, whole = d.rows[d.rows.length - 1].key.t
