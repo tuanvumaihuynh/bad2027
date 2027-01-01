@@ -6,7 +6,7 @@
 // The player drills on the practice court; ?match=1 lets the computer play itself instead, seen from &far=1 too.
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
-import { setUp } from "../dev/saves"
+import { begin as moment } from "../dev/saves"
 import { Athlete, ownScene, sceneFor } from "./athlete"
 import { GRAPHICS } from "./device"
 import { PLAYERS, STYLES, type PlayerId } from "./roster"
@@ -37,14 +37,14 @@ function keys() {
   if (m.phase === 1 && m.hitter === 1 && m.cue < 8 && wait < 0) return jump | aim | (m.lock < 0.5 ? go(m.spot_x, m.spot_z, 0.12) : 0) | (show && m.cue + 0.18 > num("left", 0.2) && !me.show ? m.cue > 0.01 ? KEY[show] ?? 16 : 0 : m.cue > 0.01 || show && num("left", 0.2) > 0.18 ? KEY[stroke] ?? 16 : 0)
   return m.hitter === 0 && !q.has("drift") ? go(num("runx", 0), num("runz", 3.4), 0.15) : 0
 }
-let press = () => 0
+let play = () => {}
 function begin() {
-  if (save) { press = setUp(sim, save, id, num("seed", 1)); return }
+  if (save) { play = moment(sim, save, id, num("seed", 1)); return }
   sim.init({ seed: num("seed", 5), level: 1, target: 21, need: 9 }); (num("far", 0) ? [other, id] : [id, other]).forEach((p, i) => { sim.player(i, PLAYERS[p]); if (match) sim.style(i, STYLES[p] ?? {}) }); wait = 0
 }
 let hits = 0
 function step() {
-  if (save) sim.step(press()); else if (match) sim.auto(); else sim.feed(keys(), num("feed", 5))
+  if (save) play(); else if (match) sim.auto(); else sim.feed(keys(), num("feed", 5))
   if (m.hits === hits) return -1
   hits = m.hits; if (m.hitter === 1) wait = 0.22
   return m.hitter
@@ -71,7 +71,7 @@ for (let i = 0; shot < cols && i < at + 300; i++) {
   a.update(STEP, p, who || match ? sceneFor(sim, who as 0 | 1) : ownScene(sim)); shuttle.update(STEP, sim.shuttle, 0, m.phase === 1, false, cam, false, { n: m.hits, since: Infinity, speed: m.last_speed })
   if (i < at + Math.round((from + (to - from) * shot / (cols - 1)) * 120)) continue
   views.forEach((view, k) => {
-    const dir = { behind: [0.25, 0.3, 1], side: [-1, 0.1, 0.1], front: [0.1, 0.12, -1], other: [1, 0.1, 0.1], top: [0, 1, 0.01], game: [0, 0.62, 1] }[view]!
+    const dir = { behind: [0.25, 0.3, 1], side: [-1, 0.1, 0.1], front: [0.1, 0.12, -1], other: [1, 0.1, 0.1], top: [0, 1, 0.01], foe: [0, 0.45, -1], game: [0, 0.62, 1] }[view]!
     const eye = near[k].set(p.x, num("eye", 1.3) + p.y / 2, p.z)
     cam.position.copy(eye).add(new THREE.Vector3(dir[0] * sd, dir[1], dir[2] * sd).normalize().multiplyScalar(num("dist", 5.6))); cam.lookAt(eye)
     r.render(stage.scene, cam); g.drawImage(canvas, shot * W, k * H)

@@ -61,7 +61,7 @@ const OWN = {
 }
 /** A person never notices a style: matches with every slider at its end give the same to the last bit, whoever it is set for. */
 function unseen() {
-  const all = { smash: 1, net: 1, backhand: 1, tempo: 1, corners: 1, feints: 1, hold: 1 }, at = Object.keys(p).flatMap((k, i) => k.startsWith("taste_") ? [6 + i, 6 + Object.keys(p).length + i] : [])
+  const all = { smash: 1, net: 1, backhand: 1, tempo: 1, corners: 1, feints: 1, hold: 1, dive: 1 }, at = Object.keys(p).flatMap((k, i) => k.startsWith("taste_") ? [6 + i, 6 + Object.keys(p).length + i] : [])
   for (const way of ["match", "two", "feed"]) for (let g = 0; g < 4; g++) {
     const ends = [0, 1].map(on => {
       sim.init({ seed: 5 + 41*g, level: 1, target: 11, need: 1 }); if (way === "two") sim.two()

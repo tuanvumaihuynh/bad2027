@@ -10,10 +10,10 @@ const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "c
   // Feints: the button the body shows, for how long, how late it was changed, the same for the shot just hit, seconds on the wrong foot, and how little each button is believed.
   "show", "shown", "late", "trick", "fooled", "wary_k", "wary_j", "wary_l",
   // Which of SAVES is being played, and seconds until the body is up again after it.
-  "save", "down", "height", "weight", "left",
+  "save", "down", "fall_x", "fall_z", "brace", "height", "weight", "left",
   "power", "swing", "control", "touch", "forgive",
   // What the computer likes to do with this player: STYLES in roster.ts.
-  "taste_smash", "taste_net", "taste_backhand", "taste_tempo", "taste_corners", "taste_feints", "taste_hold"] as const
+  "taste_smash", "taste_net", "taste_backhand", "taste_tempo", "taste_corners", "taste_feints", "taste_hold", "taste_dive"] as const
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
   "land_in", "winner", "fastest", "longest", "plain",
@@ -84,7 +84,7 @@ interface Exports {
   sim_auto(p: number): void
   sim_player(p: number, i: number, smash: number, speed: number, net: number, defence: number, backhand: number, guile: number, stamina: number, height: number, weight: number, left: number): void
   sim_racket(p: number, i: number, power: number, swing: number, control: number, touch: number, forgive: number): void
-  sim_style(p: number, i: number, smash: number, net: number, backhand: number, tempo: number, corners: number, feints: number, hold: number): void
+  sim_style(p: number, i: number, smash: number, net: number, backhand: number, tempo: number, corners: number, feints: number, hold: number, dive: number): void
   sim_feed(p: number, input: number, kind: number, place: number, speed: number): void
   sim_two(p: number): void
   sim_versus(p: number, near: number, far: number): void
@@ -143,7 +143,7 @@ export class Sim {
   }
   /** How the computer plays the character. Never called for a person, for whom it would change nothing. */
   style(i: number, s: Style) {
-    this.e.sim_style(this.ptr, i, s.smash ?? 0, s.net ?? 0, s.backhand ?? 0, s.tempo ?? 0, s.corners ?? 0, s.feints ?? 0, s.hold ?? 0)
+    this.e.sim_style(this.ptr, i, s.smash ?? 0, s.net ?? 0, s.backhand ?? 0, s.tempo ?? 0, s.corners ?? 0, s.feints ?? 0, s.hold ?? 0, s.dive ?? 0)
   }
   step(input: number) { this.e.sim_step(this.ptr, input) }
   /** A step with the machine. `place`, one of `PLACES`, and `speed`, in m/s, are for its smashes. */

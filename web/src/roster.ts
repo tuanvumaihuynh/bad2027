@@ -42,6 +42,7 @@ export interface Style {
   tempo?: number      // early contact, jumps, drives and low clears; below 0 it clears high and slowly
   corners?: number    // far into the corners, and no smash before the rival is tired or out of place
   feints?: number     // shows one overhead shot and plays another, and plays back to where the rival comes from
+  dive?: number       // throws itself at what it would miss; at -1 never
   hold?: number       // the same at the net: shows a net shot and flicks, or a lift and plays it tight
 }
 export const STYLES: Partial<Record<PlayerId, Style>> = {

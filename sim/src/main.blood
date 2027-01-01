@@ -74,11 +74,13 @@ pub struct Player {
     wary_k: f64, wary_j: f64, wary_l: f64   // 0..1, how little the rival still believes in this player's show of each button
     save: f64          // the last resort being played, 0 when none; -1 once the computer has let one go, or a person's block came too late and only one is left
     down: f64          // seconds until the body is up, or turned round, after one
+    fall_x: f64, fall_z: f64    // the way of the dive being played, metres from the hips to the shuttle at the hit
+    brace: f64         // bot: seconds until it throws itself at a smash it reads too late for a stroke, 0 when it will not
     height: f64, weight: f64, left: f64
     power: f64, swing: f64, control: f64, touch: f64, forgive: f64
     // What the computer likes to do with this player, -1..1. Only `bot` and what it calls may read these: they change its
     // choices, never what a body can do. All at 0 is the all-round player. STYLES in web/src/roster.ts says what each means.
-    taste_smash: f64, taste_net: f64, taste_backhand: f64, taste_tempo: f64, taste_corners: f64, taste_feints: f64, taste_hold: f64
+    taste_smash: f64, taste_net: f64, taste_backhand: f64, taste_tempo: f64, taste_corners: f64, taste_feints: f64, taste_hold: f64, taste_dive: f64
 }
 
 @repr(C) @derive(Copy)
@@ -180,9 +182,9 @@ fn fresh(x: f64, z: f64) -> Player {
         think: 0.0, want_x: x, want_z: z, err: 0.0, leave: 0.0,
         hold: 0.0, charge: 0.0, stam: 1.0, tank: 1.0, pull_x: 0.0, pull_z: 0.0, grade: 0.0,
         smash: 5.0, speed: 5.0, net: 5.0, defence: 5.0, bh: 6.0, guile: 5.0, stamina: 5.0,
-        show: 0.0, shown: 0.0, late: 0.0, trick: 0.0, fooled: 0.0, wary_k: 0.0, wary_j: 0.0, wary_l: 0.0, save: 0.0, down: 0.0,
+        show: 0.0, shown: 0.0, late: 0.0, trick: 0.0, fooled: 0.0, wary_k: 0.0, wary_j: 0.0, wary_l: 0.0, save: 0.0, down: 0.0, fall_x: 0.0, fall_z: 0.0, brace: 0.0,
         height: 1.78, weight: 70.0, left: 0.0, power: 0.0, swing: 0.0, control: 0.0, touch: 0.0, forgive: 0.0,
-        taste_smash: 0.0, taste_net: 0.0, taste_backhand: 0.0, taste_tempo: 0.0, taste_corners: 0.0, taste_feints: 0.0, taste_hold: 0.0,
+        taste_smash: 0.0, taste_net: 0.0, taste_backhand: 0.0, taste_tempo: 0.0, taste_corners: 0.0, taste_feints: 0.0, taste_hold: 0.0, taste_dive: 0.0,
     }
 }
 
@@ -215,7 +217,7 @@ pub fn sim_racket(mut m: Match, i: f64, power: f64, swing: f64, control: f64, to
 }
 
 @export("sim_style")
-pub fn sim_style(mut m: Match, i: f64, smash: f64, net: f64, backhand: f64, tempo: f64, corners: f64, feints: f64, hold: f64) {
+pub fn sim_style(mut m: Match, i: f64, smash: f64, net: f64, backhand: f64, tempo: f64, corners: f64, feints: f64, hold: f64, dive: f64) {
     let p = get(m, i)
     p.taste_smash = smash
     p.taste_net = net
@@ -224,6 +226,7 @@ pub fn sim_style(mut m: Match, i: f64, smash: f64, net: f64, backhand: f64, temp
     p.taste_corners = corners
     p.taste_feints = feints
     p.taste_hold = hold
+    p.taste_dive = dive
     put(mut m, i, p)
 }
 
@@ -267,6 +270,7 @@ fn reset_player(old: Player, x: f64, z: f64) -> Player {
     p.taste_corners = old.taste_corners
     p.taste_feints = old.taste_feints
     p.taste_hold = old.taste_hold
+    p.taste_dive = old.taste_dive
     p.prev = old.prev   // a key still down from the rally does not serve
     p.wary_k = old.wary_k
     p.wary_j = old.wary_j
@@ -276,9 +280,8 @@ fn reset_player(old: Player, x: f64, z: f64) -> Player {
     p
 }
 
-// 0 is fresh, 1 is spent. It slows the legs, softens shots and scatters them,
-// by the same rule for the human and the bot.
-// 0..1, what an emptying bar does to the legs, the arm and the hand: hardly anything above half, plain below a quarter.
+// 0 is fresh, 1 is spent: what an emptying bar takes from the legs, the arm and the hand, by the same rule for the human
+// and the bot. Hardly anything above half, plain below a quarter.
 fn fatigue(p: Player) -> f64 {
     let gone = clamp(1.0 - p.stam / 0.7, 0.0, 1.0)
     gone * gone
@@ -686,8 +689,9 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     let cross = sd * hand_sign(p)
     let vmax = top_speed(m, i)
     let none = Swing { ok: false, p: p }
-    // Smashes are worth little enough against the computer: it never saves one like this.
-    if m.plain > 0.5 || cpu && rapid(m) || p.y > 0.0 || p.vy > 0.0 || p.down > 0.0 { return none }
+    // Against a smash the computer only dives. A kill or a counter-drive is past it before it can.
+    let smashed = cpu && m.last_stroke == SMASH
+    if m.plain > 0.5 || cpu && rapid(m) && !smashed || p.y > 0.0 || p.vy > 0.0 || p.down > 0.0 { return none }
     let pace = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz)
     let span = SPAN + 0.6 * (p.height - 1.78)
     let s = m.s
@@ -707,12 +711,12 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
         let x = s.x
         let z = s.z
         let cost = abs(s.y - 0.4)
-        if p.vz * sd > 0.55 * vmax && t > 0.3 && s.y > 0.2 && s.y < 0.6 && s.z * sd > 4.0 && dz * sd > 0.0 {
+        if !smashed && p.vz * sd > 0.55 * vmax && t > 0.3 && s.y > 0.2 && s.y < 0.6 && s.z * sd > 4.0 && dz * sd > 0.0 {
             // The shuttle comes down under the hips.
             z = s.z + sd * 0.05
             let far = std.f64.sqrt(dx * dx + (z - p.z) * (z - p.z))
             if far < 1.12 * vmax * t + 0.3 { kind = THROUGH; cost -= 2.0 }
-        } else if t < 0.34 && s.y > 0.5 && pace > 0.25 * vmax {
+        } else if !smashed && t < 0.34 && s.y > 0.5 && pace > 0.25 * vmax {
             // Beside or behind the hip on the backhand side, as near as may be to where the run leads anyway.
             let on = p.x + p.vx * t
             let to = p.z + p.vz * t
@@ -723,8 +727,8 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
             let gone = std.f64.sqrt((x - p.x) * (x - p.x) + (z - p.z) * (z - p.z))
             if std.f64.sqrt(ex * ex + ez * ez) < 9.0 * t * t && gone < 1.05 * vmax * t { kind = BEHIND; cost = 0.0 - 1.5 - s.y }
         }
-        // Nobody dives backwards, or from a standstill.
-        if kind == 0.0 && s.y < 1.0 && t > 0.2 && gap > 1.3 && along > 0.3 * vmax && dz * sd < 0.35 * gap {
+        // Nobody dives backwards, or from a standstill. A smash leaves no time to run: they go down out of the crouch they wait in.
+        if kind == 0.0 && s.y < 1.0 && t > (if smashed { 0.24 } else { 0.2 }) && gap > 1.3 && (smashed || along > 0.3 * vmax) && dz * sd < 0.35 * gap {
             // A runner cannot stop dead for it either, and needs room to stretch out.
             let need = std.f64.max(std.f64.max(0.0, along) * t * 0.9, gap - span)
             let run = vmax * std.f64.max(0.0, t - LEAP)
@@ -747,6 +751,8 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     // Not yet: a little later it is lower, or an ordinary stroke will do after all.
     if best > 999.0 || out.lead > (if out.save == THROUGH { 0.5 } else { LEAP }) { return none }
     if !cpu && p.save >= 0.0 && in_reach(m, i) { return none }
+    out.fall_x = out.cx - out.want_x
+    out.fall_z = out.cz - out.want_z
     out.backhand = if out.save == DIVE && (out.cx - p.x) * cross < 0.0 { 1.0 } else { 0.0 }
     out.stroke = pick(button, out.cy, out.cz * sd, swift_in(m), 0.0)
     if out.stroke == DRIVE && rapid(m) { out.stroke = BLOCK }   // nobody counter-attacks from there
@@ -800,7 +806,7 @@ fn slack_for(from: Match, p: Player, st: f64, q: f64) -> f64 {
     if carry(from, st) > 0.0 { base * 1.8 + 0.18 } else { base }
 }
 
-// What an arm with no breath left takes off a smash or a drive, a person's and the computer's alike.
+// What a spent arm takes off a smash or a drive, a person's and the computer's alike.
 const HEAVY_ARM: f64 = 0.14
 // A smash or drive. The net often limits its speed more than the arm does, so
 // tiredness comes off the speed that is left, and the shot sits up.
@@ -885,6 +891,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     if st == SMASH && free { depth -= rushed * 0.4 }
     if st == NET || st == BLOCK || st == DROP { depth = (depth + rushed * 1.1) / (rating(p.net) + 0.09 * p.touch) }
     depth += hang(st, p.cz)
+    if !free && p.save == DIVE && soft(st) { depth += SCOOP }
     // Every net shot in a row is harder to keep down, so a duel at the net
     // ends with a kill or a lift instead of going on for ever.
     let sit = if st == NET || st == BLOCK { std.f64.min(1.0, m.duel * (0.10 + 0.5 * rushed)) } else { 0.0 }
@@ -1007,6 +1014,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     // The other player starts to read the shot.
     let o = get(m, 1.0 - i)
     let read = 0.445 - 0.14 * std.f64.min(0.5, m.level) - 0.04 * std.f64.max(0.0, m.level - 0.5)
+    o.brace = 0.0
     // Deception hides the preparation. The final reaction varies independently.
     o.think = read + 0.06 * rand(mut m) + 0.006 * (p.guile - 5.0)
     // Taller players need a longer split step before changing direction.
@@ -1028,6 +1036,8 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         let r = rand(mut m)
         let lost = CAUGHT * hard * r * r * r
         o.think += READ - 0.4 * m.level - read - 0.05 * clamp(hop / 0.4, 0.0, 1.0) + lost
+        // Against one who does nothing but smash it is ready to go down.
+        if st == SMASH && (auto || i < 0.5 && m.two < 0.5) && rand(mut m) < dares(m, o) * (1.0 + 2.0 * smooth((m.habit_s - 0.78) / 0.18)) && m.plain < 0.5 { o.brace = 0.15 + 0.05 * rand(mut m) }
         if lost > 0.12 { o.want_x = o.x + (if m.land_x > o.x { -0.5 } else { 0.5 }) }
     }
     // Delay the visual cue for a disguised shot, unless the swing has already shown it.
@@ -1257,7 +1267,7 @@ fn gets_to(m: Match, i: f64, p: Player, x: f64, z: f64, t: f64) -> bool {
 fn misses(m: Match, i: f64) -> bool {
     let a = m
     let p = get(a, i)
-    p.save = 0.0 - 1.0
+    p.save = 0.0 - 1.0   // which also keeps it from a dive
     put(mut a, i, p)
     while a.s.y > 0.1 {
         bot(mut a, i)
@@ -1266,6 +1276,24 @@ fn misses(m: Match, i: f64) -> bool {
         a.s = shuttle.step(a.s)
     }
     true
+}
+
+// Judges the line for the computer. Better bots are fooled less.
+fn seems_out(mut m: Match) -> bool {
+    let miss = spread(mut m) * (0.35 - 0.13 * m.level)
+    let far = std.f64.max(abs(m.land_x) - HALF_W, abs(m.land_z) - HALF_L)
+    // A serve can also fall short of the service line, or in the wrong half.
+    if m.served > 0.5 { far = std.f64.max(far, std.f64.max(SHORT - abs(m.land_z), m.land_x * (if get(m, m.hitter).cx > 0.0 { 1.0 } else { -1.0 }))) }
+    m.land_in < 0.5 && far + miss > 0.06
+}
+
+// How much deeper than a block the computer's reply out of a dive comes down, m: it sits up for whoever follows the smash.
+const SCOOP: f64 = 1.1
+// How often the computer throws itself at a shuttle that only a save still meets: this at Ace, and hardly ever at Rookie.
+const DARE: f64 = 0.68
+fn dares(m: Match, p: Player) -> f64 {
+    let wit = clamp((m.level - 0.06) / 0.185, 0.0, 1.0)
+    std.f64.min(1.0, DARE * (0.03 + 0.97 * wit * wit * wit * wit) * (1.0 + p.taste_dive))
 }
 
 fn bot(mut m: Match, i: f64) {
@@ -1296,15 +1324,21 @@ fn bot(mut m: Match, i: f64) {
     }
     if p.stroke != NONE && p.hit < 0.5 { return }
     if p.think > 0.0 {
+        if p.brace > 0.0 && p.save == 0.0 {
+            p.brace = std.f64.max(DT, p.brace - DT)
+            if p.brace == DT {
+                let r = rescue(m, i, B_DROP, true)
+                if r.ok {
+                    // Left to read it, would it be beaten? Then it goes down for it. Else nothing changes.
+                    if misses(m, i) && !seems_out(mut m) { put(mut m, i, r.p); return }
+                    p.brace = 0.0
+                }
+            }
+        }
         p.think -= DT
         if p.think <= 0.0 {
             if p.fooled > 0.0 { p.slow = 0.3 }   // all the weight is on the wrong foot
-            // Judge the line. Better bots are fooled less.
-            let miss = spread(mut m) * (0.35 - 0.13 * m.level)
-            let far = std.f64.max(abs(m.land_x) - HALF_W, abs(m.land_z) - HALF_L)
-            // A serve can also fall short of the service line, or in the wrong half.
-            if m.served > 0.5 { far = std.f64.max(far, std.f64.max(SHORT - abs(m.land_z), m.land_x * (if get(m, m.hitter).cx > 0.0 { 1.0 } else { -1.0 }))) }
-            p.leave = if m.land_in < 0.5 && far + miss > 0.06 { 1.0 } else { 0.0 }
+            p.leave = if seems_out(mut m) { 1.0 } else { 0.0 }
             // The hand of the last stroke says nothing about this one.
             if p.stroke == NONE { p.backhand = 0.0 }
         }
@@ -1383,11 +1417,11 @@ fn bot(mut m: Match, i: f64) {
     let due = windup(p, hard)
     let lead = clamp(due - p.err, 0.09, 0.32)
     if p.shown <= 0.0 && bt < lead + POISE && !hard { pretend(mut m, i, by, bt - lead) }
-    // A last resort, now and then, more the better it plays. A smash never gets one: see `rescue`.
-    if p.save == 0.0 && bt < LEAP && by < 0.35 {
+    // A last resort, now and then, more the better it plays. Few soft shots get so far past it, and those it goes for more readily.
+    if p.save == 0.0 && bt < LEAP && (hard || by < 0.35) {
         let r = rescue(m, i, if m.s.x * sd > 0.0 { B_DROP } else { B_CLEAR }, true)
         if r.ok {
-            if misses(m, i) && rand(mut m) < 2.0 * m.level { put(mut m, i, r.p) } else {
+            if misses(m, i) && rand(mut m) < (if hard { dares(m, p) } else { std.f64.sqrt(dares(m, p)) }) { put(mut m, i, r.p) } else {
                 let q = get(m, i)   // not `p`, which does not know of a feint begun just now
                 q.save = 0.0 - 1.0
                 put(mut m, i, q)
@@ -2287,7 +2321,9 @@ fn swing(mut m: Match, i: f64, auto: bool, practice: bool) {
             let st = stance(i, p, p.x, p.cx, p.cy, p.cz, if p.backhand > 0.5 { -1.0 } else { 1.0 })
             let dx = (if is_save(p) { p.want_x } else { st.x }) - p.x
             let dz = (if is_save(p) { p.want_z } else { st.z }) - p.z
-            if std.f64.sqrt(dx * dx + dz * dz) < 0.75 * reach(p) {
+            // A diver went for where it would have been, had it not caught the net on the way.
+            let astray = is_save(p) && abs(m.s.x - p.cx) + abs(m.s.y - p.cy) + abs(m.s.z - p.cz) > 1.0
+            if !astray && std.f64.sqrt(dx * dx + dz * dz) < 0.75 * reach(p) {
                 strike(mut m, i, auto, practice)
             } else { m.whiffs += 1.0 }
         }
@@ -2341,6 +2377,8 @@ fn turn_player(old: Player) -> Player {
     p.cz = 0.0 - p.cz
     p.want_x = 0.0 - p.want_x
     p.want_z = 0.0 - p.want_z
+    p.fall_x = 0.0 - p.fall_x
+    p.fall_z = 0.0 - p.fall_z
     p
 }
 

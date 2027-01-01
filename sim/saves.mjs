@@ -64,25 +64,26 @@ async function replayed(key, held, stroke, n, then = 0) {
   return r
 }
 function run(level, n) {
-  const side = () => ({ n: 0, met: 0, in: 0, won: 0, hard: 0, kinds: {} }), r = { user: side(), rival: side(), plain: 0, plainWon: 0, points: 0, stam: 0 }
+  const side = () => ({ n: 0, met: 0, in: 0, stays: 0, won: 0, hard: 0, rash: 0, kinds: {} }), r = { user: side(), rival: side(), plain: 0, plainWon: 0, points: 0, stam: 0 }
   let was = [0, 0], hits = 0, last = [false, false], plain = false
-  const reset = () => { was = [0, 0]; hits = 0; last = [false, false]; plain = false }
+  const reset = () => { hits = 0; last = [false, false]; plain = false }
   const watch = {
     reset,
     observe() {
       for (const [i, [q, t]] of [[p, r.user], [o, r.rival]].entries()) {
         if (q.save > 0 && was[i] <= 0) {
-          t.n++; t.kinds[SAVES[q.save]] = (t.kinds[SAVES[q.save]] || 0) + 1; t.hard += HARD.includes(m.last_stroke) || m.counter
+          t.n++; t.kinds[SAVES[q.save]] = (t.kinds[SAVES[q.save]] || 0) + 1; t.hard += HARD.includes(m.last_stroke) || m.counter; t.rash += m.last_stroke === 10 || m.counter
         }
         was[i] = q.save
       }
       if (m.phase === 1 && m.hits !== hits) {
         hits = m.hits; const i = m.hitter, q = i ? o : p, t = i ? r.rival : r.user
+        if (last[i] === true && !(q.save > 0)) { t.stays++; last[i] = 2 }
         if (q.save > 0) { t.met++; t.in += m.land_in; last[i] = true } else if (!i && !m.served) plain = true
       }
     },
     point() {
-      r.points++; r.user.won += last[0] && m.winner === 0; r.rival.won += last[1] && m.winner === 1
+      r.points++; r.user.won += !!last[0] && m.winner === 0; r.rival.won += !!last[1] && m.winner === 1; r.rival.stays += last[1] === true && m.winner === 1
       if (plain && !last[0]) { r.plain++; r.plainWon += m.winner === 0 }
       reset(); hits = m.hits
     },
@@ -92,7 +93,7 @@ function run(level, n) {
 }
 // One shot by the user at a computer that stands at the back and has been sent the wrong way, `n` times.
 function tricked(level, stroke, n) {
-  const r = { saves: 0, met: 0, able: 0 }
+  const r = { saves: 0, met: 0, able: 0, out: 0 }
   for (let k = 0; k < n; k++) {
     const x = (k*.618 % 1 - .5)*3, q = k*.414 % 1
     sim.init({ seed: 1 + k*7919, level, target: 11, need: 1 })
@@ -105,7 +106,7 @@ function tricked(level, stroke, n) {
     while (m.phase === 1 && m.hits === hits + 1) {
       const before = saved ? null : sim.raw().slice()
       sim.step(0)
-      if (!saved && o.save > 0) { saved = true; r.able += able(before) }
+      if (!saved && o.save > 0) { saved = true; r.able += able(before); r.out += !m.land_in }
     }
     r.saves += saved; r.met += m.hits > hits + 1
   }
@@ -127,7 +128,7 @@ function practice() {
 if (workerData?.key) parentPort.postMessage([await replayed(workerData.key, true, 5, 800), await replayed(workerData.key, false, 5, 800), await replayed(workerData.key, true, 4, 800), await replayed(workerData.key, false, 4, 800), await replayed(DROP, true, 5, 800, workerData.key === DROP ? 0 : workerData.key)])
 else if (!isMainThread) parentPort.postMessage({ ...run(workerData.level, workerData.n), drop: tricked(workerData.level, 4, 600), smash: tricked(workerData.level, 5, 600) })
 else {
-  const n = Number(process.argv[2] || 40)
+  const n = Number(process.argv[2] || 120)
   const work = workerData => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData }).on("message", ok).on("error", no))
   const [again, all] = await Promise.all([Promise.all([DROP, CLEAR, SMASH].map(key => work({ key }))), Promise.all([0, 1, 2].map(level => work({ level, n })))])
   for (const [i, key] of ["J", "K", "L"].entries()) {
@@ -138,17 +139,19 @@ else {
     assert(key === "J" || then.after > 5, "these must be strokes after a failed block")
     assert(drop.saves > 3 && (key === "J" ? held.saves > 10 : !held.saves && !tapped.saves), "against a smash only J saves")
   }
-  const say = t => !t.n ? "nothing" : `${(t.n/n).toFixed(1)} a match ${JSON.stringify(t.kinds)}, met ${pct(t.met, t.n)}, in ${pct(t.in, t.n)}, point won ${pct(t.won, t.n)}, against smashes ${t.hard}`
+  const say = t => !t.n ? "nothing" : `${(t.n/n).toFixed(1)} a match ${JSON.stringify(t.kinds)}, met ${pct(t.met, t.n)}, in ${pct(t.in, t.n)}, still in the rally after the next shot ${pct(t.stays, t.n)}, point won ${pct(t.won, t.n)}, against smashes ${t.hard}`
   for (const [level, name] of ["Rookie", "Pro", "Ace"].entries()) {
     const { drop, smash, user, rival, plain, plainWon, points } = all[level]
     console.log(name.padEnd(6), `the user saves ${say(user)}; points without a save won ${pct(plainWon, plain)} of ${plain}/${points}`)
-    console.log("".padEnd(6), `the computer saves ${say(rival)}; sent the wrong way it meets ${drop.met} of 600 drops, ${drop.saves} of them like this, and ${smash.met} smashes, ${smash.saves} like this`)
+    console.log("".padEnd(6), `the computer saves ${say(rival)}; sent the wrong way it meets ${drop.met} of 600 drops, ${drop.saves} of them like this, and ${smash.met} smashes, ${smash.saves} like this, ${drop.out + smash.out} of all flying out`)
     assert(user.n > .2*n && user.n < 2.5*n && user.met > .75*user.n && user.in > .8*user.met, "a save is a rare thing, but one that works")
     assert(user.won/user.n < plainWon/plain, "a save must not be a better way to play")
-    assert(!rival.hard && !smash.saves, "the computer saved a smash or a kill like this")
-    assert(rival.n < .5*n && drop.saves > 2 && drop.saves < 100, "the computer does it seldom")
-    assert.equal(drop.able, 0, "the computer dived for one it would have hit anyway")
+    const [lo, hi] = [[0, .2], [.05, .7], [.5, 2]][level]
+    assert(rival.n >= lo*n && rival.n <= hi*n, `the computer throws itself ${(rival.n/n).toFixed(2)} times a match at ${name}`)
+    assert(!rival.rash, "nobody saves a kill or a counter-drive like this")
+    assert(rival.n < 20 || rival.stays > .2*rival.n && rival.stays < .6*rival.n && rival.won < .4*rival.n, "its save is a way to stay in, not a wall")
+    assert.equal(drop.able + smash.able, 0, "the computer dived for one it would have hit anyway")
   }
   practice()
-  assert(all[0].drop.saves < all[1].drop.saves && all[1].drop.saves < all[2].drop.saves, "the better the computer, the more often")
+  for (const shot of ["drop", "smash"]) assert(all[0][shot].saves < all[1][shot].saves && all[1][shot].saves < all[2][shot].saves, "the better the computer, the more often")
 }

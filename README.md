@@ -96,8 +96,10 @@ Nothing else needs a key: run at a shuttle that is just out of reach with a shot
 still save it. They throw themselves at a low one ahead or to the side, play one that has gone over them
 between the legs, and one at the wrong hip behind the back. That only happens when no ordinary stroke gets
 there any more. Against a smash only J does it: keep it down and keep running after the block has failed.
-The reply is weak, a dive costs stamina and about 1.2 seconds on the floor, and nobody dives from a
-standstill. The computer does it seldom, more the better it is, and never against a smash or a kill.
+The reply is weak, a dive costs stamina and about 1.2 seconds on the floor, and you do not
+dive from a standstill. The computer throws itself too, mostly at smashes wide of it that it reads too late: once or twice
+a match at Ace, in about one match of three at Pro, hardly ever at Rookie, and never at a kill. Its reply then sits up: play on.
+`DARE` in `main.blood` is how willing it is.
 
 A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
 hangs. Aim a clear long and it flies low and fast: worth most when the rival is near the net. A smash
@@ -195,7 +197,7 @@ bun dev/body.ts               # fails on holes, bad bone weights, skin through c
 On the dev server, `/viewer.html?all=1` lines up all players,
 `/viewer.html?id=dang&stroke=smash&view=side` shows a stroke frame by frame,
 `/film.html?stroke=clear&id=yin` films an overhead backhand from real play as a strip,
-`/film.html?save=dive+right&id=yin&from=-0.4&to=1.4` a dive (or `dive+left`, `dive+forwards`, `legs`, `behind`),
+`/film.html?save=dive+right&id=yin&from=-0.4&to=1.4` a dive (or `dive+left`, `dive+forwards`, `legs`, `behind`, or the computer's own, `dive+rival+left` and `dive+rival+right`, best with `&views=foe`),
 `/heads.html` shows the faces and `/rackets.html` the rackets. To let a script
 play through real key events, run `await import("/dev/bot.js"); bot.on = true`
 in the console during a match.
