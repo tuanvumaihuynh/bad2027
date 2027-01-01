@@ -1187,7 +1187,7 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
         // while the rival is still close behind the shot. Otherwise block or lift.
         // Pressed, whoever defends just gets it up, and from there it comes back short and high.
         let ease = 1.0 - clamp((std.f64.max(abs(p.err), abs(p.x - p.want_x) + abs(p.z - p.want_z) - 0.3) - 0.05) / 0.15, 0.0, 1.0)
-        let bold = (0.08 + 1.1 * std.f64.min(0.5, m.level) + (if abs(o.z) < 3.6 { 0.06 } else { 0.0 }) + 0.2 * p.taste_tempo) * (0.4 + 0.6 * ease)
+        let bold = (0.08 + 1.1 * std.f64.min(0.5, m.level) + (if abs(o.z) < 3.6 { 0.06 } else { 0.0 }) + 0.2 * std.f64.max(0.0, p.taste_tempo)) * (0.4 + 0.6 * ease)
         p.button = if cy > 0.75 && r < bold { B_SMASH } else if r < bold + (1.0 - bold) * (0.2 + (0.38 + 0.25 * p.taste_net + 0.35 * p.taste_guard) * ease) { B_DROP } else { B_CLEAR }
         return p
     }
@@ -1214,7 +1214,7 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
         else if deep && r < hunger + (1.0 - hunger) * soft { p.button = B_DROP }
         else { p.button = B_CLEAR }
     // At body height it drives or pushes, a drive most of all. A lift is an invitation to smash.
-    } else if cy > 1.1 && depth > 1.2 && r < 0.35 + 0.8 * m.level + (if m.last_stroke == DRIVE { 0.2 } else { 0.0 }) + 0.4 * p.taste_tempo {
+    } else if cy > 1.1 && depth > 1.2 && r < 0.35 + 0.8 * m.level + (if m.last_stroke == DRIVE { 0.2 } else { 0.0 }) + 0.4 * std.f64.max(0.0, p.taste_tempo) {
         p.button = B_SMASH
     } else if r < soft + (if cy > 0.8 && depth < 2.0 { 0.2 } else { 0.0 }) { p.button = B_DROP } else { p.button = B_CLEAR }
     // The better it plays, the closer to the net or the back line it puts the shuttle.
@@ -1410,7 +1410,7 @@ fn bot(mut m: Match, i: f64) {
     // Leave the floor early enough to meet a high shuttle at the top. Nobody jumps with the back to the net.
     if p.backhand < 0.5 && by > 2.35 && bt < 0.36 && bt > 0.28 && p.y <= 0.0 && p.leave > -0.5 && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.7 {
         p.leave = -1.0
-        let eager = (if fed(m, i, p) { 0.95 } else { 0.25 }) + 0.2 * m.level + 0.7 * urge(p, get(m, 1.0 - i)) + 0.3 * p.taste_tempo
+        let eager = (if fed(m, i, p) { 0.95 } else { 0.25 }) + 0.2 * m.level + 0.7 * urge(p, get(m, 1.0 - i)) + 0.3 * std.f64.max(0.0, p.taste_tempo)
         if rand(mut m) < eager * (1.0 - fatigue(p)) {
             p.vy = 3.35
             spend(mut p, HOP_COST)
