@@ -112,13 +112,13 @@ starts at the pace of an ordinary smash and gives itself away as early as a riva
 Every return that lands in is a save. Every third save in a row makes it faster, up to 259 km/h, and a miss
 ends the run.
 
-The bar at each player's feet is breath, the stamina for the rally. Smashes, jumps and sprints use it up fast. It comes
-back fast too: a high clear or lift gives time for that, and after a point it is nearly full. The thin bar under it is
-the strength for the match. Every stroke and every metre takes a little, and a point's rest brings back about a
-hundredth: a match to 11 ends with about three quarters and one to 21 with half. When it gets low, breath comes back more slowly and
-no longer fills up. Tired players run slower, hit softer and miss more, the computer too. The Stamina rating counts for both bars,
-and a light player pays a little less. The better the computer plays, the sooner it expects nothing but smashes, or smashes at
-the lines: one at the body, a drop or a clear then catches it.
+The green bar at each player's feet is their stamina for the match. Every stroke and every metre takes some, smashes and
+jumps the most. A third of that is gone for the match. Of the rest the bar gets a part back in one step when a point
+ends, and time brings back nothing, so waiting to serve gains nothing. A usual match to 11 ends with some 60% left and
+one to 21 with a good third. Above half it hardly matters. Below a quarter a player, the computer too, clearly runs
+slower, hits softer and misses more. The Stamina rating makes it last, a light player pays a little less, and the harder
+one can smash, the more a smash costs. The better the computer plays, the sooner it expects nothing but smashes, or
+smashes at the lines: one at the body, a drop or a clear then catches it.
 
 To play a friend, choose **Play a friend**, pick a player and send the link. The match starts
 when both are ready. Nobody needs an account; a name is asked for and may stay empty. It has no pause and no replays, because neither
@@ -155,6 +155,7 @@ In `web/src`:
 - `words.ts` holds every text in both languages. The English one is the key, so a text without a translation does not compile. Texts in `index.html` are looked up there too.
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `view.ts` places the camera of a match and draws it back while a high shot is up, by the flight still ahead of the shuttle.
+- `showcase.ts` shows the players and rackets behind the menus, and takes the picture of each player for the tiles of the select screen as soon as `cast.ts` has them ready.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `walkon.ts` holds the walk-on before a match against the computer: how each player walks, the tunnel and the camera. It plays while one of the two has not been seen yet since the page opened, and any key of the game skips it.
 - `drill.ts` counts the saves against the machine's smashes.
@@ -180,6 +181,7 @@ pnpm screens                  # every screen at 1168x730, and by touch at 844x39
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
+bun dev/handcheck.ts               # fails if a player goes through their own racket while waiting, cheering or walking on
 bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor, a joint snaps or shakes, or the free arm goes through the strings
 bun dev/savecheck.ts               # fails if a dive or another save misses, or puts the body, clothes or racket through the floor, the net or the trunk
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
@@ -201,7 +203,7 @@ in the console during a match.
 To time a frame, run `await (await import("/dev/frame.js")).frame()` on the home page; it throws when
 frames are too slow.
 
-To compare faces, open the player screen and run `(await import("/dev/sheet.js")).sheet()`; it pictures all eleven side by side.
+To compare faces, open the player screen and run `(await import("/dev/sheet.js")).sheet()`; it pictures everyone side by side.
 
 `tools/face` compares the faces with reference photos on a Mac: see [docs/faces.md](docs/faces.md).
 Open work is in [docs/roadmap.md](docs/roadmap.md).
@@ -218,7 +220,7 @@ changing `sim/`.
 
 ### Cloudflare
 
-`worker/` holds the rooms where two people meet: `lobby.ts` counts rooms, `room.ts` seats the two,
+`worker/` holds the rooms where two people meet: `lobby.ts` counts rooms and the matches played, `room.ts` seats the two,
 starts the match and helps their browsers connect. `infra/cloudflare` sets up the Worker, its two Durable Object classes, the Realtime SFU app and the `workers.dev` address with OpenTofu. You need `tofu`, `task` and pnpm.
 
 ```sh
@@ -233,6 +235,11 @@ task infra:url
 
 To play against yourself on one machine, start the Worker with `task worker:dev`, the game with
 `VITE_ROOMS=http://127.0.0.1:8791 pnpm dev --port 5199` in `web/`, and open the link in a second window.
+
+The start menu shows how many matches have been played to their end, by anyone: `GET /matches` tells the total and `POST /matches` adds one.
+A page reports its match against the computer, and for a match between two people the one that opened the room does. Only the number is
+kept. `matches_base` in `terraform.tfvars` holds the matches played before the server counted. When the server does not answer, the line stays away.
+
 Deploy the Worker before a page that needs something new from it goes live.
 
 `.env`, `terraform.tfvars` and the state always sit in the main checkout, also when you run this from

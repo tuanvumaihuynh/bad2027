@@ -8,7 +8,7 @@ import { done, jobOf, part, pool, total } from "./pool.mjs"
 import { usual } from "./usual.mjs"
 const MEN = PLAYER_IDS.filter(id => PLAYERS[id].sex === "m"), HARD = ["smash", "kill"]
 function measure({ id, level, from, n, plain }) {
-  const r = { matches: n, wins: 0, mine: 0, points: 0, rallies: 0, shots: 0, high: 0, smash: 0, steep: 0, jump: 0, drop: 0, net: 0, flat: 0, long: 0, height: 0, corner: 0, back: 0, backSmash: 0, feint: 0, low: 0, lowFeint: 0, lead: 0, run: 0, runs: 0, smashed: 0, returned: 0, again: 0, tank: 0, wide: 0, strayed: 0 }
+  const r = { matches: n, wins: 0, mine: 0, points: 0, rallies: 0, shots: 0, high: 0, smash: 0, steep: 0, jump: 0, drop: 0, net: 0, flat: 0, long: 0, height: 0, corner: 0, back: 0, backSmash: 0, feint: 0, low: 0, lowFeint: 0, lead: 0, run: 0, runs: 0, smashed: 0, returned: 0, again: 0, left: 0, wide: 0, strayed: 0 }
   for (let g = from; g < from + n; g++) {
     let hits = 0, x = 0, z = 0, sent = 0, hard = null, was = 0
     const watch = {
@@ -38,7 +38,7 @@ function measure({ id, level, from, n, plain }) {
       point() { r.points++; r.mine += m.winner === 0; r.rallies += m.rally; was = 0 },
     }
     r.wins += play(87 + 47*g, level, usual(325 + 123*g), [MEN[g % MEN.length], id], watch, 11, plain ? {} : STYLES)
-    r.tank += p.tank
+    r.left += p.stam
   }
   return r
 }
@@ -46,7 +46,7 @@ function measure({ id, level, from, n, plain }) {
 const SHOW = {
   "wins %": r => 100*r.wins/r.matches, "points %": r => 100*r.mine/r.points, "smash %": r => 100*r.smash/r.shots, "jump %": r => 100*r.jump/r.smash, "lands m": r => r.steep/r.smash, "drop %": r => 100*r.drop/r.shots, "net %": r => 100*r.net/r.shots, "flat %": r => 100*r.flat/r.shots,
   "long %": r => 100*r.long/r.shots, "in air s": r => r.height/r.long, "corner bh %": r => 100*r.back/r.corner, "of it smash %": r => 100*r.backSmash/r.back, "feint %": r => 100*r.feint/r.high, "low feint %": r => 100*r.lowFeint/r.low,
-  "takes after s": r => r.lead/r.shots, "rally": r => r.rallies/r.points, "user runs m": r => r.run/r.runs, "away m": r => r.wide/r.runs, "user tank %": r => 100*r.tank/r.matches, "again %": r => 100*r.again/r.returned,
+  "takes after s": r => r.lead/r.shots, "rally": r => r.rallies/r.points, "user runs m": r => r.run/r.runs, "away m": r => r.wide/r.runs, "user left %": r => 100*r.left/r.matches, "again %": r => 100*r.again/r.returned,
 }
 // What sets each style apart, as [number, sign, limit]: above or below the mean of all at that level by that much, or, with "=", the number itself.
 const OWN = {

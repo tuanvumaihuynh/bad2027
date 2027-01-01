@@ -31,8 +31,8 @@ for (const i of [0, 1]) for (const stroke of ["net", "block", "drop", "chop"])
 assert(over > shots * .6, `only ${over} of ${shots} cross the net`)
 console.log(`soft shots: ${shots}, fastest ${(most.speed * 3.6).toFixed(0)} km/h, highest ${most.top.toFixed(1)} m, over the net ${(100 * over / shots).toFixed(0)}%`)
 
-// Only the soft shots are held down. A clear and a lift met badly still go up as steeply as they are aimed.
-for (const i of [0, 1]) for (const [stroke, y, least] of [["lift", .5, 1.1], ["clear", 2.4, 1.12]]) {
+// Only the soft shots are held down. A clear and a lift met badly still go up steeply, as far as the roof over them allows.
+for (const i of [0, 1]) for (const [stroke, y, least] of [["lift", .5, 1.05], ["clear", 2.4, .95]]) {
   const sd = i ? -1 : 1, at = { cx: 0, cy: y, cz: sd * 4 }
   sim.init({ seed: 5, level: 1, target: 11, need: 1 }); sim.two()
   setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: 4, last_stroke: STROKES.indexOf("drop"), timer: 0 })

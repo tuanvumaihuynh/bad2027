@@ -5,7 +5,7 @@ import type { PlayerInfo, RacketInfo, Style } from "./roster"
 const BODY = ["x", "y", "z", "vx", "vy", "vz"] as const
 const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "cy", "cz", "aim_x", "aim_z", "backhand", "quality", "hit",
   "button", "buffer", "slow", "prev", "think", "want_x", "want_z", "err", "leave",
-  // `bh` is the rating, `backhand` the stroke being played. `stam` is the breath for the rally, `tank` the strength for the match, `stamina` the rating.
+  // `bh` is the rating, `backhand` the stroke being played. `stam` is what the bar shows, `tank` the most it can come back to, `stamina` the rating.
   "hold", "charge", "stam", "tank", "pull_x", "pull_z", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina",
   // Feints: the button the body shows, for how long, how late it was changed, the same for the shot just hit, seconds on the wrong foot, and how little each button is believed.
   "show", "shown", "late", "trick", "fooled", "wary_k", "wary_j", "wary_l",
@@ -29,10 +29,9 @@ export const LEAVE = 256
 export const BREAK = 2.1   // seconds from a point to the next serve, as in main.blood
 // How well the computer plays at each level of the menu: Rookie, Pro, Ace. This is the
 // only way from a level to the number the match uses, for the game and for every check.
-export const SKILL = [0.06, 0.17, 0.25] as const
-// Under this much strength for the match, breath no longer fills up, as in main.blood.
-export const LOW_TANK = 0.6
-export const brim = (p: { tank: number }) => 1 - 0.5 * Math.max(0, 1 - p.tank / LOW_TANK)
+export const SKILL = [0.06, 0.17, 0.245] as const
+// How tired a player is, 0 to 1, as in main.blood.
+export const fatigue = (p: { stam: number }) => Math.max(0, 1 - p.stam / 0.7) ** 2
 export const RING = 0.9  // radius of the ring to stand in, as in main.blood
 export const STEP = 1 / 120
 export const SMASHES = 4   // the feed of smashes, as FEED_SMASH in main.blood

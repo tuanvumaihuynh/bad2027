@@ -3,7 +3,7 @@
 // solves the limbs, and a step planner keeps the feet planted on the floor.
 import * as THREE from "three"
 import { blendOut, clone, dive, feintKeys, keysFor, lying, newLay, saveKeys, tipped, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, raised, READY, sample, SERVE, type Act, type Key, type Lay, type Manner, type Move, type V3 } from "./poses"
-import { PHASE, SAVES, STEP, STROKES, type PlayerState, type Sim, type Stroke } from "./sim"
+import { fatigue, PHASE, SAVES, STEP, STROKES, type PlayerState, type Sim, type Stroke } from "./sim"
 import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
 import { gripsFor, type Grip } from "./grip"
@@ -779,7 +779,7 @@ export class Athlete {
       const long = Math.hypot(x, z)
       if (long < 0.05) { x = 0; z = this.facing === 0 ? -1 : 1 } else { x /= long; z /= long }
       let turn = Math.atan2(x, z) - base; turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI))
-      this.dive = { rows: dive(p.cy / size, p.backhand > 0.5, Math.hypot(p.cx - p.want_x, p.cz - p.want_z) / size), turn, x, z, whole: before ? 0 : 1.15 + 0.35 * clamp(1 - p.stam / 0.5, 0, 1), hips: this.pelvis.y + this.give.y, feet: this.feet.map(f => f.pos.clone()), from: before ? -p.lead : -1, down: !before }
+      this.dive = { rows: dive(p.cy / size, p.backhand > 0.5, Math.hypot(p.cx - p.want_x, p.cz - p.want_z) / size), turn, x, z, whole: before ? 0 : 1.15 + 0.35 * fatigue(p), hips: this.pelvis.y + this.give.y, feet: this.feet.map(f => f.pos.clone()), from: before ? -p.lead : -1, down: !before }
       lying(this.landing, this.dive.rows, 0, p.lead)
     }
     const d = this.dive, whole = d.rows[d.rows.length - 1].key.t

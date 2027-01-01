@@ -11,7 +11,7 @@ export function attacks() {
     reset() { hits = 0; last = null; pts = 0; was = 0 },
     observe() {
       t += 1/120
-      if (m.phase === 1 && was !== 1) r.stam.push([pts, p.stam, p.tank, o.stam, o.tank])
+      if (m.phase === 1 && was !== 1) r.stam.push([pts, p.stam, o.stam])
       was = m.phase
       if (m.hits === hits || !m.hits) return
       hits = m.hits; const st = STROKES[m.last_stroke]
@@ -27,7 +27,7 @@ export function attacks() {
     },
     point() { if (last && !last.reply) last.won = +(m.winner === 0); else if (last?.reply && !last.next && m.hitter === 1 && !m.land_in) last.failed = 1; last = null; pts++; r.total++; r.points += m.winner === 0; r.rallies.push(m.rally) },
   }
-  return { r, ...watch, over() { r.stam.push([99, p.stam, p.tank, o.stam, o.tank]) } }
+  return { r, ...watch, over() { r.stam.push([99, p.stam, o.stam]) } }
 }
 const mid = (a, q = .5) => a.length ? [...a].sort((x, y) => x - y)[Math.floor(q*(a.length - 1))] : NaN, share = (a, f) => a.length ? a.filter(f).length/a.length : NaN, pc = v => (Number.isNaN(v) ? "-" : Math.round(100*v) + "%").padStart(4)
 const again = a => share(a.filter(s => !s.won && !s.failed), s => HARD.includes(s.next))
@@ -41,7 +41,7 @@ export function judge(r, level, strict, stamina) {
   for (const [name, a] of [["all smashes", r.shots], ["good, midcourt", from.midcourt], ["good, 4.7-5.4 m", from.between], ["good, back", from["the back"]], ["good, jump", good.filter(s => s.hop)], ["good", good]]) if (a.length) console.log("  ", name.padEnd(15), row(a))
   const mix = {}; for (const s of good) if (s.reply) mix[s.reply] = (mix[s.reply] || 0) + 1
   console.log("   replies", JSON.stringify(mix), "| its smashes", mid(r.foe).toFixed(0), "km/h, p90", mid(r.foe, .9).toFixed(0), "| out", Object.entries(r.all).map(([k, v]) => `${k} ${pc((r.out[k] || 0)/v)}`).join(" "))
-  if (stamina) for (const k of [0, 5, 10, 15, 20, 99]) { const a = r.stam.filter(s => s[0] === k); console.log("   stamina of both", k === 99 ? "at the end" : `after ${k} points`, [1, 2, 3, 4].map(i => mid(a.map(s => s[i])).toFixed(2)).join(" ")) }
+  if (stamina) for (const k of [0, 5, 10, 15, 20, 99]) { const a = r.stam.filter(s => s[0] === k); console.log("   stamina of both", k === 99 ? "at the end" : `after ${k} points`, [1, 2].map(i => mid(a.map(s => s[i])).toFixed(2)).join(" ")) }
   assert(mid(r.foe) > 176 && mid(r.foe) < 196, "the computer's own smashes must keep their speed")
   if (r.total < 1000) return
   if (strict) for (const at in WON) { const [lo, hi] = WON[at][level], w = share(from[at], s => s.won); assert(w >= lo && w <= hi, `a good smash from ${at} wins ${pc(w)} at level ${level}`) }

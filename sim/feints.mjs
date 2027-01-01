@@ -87,8 +87,10 @@ if (job) {
 } else if (import.meta.main) {
   const table = {}
   for (const [name, kind] of Object.entries(KINDS)) {
-    row(`${name}: only the second shot`, table[name] = cell(n, [NONE, kind[1], kind[2]], 0, 1, 7))
-    for (const left of TIMES) row(`${name}, ${left.toFixed(2)} s before`, table[name + left] = cell(n, kind, left, 1, 7))
+    // What a feint into a clear gains is three points in a hundred: that takes more shuttles to see.
+    const many = left => name === "smash > clear" && (!left || left === .18) ? 10*n : n
+    row(`${name}: only the second shot`, table[name] = cell(many(), [NONE, kind[1], kind[2]], 0, 1, 7))
+    for (const left of TIMES) row(`${name}, ${left.toFixed(2)} s before`, table[name + left] = cell(many(left), kind, left, 1, 7))
   }
   for (const level of SKILL.keys()) row(`smash > drop at ${["Rookie", "Pro", "Ace"][level]}`, table["level" + level] = cell(n, KINDS["smash > drop"], .2, level, 7))
   for (const guile of [5, 7, 9, 10]) row(`smash > drop with guile ${guile}`, table["guile" + guile] = cell(n, KINDS["smash > drop"], .2, 1, guile))
