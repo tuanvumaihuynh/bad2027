@@ -207,7 +207,7 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
       bend: { sex: -0.25, west: 0.1, muscle: 0.2, "cheek-bones": 0.5, "chin-width": 0.3, "nose-point-width": 0.4, "nose-flaring": 0.4, "nose-scale-depth": 0.2, "ear-wing": 0.5 },
     },
     hair: { color: "#17130f", shine: 0.7, fade: 26, buzz: 0.8, ramp: 8, line: [[0, 76], [30, 76], [44, 68], [54, 52], [64, 40], [76, 8], [84, 6], [90, 24], [102, 32], [116, 8], [130, -26], [150, -44], [180, -46]], cap: [2, 4, 2, 3], clipped: true, clumps: [],
-      pull: [0, 127, -80], bun: { at: [0, 141, -91], r: 23, wisps: 34 }, tie: { at: [0, 130, -80], axis: [0, 0.6, -0.8], r: 14, thick: 3, color: "#22b8cf" }, band: { front: 76, back: 33, tall: 20, color: "#f2c90c" }, studs: "stud" },
+      pull: [0, 119, -66], bun: { at: [0, 133, -78], r: 23, wisps: 34 }, tie: { at: [0, 122, -67], axis: [0, 0.6, -0.8], r: 14, thick: 3, color: "#22b8cf" }, band: { front: 76, back: 33, tall: 20, color: "#f2c90c" }, studs: "stud" },
   },
   // Oval face, long straight brows, sleepy single-lidded eyes, full lips, patterned headband, low ponytail.
   yong: {
