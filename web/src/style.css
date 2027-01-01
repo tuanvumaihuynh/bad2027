@@ -791,8 +791,11 @@ kbd {
   right: 0;
   bottom: 0;
   max-width: none;
-  padding: 12px 6px 3px;
-  background: linear-gradient(transparent, rgba(7, 10, 16, 0.8) 80%);
+  top: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 0 4px 6px;
+  background: linear-gradient(75deg, rgba(7, 10, 16, 0.95) 18%, rgba(7, 10, 16, 0.6) 38%, transparent 56%);
   font-size: clamp(13px, 1.1vw, 16px);
   text-align: left;
 }
@@ -826,8 +829,9 @@ kbd {
 }
 
 .face-tile.is-focused .tile-name {
+  top: auto;
   right: auto;
-  padding-top: 3px;
+  padding: 2px 6px 3px;
   background: var(--accent);
   color: var(--ink-dark);
 }
@@ -2750,12 +2754,12 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   }
 
   .face-tile .tile-name {
-    padding: 6px 4px 1px;
+    padding: 0 0 2px 4px;
     font-size: 12px;
   }
 
   .face-tile.is-focused .tile-name {
-    padding-top: 1px;
+    padding: 1px 4px 2px;
   }
 
   .tile-mark {

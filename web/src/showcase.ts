@@ -54,16 +54,16 @@ export class Showcase {
   }
   /** Keeps the player on the select screen clear of the card and the tiles. */
   fit(room: Room) { this.room = { ...room, bottom: Math.max(0.4, room.bottom) } }
-  /** A picture of the head and shoulders, for a tile. It is drawn where the next frame goes, so nobody sees it there, and with the lights and paint of the game, so nothing has to be compiled. */
+  /** A picture of the face, for a tile. It is drawn where the next frame goes, so nobody sees it there, and with the lights and paint of the game, so nothing has to be compiled. */
   portrait(a: Athlete): HTMLCanvasElement {
     const { renderer: r, scene } = this.stage, out = document.createElement("canvas"), W = out.width = 352, H = out.height = 160, size = r.getSize(new THREE.Vector2()), ratio = r.getPixelRatio()
     const was = scene.children.map(o => o.visible), back = scene.background, lit = this.lamp.intensity
     if (!a.root.visible) this.settle(a)
     a.racket.visible = false
     for (const o of scene.children) o.visible = o === a.root || o instanceof THREE.Light
-    const cam = new THREE.PerspectiveCamera(10, W / H, 0.1, 20), at = a.root.localToWorld(a.head.clone())
+    const cam = new THREE.PerspectiveCamera(7, W / H, 0.1, 20), at = a.root.localToWorld(a.head.clone())
     // The head stands right of the middle, and the name beside it.
-    at.x -= 0.1; at.y += 0.045
+    at.x -= 0.105; at.y += 0.097
     cam.position.set(at.x + 0.3, at.y, at.z + 2.1); cam.lookAt(at)
     scene.background = new THREE.Color(0x16304a); this.lamp.intensity = 1.6
     r.setViewport(0, 0, W / ratio, H / ratio); r.setScissor(0, 0, W / ratio, H / ratio); r.setScissorTest(true)
@@ -75,10 +75,10 @@ export class Showcase {
     scene.children.forEach((o, i) => { o.visible = was[i] })
     return out
   }
-  // Lets someone who is not on the screen get ready, with the hands away from the face.
+  // Lets someone who is not on the screen get ready, with the hands away from the face. Nobody blinks in their first second.
   private settle(a: Athlete) {
     const m = this.model(a, 0, false)
-    for (let i = 0; i < 40; i++) a.update(0.04, m.st, m.sc)
+    for (let i = 0; i < 24; i++) a.update(0.04, m.st, m.sc)
   }
   show(id: RacketId) {
     this.on = []; this.cast.show(); this.left = 0.3; this.lamp.intensity = 1.2
