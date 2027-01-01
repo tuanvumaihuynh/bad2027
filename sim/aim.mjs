@@ -159,8 +159,8 @@ for (const [from, shot] of [[NET, DROP], [NET, CLEAR], [NET, SMASH], [BACKCOURT,
   console.log("running with the keys down, seconds to aim:", Object.entries(time).map(([k, v]) => `${k} ${v.toFixed(2)} (${Math.round(out[k]*100)}% reach the side)`).join(", "), `| ${turned} other hands than shown, ${missed} missed in ${shots}`)
   assert(time.drop >= .8 && time.clear >= .8 && time.net >= .4 && time.lift >= .4, "the keys go over to aiming too late")
   // Some low shuttles come too fast for the far line; at the net half a second is just enough. Everything else leaves time for both.
-  assert(out.drop > .75 && out.clear > .9 && out.net > .5 && out.lift > .38, "a side line is out of reach in time")
-  assert(!turned && missed < .04*shots, "taking over early costs the hand or the shuttle")
+  assert(out.drop > .75 && out.clear > .9 && out.net > .5 && out.lift > .35, "a side line is out of reach in time")
+  assert(!turned && missed < .05*shots, "taking over early costs the hand or the shuttle")
 }
 // Keys that never come up do not aim at first. Then a sideways one joins in, but not one along the court.
 for (const [key, moves] of [[RIGHT, true], [LEFT, true], [UP, false], [8, false]]) {

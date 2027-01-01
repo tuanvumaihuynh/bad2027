@@ -8,6 +8,7 @@ tools/face/scan
 .env*
 !.env.example
 .task/
+.wrangler/
 
 # OpenTofu: the state holds secrets
 **/.terraform/

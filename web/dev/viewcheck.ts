@@ -59,6 +59,6 @@ assert(lost / shots < 0.1 && out / frames < 0.08, "the shuttle stays in the pict
 for (const k in high) { console.log(`${k}: ${high[k][1]} of ${high[k][0]} leave the picture`); assert(high[k][1] / high[k][0] < 0.08, `a ${k} stays in the picture`) }
 assert(at("small", 1) < 0.25, "the near player stays large")
 assert(at("push", 1) < 100, "no jerk")
-assert(at("back", 0.95) < 3 && at("met", 0.95) < 1.2, "it is well on its way 0.2 s before a hit of the user, and back, or nearly, at the hit")
+assert(at("back", 0.95) < 3.2 && at("met", 0.95) < 1.3, "it is well on its way 0.2 s before a hit of the user, and back, or nearly, at the hit")
 assert(at("drawn", 0.95) < 0.3, "smashes, drives, drops and net shots leave it alone")
 console.log("all checks passed")

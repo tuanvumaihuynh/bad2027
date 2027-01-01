@@ -14,7 +14,7 @@ export function newCode() {
 
 interface Book { day: string; made: number; open: Record<string, number> }
 
-/** The one object that counts rooms, so strangers cannot use up the account's allowance. */
+/** The one object that counts: rooms, so strangers cannot use up the account's allowance, and matches played. */
 export class Lobby extends DurableObject<Env> {
   book(): { code: string; ends: number } | { why: string } {
     const now = Date.now(), day = new Date(now).toISOString().slice(0, 10) // allowances reset at 00:00 UTC
@@ -37,5 +37,12 @@ export class Lobby extends DurableObject<Env> {
     if (!book) return
     delete book.open[code]
     this.ctx.storage.kv.put("book", book)
+  }
+
+  /** How many matches have been played, with the one that is over now if `played`. Nothing else is kept of it. */
+  matches(played: boolean) {
+    const { kv } = this.ctx.storage, counted = (kv.get<number>("matches") ?? 0) + Number(played)
+    if (played) kv.put("matches", counted)
+    return +this.env.MATCHES_BASE + counted
   }
 }
