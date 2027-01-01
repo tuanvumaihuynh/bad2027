@@ -12,7 +12,7 @@ export const VI = {
   "A fan-made game with altered names. No connection with any athlete, brand or federation.": "Game do người hâm mộ làm, tên đã được đổi. Không liên quan đến vận động viên, thương hiệu hay liên đoàn nào.",
   "Turn your phone": "Xoay ngang điện thoại", "The court needs the wide side. If nothing turns, switch off the rotation lock.": "Sân cần màn hình ngang. Nếu xoay mà không đổi, hãy tắt khoá xoay màn hình.", "Full screen": "Toàn màn hình",
   // What the thumbs play with. The names in capitals are on the buttons.
-  "DROP": "BỎ NHỎ", "CLEAR": "PHÔNG", "SMASH": "ĐẬP", "JUMP": "NHẢY", "the left stick": "cần trái", "a drag": "cách kéo nút", "a drag up": "cách kéo nút lên", "the left stick up": "cần trái đẩy lên", "Pressing nothing": "Đừng bấm gì", "here": "vào đây",
+  "DROP": "BỎ NHỎ", "CLEAR": "PHÔNG", "SMASH": "ĐẬP", "JUMP": "NHẢY", "the left stick": "cần trái", "a drag": "thao tác kéo", "a drag up": "thao tác kéo lên", "the left stick up": "cần trái đẩy lên", "Pressing nothing": "Đừng bấm gì", "here": "vào đây",
   "Main menu": "Menu chính", "Game modes": "Chế độ chơi", "Player select": "Chọn nhân vật", "Players": "Nhân vật", "Racket select": "Chọn vợt", "Rackets": "Vợt",
   "Match setup": "Thiết lập trận", "Previous opponent": "Đối thủ trước", "Next opponent": "Đối thủ sau", "In-match HUD": "Thông tin trận đấu", "Serving": "Đang giao cầu", "Match result": "Kết quả trận", "Replay": "Xem lại",
   "One step back": "Lùi một bước", "One step on": "Tới một bước", "Place in the replay": "Vị trí trong đoạn xem lại",

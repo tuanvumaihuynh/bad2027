@@ -47,7 +47,7 @@ async function tour(w, h, touch) {
   // Plays on without drawing, until `over` says so. Every serve of one's own goes up, and nothing comes back.
   const run = over => ev(over => { const done = Function(`return ${over}`), { play, input: { keys, thumbs }, device } = game; for (let i = 0; i < 120000 && !done(); i++) { if (play.sim.m.phase === 0 && !play.sim.m.server && i % 40 === 0) { if (device.touch) { thumbs.press("clear"); thumbs.release("clear") } else { keys.press("KeyK"); keys.release("KeyK") } } game.tick(1 / 60) } if (!done()) throw Error(`never: ${over}`) }, over)
   await page.goto(url); await page.waitForFunction(() => !document.querySelector("#boot"), null, { timeout: 60000 })
-  await see("welcome"); await press("[data-welcome-idx='0']"); await wait(600); await see("lesson"); await ev(() => { while (game.lesson.on && !document.querySelector(".lesson.is-last")) game.lesson.next() }); await see("lesson-last")
+  await see("welcome"); await press("[data-welcome-idx='0']"); await wait(600); await see("lesson"); if (touch) await lesson(); await ev(() => { while (game.lesson.on && !document.querySelector(".lesson.is-last")) game.lesson.next() }); await see("lesson-last")
   await pause(); await see("lesson-pause"); await ev(() => game.menu.show("home")); await see("home")
   await press("[data-action=howto]"); await see("howto"); await back()
   await press("[data-action=online]"); await wait(500); await press("#player-confirm"); await press("#racket-confirm"); await wait(700); await see("friend"); await back(); await back(); await back()
@@ -55,11 +55,21 @@ async function tour(w, h, touch) {
   await press("[data-level='0']"); await press("#setup-start"); await wait(700); await see("walkon"); await (touch ? page.touchscreen.tap(w / 2, h / 2) : page.keyboard.press("Enter")); await wait(700); await see("serve")
   if (touch) await fingers()
   await run("game.play.sim.m.phase === 1 && game.play.sim.m.rally > 0"); await see("rally"); await pause(); await see("pause"); await press("[data-pause-idx='0']")
-  await run("game.menu.screen === 'result'"); await see("result"); await press("[data-res-action=clips]"); await see("highlights"); await press("[data-replay=play]"); await see("highlights-stopped"); await press("#replay-close")
+  await run("game.menu.screen === 'result'"); await see("result"); await press("[data-res-action=clips]"); await see("highlights")
+  const clip = async (n, paused, what) => { const s = await ev(() => { const { tape } = game.play; return [tape.clips.indexOf(tape.clip), tape.paused] }); if (s[0] !== n || s[1] !== paused) wrong.push(`${w}x${h} highlights after ${what}: number ${s[0] + 1}, ${s[1] ? "stopped" : "running"}`) }
+  await clip(0, false, "opening"); await press("[data-replay=following]"); await clip(1, false, "next"); await press("[data-replay=previous]"); await clip(0, false, "previous")
+  await (touch ? page.touchscreen.tap(w / 2, h / 3) : page.mouse.click(w / 2, h / 3)); await wait(250); await clip(0, true, "a tap on the picture"); await press("[data-replay=stepOn]"); await clip(0, true, "a step"); await press("#replay-at"); await clip(0, true, "the slider"); await press("[data-replay=play]"); await clip(0, false, "play"); await press("[data-replay=play]"); await see("highlights-stopped"); await press("#replay-close")
   await press("[data-res-action=home]"); await press("[data-action=practice]"); await press("#player-confirm"); await press("#racket-confirm"); await wait(600); await see("practice"); await pause(); await see("practice-pause"); await press("[data-pause-idx='0']")
   if (touch) { await page.setViewportSize({ width: h, height: w }); await see("upright"); assert.equal(await ev(() => game.menu.screen), "pause", "turning the phone stops the game") }
   await ctx.close(); return { wrong, shown }
 
+  // Thumbs that come up do not turn the pages of the lesson; its button does, by one.
+  async function lesson() {
+    const title = () => page.textContent("#lesson-title"), first = await title()
+    await page.touchscreen.tap(110, h - 110); for (const pad of ["clear", "smash", "jump"]) { const b = await page.locator(`[data-pad=${pad}]`).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2) }
+    if (await title() !== first) wrong.push(`${w}x${h} lesson: a thumb turned the page`)
+    await press("#lesson-next"); if (await ev(() => document.querySelectorAll("#lesson-dots .is-done").length) !== 1) wrong.push(`${w}x${h} lesson: the button did not go on by one step`)
+  }
   // Whatever happens to the fingers, nothing stays down.
   async function fingers() {
     const cdp = await ctx.newCDPSession(page), at = async sel => { const b = await page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }, send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints })

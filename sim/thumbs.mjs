@@ -33,7 +33,7 @@ const thumb = (shot, to, { on = .5, off = 0, jump = 0, run = true, drag = on } =
 
 // ---- The same person by key and by thumb: how often the shuttle goes out ----
 // Whatever that person does by key, a pair of thumbs does as well: it drags to the place the keys would steer to.
-const byThumb = seed => {
+export const byThumb = (seed, see = mine, late = 0) => {
   const hands = usual(seed), t = new Thumbs(); let was = 0, side = 0, hits = -1
   return () => {
     const keys = hands()
@@ -41,7 +41,7 @@ const byThumb = seed => {
     t.run = m.lock && p.hold ? 0 : keys & 15
     for (const shot of [CLEAR, DROP, SMASH]) { if (keys & ~was & BITS[shot]) { t.press(shot); t.drag(shot, { x: side, z: 0 }) } if (was & ~keys & BITS[shot]) t.release(shot) }
     was = keys
-    return t.take(mine)
+    return t.take(see, late)
   }
 }
 const USERS = { keys: usual, thumbs: byThumb }, PARTS = 4, n = +(process.argv[2] || 80), job = jobOf(import.meta.url)

@@ -264,8 +264,7 @@ function act(a: Action, again = false) {
 }
 addEventListener("keydown", e => {
   const at = place(), a = actionOf(at, e.code)
-  // What a phone's own keyboard types into a name says nothing.
-  if (a && !(e.target instanceof HTMLInputElement && e.target.type === "text")) device.use("keys")
+  if (a) device.use("keys")
   if (!a || e.metaKey || e.ctrlKey || e.altKey && at !== "court" || !walkOn.on && replayer.keeps(e)) return
   e.preventDefault()
   if (at === "court" && !walkOn.on && isMove(a)) { if (!e.repeat) input.keys.press(e.code) } else act(a, e.repeat)
@@ -278,7 +277,7 @@ addEventListener("blur", rest)
 // ---- Fingers ----
 const pads = new Pads(input.thumbs)
 for (const b of $$("[data-act]")) b.onclick = () => act(b.dataset.act as Action)
-addEventListener("pointerup", () => { if (device.touch) act("next") })   // a tap anywhere goes on to the serve, and nowhere else does anything
+addEventListener("pointerup", () => { if (device.touch && walkOn.on) walkOn.end() })   // a tap anywhere goes on to the serve
 $("#full").hidden = !device.fills; $("#full").onclick = () => void device.fill()
 // A phone lets sound start only as a finger comes up, and stops it while another app is in front.
 addEventListener("touchend", () => sound.start(), { capture: true, passive: true })
