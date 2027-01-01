@@ -1033,7 +1033,7 @@ const CAUGHT: f64 = 0.62
 // whether the defender is running the other way.
 fn trouble(m: Match, p: Player, o: Player, speed: f64) -> f64 {
     let way = if m.land_x > o.x { 1.0 } else { -1.0 }
-    0.8 + 0.05 * (p.smash - 8.0) + 0.4 * clamp((speed - 45.0) / 30.0, 0.0, 1.3) + 0.35 * smooth((abs(m.land_x) - 1.4) / 0.9) + 0.4 * clamp(0.0 - o.vx * way / LEGS, 0.0, 1.0)
+    0.8 + 0.05 * (p.smash - 8.0) + 0.4 * clamp((speed - 45.0) / 30.0, 0.0, 1.3) + 0.25 * smooth((abs(m.land_x) - 1.4) / 0.9) + 0.4 * clamp(0.0 - o.vx * way / LEGS, 0.0, 1.0)
 }
 
 fn is_in(m: Match, x: f64, z: f64) -> bool {
