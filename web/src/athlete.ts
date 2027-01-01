@@ -2,7 +2,7 @@
 // The stroke poses say where the hands, racket and trunk go; two-bone IK
 // solves the limbs, and a step planner keeps the feet planted on the floor.
 import * as THREE from "three"
-import { blendOut, clone, dive, feintKeys, keysFor, lying, newLay, saveKeys, tipped, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, raised, READY, sample, SERVE, type Act, type Key, type Lay, type Manner, type V3 } from "./poses"
+import { blendOut, clone, dive, feintKeys, keysFor, lying, newLay, saveKeys, tipped, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, raised, READY, sample, SERVE, type Act, type Key, type Lay, type Manner, type Move, type V3 } from "./poses"
 import { PHASE, SAVES, STEP, STROKES, type PlayerState, type Sim, type Stroke } from "./sim"
 import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
@@ -110,9 +110,10 @@ const PINCH = {
 // The same hand closed: three bends of a finger, and the thumb across them like in PINCH.
 const FIST = { finger: [85, 95, 60], thumb: [20, 10, -3, 42, 58] }
 
-// The shot a button promises, as the body shows it. A feint goes on showing the first one.
+// The shot a button promises, as the body shows it. A feint goes on showing the first one, and where a soft shot would be a chop (ALOFT and CHOP_AT in main.blood) it looks like a smash.
+// That goes by the feet at the hit, `left` seconds from now, as in the sim.
 const PROMISE: Stroke[][] = [[], ["clear", "lift"], ["drop", "net"], ["smash", "drive"]]
-const promised = (p: PlayerState, button = p.show || p.hold): Stroke | undefined => PROMISE[button][p.cy > 1.75 ? 0 : 1]
+const promised = (p: PlayerState, button = p.show || p.hold, left = 0.18): Stroke | undefined => PROMISE[button === 2 && p.y > 0 && p.y + (p.vy - 9.81 * left / 2) * left > 0.2 && p.cy > 2.3 ? 3 : button][p.cy > 1.75 ? 0 : 1]
 
 // What player i needs to know about the match to pick a pose. `mind` tells whether the user means to hit
 // an overhead backhand; the computer shows it in its own state.
@@ -235,6 +236,7 @@ export class Athlete {
   private raised = clone(LOADED)       // how the racket waits for a high shuttle, and for a low one
   private lowered = clone(prepFor(1))
   private guise: Stroke | null = null  // what this swing pretended to be
+  private cut = 0                      // the way a chop is cut: 1 to the left, -1 to the right, 0 for any other stroke
   private swung = 0                    // the stroke of the last frame, which a late feint changes in mid-swing
   private weight = 0
   private rest = 0         // 1 while the racket arm has nothing to do
@@ -428,7 +430,10 @@ export class Athlete {
     this.root.position.set(p.x, Math.max(0, p.y), p.z)
     const vx = p.vx * s * this.hand, vz = p.vz * s, tall = (p.cy - Math.max(0, p.y)) / this.size, speed = Math.hypot(vx, vz), up = p.y > 0.001
     // A flat shot taken above the shoulder in the backhand corner has the back to the net like the others.
-    const over = p.backhand > 0.5 && p.cy > 1.75, called = STROKES[p.stroke], name = over && called === "drive" ? "smash" : called, swinging = p.stroke > 0
+    const over = p.backhand > 0.5 && p.cy > 1.75, called = STROKES[p.stroke], swinging = p.stroke > 0
+    // Which way a chop is cut is settled as the arm comes up.
+    if (called !== "chop") this.cut = 0; else if (!this.cut || p.t < 0.05) this.cut = (p.aim_x * 2.47 * (this.facing ? -1 : 1) - p.cx) * s * this.hand > 0 ? 1 : -1
+    const name: Move = over && called === "drive" ? "smash" : this.cut < 0 ? "reverse" : called
     // Every serve is played with the thumb behind the handle.
     const thumbed = p.backhand > 0.5 || name === "serveHigh"
     // The frame in which contact happens shows the contact itself.
@@ -498,9 +503,10 @@ export class Athlete {
     mix(this.lowered, this.lowered, prepFor(this.prepSide, sc.shape), this.prep > 0.01 ? settle : 1)
     if (this.prep > 0.01) mix(pose, pose, this.lowered, this.prep)
     let swingW = 0
-    const turned = swinging && p.hit < 0.5 && p.t >= this.swingT && p.stroke !== this.swung   // the feint of the last moment
     if (!swinging || p.t < this.swingT) this.guise = null
-    if (swinging && p.hit < 0.5 && p.show) this.guise = promised(p, p.show)!
+    const shown = this.guise
+    if (swinging && p.hit < 0.5 && p.show) this.guise = promised(p, p.show, Math.max(0, p.lead - p.t))!
+    const turned = swinging && p.hit < 0.5 && p.t >= this.swingT && (p.stroke !== this.swung || shown !== this.guise)   // the feint of the last moment, or a jump that came late
     this.swung = p.stroke
     const keys = save === "legs" || save === "behind" ? saveKeys(save, tall, Math.atan2((p.cx - p.want_x) * s * this.hand, (p.want_z - p.cz) * s) / rad) : keysFor(name, p.backhand > 0.5, tall)
     if (lie) { mix(pose, lie.key, lie.key, 0); swingW = 1 }
@@ -708,7 +714,7 @@ export class Athlete {
       this.lastHeadV.copy(speedNow)
       pull2.applyQuaternion(headQ.invert()); pull2.x *= this.hand
       this.pushHead.lerp(pull2, 1 - Math.exp(-30 * dt))
-      this.bust.update(dt, this.pushHead, Math.max(swingW * (p.quality > 0 && ["smash", "kill", "clear"].includes(name) ? 0.8 : 0.35), (act?.effort ?? 0) * this.weight))
+      this.bust.update(dt, this.pushHead, Math.max(swingW * (p.quality > 0 && ["smash", "kill", "clear", "chop", "reverse"].includes(name) ? 0.8 : 0.35), (act?.effort ?? 0) * this.weight))
     }
 
     // ---- Legs ----
@@ -1028,7 +1034,7 @@ export class Athlete {
     if (dig && !this.dug && speed < 3 && on) this.falls.push({ x: on.pos.x, force: 0, grip: 0.3 })
     this.dug = dig
     const hip = -(pose.hip + pose.turn) * rad, c = Math.cos(hip), sn = Math.sin(hip)
-    const under = swingW > 0 && !save && !["smash", "clear", "drop", "kill", "serveHigh", "serveShort"].includes(name)
+    const under = swingW > 0 && !save && !["smash", "clear", "drop", "chop", "reverse", "kill", "serveHigh", "serveShort"].includes(name)
     const lunge = under && t < 0.2 ? swingW : 0
     const con = this.toLocal(new V(), new V(p.cx, p.cy, p.cz))
     const goals = this.feet.map(f => {

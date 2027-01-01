@@ -33,7 +33,7 @@ const vx = num("vx", 0), vz = num("vz", 0), dt = 1 / 120, v0 = Math.sqrt(2 * 9.8
 function actor(look: PlayerId | null) {
   const a = new Athlete(clone(gltf.scene), look ?? KITS[q.get("kit") ?? "red"], 1), right = look && PLAYERS[look].hand === "left" ? 1 : -1
   scene.add(a.root)
-  const st = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, stroke: 0, t: 0, lead, cx: right * cr, cy, cz: cf, aim_x: 0, aim_z: 0, backhand: bh ? 1 : 0, quality: 1, hit: 0, button: 0, buffer: 0, slow: 0, prev: 0, think: 0, want_x: 0, want_z: 0, err: 0, leave: 0 } as PlayerState
+  const st = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, stroke: 0, t: 0, lead, cx: right * cr, cy, cz: cf, aim_x: num("aim", 0), aim_z: 0, backhand: bh ? 1 : 0, quality: 1, hit: 0, button: 0, buffer: 0, slow: 0, prev: 0, think: 0, want_x: 0, want_z: 0, err: 0, leave: 0 } as PlayerState
   const sc: Scene = { phase: num("phase", 1), serving: stroke.startsWith("serve"), incoming: true, highFor: low || idle ? 0 : 1, opponentContact: 1, shuttle: new THREE.Vector3(0, idle ? num("eye", 1.5) : 3, 4), won: num("won", 0), reach: 0, reachIn: 9, back: bh ? 1 : 0 }
   a.place(0, 0)
   for (let i = 0; i < num("settle", 90); i++) { st.x = -vx * (90 - i) * dt; a.update(dt, st, sc) }

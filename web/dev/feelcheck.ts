@@ -79,7 +79,7 @@ const draw = (s: Shuttle) => {
 sim.init({ seed: 7, level: 1, style: 0, target: 11, need: 1 })
 const shuttle = new Shuttle(new THREE.Group()), states: Float64Array[] = []
 let since = 1, hits = 0, turned = 0, serves = 0
-for (let i = 0; i < 120 * 90; i++) {
+for (let i = 0; i < 120 * 150; i++) {
   const nets = m.nets
   sim.auto(); states.push(sim.raw().slice())
   if (nets !== m.nets) since = -9   // the tape turns a shuttle in its own way

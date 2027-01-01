@@ -4,6 +4,9 @@
 import type { PlayerId } from "./roster"
 import { NONE, type Stroke } from "./sim"
 
+/** A stroke as the body plays it. A chop is cut across to the left, or in `reverse` to the right. */
+export type Move = Stroke | "reverse"
+
 export type V3 = [number, number, number]
 export interface Key {
   t: number
@@ -130,6 +133,18 @@ const serveShort: Key[] = [
 
 const smash = overhead(1, [-0.22, 0.92, 0.32], 1, SMASH_LOADED), clear = overhead(0.8, [-0.24, 0.96, 0.12], 0.75, CLEAR_LOADED)
 const drop = overhead(0.55, [-0.22, 0.90, 0.38], 0.45, DROP_LOADED, 0.45, 1), kill = overhead(0.5, [-0.22, 0.84, 0.50], 0.5)
+// A chop is the smash up to the top of the swing. There the strings turn aside and slide across the cork: open to the left the
+// racket goes on down past the racket side, turned over to the right it finishes in front of the body. Either way the arm holds back.
+const slice = (way: 1 | -1): Key[] => [
+  ...smash.slice(0, 3),
+  { ...smash[3], face: [0.5 - 0.35 * way, 0.8, 0.1] },
+  k(0, -4, -8, 7, -9, 0, [0.28, 2.01, 0.31], [-0.20, 0.92, 0.34], [-0.62 * way, -0.22, 0.75], [0.97, 0.06, 0.34], [-0.28, 1.18, 0.20]),
+  k(0.05, -10, -20, 15, -8, 0.03, [0.25 + 0.05 * way, 1.86, 0.52], [-0.16 + 0.12 * way, 0.52, 0.84], [-0.75 * way, -0.5, 0.45], [0.45, 0.40, -0.12], [-0.30, 1.10, 0.10]),
+  k(0.13, -14, -24, 21, -5, 0.08, [0.21 + 0.09 * way, 1.60, 0.62], [-0.20 + 0.22 * way, 0.02, 0.97], [-0.85 * way, -0.45, 0.1], [0.50, 0.15, -0.25], [-0.34, 1.11, 0.08]),
+  k(0.27, -12, -16, 21, 0, 0.12, [0.16 + 0.10 * way, 1.20, 0.54], [-0.30 + 0.26 * way, -0.10, 0.90], [-0.7 * way, -0.6, 0.1], [0.55, -0.35, -0.30], [-0.35, 1.12, 0.20]),
+  { ...READY, t: 0.5 },
+]
+const chop = slice(1), reverse = slice(-1)
 // The racket at contact, how far it swings through, and how deep the knees load it.
 const backs: Partial<Record<Stroke, [end: V3, through: number, crouch: number]>> = { smash: [[0.10, 0.94, -0.28], 1, 0.06], clear: [[0.06, 0.99, -0.04], 0.6, 0.03], drop: [[0.08, 0.95, -0.24], 0.15, 0] }
 // Underarm strokes adapt to the height of the shuttle: the lower it is, the
@@ -150,12 +165,14 @@ function underarm(stroke: Stroke, backhand: boolean, height: number): Key[] {
   return keys
 }
 
-export function keysFor(stroke: Stroke, backhand: boolean, height: number): Key[] {
+export function keysFor(stroke: Move, backhand: boolean, height: number): Key[] {
+  if (stroke === "reverse") return reverse
   if (backhand && backs[stroke]) return backhandOver(stroke, height)
   switch (stroke) {
     case "smash": return smash
     case "clear": return clear
     case "drop": return drop
+    case "chop": return chop
     // On the backhand a kill is a punch in front of the body.
     case "kill": return backhand ? underarm("drive", true, height) : kill
     case "drive": case "net": case "lift": case "block": return underarm(stroke, backhand, height)
@@ -169,7 +186,7 @@ export function keysFor(stroke: Stroke, backhand: boolean, height: number): Key[
 // then. What still changes is late and small: forearm, wrist and racket. A net shot turned into a lift is held out
 // there until the last moment; then the racket head drops under the shuttle and whips up.
 const feints = new WeakMap<Key[], Map<Key[], Key[]>>()
-export function feintKeys(shown: Stroke, stroke: Stroke, backhand: boolean, height: number): Key[] {
+export function feintKeys(shown: Stroke, stroke: Move, backhand: boolean, height: number): Key[] {
   const a = keysFor(shown, backhand, height), b = keysFor(stroke, backhand, height), hit = b.findIndex(k => k.t === 0)
   if (a.findIndex(k => k.t === 0) !== hit || a.some((k, i) => i < hit && k.t !== b[i].t)) return b   // strokes of another kind have nothing to share
   let made = feints.get(a), keys = made?.get(b)

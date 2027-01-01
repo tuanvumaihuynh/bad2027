@@ -14,9 +14,9 @@ const STEPS: Step[] = [
   // Ends once that shot has landed, so nobody misses where it went.
   { title: "Let go on time", text: "Keep [K] down. A white ring closes in: let go when it meets the circle.", keys: ["KeyK"], feed: 1, pace: 2, done: l => l.down && l.play.timed && l.play.by === K },
   { title: "Aim", text: "While you hold [K], steer the mark onto the orange circle. Hold a direction for far, tap it for a little.", keys: ["KeyK", ...RUN], feed: 1, pace: 1, done: l => l.down && l.onTarget && l.play.by === K },
-  { title: "Drop it short", text: "Same timing, with [J]. The shuttle falls just behind the net.", keys: ["KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop", "net") },
+  { title: "Drop it short", text: "Same timing, with [J]. The shuttle falls just behind the net.", keys: ["KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop", "net", "chop") },
   { title: "Smash", text: "Same timing, with [L], while the shuttle is high. [Space] first makes you jump.", keys: ["KeyL", "Space"], feed: 1, pace: 1, done: l => landed(l, "smash", "kill") },
-  { title: "Fool them", text: "Hold [L] as for a smash. Just as the white ring meets the circle, press [J]: it drops instead. Changing later fools better, sooner is safer.", keys: ["KeyL", "KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop") && l.play.me.trick > 0 },
+  { title: "Fool them", text: "Hold [L] as for a smash. Just as the white ring meets the circle, press [J]: it drops instead. Changing later fools better, sooner is safer.", keys: ["KeyL", "KeyJ"], feed: 1, pace: 1, done: l => landed(l, "drop", "chop") && l.play.me.trick > 0 },
   { title: "Block a smash", text: "Now it comes fast. Run into the ring and hold [J]. The racket blocks by itself, best in the middle.", keys: ["KeyJ", ...RUN], feed: 4, pace: 2, done: l => landed(l, "block") },
   { title: "You are ready", text: "In a match, [J] serves short and [K] serves high, onto the marks that the direction keys move. Win a rally, win a point. The bar at your feet is stamina: it runs down in long rallies.", keys: [], feed: 0, pace: 1, done: () => false },
 ]
