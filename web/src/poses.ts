@@ -378,6 +378,12 @@ export const stand = (o: Partial<Key>): Key => ({ t: 0, turn: 0, hip: 0, chest: 
 const BEAT = PI / 0.45   // 133 beats a minute
 const dance = (key: Partial<Key>, rest: Omit<Act, "key">): Act => ({ key: stand(key), ...rest })
 
+// Độ Mixy's dance: both arms up, hips and shoulders against each other. `k` is how hard.
+const shake = (t: number, k: number): Act => {
+  const o = rise(0.1, 0.5, t), w = k * sin(t * 7)
+  return act(stand({ lean: -3, roll: 5 * w * o, hip: 9 * w * o, chest: -7 * w * o, sink: 0.05 + 0.02 * w * w, grip: [0.38, 0.90 + (0.60 + 0.08 * w) * o, 0.16], dir: [0.22, 0.92, 0.12], face: [0, 0, 1], elbow: [1, -0.2, -0.3], off: [-0.38, 0.92 + (0.60 - 0.08 * w) * o, 0.16] }), [0.5 * w, 1.8, 3], 0.5, 0.35 * o)
+}
+
 // The plain player of the first version.
 export const PLAIN: Manner = {
   ready: READY, wide: 0, bounce: 0.006, pace: 2.1,
@@ -480,16 +486,9 @@ export const MANNERS: Record<PlayerId, Manner> = {
   mixy: {
     ready: ready({ lean: 20, sink: 0.13, roll: 3, grip: [0.29, 0.96, 0.40], dir: [-0.40, 0.34, 0.85], off: [-0.34, 1.00, 0.30] }), wide: 0.02, bounce: 0.008, pace: 4.2,
     wait: t => { const u = rise(0.6, 1.1, t % 5) * (1 - rise(2.6, 3.1, t % 5)); return act(stand({ lean: 9 - 4 * u + 1.5 * sin(t * 4.5), roll: -2, sink: 0.03, hip: -6, off: [-0.28 + 0.13 * u, 0.90 + 0.80 * u, 0.06 + 0.16 * u], grip: [0.32, 0.84, 0.08] }), [0.2, 1.3, 3]) },
-    cheer: t => { const o = rise(0.1, 0.5, t), w = sin(t * 7); return act(stand({ lean: -3, roll: 5 * w * o, hip: 9 * w * o, chest: -7 * w * o, sink: 0.05 + 0.02 * w * w, grip: [0.38, 0.90 + (0.60 + 0.08 * w) * o, 0.16], dir: [0.22, 0.92, 0.12], face: [0, 0, 1], elbow: [1, -0.2, -0.3], off: [-0.38, 0.92 + (0.60 - 0.08 * w) * o, 0.16] }), [0.5 * w, 1.8, 3], 0.5, 0.35 * o) },
-    // Swings the free arm round over his head like a scarf in the stands, low on wide feet and rocking from one to the other. Then he stands up and shrugs, arms wide, to one side: what was that?
-    taunt: t => {
-      const u = rise(1.2, 1.5, t), on = 1 - u, w = sin(BEAT * t), b = sin(BEAT * t) ** 2, shrug = u * sin(PI * max(0, min(1, (t - 1.5) / 0.22))) ** 2 + u * sin(PI * max(0, min(1, (t - 1.78) / 0.22))) ** 2
-      return dance({
-        sink: (0.13 + 0.05 * b) * on + 0.03 * u - 0.02 * shrug, lean: 12 * on - 10 * u, roll: -11 * w * on, hip: -18 * w * on, chest: 14 * w * on, turn: -32 * u,
-        off: [-0.42 + 0.19 * Math.cos(1.5 * BEAT * t) * on - 0.18 * u, 1.76 * on + (1.16 + 0.17 * shrug) * u, 0.33 + 0.15 * sin(1.5 * BEAT * t) * on - 0.09 * u],
-        grip: [0.48 + 0.10 * u, 1.00 + 0.08 * b * on + (0.14 + 0.17 * shrug) * u, 0.10 + 0.10 * u], dir: [0.75, 0.10 + 0.25 * u, 0.45], elbow: [0.7, -0.7, -0.4],
-      }, { eye: [-0.3 * on + 0.9 * u, 1.6, 2.6], sway: -0.11 * w * on, heel: [0.6 * max(0, w) * on, 0.6 * max(0, -w) * on], feet: [[-0.13 * on, 0], [0.13 * on, 0]], fist: 0.9 * on - 0.4 * u, effort: 0.8 * on })
-    },
+    cheer: t => shake(t, 1),
+    // The same dance, far wilder: the hips go from foot to foot, and the heel without the weight comes up.
+    taunt: t => { const o = rise(0.05, 0.3, t), w = sin(t * 7) * o; return { ...shake(t + 0.05, 2.2), effort: 0.8 * o, sway: 0.11 * w, heel: [0.55 * max(0, w), 0.55 * max(0, -w)], feet: [[-0.10 * o, 0], [0.10 * o, 0]] } },
   },
   // Low and quiet, racket ready on either side; gets his breath back with a hand on his hip; one fist, held, and a nod.
   minh: {

@@ -3,7 +3,7 @@
 // After the shot they run to &runx=0&runz=3.4, or with &drift=1 let the keys go. &hand=0 films a forehand, &feed=2 low shuttles.
 // &show=smash feints: that shot is held first and changed &left=0.2 seconds before the hit.
 // &save=dive+right films a last resort instead, one of the moments in dev/saves.ts; it wants &from=-0.4&to=1.5 or so.
-// &taunt=1 films the taunt of a player who stands still: one picture for every &every=0.15 seconds.
+// &taunt=1 films the taunt of a player who stands still: one picture for every &every=0.15 seconds. With &serve=1 they are about to serve.
 // The player drills on the practice court; ?match=1 lets the computer play itself instead, seen from &far=1 too.
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
@@ -11,7 +11,7 @@ import { begin as moment } from "../dev/saves"
 import { Athlete, ownScene, sceneFor } from "./athlete"
 import { GRAPHICS } from "./device"
 import { PLAYERS, STYLES, type PlayerId } from "./roster"
-import { Shuttle } from "./shuttle"
+import { HELD, Shuttle } from "./shuttle"
 import { Sim, STEP, STROKES, type Stroke } from "./sim"
 import { Stage } from "./stage"
 import { loadBase } from "./heads/moulded/base"
@@ -43,10 +43,10 @@ const DIRS: Record<string, number[]> = { behind: [0.25, 0.3, 1], side: [-1, 0.1,
 if (q.has("taunt")) await taunt(); else await film()
 
 async function taunt() {
-  const every = num("every", 0.15), who = num("far", 0) as 0 | 1
+  const every = num("every", 0.15), who = num("far", 0) as 0 | 1, serve = num("serve", 0) > 0
   out.width = W * cols; out.height = H * views.length
   sim.init({ seed: 5, level: 1, target: 21, need: 9 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS[other]); await loadBase()
-  const a = new Athlete((await new GLTFLoader().loadAsync("/models/athlete.glb")).scene, id, who), p = { ...sim.players[who], x: 0, z: who ? -3.4 : 3.4 }, sc = { ...sceneFor(sim, who), phase: 1, serving: false, incoming: false }
+  const a = new Athlete((await new GLTFLoader().loadAsync("/models/athlete.glb")).scene, id, who), p = serve ? sim.players[who] : { ...sim.players[who], x: 0, z: who ? -3.4 : 3.4 }, sc = { ...sceneFor(sim, who), phase: serve ? 0 : 1, serving: serve, incoming: false }, shuttle = serve ? new Shuttle(stage.scene) : null
   stage.arena.net.visible = false
   stage.scene.add(a.root); a.place(p.x, p.z); await document.fonts.ready
   for (let i = 0; i < 120; i++) a.update(STEP, p, sc)
@@ -55,6 +55,8 @@ async function taunt() {
       const dir = DIRS[view], sd = who ? -1 : 1, eye = new THREE.Vector3(p.x, num("eye", 1.0), p.z), far = view === "game"
       cam.fov = far ? num("zoom", 28) : num("fov", 27); cam.updateProjectionMatrix()
       cam.position.copy(eye).add(new THREE.Vector3(dir[0] * sd, dir[1], dir[2] * sd).normalize().multiplyScalar(far ? 12 : num("dist", 5))); cam.lookAt(eye)
+      const at = a.carried?.at ?? sim.shuttle
+      shuttle?.update(STEP, { ...sim.shuttle, x: at.x, y: at.y, z: at.z }, 0, false, a.carried?.cork ?? HELD, cam, false, { n: 0, since: Infinity, speed: 0 })
       r.render(stage.scene, cam); g.drawImage(canvas, n * W, k * H)
       if (!k) { g.fillStyle = "#fff"; g.font = "600 17px sans-serif"; g.fillText((n * every).toFixed(2) + " s", n * W + 8, 22) }
     })
@@ -95,7 +97,7 @@ let shot = 0
 for (let i = 0; shot < cols && i < at + 300; i++) {
   step()
   if (m.phase === 0 && m.timer === 0) a.arrive(p, sceneFor(sim, who as 0 | 1))
-  a.update(STEP, p, who || match ? sceneFor(sim, who as 0 | 1) : ownScene(sim)); shuttle.update(STEP, sim.shuttle, 0, m.phase === 1, false, cam, false, { n: m.hits, since: Infinity, speed: m.last_speed })
+  a.update(STEP, p, who || match ? sceneFor(sim, who as 0 | 1) : ownScene(sim)); shuttle.update(STEP, sim.shuttle, 0, m.phase === 1, null, cam, false, { n: m.hits, since: Infinity, speed: m.last_speed })
   if (i < at + Math.round((from + (to - from) * shot / (cols - 1)) * 120)) continue
   views.forEach((view, k) => {
     const dir = DIRS[view]

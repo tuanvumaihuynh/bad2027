@@ -1,10 +1,13 @@
 // Fails when a part of a player goes through the strings or the shaft of their own racket while they stand, wait, cheer, taunt
-// or walk on, and when a taunt slides a planted foot, snaps a joint or goes on after the press. In a stroke, for the second after it and for the first second of a screen the racket is too quick to see it.
+// or walk on, and when a taunt slides a planted foot, snaps a joint or goes on after the press,
+// or a server who dances lets the shuttle jump or has it elsewhere at the serve. In a stroke, for the second after it and for the first second of a screen the racket is too quick to see it.
 // Usage: bun dev/handcheck.ts [player ...]
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
-import { Athlete, type Foot } from "../src/athlete"
+import { BITS } from "../src/actions"
+import { Athlete, sceneFor, type Foot } from "../src/athlete"
+import { PHASE, Sim, STEP } from "../src/sim"
 import { TAUNT } from "../src/taunt"
 import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
 import { makeRacket } from "../src/racket"
@@ -16,6 +19,7 @@ let dice = 1; Math.random = () => (dice = dice * 16807 % 2147483647) / 214748364
 const who = (process.argv.length > 2 ? process.argv.slice(2) : PLAYER_IDS) as PlayerId[], DT = 1 / 60, EVERY = 6
 await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const gltf = await new GLTFLoader().parseAsync(await Bun.file(new URL("../public/models/athlete.glb", import.meta.url)).arrayBuffer(), "")
+const wasm = await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()
 const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), frame() {}, arena: { tread() {} } }
 const V = THREE.Vector3, a3 = new V(), hit = new V(), ray = new THREE.Ray(), M = new THREE.Matrix4()
 // The bed of strings in the racket's own frame, a little inside the rim, and the shaft from the cone to the throat.
@@ -47,6 +51,7 @@ function skin(a: Athlete) {
 }
 let failed = false
 const JOINTS = ["hips", "spine003", "head", "upper_armR", "forearmR", "handR", "upper_armL", "forearmL", "thighL", "shinL", "thighR", "shinR"], worst = { slide: 0, turn: 0, joint: "" }   // m in a step, degrees a second
+const held = { leap: 0, off: 0, far: 9 }   // the shuttle of a dancing server: m/s (one picture out of line would be 50), m from its true place at the serve, and m it goes along in a whole dance
 /** Counts the pictures in which any part goes through; a few among many may. */
 function tally(id: string, when: string) {
   const seen = new Set<string>(); let frames = 0, bad = 0
@@ -90,6 +95,25 @@ for (const id of who) {
     }
   }
   jig.say()
+  // ---- A dance before the serve, whole or cut short by it: the shuttle goes along, and is back in time ----
+  const hand = tally(id, "serving")
+  for (const wait of [0.05, 0.3, 0.8, 1.5, 3]) for (const key of [BITS.drop, BITS.clear]) {
+    const sim = await Sim.from(wasm); sim.init({ seed: 5, level: 1, target: 21, need: 9 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS.yin)
+    const a = new Athlete(clone(gltf.scene), id, 0), p = sim.players[0], look = skin(a), truth = new V(), seen = new V(), last = new V(); a.place(p.x, p.z)
+    let far = 0, off = 0, served = false
+    for (let i = 0, t = -1; t < wait + 2; i++, t += STEP) {
+      sim.step(t > wait && t < wait + 0.1 ? key : 0)
+      if (sim.m.phase !== PHASE.SERVE) { served = true; held.off = Math.max(held.off, off); break }
+      a.update(STEP, p, { ...sceneFor(sim, 0), taunt: t >= 0 && t < wait && t < TAUNT })
+      truth.set(sim.shuttle.x, sim.shuttle.y, sim.shuttle.z); seen.copy(a.carried?.at ?? truth); off = seen.distanceTo(truth); far = Math.max(far, off)
+      if (i) held.leap = Math.max(held.leap, seen.distanceTo(last) / STEP)
+      last.copy(seen)
+      if (t > 0 && i % 12 === 0 && !p.stroke) hand.add(look())
+    }
+    if (!served) { failed = true; console.log(`${id} does not serve after ${wait} s`) }
+    if (wait > 1) held.far = Math.min(held.far, far)
+  }
+  hand.say()
   const a = new Athlete(clone(gltf.scene), id, 1), go = walker(a, 0, 5), walk = tally(id, "walk")
   go.warm(0)
   const look = skin(a)
@@ -97,5 +121,6 @@ for (const id of who) {
   walk.say()
 }
 console.log(`taunts: a planted foot slides ${(worst.slide * 100).toFixed(2)} cm at most, a joint turns at ${Math.round(worst.turn)} degrees a second at most, ${worst.joint}`)
-if (worst.slide > 0.002 || worst.turn > 1500) failed = true
+console.log(`before a serve the shuttle goes ${held.far.toFixed(2)} m along at least, moves at ${held.leap.toFixed(1)} m/s at most and is ${(held.off * 1000).toFixed(1)} mm from its place at the hit`)
+if (held.leap > 15 || held.off > 0.002 || held.far < 0.2 || worst.slide > 0.002 || worst.turn > 1500) failed = true
 console.log(failed ? "a player goes through the racket" : "ok, nobody goes through their racket"); if (failed) process.exit(1)

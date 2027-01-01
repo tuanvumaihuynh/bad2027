@@ -122,11 +122,11 @@ export class Shuttle {
   /** A clean hit leaves a golden trail, up to the next hit. */
   shine(on: boolean) { this.gold.value = Number(on) }
 
-  /** `dot` is off where the feathers are to be seen in flight too. */
-  update(dt: number, b: Body, ahead: number, live: boolean, held: boolean, cam: THREE.Camera, dot: boolean, struck: Struck) {
+  /** `held` is the way the cork points in a hand. `dot` is off where the feathers are to be seen in flight too. */
+  update(dt: number, b: Body, ahead: number, live: boolean, held: THREE.Vector3 | null, cam: THREE.Camera, dot: boolean, struck: Struck) {
     const p = this.group.position.set(b.x + b.vx * ahead, Math.max(0.03, b.y + b.vy * ahead), b.z + b.vz * ahead)
     const speed = Math.hypot(b.vx, b.vy, b.vz)
-    if (held) { this.cork.copy(HELD); this.hit = struck.n }
+    if (held) { this.cork.copy(held); this.hit = struck.n }
     else if (live && speed > 0.5) {
       const v = new THREE.Vector3(b.vx, b.vy, b.vz).divideScalar(speed)
       if (struck.n !== this.hit) {

@@ -5,7 +5,7 @@ import * as THREE from "three"
 import { Sound } from "../src/audio"
 import { Marks } from "../src/marks"
 import { Run } from "../src/run"
-import { Shuttle } from "../src/shuttle"
+import { HELD, Shuttle } from "../src/shuttle"
 import { PHASE, Sim, STEP, STROKES } from "../src/sim"
 import { Stage } from "../src/stage"
 import { Tape } from "../src/tape"
@@ -73,7 +73,7 @@ for (const [punch, near] of [[1.6, 0], [0, 2], [1.6, 2]]) {
 const sim = await Sim.from(await Bun.file(new URL("../public/sim.wasm", import.meta.url)).arrayBuffer()), cam = new THREE.PerspectiveCamera(), v = new THREE.Vector3(), m = sim.m
 const draw = (s: Shuttle) => {
   const by = sim.players[m.hitter], b = sim.shuttle
-  s.update(STEP, b, 0, m.phase === PHASE.RALLY, m.phase === PHASE.SERVE, cam, false, { n: m.hits, since: by.stroke > 0 && by.hit > 0.5 ? by.t - by.lead : Infinity, speed: m.last_speed })
+  s.update(STEP, b, 0, m.phase === PHASE.RALLY, m.phase === PHASE.SERVE ? HELD : null, cam, false, { n: m.hits, since: by.stroke > 0 && by.hit > 0.5 ? by.t - by.lead : Infinity, speed: m.last_speed })
   return s.cork.angleTo(v.set(b.vx, b.vy, b.vz))
 }
 sim.init({ seed: 7, level: 1, target: 11, need: 1 })

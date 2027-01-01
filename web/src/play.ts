@@ -14,7 +14,7 @@ import { Fresh } from "./net/fresh"
 import { DELAY } from "./net/rollback"
 import { PLAYERS, RACKETS, STYLES, type PlayerId, type RacketId } from "./roster"
 import { Run } from "./run"
-import { Shuttle } from "./shuttle"
+import { HELD, Shuttle } from "./shuttle"
 import { atMatchPoint, dip, FLATS, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type PlayerState, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
@@ -381,7 +381,8 @@ export class Play {
     if (this.mode === "practice") this.machine.update(dt, sim.players[1])
     // Only a replay is slow and near enough to show the shuttle turn over.
     const by = sim.players[m.hitter], flips = tape.playing && by.stroke > 0 && by.hit > 0.5
-    this.shuttle.update(dt, sim.shuttle, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, !tape.playing, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed, attack: m.served < 0.5 && FLAT.includes(STROKES[m.last_stroke]) })
+    const carried = m.phase === PHASE.SERVE ? this.athletes[m.server].carried : null, at = carried?.at ?? sim.shuttle
+    this.shuttle.update(dt, { ...sim.shuttle, x: at.x, y: at.y, z: at.z }, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice" ? carried?.cork ?? HELD : null, this.stage.camera, !tape.playing, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed, attack: m.served < 0.5 && FLAT.includes(STROKES[m.last_stroke]) })
     if (tape.playing || this.mode === "demo") this.marks.hide(); else { this.marks.update(dt, m, me, rally && live); this.marks.serve(sim, live, this.input.serving) }
     this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER, this.stage.renderer.getPixelRatio())
     if (m.hits !== this.drawn) {

@@ -209,6 +209,8 @@ export class Athlete {
   private free = fromAuthor(new V(), READY.off)
   private pinch = new V()  // where the wrist of the free hand is when it holds the shuttle
   private pinched = 0      // how far it has taken hold
+  /** Where the server of a serve to come has the shuttle while dancing with it, and where its cork points. Only the picture has it there. */
+  carried: { at: Vec, cork: Vec } | null = null
   private taking = -1      // the same as a share of the time that needs; -1 takes hold at once
   private lean = new Q()
   private bends = new Map<string, Vec>()   // last bend direction of each limb
@@ -499,12 +501,15 @@ export class Athlete {
     const holding = sc.phase === PHASE.SERVE && sc.serving && p.hit < 0.5, free0 = !swinging && !lie && !up
     if (!sc.taunt) this.teased = false
     else if (!this.teased && free0) { this.teased = true; this.tauntT = 0 }
+    // (A serve meets the shuttle 0.3 s after the key, which is time enough to bring it back.)
     if (!sc.taunt || !free0 || this.tauntT > TAUNT) this.tauntT = -1; else if (this.tauntT >= 0) this.tauntT += dt
     const dance = this.tauntT >= 0 ? (this.manner.taunt ?? PLAIN.taunt!)(this.tauntT) : null
-    if (dance) { mix(this.jig, dance.key, dance.key, 0); if (holding) this.jig.turn = 0 }   // the server keeps hold of the shuttle
-    this.taunting = clamp(this.taunting + (dance ? dt / 0.22 : -dt / (speed > 0.5 || !free0 ? 0.14 : 0.42)), 0, 1)
+    if (dance) mix(this.jig, dance.key, dance.key, 0)
+    this.taunting = clamp(this.taunting + (dance ? dt / 0.22 : -dt / (speed <= 0.5 && free0 ? 0.42 : holding ? 0.22 : 0.14)), 0, 1)
     const jig = smooth(0, 1, this.taunting), shows = dance ?? act
     if (jig > 0) mix(pose, pose, this.jig, jig)
+    // On the way between serve and dance the racket passes in front of the hand with the shuttle.
+    if (holding && jig > 0) { const pass = 4 * jig * (1 - jig); pose.grip[2] += 0.14 * pass; pose.dir[2] += 0.9 * pass; pose.off[0] -= 0.22 * pass; pose.off[2] -= 0.06 * pass }
     // Sent the wrong way: as the legs brake, the body goes on over them and the free arm flies out.
     if (!swinging && p.fooled > 0) {
       const trip = smooth(0, 0.2, p.fooled) * smooth(0.6, 0.36, p.fooled), far = Math.max(speed, 1)
@@ -703,13 +708,22 @@ export class Athlete {
       this.lean.setFromUnitVectors(this.t5.set(0, -1, 0), this.pinch.set(HELD.x * w, HELD.y, HELD.z * s * this.size))
       this.pinch.set(Math.sin(PINCH.round) * out, up, Math.cos(PINCH.round) * out).multiplyScalar(k).add(PINCH.wrist).applyQuaternion(this.lean).add(this.toLocal(this.t5, sc.shuttle))
     }
-    if (this.pinched > 0.01) hold.lerp(this.pinch, this.pinched)
+    const kept = this.pinched * (1 - jig)   // a dance takes the hand along, and the shuttle in it
+    if (kept > 0.01) hold.lerp(this.pinch, kept)
     const la = this.g("upper_armL"); la.p.copy(la.len).applyQuaternion(la.parent!.q).add(la.parent!.p)
     const gapL = new V().subVectors(hold, la.p), room = 0.26 - gapL.length()
     if (room > 0) hold.add(new V(0.3, -0.5, 0.8).applyQuaternion(this.heading).multiplyScalar(room * 1.3))
     this.limb("upper_armL", "forearmL", hold, this.elbowL(hold), new V(0, 0, -1), this.arm, true)
     const fl = this.g("forearmL")
-    this.put("handL", new Q().copy(fl.q).multiply(fl.rest.clone().invert()).multiply(new Q().setFromAxisAngle(X, 0.5)).slerp(this.q3.multiplyQuaternions(this.lean, PINCH.hand), this.pinched).multiply(this.g("handL").rest))
+    const held = new Q().multiplyQuaternions(this.lean, PINCH.hand), palmQ = new Q().copy(fl.q).multiply(fl.rest.clone().invert()).multiply(new Q().setFromAxisAngle(X, 0.5)).slerp(held, kept)
+    const wrist = this.put("handL", palmQ.clone().multiply(this.g("handL").rest)).p
+    this.carried = null
+    if (holding && jig > 0) {
+      const by = palmQ.multiply(held.invert()), c = this.toLocal(new V(), sc.shuttle), at = c.clone().sub(this.pinch).applyQuaternion(by).add(wrist).lerp(c, 1 - this.pinched)
+      const tip = this.t5.set(0, -1, 0).applyQuaternion(this.lean).applyQuaternion(by).add(at)
+      const world = (v: Vec) => this.toWorld(new V(), v.x, v.y * this.size + this.root.position.y, v.z), place = world(at)
+      this.carried = { at: place, cork: world(tip).sub(place).normalize() }
+    }
     if (lie) this.palm(lie)
 
     // ---- Head ----

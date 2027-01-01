@@ -128,8 +128,8 @@ slower, hits softer and misses more. The Stamina rating makes it last, a light p
 one can smash, the more a smash costs. The better the computer plays, the sooner it expects nothing but smashes, or
 smashes at the lines: one at the body, a drop or a clear then catches it.
 
-Press 1 in a match for a taunt, a dance of two seconds. Độ Mixy has one of his own and the others share one. It is only a picture: the match
-does not wait for it, and any other key ends it at once. A friend sees it, replays show it, and the computer now and then dances after a fine point of
+Press 1 in a match for a taunt, a dance of two seconds. Độ Mixy has the dance of a won point, only wilder, and the others share one. Before a serve the
+shuttle goes along in the hand. It is only a picture: the match does not wait for it, and any other key ends it at once. A friend sees it, replays show it, and the computer now and then dances after a fine point of
 its own. It has no touch button yet.
 
 To play a friend, choose **Play a friend**, pick a player and send the link. The match starts
@@ -196,7 +196,7 @@ node dev/gaps.mjs             # builds the page and lists the frames over 30 ms 
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
-bun dev/handcheck.ts               # fails if a player goes through their own racket while waiting, cheering, taunting or walking on, or slides a foot in a taunt
+bun dev/handcheck.ts               # fails if a player goes through their own racket while waiting, cheering, taunting or walking on, slides a foot in a taunt, or serves from the wrong place after one
 bun dev/neckcheck.ts               # fails if the neck of Chiharu Shinda's head and that of her body show as two
 bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor, a joint snaps or shakes, or the free arm goes through the strings
 bun dev/savecheck.ts               # fails if a dive or another save misses, or puts the body, clothes or racket through the floor, the net or the trunk
@@ -212,7 +212,7 @@ bun dev/body.ts               # fails on holes, bad bone weights, skin through c
 On the dev server, `/viewer.html?all=1` lines up all players,
 `/viewer.html?id=dang&stroke=smash&view=side` shows a stroke frame by frame,
 `/film.html?stroke=clear&id=yin` films an overhead backhand from real play as a strip,
-`/film.html?taunt=1&id=mixy&views=front,game` a taunt,
+`/film.html?taunt=1&id=mixy&views=front,game` a taunt, with `&serve=1` before a serve,
 `/film.html?save=dive+right&id=yin&from=-0.4&to=1.4` a dive (or `dive+left`, `dive+forwards`, `legs`, `behind`, or the computer's own, `dive+rival+left` and `dive+rival+right`, best with `&views=foe`),
 `/heads.html` shows the faces and `/rackets.html` the rackets. To let a script
 play through real key events, run `await import("/dev/bot.js"); bot.on = true`
