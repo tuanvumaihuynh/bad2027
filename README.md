@@ -131,7 +131,7 @@ The computer plays eleven of the players in a way of their own; Dang, Yuki and M
 corner instead of running round, Zi Jya attacks from there too, Axelson smashes steeply from everywhere, and Chong Wey takes the shuttle
 early and jumps. Momoto moves you through the corners and finishes once you are tired or out of place, and Tiến Minh waits for the gap
 too. Se Yong hardly smashes and gets everything back, high and deep. Zu Yin and Độ Mixy show one overhead shot and play another, or play
-back to where you come from, and Gaade does the same at the net. Chiharu Shinda takes everything early, low and flat. It changes what
+back to where you come from, and Gaade does the same at the net. Chiharu Shinda keeps everything low and flat. It changes what
 they choose, not how strong they are, and nothing changes for you when you play them.
 
 ## How it fits together
@@ -172,7 +172,7 @@ In `web/src`:
 - **An action.** It has to work with keys and by touch. Give it a key in `actions.ts`, under the place where it counts: on court, in a menu or in a replay. Something the match itself reads also needs a bit in `BITS`, and its meaning in `human` of `main.blood`. Anything else is handled in `act` of `main.ts`, `menu.ts` or `replayer.ts`. For touch it needs something to press: in a menu the item itself, on court a button in `index.html` (`data-act="pause"` shows how) with its name in `BUTTONS`. Then play it in `dev/inputcheck.ts`.
 - **A text.** Write it in English where it is used and add it to `words.ts` with its translation. Name what to press by its action, as in "Hold {smash}". `t` gives plain text and `rich` draws the key. `{run}` and `{aim}` stand for the directions. By touch the same text names the button. Only where the advice itself differs, `by-keys` and `by-touch` in `index.html` show one or the other.
 - **A screen.** One layout serves all sizes: build it in `index.html` and `style.css`, and let the block for low screens at the end of `style.css` tighten it. Keep clear of `--safe-top` and its three siblings, and give what a finger presses at least `--tap`. Every screen needs a way out without a key: an item in it, or the back button, whose screens are listed under "The corner" in `style.css`. Then add it to the tour in `dev/screens.mjs`.
-- **A style.** One row in `STYLES` of `roster.ts`, from a few sliders, and one in `OWN` of `sim/styles.mjs` with the numbers that set it apart. Only `bot` and what it calls in `main.blood` read the sliders.
+- **A style.** One row in `STYLES` of `roster.ts`, from a few sliders, and one in `OWN` of `sim/styles.mjs` with the numbers that set it apart. Only code that decides for the computer in `main.blood` reads the sliders: `bot`, what it calls, and `dares`.
 - **A graphics setting.** Add a column to `GRAPHICS` in `device.ts`, with the value of today under `full`, and read it from `device.graphics` where the thing is built.
 
 ## Check it

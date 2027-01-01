@@ -78,8 +78,9 @@ pub struct Player {
     brace: f64         // bot: seconds until it throws itself at a smash it reads too late for a stroke, 0 when it will not
     height: f64, weight: f64, left: f64
     power: f64, swing: f64, control: f64, touch: f64, forgive: f64
-    // What the computer likes to do with this player, -1..1. Only `bot` and what it calls may read these: they change its
-    // choices, never what a body can do. All at 0 is the all-round player. STYLES in web/src/roster.ts says what each means.
+    // What the computer likes to do with this player, -1..1. Only code that decides for the computer may read these, `bot`,
+    // what it calls and `dares`: they change its choices, never what a body can do. All at 0 is the all-round player.
+    // STYLES in web/src/roster.ts says what each means.
     taste_smash: f64, taste_net: f64, taste_backhand: f64, taste_tempo: f64, taste_corners: f64, taste_feints: f64, taste_hold: f64, taste_guard: f64
 }
 
@@ -1414,7 +1415,8 @@ fn bot(mut m: Match, i: f64) {
     // Leave the floor early enough to meet a high shuttle at the top. Nobody jumps with the back to the net.
     if p.backhand < 0.5 && by > 2.35 && bt < 0.36 && bt > 0.28 && p.y <= 0.0 && p.leave > -0.5 && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.7 {
         p.leave = -1.0
-        let eager = (if fed(m, i) { 0.95 } else { 0.25 + 0.7 * urge(m, p, get(m, 1.0 - i)) }) + 0.2 * m.level + 0.3 * std.f64.max(0.0, p.taste_tempo)
+        // Who lives by the smash goes up for it: from the floor it wins no more points than a drop.
+        let eager = (if fed(m, i) { 0.95 } else { 0.25 + 0.7 * urge(m, p, get(m, 1.0 - i)) }) + 0.2 * m.level + 0.3 * (std.f64.max(0.0, p.taste_tempo) + std.f64.max(0.0, p.taste_smash))
         if rand(mut m) < eager * (1.0 - fatigue(p)) {
             p.vy = 3.35
             spend(mut p, HOP_COST)

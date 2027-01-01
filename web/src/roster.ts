@@ -39,7 +39,7 @@ export const PLAYERS: Record<PlayerId, PlayerInfo> = {
 // How the computer plays each of them, from -1 to 1. It is a taste in choices, not a strength, and a person who picks
 // the player never notices it. Whoever has no row plays all-round. One row gives a new player a style.
 export interface Style {
-  smash?: number      // attacks, steep and from everywhere; below 0 it hardly smashes
+  smash?: number      // attacks, steep, from everywhere and out of a jump; below 0 it hardly smashes
   net?: number        // drops, net shots and blocks, and waits nearer the net; below 0 it goes long instead
   backhand?: number   // 1 turns its back in the deep corner instead of running round, whenever there is time to turn
   tempo?: number      // early contact, jumps, drives and low clears; below 0 it clears high and slowly
