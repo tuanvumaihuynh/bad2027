@@ -7,9 +7,9 @@ export const { m, players: [p, o] } = sim
 const BODY = ["x", "y", "z", "vx", "vy", "vz"], P = Object.keys(p), M = Object.keys(m)
 const write = (names, from, v) => { for (const k in v) { if (!names.includes(k)) throw Error("no field " + k); sim.raw()[from + names.indexOf(k)] = v[k] } }
 export const setS = v => write(BODY, 0, v), setP = (i, v) => write(P, 6 + i*P.length, v), setM = v => write(M, 6 + 2*P.length, v)
-export function play(seed, level, keys, pair = [], stats) {
+export function play(seed, level, keys, pair = [], stats, target = 11) {
   stats?.reset()
-  sim.init({ seed, level, style: 0, target: 11, need: 1 })
+  sim.init({ seed, level, style: 0, target, need: 1 })
   pair.forEach((id, i) => {
     sim.player(i, PLAYERS[id])
     sim.racket(i, RACKETS[PLAYERS[id].racket])

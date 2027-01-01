@@ -1237,20 +1237,6 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
-.rally-dock em {
-  margin-left: auto;
-  font-style: normal;
-}
-
-.rally-dock.is-long {
-  border-left-color: var(--accent);
-}
-
-.rally-dock.is-long strong,
-.rally-dock.is-long em {
-  color: var(--accent);
-}
-
 /* ---- The lesson, and the keys beside the court ---- */
 .lesson {
   padding: 16px 18px 12px;

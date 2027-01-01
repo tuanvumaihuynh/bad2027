@@ -11,7 +11,7 @@ export function attacks() {
     reset() { hits = 0; last = null; pts = 0; was = 0 },
     observe() {
       t += 1/120
-      if (m.phase === 1 && was !== 1) r.stam.push([pts, p.stam, p.cap, o.stam, o.cap])
+      if (m.phase === 1 && was !== 1) r.stam.push([pts, p.stam, p.tank, o.stam, o.tank])
       was = m.phase
       if (m.hits === hits || !m.hits) return
       hits = m.hits; const st = STROKES[m.last_stroke]
@@ -27,7 +27,7 @@ export function attacks() {
     },
     point() { if (last && !last.reply) last.won = +(m.winner === 0); else if (last?.reply && !last.next && m.hitter === 1 && !m.land_in) last.failed = 1; last = null; pts++; r.total++; r.points += m.winner === 0; r.rallies.push(m.rally) },
   }
-  return { r, ...watch, over() { r.stam.push([99, p.stam, p.cap, o.stam, o.cap]) } }
+  return { r, ...watch, over() { r.stam.push([99, p.stam, p.tank, o.stam, o.tank]) } }
 }
 const mid = (a, q = .5) => a.length ? [...a].sort((x, y) => x - y)[Math.floor(q*(a.length - 1))] : NaN, share = (a, f) => a.length ? a.filter(f).length/a.length : NaN, pc = v => (Number.isNaN(v) ? "-" : Math.round(100*v) + "%").padStart(4)
 const again = a => share(a.filter(s => !s.won && !s.failed), s => HARD.includes(s.next))

@@ -5,8 +5,8 @@ import type { PlayerInfo, RacketInfo } from "./roster"
 const BODY = ["x", "y", "z", "vx", "vy", "vz"] as const
 const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "cy", "cz", "aim_x", "aim_z", "backhand", "quality", "hit",
   "button", "buffer", "slow", "prev", "think", "want_x", "want_z", "err", "leave",
-  // `bh` is the rating, `backhand` the stroke being played. `stam` runs down, `cap` is its ceiling, `stamina` the rating.
-  "hold", "charge", "stam", "cap", "pull_x", "pull_z", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina",
+  // `bh` is the rating, `backhand` the stroke being played. `stam` is the breath for the rally, `tank` the strength for the match, `stamina` the rating.
+  "hold", "charge", "stam", "tank", "pull_x", "pull_z", "grade", "smash", "speed", "net", "defence", "bh", "guile", "stamina",
   // Feints: the button the body shows, for how long, how late it was changed, the same for the shot just hit, seconds on the wrong foot, and how little each button is believed.
   "show", "shown", "late", "trick", "fooled", "wary_k", "wary_j", "wary_l",
   // Which of SAVES is being played, and seconds until the body is up again after it.
@@ -15,7 +15,7 @@ const PLAYER = ["x", "y", "z", "vx", "vy", "vz", "stroke", "t", "lead", "cx", "c
 const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0", "games1", "target", "need", "level", "seed", "hitter",
   "served", "rally", "hits", "nets", "lands", "whiffs", "last_stroke", "last_speed", "last_quality", "land_x", "land_z", "land_t",
   "land_in", "winner", "fastest", "longest", "style", "plain",
-  "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean", "shot", "near",
+  "cue", "mark_x", "mark_z", "chance", "habit_x", "habit_s", "habit_d", "habit_w", "duel", "spot_x", "spot_z", "side", "lock", "stale", "fit", "stray", "guard", "tell", "counter", "clean", "shot", "near",
   // 1 in a match between two people, then what the fields above say for the second one.
   "two", "far_cue", "far_mark_x", "far_mark_z", "far_chance", "far_spot_x", "far_spot_z", "far_side", "far_lock", "far_stale", "far_fit", "far_stray", "far_guard", "far_tell", "far_clean", "far_shot", "far_near", "far_fastest"] as const
 
@@ -27,8 +27,10 @@ export const LEAVE = 256
 export const BREAK = 2.1   // seconds from a point to the next serve, as in main.blood
 // How well the computer plays at each level of the menu: Rookie, Pro, Ace. This is the
 // only way from a level to the number the match uses, for the game and for every check.
-export const SKILL = [0.06, 0.175, 0.285] as const
-export const LONG = 10   // the shot of a rally from which strokes cost more, as in main.blood
+export const SKILL = [0.06, 0.17, 0.25] as const
+// Under this much strength for the match, breath no longer fills up, as in main.blood.
+export const LOW_TANK = 0.6
+export const brim = (p: { tank: number }) => 1 - 0.5 * Math.max(0, 1 - p.tank / LOW_TANK)
 export const RING = 0.9  // radius of the ring to stand in, as in main.blood
 export const STEP = 1 / 120
 export const SMASHES = 4   // the feed of smashes, as FEED_SMASH in main.blood
