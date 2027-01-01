@@ -10,7 +10,7 @@ import { Stage } from "../src/stage"
 import { View } from "../src/view"
 
 const count = Number(process.argv[2] ?? 6), aspect = Number(process.argv[3] ?? 1.6), DT = 2 * STEP
-const CALM = ["smash", "kill", "drive", "drop", "net", "block", "serveShort"]
+const CALM = ["smash", "kill", "drive", "drop", "chop", "net", "block", "serveShort"]
 const v = new THREE.Vector3(), seen: Record<string, number[]> = {}, note = (k: string, x: number) => (seen[k] ??= []).push(x)
 const at = (k: string, part: number) => seen[k].sort((a, b) => a - b)[Math.ceil(seen[k].length * part) - 1]
 const tall = (c: THREE.Camera) => { const feet = v.set(p.x, 0, p.z).project(c).y; return v.set(p.x, 1.8, p.z).project(c).y - feet }

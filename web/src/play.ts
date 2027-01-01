@@ -32,7 +32,7 @@ export interface Hooks {
 }
 export const FEEDS = ["Mixed", "High", "Short", "Flat", "Smash", "Backhand"] as const, SPEEDS = [1, 0.75, 0.5]
 const FEATS: Key[] = ["What a dive!", "Between the legs!", "Behind the back!"]
-const BIG = ["smash", "clear", "kill"]
+const BIG = ["smash", "clear", "kill", "chop"]
 const FLAT: Stroke[] = ["smash", "kill", "drive"]
 const BEAT = 1.05   // seconds between two beats of the heart
 
@@ -249,7 +249,7 @@ export class Play {
       this.hooks.board()
       return
     }
-    const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (st === "smash" || st === "kill" || m.rally >= 14) || this.mode === "match" && !!this.trick
+    const st = STROKES[m.last_stroke], worth = m.winner === m.hitter && m.land_in > 0.5 && (["smash", "kill", "chop"].includes(st) || m.rally >= 14) || this.mode === "match" && !!this.trick
     // The longer the rally, the longer the applause. A long one lost to a mistake gets a sigh first.
     if (m.rally >= 8 && m.winner !== m.hitter) this.sound.gasp(0.8, false)
     this.sound.cheer(worth ? 1 : Math.min(1, 0.4 + m.rally / 20))

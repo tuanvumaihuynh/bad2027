@@ -31,7 +31,7 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 | J or Z | Serve short, drop, net shot at the front, or block against a smash |
 | K or X | Serve high, clear, or lift a low shuttle |
 | L or C | Smash, drive below smash height, or counter-drive against a smash |
-| Space | Jump |
+| Space | Jump: a steeper smash with L, a chop with J |
 | Shift | Leave a shuttle that is flying out |
 | Esc | Pause |
 | R | See the last point again |
@@ -75,6 +75,13 @@ hit, and the rival believes the first shot most often; the second is then harder
 A rival sent the wrong way needs a moment to turn. The same trick again soon is hardly believed; other shots
 in between make it work again. Guile says how well a player does all this. At Ace the computer feints back now and then. Watch its racket: for a false
 shot it goes up a moment early and waits. Against a friend nobody is made to stumble: they only see what you show.
+
+Jump and play J, and the drop becomes a chop: a fast drop with the body and arm of a jump smash, whose strings slice
+across the shuttle at the last moment. It lands 2 to 3 m from the net, in about two thirds of the time of a drop, and a rival who waits for
+the smash sets off late, the later the better your guile and net play. After a few in a row they expect it. It costs the
+jump, and let go early it dies in the net, late it hangs. Without a jump, or with one too early or too late, J stays the soft drop that
+falls closest to the net; the label says which one is coming. From Pro on the computer chops too: it jumps as for a smash, but the ring of a
+smash does not come.
 
 Nothing else needs a key: run at a shuttle that is just out of reach with a shot held, and the player may
 still save it. They throw themselves at a low one ahead or to the side, play one that has gone over them
@@ -139,7 +146,7 @@ In `web/src`:
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, stamina, difficulty, balance, the defence drill, feints, saves and turning the back, about two minutes
+sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves and turning the back, about two minutes
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps

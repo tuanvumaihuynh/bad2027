@@ -23,12 +23,14 @@ interface Voice {
 }
 const SMASH: Voice = { level: 0.9, soft: 0.6, top: 76, click: 1.1, snap: [3300, 0.085, 1.5], pop: [640, 0.07, 0.5], ring: [1260, 0.2, 0.16], body: 0.35, room: 0.5 }
 const CLEAR: Voice = { level: 0.72, soft: 0.55, top: 75, click: 0.5, snap: [2100, 0.07, 1], pop: [500, 0.1, 0.8], ring: [1080, 0.24, 0.2], body: 0.2, room: 0.35 }
+// Dry: the strings slide off the cork, so there is a crack and hardly anything after it.
+const CHOP: Voice = { level: 0.6, soft: 0.65, top: 34, click: 1, snap: [4100, 0.05, 1.5], pop: [760, 0.035, 0.35], ring: [1500, 0.07, 0.08], body: 0, room: 0.3 }
 const DRIVE: Voice = { level: 0.66, soft: 0.6, top: 30, click: 0.8, snap: [3500, 0.045, 1.1], pop: [840, 0.045, 0.6], ring: [1420, 0.1, 0.16], body: 0, room: 0.2 }
 const DROP: Voice = { level: 0.36, soft: 0.65, top: 25, click: 0.1, snap: [1500, 0.05, 0.8], pop: [600, 0.07, 0.7], ring: [960, 0.18, 0.24], body: 0, room: 0.15 }
 const NET: Voice = { level: 0.33, soft: 0.6, top: 15, click: 0.25, snap: [2500, 0.028, 0.8], pop: [930, 0.04, 0.8], ring: [1560, 0.08, 0.2], body: 0, room: 0.08 }
 const VOICES: Record<Stroke, Voice> = {
   none: CLEAR, smash: SMASH, kill: SMASH, clear: CLEAR, lift: CLEAR, serveHigh: CLEAR,
-  drive: DRIVE, drop: DROP, net: NET, block: NET, serveShort: NET,
+  drive: DRIVE, drop: DROP, chop: CHOP, net: NET, block: NET, serveShort: NET,
 }
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 // No two hits are alike: a factor of up to `by` either way.

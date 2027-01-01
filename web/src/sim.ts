@@ -20,7 +20,7 @@ const MATCH = ["phase", "timer", "time", "server", "score0", "score1", "games0",
   "two", "far_cue", "far_mark_x", "far_mark_z", "far_chance", "far_spot_x", "far_spot_z", "far_side", "far_lock", "far_stale", "far_fit", "far_stray", "far_guard", "far_tell", "far_clean", "far_shot", "far_near", "far_fastest"] as const
 
 export const NONE = "none"
-export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash", "drive", "net", "lift", "block", "kill"] as const
+export const STROKES = [NONE, "serveHigh", "serveShort", "clear", "drop", "smash", "drive", "net", "lift", "block", "kill", "chop"] as const
 export type Stroke = (typeof STROKES)[number]
 export const PHASE = { SERVE: 0, RALLY: 1, DEAD: 2, OVER: 3 } as const
 export const LEAVE = 256
