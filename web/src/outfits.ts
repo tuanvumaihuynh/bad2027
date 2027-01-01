@@ -32,13 +32,20 @@ const c = (hex: string) => { const k = new THREE.Color(hex); return `vec3(${k.r.
 
 const MAN: Build = { legs: 0, arms: 1, shoulders: 0, chest: 1, waist: 1, seat: 1, arm: 1, leg: 1, neck: 0.050, bust: 0 }
 const WOMAN: Build = { legs: 0.012, arms: 0.985, shoulders: -0.026, chest: 0.88, waist: 0.80, seat: 0.985, arm: 0.76, leg: 0.93, neck: 0.045, bust: 0.017 }
+// Heads vary less than bodies do, and are a little larger than life so a face
+// still reads from the far court.
+export function seat(id: PlayerId) {
+  const { sex, height } = PLAYERS[id]
+  return sex === "m" ? { k: 1.12 * (1 + 1.84 / height) / 2, drop: 0.036 } : { k: 1.09 * 1.84 / height, drop: 0.046 }
+}
 // Girth follows from weight and height; the adjustments say where it sits.
 function build(id: PlayerId, more: Partial<Build> = {}): Build {
   const { sex, height, weight } = PLAYERS[id], base = sex === "w" ? WOMAN : MAN, g = Math.sqrt(weight / height ** 3 / 12.2) * (sex === "w" ? 0.985 : 1)
   const b = { ...base }
   for (const k of ["chest", "waist", "seat", "arm", "leg"] as const) b[k] = base[k] * g * (more[k] ?? 1)
-  // As wide as the neck of their head, at the size `athlete.ts` gives it.
-  b.neck = HEADS[id].face.neckW / 1000 * (sex === "m" ? 1.12 * (1 + 1.84 / height) / 2 : 1.09 * 1.84 / height)
+  // As wide as the neck of their head, at the size it is set on.
+  b.neck = HEADS[id].face.neckW / 1000 * seat(id).k
+  if (HEADS[id].face.bend) b.cut = true
   b.legs += more.legs ?? 0; b.shoulders += more.shoulders ?? 0; b.arms *= more.arms ?? 1; b.bust += more.bust ?? 0
   return b
 }

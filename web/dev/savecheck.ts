@@ -7,9 +7,11 @@ import { Athlete, ownScene } from "../src/athlete"
 import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
 import { PHASE, Sim, STEP } from "../src/sim"
 import { ALL, begin, saving } from "./saves"
+import { loadBase } from "../src/heads/moulded/base"
 ;(globalThis as any).self = globalThis
 let dice = 1; Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
+await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const V = THREE.Vector3, deg = 180 / Math.PI, model = (await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), "")).scene, sim = await Sim.from(await buf("../public/sim.wasm")), me = sim.players[0]
 const ids = (process.argv.length > 2 ? process.argv.slice(2) : [...PLAYER_IDS]) as PlayerId[], EVERY = 2
 let bad = 0

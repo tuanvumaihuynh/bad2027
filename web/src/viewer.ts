@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete, type Scene } from "./athlete"
+import { loadBase } from "./heads/moulded/base"
 import { KITS } from "./kit"
 import { PLAYER_IDS, PLAYERS, type PlayerId } from "./roster"
 import { STROKES, type PlayerState, type Stroke } from "./sim"
@@ -23,6 +24,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(2, 6, vi
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: 0x2f7d5b })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor, new THREE.GridHelper(20, 40, 0x8fc7ad, 0x3f8f6b))
 const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035), new THREE.MeshBasicMaterial({ color: 0xffff00 })); dot.visible = !idle; scene.add(dot)
 const cam = new THREE.PerspectiveCamera(num("fov", all ? 24 : 30), W / H, 0.1, 50)
+await loadBase()
 const gltf = await new GLTFLoader().loadAsync("/models/athlete.glb")
 await document.fonts.ready
 const hopTop = num("hop", 0), lead = num("lead", 0.34), low = ["net", "lift", "block", "drive"].includes(stroke), bh = q.get("hand") === "bh"

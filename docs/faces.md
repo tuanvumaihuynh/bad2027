@@ -2,7 +2,8 @@
 
 Every face is a set of numbers in `web/src/heads/data.ts`, corrected by the
 measurements in `fit.json`. `sculpt.ts` shapes the head, `hair.ts` grows the hair
-and `paint.ts` colours the skin, brows, lips and eyes.
+and `paint.ts` colours the skin, brows, lips and eyes. Chiharu Shinda's head alone is
+made in another way, [described below](#the-moulded-head).
 
 A player should be recognisable with the name hidden. Stay close to life and push
 what sets a person apart only slightly past it. No photo is ever used as a texture.
@@ -37,6 +38,26 @@ The detector pulls eyes, brows, noses and lips towards an average face, and take
 a neck for a jaw when they are equally wide. So `fit.mjs` only places the features
 and fits the outlines it can see; the rest is judged by eye in `data.ts`.
 Outlines and brows set by hand are listed under `UNSEEN` in `measure.mjs`.
+
+## The moulded head
+
+Chiharu Shinda has `bend` in `data.ts`, and a face with that field is not sculpted but
+moulded, in `web/src/heads/moulded/`. `index.ts` chooses between the two.
+
+`web/public/models/head.bin` holds MakeHuman's head (CC0) and the changes her `bend` names,
+74 KB in all. `bun tools/face/base.mjs` bakes it from MakeHuman's data; amounts can be tuned
+freely, but naming another change needs a new bake. Her face is made in two steps:
+
+1. `bend` mixes the named changes, such as `"cheek-volume": 0.35`. They give the anatomy:
+   bones, the bridge of the nose, lids. A negative amount is the opposite shape.
+2. The lengths, such as `eyeX`, `mouthW` or `jawW`, then say where things are, and a
+   smooth warp carries the features there. Numbers that only shape the sculpt, such as
+   `cheek` or `noseH`, have no effect.
+
+The head brings its own neck. Under the collar it runs onto the body, whose own skin is
+cut off there (`outfits.ts` sets `cut` in her `Build`, and `mesh.ts` and `body.ts` follow it),
+and it bends with the body's bones. `athlete.ts` moves it, and lets her tip a turned head
+back less far. `bun dev/neckcheck.ts` in `web/` proves that there are never two necks.
 
 ## Check
 

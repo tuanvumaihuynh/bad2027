@@ -24,10 +24,15 @@ export interface Face {
   beard: number, moustache: number, blush: number
   browColor?: string // when it is not the hair's
   mole: V3 // x, y, radius
+  // A face with this is not sculpted but moulded from the common head, as docs/faces.md explains:
+  // how that head changes, by name. The shape of the chin, cheeks, nose and ears comes from it.
+  bend?: Record<string, number>
 }
 export interface Clumps {
   n: number, from: [number, number], to: [number, number], both?: boolean // angle and height; `both` mirrors the angles
   len: [number, number], wide: number, lift: number, comb: V3, mess: number, bend: V3, dim?: number, peak?: number, sway?: number, part?: number
+  // Of a moulded head only: how far a lock lies from the skin, and that it is combed back to the tie.
+  drape?: number, back?: boolean
 }
 export interface Hair {
   color: string, tips?: string, shine: number, fade: number, ramp: number
@@ -44,6 +49,7 @@ export interface Hair {
   knot?: V3                             // where a tied headband's loose ends hang from
   buzz?: number                         // how solid clipped hair looks, 0 to 1
   studs?: "stud" | "hoop"
+  pins?: [number, number, number][]     // hair slides of a moulded head: angle, height and tilt
 }
 
 const MAN: Face = {
@@ -206,15 +212,16 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
   // Slim oval face, fair skin, soft straight brows, brown hair parted in the middle with two loose strands, low ponytail.
   shinda: {
     face: {
-      ...WOMAN, skin: "#dcab90", iris: "#3a2418", chinY: -73, mouthY: -41, noseY: -18, jawW: 48, cheekW: 68, templeW: 68, skullW: 72, chinP: 1.95, jawUp: 26, jawK: 0.85, chin: 2.2, chinW: 10, cheek: 4, full: 4.5, brow: 0.4, socket: 3.6,
-      eyeW: 16, lidUp: 7.5, lidLo: 4.5, slant: 0.8, hood: 0.5, crease: 2.8, lash: 2.1, irisR: 7.3, browY: 42, browTall: 2.3, browSlant: 0.6, browArch: 1.6, browIn: 14, browOut: 51, browColor: "#6b4a38",
-      noseW: 13.5, noseH: 16.5, bridge: 4, bridgeW: 5.6, tipW: 7.8, ball: 2.6, wing: 4.8, tipUp: 1, mouthW: 24, upH: 4.4, loH: 6.6, smile: 1.9, lip: "#cf7f78", lipZ: 2.8, ear: 0.62, earOut: 20, blush: 0.6,
+      ...WOMAN, fold: 0.5, eyeX: 31, skin: "#dfae93", iris: "#3a2418", chinY: -81.5, mouthY: -42, noseY: -20, top: 140, jawW: 58, cheekW: 73.5, templeW: 72, skullW: 74, chinP: 1.9, jawUp: 25, jawK: 0.9,
+      eyeW: 15, lidUp: 7.5, lidLo: 3.7, slant: 1.5, crease: 1.6, lash: 1.5, irisR: 7, browY: 40.5, browTall: 3.4, browSlant: 0.5, browArch: 0.7, browIn: 12, browOut: 56, browColor: "#57382b",
+      noseW: 16.6, tipUp: 0.8, mouthW: 27.5, upH: 6.2, loH: 9.5, smile: 2, lip: "#c8686a", blush: 1.0,
+      bend: { sex: -1, west: 0.15, "nose-scale-depth": 0.25, "nose-width1": -0.4, "nose-volume": -0.2, "nose-point": 0.1, "nose-point-width": 0.2, "cheek-volume": 0.35, "chin-prominent": 0.3, "eye-bag": 0.3, grin: 0.5 },
     },
-    hair: { color: "#2f1f17", tips: "#4d3426", shine: 0.6, fade: 12, ramp: 16, line: [[0, 84], [7, 82], [15, 80], [30, 73], [44, 62], [56, 46], [68, 18], [80, 12], [90, 26], [102, 32], [116, 8], [130, -26], [150, -46], [180, -48]], cap: [4, 6, 5, 6], clumps: [
-      wisps(22, [50, 80]),
-      // A light fringe that parts in the middle and falls to the brows, longer towards the temples.
-      { n: 46, from: [1, 88], to: [26, 98], both: true, len: [44, 54], wide: 2.6, lift: 0.5, comb: [0, -0.6, 0.6], part: 0.62, mess: 0.14, bend: [0, -6, -1.5], dim: 0.75, peak: 1, sway: 0.9 },
-      { n: 40, from: [26, 78], to: [48, 92], both: true, len: [58, 78], wide: 2.6, lift: 0.4, comb: [0, -0.8, 0.5], part: 0.7, mess: 0.14, bend: [0, -6, -1.5], dim: 0.75, peak: 1, sway: 1 }],
+    hair: { color: "#281b15", tips: "#463024", shine: 0.6, fade: 10, ramp: 16, line: [[0, 91], [10, 90.5], [20, 87], [32, 78], [43, 66], [54, 50], [67, 20], [80, 12], [90, 26], [102, 32], [116, 8], [130, -20], [150, -34], [180, -36]], cap: [5, 7, 4, 6], clumps: [
+      // Everything is combed back and pinned at the temples; only short fine hairs escape along the hairline and before the ears.
+      { n: 150, from: [0, 86], to: [62, 102], both: true, len: [34, 60], wide: 0.7, lift: 0, comb: [0, 0, 0], mess: 0.16, bend: [0, 0, 0], drape: 0.4, back: true, dim: 0.95 },
+      { n: 14, from: [56, 40], to: [66, 56], both: true, len: [34, 62], wide: 0.6, lift: 0.1, comb: [0, -1, 0.3], mess: 0.3, bend: [0, -2, 0], drape: 1.2, sway: 0.8 }],
+      pins: [[58, 74, 0.5], [64, 66, 0.5], [-58, 74, -0.5]],
       pull: [0, 22, -106], tail: { at: [0, 20, -104], out: [0, 0.1, -1], len: 190, r: 21 }, tie: { at: [0, 20, -106], axis: [0, 0, 1], r: 10, thick: 3, color: "#1f2450" }, studs: "stud" },
   },
   mixy: {

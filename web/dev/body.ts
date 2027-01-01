@@ -11,8 +11,10 @@ import { PART, shape, type Made } from "../src/mesh"
 import { OUTFITS } from "../src/outfits"
 import { PLAYER_IDS, PLAYERS, STYLES, type PlayerId } from "../src/roster"
 import { Sim, STEP, STROKES, type PlayerState, type Stroke } from "../src/sim"
+import { loadBase } from "../src/heads/moulded/base"
 ;(globalThis as any).self = globalThis
 const args = process.argv.slice(2) as PlayerId[], who = args.length ? args : PLAYER_IDS
+await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const gltf = await new GLTFLoader().parseAsync(await Bun.file(new URL("../public/models/athlete.glb", import.meta.url)).arrayBuffer(), "")
 let failed = 0
 const check = (ok: boolean, what: string) => { if (!ok) { failed++; console.log("  FAIL", what) } }
@@ -44,11 +46,12 @@ function edges(m: Made, part: number) {
   return { thin, back, twice, loops, torn, open, walked }
 }
 // How many open rims each part is meant to have. Shoes have no bottom: it lies in the
-// sole. Skin has 11: two at each arm and leg, one at each hand, and the neck; bare
+// sole. Skin has 11: two at each arm and leg, one at each hand, and the neck, or 12 when
+// the neck is cut off above, where a moulded head brings its own; bare
 // shoulders, or a sleeve that ends where the arm begins, add theirs.
 const RIMS = (id: PlayerId): [number, string, number][] => {
   const { skirt, dress, polo, chain, sleeve } = OUTFITS[id].cut
-  return [[PART.SKIN, "skin", sleeve < 0.2 ? 13 : sleeve < 0.35 ? 15 : 11], [PART.SHIRT, "shirt", 4], [PART.SHORTS, "shorts", 3], [PART.SHOE, "shoes", 4], [PART.SOLE, "soles", 0], ...(skirt && !dress ? [[PART.SKIRT, "skirt", 2]] : []), ...(polo ? [[PART.COLLAR, "collar", 1]] : []), ...(chain ? [[PART.CHAIN, "chain", 2]] : []), ...OUTFITS[id].bands.map((_, i) => [PART.BAND + i, "band", 2])] as [number, string, number][]
+  return [[PART.SKIN, "skin", (sleeve < 0.2 ? 13 : sleeve < 0.35 ? 15 : 11) + +!!OUTFITS[id].build.cut], [PART.SHIRT, "shirt", 4], [PART.SHORTS, "shorts", 3], [PART.SHOE, "shoes", 4], [PART.SOLE, "soles", 0], ...(skirt && !dress ? [[PART.SKIRT, "skirt", 2]] : []), ...(polo ? [[PART.COLLAR, "collar", 1]] : []), ...(chain ? [[PART.CHAIN, "chain", 2]] : []), ...OUTFITS[id].bands.map((_, i) => [PART.BAND + i, "band", 2])] as [number, string, number][]
 }
 
 // Triangles of the posed cloth in a grid of 3 cm boxes, for short rays. Rays are

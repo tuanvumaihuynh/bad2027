@@ -8,9 +8,11 @@ import { Athlete, sceneFor, type Scene } from "../src/athlete"
 import { PLAYER_IDS, PLAYERS, STYLES, type PlayerId } from "../src/roster"
 import { PHASE, Sim, STEP, type PlayerState } from "../src/sim"
 import { Sound } from "../src/audio"
+import { loadBase } from "../src/heads/moulded/base"
 ;(globalThis as any).self = globalThis
 let dice = Number(process.argv[2] ?? 1); Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
+await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const model = (await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), "")).scene, DT = 1 / 60
 const body = (id: PlayerId = "yuki", facing: 0 | 1 = 0) => new Athlete(clone(model), id, facing), up = new THREE.Vector3()
 const scene = (opponentContact = 1): Scene => ({ phase: PHASE.RALLY, serving: false, incoming: true, highFor: 0, opponentContact, shuttle: new THREE.Vector3(0, 2, -4), won: 0, reach: 0, reachIn: 9, back: 0 })

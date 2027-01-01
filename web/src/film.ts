@@ -13,6 +13,7 @@ import { PLAYERS, STYLES, type PlayerId } from "./roster"
 import { Shuttle } from "./shuttle"
 import { Sim, STEP, STROKES, type Stroke } from "./sim"
 import { Stage } from "./stage"
+import { loadBase } from "./heads/moulded/base"
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d)
 const id = (q.get("id") ?? "wey") as PlayerId, stroke = (q.get("stroke") ?? "clear") as Stroke, match = q.has("match"), save = q.get("save"), hand = num("hand", 1)
@@ -60,6 +61,7 @@ for (let i = 0, n = num("n", 1); i < 120 * 1200 && at < 0; i++) {
 }
 if (at < 0) throw new Error("no such stroke")
 begin(); hits = m.hits
+await loadBase()
 const a = new Athlete((await new GLTFLoader().loadAsync("/models/athlete.glb")).scene, id, who as 0 | 1), layer = new THREE.Group(), shuttle = new Shuttle(layer), p = sim.players[who]
 stage.scene.add(a.root, layer); a.place(p.x, p.z)
 await document.fonts.ready

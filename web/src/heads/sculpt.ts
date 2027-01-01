@@ -10,7 +10,7 @@ export const RAD = Math.PI / 180, MID = 62
 export const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
-const bell = (d: number, s: number) => Math.exp(-(d * d) / (s * s))
+export const bell = (d: number, s: number) => Math.exp(-(d * d) / (s * s))
 const smax = (a: number, b: number, k: number) => { const h = clamp(0.5 + 0.5 * (a - b) / k); return b + (a - b) * h + k * h * (1 - h) }
 
 // A smooth curve through [at, value] keys.

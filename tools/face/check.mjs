@@ -86,7 +86,7 @@ try {
   }
 
   // From the side the lids stand clear of the eyeball: nothing behind the head may
-  // show there. A hole is a patch of background that the head encloses; the hair is off,
+  // show there. A hole is a patch of background that the head encloses; the hair is off, lashes too,
   // as gaps between its locks are no holes.
   const views = [30, 60, 90, 120, -30, -60, -90, -120], leaks = []
   const turned = await Promise.all(views.map(v => b.faces(path.join(dir, `turn${v}.png`), 0, v, true)))

@@ -7,8 +7,10 @@ import { Athlete, ownScene } from "../src/athlete"
 import { KITS } from "../src/kit"
 import { PLAYERS, type PlayerId } from "../src/roster"
 import { Sim, STROKES, STEP } from "../src/sim"
+import { loadBase } from "../src/heads/moulded/base"
 ;(globalThis as any).self = globalThis
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
+await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const gltf = await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), "")
 const sim = await Sim.from(await buf("../public/sim.wasm")), m = sim.m, me = sim.players[0]
 sim.init({ seed: 5, level: 0, target: 11, need: 1 })
