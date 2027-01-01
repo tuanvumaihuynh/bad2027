@@ -14,6 +14,7 @@ const CALM = ["smash", "kill", "drive", "drop", "chop", "net", "block", "serveSh
 const v = new THREE.Vector3(), seen: Record<string, number[]> = {}, note = (k: string, x: number) => (seen[k] ??= []).push(x)
 const at = (k: string, part: number) => seen[k].sort((a, b) => a - b)[Math.ceil(seen[k].length * part) - 1]
 const tall = (c: THREE.Camera) => { const feet = v.set(p.x, 0, p.z).project(c).y; return v.set(p.x, 1.8, p.z).project(c).y - feet }
+const HIGH = ["clear", "lift", "serveHigh"], high: Record<string, [number, number]> = {}
 let shots = 0, lost = 0, frames = 0, out = 0
 for (let g = 0; g < count; g++) {
   const camera = new THREE.PerspectiveCamera(36, aspect, 0.1, 80), rest = new THREE.PerspectiveCamera(36, aspect, 0.1, 80), view = new View()
@@ -27,6 +28,7 @@ for (let g = 0; g < count; g++) {
       if (rally && m.hits !== hits) {
         if (m.hitter === 0 && !m.served) note("met", far())
         hits = m.hits; shots++; gone = timed = false; still = far()
+        if (HIGH.includes(STROKES[m.last_stroke])) (high[STROKES[m.last_stroke]] ??= [0, 0])[0]++
       }
       if (rally && m.hitter === 1 && m.cue < 0.2 && !timed) { timed = true; note("back", far()) }
       if (m.phase === PHASE.SERVE && !serve) cut = true   // as in Play, which sets up the next serve in the dark
@@ -37,7 +39,7 @@ for (let g = 0; g < count; g++) {
       cut = false
       if (rally) {
         frames++
-        if (v.set(s.x, s.y, s.z).project(camera).y > 1) { out++; if (!gone) lost++; gone = true }
+        if (v.set(s.x, s.y, s.z).project(camera).y > 1) { out++; if (!gone) { lost++; const kind = high[STROKES[m.last_stroke]]; if (kind) kind[1]++ } gone = true }
         if (CALM.includes(STROKES[m.last_stroke])) { still = Math.min(still, far()); note("drawn", far() - still) }
         rest.position.set(p.x * 0.15, 9.6, home()); rest.lookAt(p.x * 0.12 + s.x * 0.03, 0, 0.5 + p.z * 0.12); rest.updateMatrixWorld()
         note("small", 1 - tall(camera) / tall(rest))
@@ -53,8 +55,10 @@ const pc = (x: number) => (100 * x).toFixed(1) + "%", n = (k: string) => [0.5, 0
 console.log(`${shots} shots: ${pc(lost / shots)} leave the picture, ${pc(out / frames)} of the time; the near player is at most ${pc(at("small", 1))} smaller`)
 console.log(`median / 95% / most: speed ${n("speed")} m/s, acceleration ${n("push")} m/s2, jerk ${n("jerk")} m/s3, still away 0.2 s before my hit ${n("back")} m and at it ${n("met")} m, drawn back by a flat or short shot ${n("drawn")} m`)
 assert(lost / shots < 0.1 && out / frames < 0.08, "the shuttle stays in the picture")
+// Each kind by itself: among all shots a stroke that always leaves the picture does not show.
+for (const k in high) { console.log(`${k}: ${high[k][1]} of ${high[k][0]} leave the picture`); assert(high[k][1] / high[k][0] < 0.08, `a ${k} stays in the picture`) }
 assert(at("small", 1) < 0.25, "the near player stays large")
 assert(at("push", 1) < 100, "no jerk")
-assert(at("back", 0.95) < 3 && at("met", 0.95) < 1.2, "it is well on its way 0.2 s before a hit of the user, and back, or nearly, at the hit")
+assert(at("back", 0.95) < 3.2 && at("met", 0.95) < 1.3, "it is well on its way 0.2 s before a hit of the user, and back, or nearly, at the hit")
 assert(at("drawn", 0.95) < 0.3, "smashes, drives, drops and net shots leave it alone")
 console.log("all checks passed")

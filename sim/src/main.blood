@@ -59,8 +59,8 @@ pub struct Player {
     leave: f64         // bot: 1 when it lets the shuttle go; human: 1 once the keys have run since the last shot, or since an attack showed
     hold: f64          // button being held to load a shot, 0 when none
     charge: f64        // 0..1, how loaded the shot is
-    stam: f64          // 0..brim, the breath for this rally: gone fast, back fast
-    tank: f64          // 0..1, the strength for the whole match: it hardly comes back
+    stam: f64          // 0..tank, what is on the bar, and all that counts for legs, arm and hand
+    tank: f64          // 0..1, the strength for the match: the most the bar can come back to, never shown, and it only falls
     pull_x: f64, pull_z: f64    // human: how fast the aim is moving, in units of the aim a second
     grade: f64         // timing of the last release: seconds late, negative when early
     // Raw ratings. bh is the skill, backhand is the current stroke.
@@ -248,14 +248,17 @@ fn reset_player(old: Player, x: f64, z: f64) -> Player {
     p.wary_k = old.wary_k
     p.wary_j = old.wary_j
     p.wary_l = old.wary_l
-    p.stam = old.stam
-    p.tank = std.f64.min(1.0, old.tank + 0.01)   // what the rest after a point gives; waiting to serve gives no more
+    p.tank = old.tank
+    p.stam = old.stam + BACK_UP * (old.tank - old.stam)
     p
 }
 
-// 0 is fresh, 1 is spent. It slows the legs, softens shots and scatters them,
-// by the same rule for the human and the bot.
-fn fatigue(p: Player) -> f64 { clamp(1.0 - p.stam / 0.5, 0.0, 1.0) }
+// 0 is fresh, 1 is spent: what an emptying bar takes from the legs, the arm and the hand, by the same rule for the human
+// and the bot. Hardly anything above half, plain below a quarter.
+fn fatigue(p: Player) -> f64 {
+    let gone = clamp(1.0 - p.stam / 0.7, 0.0, 1.0)
+    gone * gone
+}
 
 // How fast an ordinary player runs, m/s, and how quickly they get there or stop, m/s2.
 const LEGS: f64 = 4.3
@@ -331,37 +334,26 @@ pub fn sim_init(mut m: Match, seed: f64, level: f64, style: f64, target: f64, ne
     set_serve(mut m)
 }
 
-// What an empty tank does: below this much, breath comes back more slowly and no longer fills up.
-const LOW_TANK: f64 = 0.6
-fn worn(p: Player) -> f64 { clamp(1.0 - p.tank / LOW_TANK, 0.0, 1.0) }
-// How long a body lasts: the Stamina rating, and a light one pays less.
-fn staying(p: Player) -> f64 { rating(p.stamina) * (1.0 - 0.008 * (p.weight - 70.0)) }
-fn brim(p: Player) -> f64 { 1.0 - 0.5 * worn(p) }
+// How long a body lasts: mostly the Stamina rating, and a light one pays less.
+fn staying(p: Player) -> f64 { (1.0 + 0.05 * (p.stamina - 5.0)) * (1.0 - 0.008 * (p.weight - 70.0)) }
 
-// Strokes, jumps and steps draw on the breath, and a little on the tank as well.
-const DRAIN: f64 = 0.0225
+// Every stroke, jump and metre takes its share of the bar, and TOLL of that is gone for the match.
+const DRAIN: f64 = 0.0365
+const TOLL: f64 = 0.35
+// The bar gets back this much of what it is short of the strength for the match, in one step at the end of a point. Time
+// gives nothing, so waiting to serve is worth nothing.
+const BACK_UP: f64 = 0.2
 fn spend(mut p: Player, cost: f64) {
-    let due = cost / staying(p)
-    p.stam = clamp(p.stam - due, 0.0, brim(p))
-    p.tank = std.f64.max(0.0, p.tank - DRAIN * due)
+    let due = std.f64.min(p.stam, DRAIN * cost / staying(p))
+    p.stam -= due
+    p.tank -= TOLL * due
 }
-const HOP_COST: f64 = 0.12
-fn effort(st: f64, load: f64) -> f64 {
-    if st == SMASH { 0.21 + 0.2 * load } else if st == KILL || st == DRIVE { 0.08 } else if st == CHOP { 0.10 } else if st == CLEAR { 0.06 } else if st == LIFT { 0.04 } else { 0.03 }
+const HOP_COST: f64 = 0.17
+// The harder one can smash, the more it costs.
+fn effort(p: Player, st: f64, load: f64) -> f64 {
+    if st == SMASH { (0.25 + 0.25 * load) * (1.0 + 0.08 * (p.smash - 7.0)) } else if st == KILL || st == DRIVE { 0.08 } else if st == CHOP { 0.10 } else if st == CLEAR { 0.06 } else if st == LIFT { 0.04 } else { 0.03 }
 }
-// A second of running at `pace` of ordinary full speed costs BREATH, a metre WEAR of the tank. Standing or walking, the breath comes back.
-const BREATH: f64 = 0.28
-const WEAR: f64 = 0.00058
-fn breathe(mut p: Player, rally: bool, shots: f64) {
-    let run = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz)
-    let pace = run / LEGS
-    let k = staying(p)
-    // After forty shots of a rally less and less of it comes back, so that none lasts for ever.
-    let rest = (if rally { 0.13 * (1.0 - 0.9 * clamp((shots - 40.0) / 80.0, 0.0, 1.0)) } else { 0.40 }) * k * (1.0 - 0.5 * worn(p))
-    // Between points the walk back is no effort.
-    if rally { p.tank = std.f64.max(0.0, p.tank - WEAR * run / k * DT) }
-    p.stam = clamp(p.stam + (rest - (if rally { BREATH * pace * pace / k } else { 0.0 })) * DT, 0.0, brim(p))
-}
+const METRE: f64 = 0.026
 
 // ---- Striking ----
 
@@ -672,7 +664,7 @@ fn rescue(m: Match, i: f64, button: f64, cpu: bool) -> Swing {
     let none = Swing { ok: false, p: p }
     // Against a smash the computer only dives. A kill or a counter-drive is past it before it can.
     let smashed = cpu && m.last_stroke == SMASH
-    if m.plain > 0.5 || cpu && rapid(m) && !smashed || p.y > 0.0 || p.vy > 0.0 || p.down > 0.0 || p.stam < 0.1 { return none }
+    if m.plain > 0.5 || cpu && rapid(m) && !smashed || p.y > 0.0 || p.vy > 0.0 || p.down > 0.0 { return none }
     let pace = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz)
     let span = SPAN + 0.6 * (p.height - 1.78)
     let s = m.s
@@ -787,7 +779,7 @@ fn slack_for(from: Match, p: Player, st: f64, q: f64) -> f64 {
     if carry(from, st) > 0.0 { base * 1.8 + 0.18 } else { base }
 }
 
-// What an arm with no breath left takes off a smash or a drive, a person's and the computer's alike.
+// What a spent arm takes off a smash or a drive, a person's and the computer's alike.
 const HEAVY_ARM: f64 = 0.14
 // A smash or drive. The net often limits its speed more than the arm does, so
 // tiredness comes off the speed that is left, and the shot sits up.
@@ -812,6 +804,7 @@ fn slice(p: Player, load: f64, q: f64) -> f64 {
 }
 // Aimed shorter than the net allows, it gives up speed down to this share. No arm makes it steeper than that.
 const FLOOR: f64 = 0.9
+const ROOF: f64 = 8.5        // m a clear or a lift may rise: the view follows it that far, and the lamps hang at 12
 const LOW_OVER: f64 = 0.04   // m a person's smash passes lower over the tape than other shots
 
 // ---- Where a serve goes ----
@@ -933,9 +926,9 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else if st == DRIVE {
         flat_shot(p, (1.0 + 0.09 * p.power) * (22.0 + 6.0 * q + 7.0 * load) + 5.6 * borrowed * q, dist, net, safe + 0.05)
     } else if st == CLEAR {
-        shuttle.lofted(p.cy, 0.78 - 0.48 * swift(az, hop, free) - 0.24 * std.f64.min(0.0, az) + rushed * 0.2, dist, net, 0.3)
+        shuttle.roofed(p.cy, 0.67 - 0.37 * swift(az, hop, free) - 0.24 * std.f64.min(0.0, az) + rushed * 0.2, dist, net, 0.3, ROOF)
     } else if st == LIFT {
-        shuttle.lofted(p.cy, 0.98 - 0.14 * az + (if free { rushed * 0.1 } else { 0.0 }), dist, net, 0.3)
+        shuttle.roofed(p.cy, 0.98 - 0.14 * az + (if free { rushed * 0.1 } else { 0.0 }), dist, net, 0.3, ROOF)
     } else if st == DROP {
         shuttle.lofted(p.cy, 0.04 + rushed * 0.45 - 0.2 * std.f64.max(0.0, p.cy - 2.5) + 0.12 * pinned(p.cz), dist, net, safe + 0.03)
     } else if st == CHOP {
@@ -1005,7 +998,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let wide = smooth((abs(m.land_x) - 1.4) / 0.7)
     if i < 0.5 && !auto {
         let wise = clamp(m.level / 0.26, 0.0, 1.0)
-        hard *= (1.0 + wise * smooth((m.habit_w - 0.4) / 0.4) * (0.3 - 0.9 * wide)) * (1.0 - 0.7 * wise * smooth((m.habit_s - 0.78) / 0.18))
+        hard *= (1.0 + wise * smooth((m.habit_w - 0.4) / 0.4) * (0.3 - 0.97 * wide)) * (1.0 - 0.7 * wise * smooth((m.habit_s - 0.78) / 0.18))
     }
     if st == SMASH || st == KILL {
         // The swing gives a smash away, to the computer as to the user in `telling`: the better it plays, the more of
@@ -1087,7 +1080,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     if !told { o.leave = 0.0 }   // an attack the swing showed has been run for already
     put(mut m, 1.0 - i, o)
     me.leave = 0.0
-    spend(mut me, effort(st, p.charge))
+    spend(mut me, effort(p, st, p.charge))
     me.charge = 0.0
     me.slow = if st == SMASH { 0.36 } else if st == CHOP { 0.26 } else if st == NET || st == BLOCK { 0.12 } else { 0.18 }
     me.slow += 0.14 * pinned(me.cz)
@@ -1170,7 +1163,7 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     // Still on the run when the shuttle is there: no time to load a smash.
     let late = clamp((abs(p.x - p.want_x) + abs(p.z - p.want_z) - 0.4) / 0.6, 0.0, 1.0)
     let hunger = 0.21 - 0.1 * std.f64.max(0.0, 1.0 - 2.0 * m.level) + 0.025 * (p.smash - p.net) + 0.45 * m.level + (if m.style == 1.0 { 0.22 } else if m.style == 3.0 { -0.25 } else { 0.0 })
-        + 0.012 * m.rally - std.f64.max(0.0, 0.4 - p.stam) * 1.2
+        + 0.012 * m.rally - 0.48 * fatigue(p)
         // A short lift is an invitation.
         + (if depth < 4.6 { 0.35 } else { 0.0 })
     let soft = 0.5 + 0.035 * (p.net - p.smash) + (if m.style == 2.0 { 0.25 } else if m.style == 3.0 { -0.2 } else { 0.0 }) - 0.10 * m.duel + wit * (0.08 + 0.35 * front)
@@ -1341,7 +1334,7 @@ fn bot(mut m: Match, i: f64) {
     if p.backhand < 0.5 && by > 2.35 && bt < 0.36 && bt > 0.28 && p.y <= 0.0 && p.leave > -0.5 && abs(p.x - p.want_x) + abs(p.z - p.want_z) < 0.7 {
         p.leave = -1.0
         let eager = (if i > 0.5 && m.habit_d < 0.15 { 0.95 } else { 0.25 }) + 0.2 * m.level + (if m.style == 1.0 { 0.25 } else { 0.0 })
-        if rand(mut m) < eager && p.stam > 0.25 {
+        if rand(mut m) < eager * (1.0 - fatigue(p)) {
             p.vy = 3.35
             spend(mut p, HOP_COST)
         }
@@ -1511,7 +1504,8 @@ fn move_player(mut m: Match, i: f64, mx: f64, mz: f64, seek: bool, ease: bool) {
     } else if is_save(p) && p.stroke == NONE { p.save = 0.0 }
     p.slow = std.f64.max(0.0, p.slow - DT)
     p.fooled = std.f64.max(0.0, p.fooled - DT)
-    breathe(mut p, m.phase == RALLY, m.rally)
+    // The walk between points is no effort.
+    if m.phase == RALLY { spend(mut p, METRE * std.f64.sqrt(p.vx * p.vx + p.vz * p.vz) * DT) }
     put(mut m, i, p)
 }
 
@@ -1825,7 +1819,7 @@ fn human(mut m: Match, input: u32) {
         p.pull_x = 0.0
         p.pull_z = 0.0
     }
-    if bit(fresh_bits, 128) && p.down <= 0.0 && !(swinging && is_save(p)) && p.y <= 0.0 && p.vy <= 0.0 && p.stam > 0.05 {
+    if bit(fresh_bits, 128) && p.down <= 0.0 && !(swinging && is_save(p)) && p.y <= 0.0 && p.vy <= 0.0 {
         // A jump asks for the forehand. Too late for that, with the back already at the net or the
         // shuttle too far round, the feet stay on the floor for the backhand.
         let turned_back = p.cy > 1.75 && (if swinging { p.backhand > 0.5 } else { known && m.side < 0.0 })
@@ -2147,6 +2141,7 @@ pub fn sim_feed(mut m: Match, input: u32, kind: f64, place: f64, speed: f64) {
         m.p0.z = 3.6
     }
     human(mut m, input)
+    m.p0.stam = 1.0
     m.p0.tank = 1.0   // practice lasts as long as you like
     swing(mut m, 0.0, false, m.p1.button != FEED_SMASH)
     if kind == FEED_SMASH && m.phase == DEAD && m.timer > 0.4 { feed_ready(mut m) }
@@ -2490,30 +2485,30 @@ test "overhead backhand stance mirrors at both ends" {
     }
 }
 
-test "breath is spent fast and comes back fast, the tank slowly and hardly at all" {
+test "the bar goes with every effort and a point brings back a part, up to the strength for the match" {
     let p = fresh(0.0, 3.0)
-    for j in 0..5 { spend(mut p, effort(SMASH, 1.0) + HOP_COST) }
-    assert p.stam < 0.05
-    assert p.tank > 0.9
-    let before = p.tank
-    for j in 0..360 { breathe(mut p, false, 1.0) }
-    assert p.stam == 1.0
-    assert p.tank == before
-    assert reset_player(p, 0.0, 2.0).tank == before + 0.01
-    // On an empty tank the breath comes back at half the pace, to half the height.
-    p.tank = 0.0
+    spend(mut p, effort(p, SMASH, 1.0) + HOP_COST)
+    assert p.stam < 0.99 && p.stam > 0.97
+    assert p.tank < 1.0 && p.tank > p.stam
+    let before = p.stam
+    spend(mut p, effort(p, LIFT, 1.0))
+    assert before - p.stam < 0.002
+    p.stam = 0.4
+    p.tank = 0.6
+    let next = reset_player(p, 0.0, 2.0)
+    assert abs(next.stam - 0.44) < 0.000001
+    assert next.tank == 0.6
     p.stam = 0.0
-    for j in 0..120 { breathe(mut p, true, 1.0) }
-    assert p.stam > 0.06 && p.stam < 0.07
-    for j in 0..3600 { p.tank = 0.0; breathe(mut p, true, 1.0) }
-    assert p.stam == 0.5
+    spend(mut p, 1.0)
+    assert p.stam == 0.0
+    assert p.tank == 0.6
 }
 
 test "tired players scatter more" {
     let p = fresh(0.0, 3.0)
     let steady = stray(p, CLEAR, 1.0, CLEAR)
     p.stam = 0.5
-    assert fatigue(p) == 0.0
+    assert fatigue(p) < 0.1
     p.stam = 0.1
     assert stray(p, CLEAR, 1.0, CLEAR) > steady
 }

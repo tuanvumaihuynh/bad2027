@@ -258,6 +258,19 @@ kbd {
   gap: 4px;
 }
 
+/* In a corner of its own, so the menu stays where it is when the number comes. */
+.home-played {
+  position: absolute;
+  right: calc(var(--pad-x) + var(--safe-right));
+  bottom: calc(var(--pad-y) + var(--safe-bottom));
+  padding: 5px 10px;
+  background: var(--bg-plate-soft);
+  font-size: 13px;
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+
 .hint-gap {
   width: 10px;
 }
@@ -415,6 +428,13 @@ kbd {
 }
 
 /* ---- Right Dossier (Player Select & Racket Select) ---- */
+/* Half way between the bar at the top and the faces. */
+#player-dossier {
+  top: calc((58px + 100vh - var(--faces)) / 2);
+  transform: translateY(-50%);
+  max-height: calc(100vh - 58px - var(--faces) - 10px);
+}
+
 .select-screen .dossier {
   position: absolute;
   top: 50%;
@@ -735,10 +755,86 @@ kbd {
   bottom: 18px;
 }
 
-.roster-strip {
+/* Two rows of faces. Their height, with the gap, is also what the card keeps clear of. */
+.screen {
+  --face: clamp(66px, 9.4vh, 92px);
+  --faces: calc(2 * var(--face) + 6px + 18px + var(--safe-bottom));
+}
+
+.roster-tiles {
+  position: absolute;
+  left: var(--pad-x);
+  right: var(--pad-x);
+  bottom: calc(18px + var(--safe-bottom));
+  max-width: calc((var(--cols) + 0.5) * var(--face) * 1.72);
+  margin-inline: auto;
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(var(--halves), minmax(0, 1fr));
+  grid-auto-rows: var(--face);
+  gap: 6px 3px;
+}
+
+.face-tile {
+  position: relative;
+  overflow: hidden;
+  background: #16304a;
+  border: 2px solid rgba(244, 246, 242, 0.5);
+  border-radius: var(--cut);
+  transition: transform var(--t-snap) var(--ease-snap), border-color var(--t-snap) var(--ease-snap);
+}
+
+.face-tile canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% 0;
+  filter: brightness(0.82);
+  animation: faceIn 200ms ease-out;
+}
+
+@keyframes faceIn {
+  from { opacity: 0; }
+}
+
+.face-tile .tile-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: none;
+  padding: 12px 6px 3px;
+  background: linear-gradient(transparent, rgba(7, 10, 16, 0.8) 80%);
+  font-size: clamp(13px, 1.1vw, 16px);
+  text-align: left;
+}
+
+.face-tile.is-focused {
+  z-index: 1;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 22px rgba(255, 225, 77, 0.55);
+  transform: scale(1.06);
+}
+
+.face-tile.is-focused canvas {
+  filter: none;
+}
+
+.face-tile.is-focused .tile-name {
+  right: auto;
+  padding-top: 3px;
+  background: var(--accent);
+  color: var(--ink-dark);
+}
+
+/* Your own player, while you choose the other one. */
+.face-tile:disabled {
+  cursor: default;
+}
+
+.face-tile:disabled canvas {
+  filter: grayscale(1) brightness(0.45);
 }
 
 .racket-strip {
@@ -950,6 +1046,12 @@ kbd {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+button.stepper-val {
+  height: 28px;
+  background: rgba(244, 246, 242, 0.08);
+  border-radius: var(--cut);
 }
 
 .setup-detail {
@@ -1583,16 +1685,6 @@ body:has(#replay:not([hidden])) .keys {
 
 /* ---- Responsive: Narrow Windows ---- */
 @media (max-width: 1040px) {
-  .roster-strip {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(94px, 1fr);
-    overflow-x: auto;
-    padding-top: 8px;
-    scrollbar-width: none;
-  }
-
-  .roster-strip::-webkit-scrollbar,
   .racket-strip::-webkit-scrollbar {
     display: none;
   }
@@ -1611,13 +1703,95 @@ body:has(#replay:not([hidden])) .keys {
   }
 }
 
+/* Between a phone and a full window, as on a small laptop: two rows of faces leave less for the card. */
+@media (max-height: 729px) and (min-height: 521px) {
+  #player-dossier {
+    padding: 12px 20px 10px;
+  }
+
+  #player-dossier .dossier-name {
+    margin-top: 2px;
+    font-size: 26px;
+  }
+
+  #player-dossier .dossier-line {
+    margin-top: 4px;
+    font-size: 14px;
+    min-height: 0;
+  }
+
+  #player-dossier .bio-grid {
+    margin-top: 8px;
+    padding: 6px 0;
+  }
+
+  #player-dossier .stat-list {
+    gap: 5px;
+    margin: 10px 0;
+  }
+
+  #player-dossier .dossier-foot {
+    padding-top: 8px;
+  }
+}
+
+@media (max-height: 649px) and (min-height: 521px) {
+  .screen {
+    --face: 56px;
+  }
+
+  #player-dossier .stat-list {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 16px;
+  }
+
+  #player-dossier .stat-row {
+    grid-template-columns: 60px 1fr 18px;
+    gap: 6px;
+  }
+
+  #player-dossier .stat-ticks {
+    gap: 1px;
+    height: 8px;
+  }
+
+  #player-dossier .stat-label,
+  #player-dossier .stat-val {
+    font-size: 12px;
+  }
+
+  #player-dossier .bio-grid > div {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  #player-dossier .bio-grid dt {
+    margin: 0;
+  }
+
+  #player-dossier .bio-grid dd {
+    font-size: 14px;
+  }
+}
+
 @media (max-width: 860px) and (min-height: 521px) {
+  #player-dossier {
+    top: auto;
+    bottom: calc(var(--faces) + 12px);
+    transform: none;
+    max-height: max(50vh, 100vh - var(--faces) - 200px);
+  }
+
+  #racket-dossier {
+    bottom: 92px;
+  }
+
   .select-screen .dossier {
     top: auto;
     transform: none;
     left: var(--pad-x);
     right: var(--pad-x);
-    bottom: 92px;
     width: auto;
     max-height: 62vh;
     padding: 12px 16px;
@@ -2416,6 +2590,10 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   height: var(--tap);
 }
 
+[data-hands="touch"] button.stepper-val {
+  height: var(--tap);
+}
+
 [data-hands="touch"] .stepper {
   grid-template-columns: var(--tap) 132px var(--tap);
 }
@@ -2434,7 +2612,6 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   scrollbar-width: none;
 }
 
-[data-hands="touch"] .roster-strip,
 [data-hands="touch"] .racket-strip {
   touch-action: pan-x;
   overscroll-behavior: contain;
@@ -2478,6 +2655,8 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   .screen {
     --pad-x: 14px;
     --pad-y: 8px;
+    --face: clamp(44px, 12.2vh, 52px);
+    --faces: calc(2 * var(--face) + 4px + 8px + var(--safe-bottom));
   }
 
   #screen-home,
@@ -2588,7 +2767,7 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
     grid-template-columns: 1fr;
   }
 
-  /* Player and racket: the figure on the left, the card beside it, the strip below. */
+  /* Player and racket: the figure on the left, the card beside it, the tiles below. */
   .topbar {
     top: var(--safe-top);
     height: 46px;
@@ -2602,23 +2781,52 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   }
 
   .select-screen .dossier {
-    top: calc(60px + var(--safe-top));
-    bottom: calc(76px + var(--safe-bottom));
+    top: calc(58px + var(--safe-top));
+    bottom: auto;
     left: auto;
     right: calc(14px + var(--safe-right));
     transform: none;
     width: min(420px, 56vw);
-    max-height: none;
-    padding: 8px 14px;
+    max-height: calc(100dvh - 58px - 72px - var(--safe-top) - var(--safe-bottom));
+    padding: 6px 14px 8px;
+  }
+
+  #player-dossier {
+    max-height: calc(100dvh - 58px - 8px - var(--faces) - var(--safe-top));
   }
 
   .dossier > * {
     flex-shrink: 0;
   }
 
+  .dossier .meta-count,
+  .dossier .foot-note {
+    display: none;
+  }
+
+  .dossier .meta-text {
+    font-size: 13px;
+  }
+
+  .roster-tiles {
+    left: calc(14px + var(--safe-left));
+    right: calc(14px + var(--safe-right));
+    bottom: calc(8px + var(--safe-bottom));
+    max-width: calc((var(--cols) + 0.5) * var(--face) * 2.2);
+    gap: 4px 2px;
+  }
+
+  .face-tile .tile-name {
+    padding: 6px 4px 1px;
+    font-size: 12px;
+  }
+
+  .face-tile.is-focused .tile-name {
+    padding-top: 1px;
+  }
+
   .stat-list {
     grid-template-columns: 1fr 1fr;
-    column-gap: 18px;
   }
 
   .stat-row {
@@ -2632,7 +2840,7 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
 
   .dossier-name {
     margin-top: 0;
-    font-size: 22px;
+    font-size: 21px;
   }
 
   .dossier-line {
@@ -2642,18 +2850,30 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   }
 
   .bio-grid {
-    margin-top: 6px;
-    padding: 5px 0;
+    display: flex;
+    gap: 16px;
+    margin-top: 4px;
+    padding: 3px 0;
+  }
+
+  .bio-grid > div {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+
+  .bio-grid dt {
+    margin: 0;
   }
 
   .bio-grid dd {
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .stat-list,
   .trait-list {
-    gap: 4px;
-    margin: 6px 0;
+    gap: 3px 18px;
+    margin: 5px 0 0;
   }
 
   .stat-ticks,
@@ -2672,13 +2892,13 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
     display: none;
   }
 
-  /* The way on stays in view while the card scrolls. */
+  /* The way on stands beside the name, which leaves the height to the numbers. */
   .dossier-foot {
-    position: sticky;
-    bottom: -8px;
-    margin: auto -14px -8px;
-    padding: 6px 14px;
-    background: var(--bg-plate);
+    position: absolute;
+    top: 8px;
+    right: 14px;
+    padding: 0;
+    border: 0;
   }
 
   .confirm-chip {

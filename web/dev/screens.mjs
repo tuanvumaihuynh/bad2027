@@ -10,7 +10,8 @@ const only = process.argv.find(a => /^\d+x\d+$/.test(a)), lang = process.argv.in
 const SIZES = [[1168, 730, false], [844, 390, true], [667, 375, true]].filter(([w, h]) => !only || only === `${w}x${h}`), TAP = 44
 process.env.VITE_ROOMS = "http://127.0.0.1:9"   // no room is opened anywhere: the page shows that nobody answers
 await mkdir(OUT, { recursive: true })
-const server = await createServer({ root: new URL("..", import.meta.url).pathname, server: { port: 0, host: "127.0.0.1", hmr: false }, logLevel: "error" }); await server.listen()
+// Each language has a cache of its own, so both can run at once.
+const server = await createServer({ root: new URL("..", import.meta.url).pathname, cacheDir: `node_modules/.vite/screens-${lang}`, server: { port: 0, host: "127.0.0.1", hmr: false }, logLevel: "error" }); await server.listen()
 const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }), args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] })
 
 /** What is wrong with the screen as it stands. Runs in the page. */
@@ -26,6 +27,10 @@ function look(tap) {
     if (text && el.scrollWidth > el.clientWidth + 1 && el.clientWidth && getComputedStyle(el).overflowX !== "visible") wrong.push(`cut off: ${name(el)}`)
     if (tap && press && (r.width < tap - .5 || r.height < tap - .5)) wrong.push(`too small for a finger: ${name(el)} ${Math.round(r.width)}x${Math.round(r.height)}`)
   }
+  const line = document.querySelector("#home-played")
+  if (seen(line)) { const a = line.getBoundingClientRect(); for (const el of document.querySelectorAll(".home-column, .corner button")) { const b = el.getBoundingClientRect(); if (seen(el) && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) wrong.push(`${name(line)} covers ${name(el)}`) } }
+  // All there is to know about a player shows without scrolling.
+  for (const el of document.querySelectorAll("#player-dossier, #racket-dossier")) if (seen(el) && el.scrollHeight > el.clientHeight + 1) wrong.push(`does not fit its card: ${name(el)}, ${el.scrollHeight} in ${el.clientHeight}`)
   // The buttons of a match cover nothing that can be read, and nothing on the court.
   const pads = [...document.querySelectorAll(".pad")].filter(seen).map(p => { const r = p.getBoundingClientRect(); return { what: p.dataset.pad, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2 } })
   const over = (x, y, what) => { for (const p of pads) if (Math.hypot(x - p.x, y - p.y) < p.r) wrong.push(`${p.what} covers ${what}`) }
@@ -41,6 +46,10 @@ function look(tap) {
 async function tour(w, h, touch) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: touch ? 2 : 1, hasTouch: touch, isMobile: touch, locale: lang }), page = await ctx.newPage(), wrong = [], shown = []
   page.on("pageerror", e => wrong.push(`${w}x${h}: ${e}`))
+  // Stands in for the server that counts matches: a long number, one more with each report.
+  let played = 1234567, reads = 0, reports = 0
+  await page.route("**/matches", r => { if (r.request().method() === "POST") { played++; reports++ } else reads++; return r.fulfill({ json: { matches: played }, headers: { "Access-Control-Allow-Origin": "*" } }) })
+  const counted = async n => { const got = (await page.textContent("#home-played")).replace(/\D/g, ""), plain = await page.isVisible("#home-played"); if (!plain || got !== String(n) || reads !== 1) wrong.push(`${w}x${h}: the menu counts ${plain ? got : "nothing"} instead of ${n}, after ${reads} reads`) }
   const url = server.resolvedUrls.local[0], wait = ms => page.waitForTimeout(ms), press = async sel => { await (touch ? page.tap(sel) : page.click(sel)); await wait(250) }, ev = (f, a) => page.evaluate(f, a)
   const see = async name => { await wait(300); await page.screenshot({ path: `${OUT}${w}${lang === "vi-VN" ? "-vi" : ""}-${name}.png` }); shown.push(name); for (const s of new Set(await ev(look, touch ? TAP : 0))) wrong.push(`${w}x${h} ${name}: ${s}`) }
   const back = () => touch ? press("[data-act=back]") : page.keyboard.press("Escape").then(() => wait(250)), pause = () => touch ? press("[data-act=pause]") : page.keyboard.press("Escape").then(() => wait(250))
@@ -48,10 +57,12 @@ async function tour(w, h, touch) {
   const run = over => ev(over => { const done = Function(`return ${over}`), { play, input: { keys, thumbs }, device } = game; for (let i = 0; i < 120000 && !done(); i++) { if (play.sim.m.phase === 0 && !play.sim.m.server && i % 40 === 0) { if (device.touch) { thumbs.press("clear"); thumbs.release("clear") } else { keys.press("KeyK"); keys.release("KeyK") } } game.tick(1 / 60) } if (!done()) throw Error(`never: ${over}`) }, over)
   await page.goto(url); await page.waitForFunction(() => !document.querySelector("#boot"), null, { timeout: 60000 })
   await see("welcome"); await press("[data-welcome-idx='0']"); await wait(600); await see("lesson"); if (touch) await lesson(); await ev(() => { while (game.lesson.on && !document.querySelector(".lesson.is-last")) game.lesson.next() }); await see("lesson-last")
-  await pause(); await see("lesson-pause"); await ev(() => game.menu.show("home")); await see("home")
+  await pause(); await see("lesson-pause"); await ev(() => game.menu.show("home")); await see("home"); await counted(1234567)
   await press("[data-action=howto]"); await see("howto"); await back()
   await press("[data-action=online]"); await wait(500); await press("#player-confirm"); await press("#racket-confirm"); await wait(700); await see("friend"); await back(); await back(); await back()
-  await press("[data-action=match]"); await wait(400); await see("player"); await press("#player-confirm"); await see("racket"); await press("#racket-confirm"); await see("setup")
+  await press("[data-action=match]"); await wait(400); await see("player")
+  if (!touch) { await page.setViewportSize({ width: w, height: 600 }); await see("player-low"); await page.setViewportSize({ width: w, height: h }) }   // a small laptop
+  await press("#player-confirm"); await see("racket"); await press("#racket-confirm"); await see("setup"); await press("#s-opp-val"); await see("rival"); await press("[data-p='momoto']"); await press("#player-confirm"); assert.deepEqual(await ev(() => [game.menu.screen, game.menu.choice.rival]), ["setup", "momoto"], "the opponent is chosen from the tiles")
   await press("[data-level='0']"); await press("#setup-start"); await wait(700); await see("walkon"); await (touch ? page.touchscreen.tap(w - 33, 31) : page.keyboard.press("Enter")); await wait(700); await see("serve"); assert.equal(await ev(() => game.menu.screen), "hud", "skipping the walk-on pauses nothing")
   if (touch) await fingers()
   await run("game.play.sim.m.phase === 1 && game.play.sim.m.rally > 0"); await see("rally"); await pause(); await see("pause"); await press("[data-pause-idx='0']")
@@ -62,12 +73,13 @@ async function tour(w, h, touch) {
       down(); tape.show(60); const on = tap(); down(); return [on, tap()] })
     if (!on || off) wrong.push(`${w}x${h}: a replay that starts by itself ${on ? "cannot be closed" : "is stopped by a thumb that still plays"}`)
   }
-  await run("game.menu.screen === 'result'"); await see("result"); await press("[data-res-action=clips]"); await see("highlights")
+  await run("game.menu.screen === 'result'"); await see("result"); if (reports !== 1) wrong.push(`${w}x${h}: one match was reported ${reports} times`); await press("[data-res-action=clips]"); await see("highlights")
   const clip = async (n, paused, what) => { const s = await ev(() => { const { tape } = game.play; return [tape.clips.indexOf(tape.clip), tape.paused] }); if (s[0] !== n || s[1] !== paused) wrong.push(`${w}x${h} highlights after ${what}: number ${s[0] + 1}, ${s[1] ? "stopped" : "running"}`) }
   await clip(0, false, "opening"); await press("[data-replay=following]"); await clip(1, false, "next"); await press("[data-replay=previous]"); await clip(0, false, "previous")
   await (touch ? page.touchscreen.tap(w / 2, h / 3) : page.mouse.click(w / 2, h / 3)); await wait(250); await clip(0, true, "a tap on the picture"); await press("[data-replay=stepOn]"); await clip(0, true, "a step"); await press("#replay-at"); await clip(0, true, "the slider"); await press("[data-replay=play]"); await clip(0, false, "play"); await press("[data-replay=play]"); await see("highlights-stopped"); await press("#replay-close")
-  await press("[data-res-action=home]"); await press("[data-action=practice]"); await press("#player-confirm"); await press("#racket-confirm"); await wait(600); await see("practice"); await pause(); await see("practice-pause"); await press("[data-pause-idx='0']")
+  await press("[data-res-action=home]"); await counted(1234568); await press("[data-action=practice]"); await press("#player-confirm"); await press("#racket-confirm"); await wait(600); await see("practice"); await pause(); await see("practice-pause"); await press("[data-pause-idx='0']")
   if (touch) { await page.setViewportSize({ width: h, height: w }); await see("upright"); assert.equal(await ev(() => game.menu.screen), "pause", "turning the phone stops the game") }
+  if (reports !== 1) wrong.push(`${w}x${h}: practice was reported as a match`)
   await ctx.close(); return { wrong, shown }
 
   // Thumbs that come up do not turn the pages of the lesson; its button does, by one.

@@ -3,3 +3,4 @@
 cloudflare_account_id = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 # rooms_open    = 6
 # rooms_per_day = 15
+# matches_base  = 0
