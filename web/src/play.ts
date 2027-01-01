@@ -375,7 +375,7 @@ export class Play {
     const by = sim.players[m.hitter], flips = tape.playing && by.stroke > 0 && by.hit > 0.5
     this.shuttle.update(dt, sim.shuttle, rally && !tape.playing ? ahead : 0, rally, m.phase === PHASE.SERVE && this.mode !== "practice", this.stage.camera, !tape.playing, { n: m.hits, since: flips ? by.t - by.lead + ahead : Infinity, speed: m.last_speed, attack: m.served < 0.5 && FLAT.includes(STROKES[m.last_stroke]) })
     if (tape.playing || this.mode === "demo") this.marks.hide(); else { this.marks.update(dt, m, me, rally && live); this.marks.serve(sim, live, this.input.serving) }
-    this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER)
+    this.bars.update(sim.players, this.shuttle.group.position, this.mode === "practice" ? 1 : 2, !tape.playing && this.mode !== "demo" && m.phase !== PHASE.OVER, this.stage.renderer.getPixelRatio())
     if (m.hits !== this.drawn) {
       this.drawn = m.hits
       const h = sim.players[m.hitter], b = sim.shuttle, clean = this.golden

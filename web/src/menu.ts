@@ -1,7 +1,7 @@
 // Every screen that is not the court: moving through them
 // and the choices they hold. The picture behind them belongs to main.ts.
 import type { Action } from "./actions"
-import { device } from "./device"
+import type { Device } from "./device"
 import { NAME, cleanName } from "./net/protocol"
 import { PLAYER_IDS, PLAYERS, RACKET_IDS, RACKETS, type PlayerId, type RacketId } from "./roster"
 import { LANGS, fixed, speak, spoken, t, type Lang } from "./words"
@@ -59,7 +59,7 @@ export class Menu {
   name = ""                                  // for matches against a friend; empty until given
   private at = { welcome: 0, howto: 0, home: 0, setup: 0, lobby: 0, result: 0, pause: 0 }
 
-  constructor(private hooks: MenuHooks) {
+  constructor(private device: Device, private hooks: MenuHooks) {
     try {
       const c = JSON.parse(localStorage.getItem("bad2027.choice") ?? "{}") as Partial<Choice>
       if (c.player && c.player in PLAYERS && c.rival && c.rival in PLAYERS && c.racket && c.racket in RACKETS) Object.assign(this.choice, c)
@@ -67,7 +67,7 @@ export class Menu {
     try { this.name = cleanName(localStorage.getItem("bad2027.name")) } catch { /* private window */ }
     let lang: string | null = null
     try { lang = localStorage.getItem("bad2027.lang") } catch { /* private window */ }
-    speak((lang ?? navigator.language).startsWith("vi") ? "vi" : "en", device.hands)
+    speak((lang ?? navigator.language).startsWith("vi") ? "vi" : "en", this.device.hands)
     this.build()
   }
   private save() { try { localStorage.setItem("bad2027.choice", JSON.stringify(this.choice)) } catch { /* private window */ } }
@@ -84,7 +84,7 @@ export class Menu {
   redraw() { this.draw(0) }
   private language() {
     const to: Lang = spoken() === "en" ? "vi" : "en"
-    speak(to, device.hands); try { localStorage.setItem("bad2027.lang", to) } catch { /* private window */ }
+    speak(to, this.device.hands); try { localStorage.setItem("bad2027.lang", to) } catch { /* private window */ }
     this.draw(0); this.hooks.blip()
   }
   /** The keys on court, as the pause screen names them. */
@@ -292,10 +292,10 @@ export class Menu {
     for (const [kind, key] of [["welcome", "welcome"], ["howto", "howto"], ["home", "home"], ["pause", "pause"], ["res", "result"], ["lobby", "lobby"]] as const) for (const b of $$(`[data-${kind}-idx]`)) {
       const i = Number(b.dataset[kind + "Idx"])
       // A finger passes over nothing. A change just before the tap would cost it the tap.
-      b.onmouseenter = () => { if (device.touch) return; this.at[key] = i; this.draw(0) }
+      b.onmouseenter = () => { if (this.device.touch) return; this.at[key] = i; this.draw(0) }
       b.onclick = () => { this.at[key] = i; this.confirm() }
     }
-    for (const row of $$("[data-setup-idx]")) row.onmouseenter = () => { if (device.touch) return; this.at.setup = Number(row.dataset.setupIdx); this.draw(0) }
+    for (const row of $$("[data-setup-idx]")) row.onmouseenter = () => { if (this.device.touch) return; this.at.setup = Number(row.dataset.setupIdx); this.draw(0) }
     for (const b of $$("[data-step]")) b.onclick = () => this.step("rival", Number(b.dataset.step))
     for (const b of $$("[data-far-points]")) b.onclick = e => { e.stopPropagation(); this.at.lobby = 2; if (!b.classList.contains("is-selected")) this.hooks.points() }
     for (const b of $$("[data-level]")) b.onclick = () => { c.level = Number(b.dataset.level); this.changed() }

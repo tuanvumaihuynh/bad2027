@@ -11,6 +11,7 @@ import { Input } from "./input"
 import { Lesson, type Card } from "./lesson"
 import { CODE as ROOM } from "./net/protocol"
 import { LATE, nameOf, Online } from "./online"
+import { shrunk } from "./marks"
 import { $, $$, alike, CODE, Menu, named, stripes, type Mode, type Screen } from "./menu"
 import { FEEDS, Play, SPEEDS, type Pick, type Tone } from "./play"
 import { Pads } from "./pads"
@@ -103,7 +104,7 @@ const draw = (from: readonly PlayerId[]) => from[Math.floor(Math.random() * from
 const pair: PlayerId[] = [draw(PLAYER_IDS)]
 pair.push(draw(PLAYER_IDS.filter(p => p !== pair[0])))
 const demo = () => play.start("demo", pair.map(p => ({ player: p, racket: PLAYERS[p].racket })) as [Pick, Pick])
-const menu: Menu = new Menu({
+const menu: Menu = new Menu(device, {
   view(screen) {
     const c = menu.choice, them = screen === "lobby" ? friend() : null, key = `${screen}${c.player}${c.racket}${c.rival}${them?.player}${them?.racket}`
     if (key === shown) return
@@ -171,7 +172,7 @@ function tags() {
   for (const [who, i] of [["you", 0], ["opp", 1]] as const) {
     const t = $(`#tag-${who}`), to = play.picks[i].name ? play.below(i) : null
     t.hidden = !to
-    if (to) t.style.transform = `translate(${to.x.toFixed(1)}px, ${to.y.toFixed(1)}px) translate(-50%, 8px)`
+    if (to) t.style.transform = `translate(${to.x.toFixed(1)}px, ${to.y.toFixed(1)}px) translate(-50%, ${8 * Math.sqrt(shrunk())}px)`
   }
 }
 

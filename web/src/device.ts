@@ -43,3 +43,4 @@ class Device {
   }
 }
 export const device = new Device()
+export type { Device }

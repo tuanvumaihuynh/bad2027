@@ -118,14 +118,22 @@ export class Marks {
 }
 
 // Bars of a fixed size on the screen: stamina at each player's feet.
-const PAD = 2, STAM = [74, 8]   // pixels
-const VERT = `uniform vec3 uShuttle; uniform vec2 uSize, uShift, uView; varying vec2 vPx, vGap;
+const PAD = 2, STAM = [74, 8], ROOM = 12   // pixels: the rim and the size of a bar, and how far round the shuttle it lets it through
+/** How much smaller things in pixels are on a low window, where the players are smaller too: 1 from a height of 730 up. */
+export const shrunk = () => Math.min(1, innerHeight / 730)
+// The width, height and rim of a bar. It gets thinner more slowly than shorter, and ends on whole pixels of the picture.
+function sized([w, h]: number[], ratio: number) {
+  const k = shrunk(), whole = (v: number) => Math.max(1, Math.round(v * ratio)) / ratio
+  return k === 1 ? [w, h, PAD] : [whole(Math.max(36, w * k)), whole(h * Math.sqrt(k)), whole(PAD * Math.sqrt(k))]
+}
+const VERT = `uniform vec3 uShuttle; uniform vec2 uSize, uShift, uView; uniform float uGrid; varying vec2 vPx, vGap;
 vec2 screen(vec4 p) { return (p.xy / p.w * .5 + .5) * uView; }
 void main() {
   vPx = uv * uSize;
   vec2 at = screen(projectionMatrix * modelViewMatrix * vec4(0., 0., 0., 1.)) + uShift;
   // At the back of the court the feet are at the edge of the picture: stay inside it.
-  at = clamp(floor(at), uSize * .5 + 6., uView - uSize * .5 - 6.) + position.xy * uSize;
+  at = floor((at - uSize * .5) * uGrid) / uGrid + uSize * .5;
+  at = clamp(at, uSize * .5 + 6., uView - uSize * .5 - 6.) + position.xy * uSize;
   vGap = at - screen(projectionMatrix * viewMatrix * vec4(uShuttle, 1.));
   // It is as deep as the place where the eye finds it, from any height and distance: a hand over the floor, or just before the net.
   vec2 on = at / uView * 2. - 1.;
@@ -133,10 +141,10 @@ void main() {
   vec4 d = projectionMatrix * vec4(0., 0., -min((.1 - cameraPosition.y) / way.y, (.05 - cameraPosition.z) / way.z), 1.);
   gl_Position = vec4(on, d.z / d.w, 1.);
 }`
-const FRAG = `uniform vec2 uSize; uniform float uFill, uCap; uniform vec3 uColor; varying vec2 vPx, vGap;
+const FRAG = `uniform vec2 uSize; uniform float uFill, uCap, uPad, uRoom; uniform vec3 uColor; varying vec2 vPx, vGap;
 void main() {
-  if (dot(vGap, vGap) < 144.) discard;   // the shuttle always shows through
-  vec2 in0 = vPx - ${PAD}., in1 = uSize - ${PAD}. - vPx, box = uSize - ${2 * PAD}.;
+  if (dot(vGap, vGap) < uRoom * uRoom) discard;   // the shuttle always shows through
+  vec2 in0 = vPx - uPad, in1 = uSize - uPad - vPx, box = uSize - 2. * uPad;
   bool rim = min(min(in0.x, in0.y), min(in1.x, in1.y)) < 0.;
   float k = in0.x / box.x;
   vec4 c = rim ? vec4(.03, .04, .06, .9) : k < uFill ? vec4(uColor, 1.) : k < uCap ? vec4(.62, .68, .7, .55) : vec4(.03, .04, .06, .8);
@@ -152,27 +160,29 @@ export class Bars {
   private stam: Bar[]
 
   constructor(scene: THREE.Object3D) {
-    const bar = ([w, h]: number[], y: number): Bar => {
+    const bar = (): Bar => {
       const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
         vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
-        uniforms: { uSize: { value: new THREE.Vector2(w, h) }, uShift: { value: new THREE.Vector2(0, y) }, uView: { value: this.view }, uShuttle: { value: this.shuttle }, uFill: { value: 1 }, uCap: { value: 1 }, uColor: { value: FRESH } },
+        uniforms: { uSize: { value: new THREE.Vector2() }, uShift: { value: new THREE.Vector2() }, uGrid: { value: 1 }, uPad: { value: PAD }, uRoom: { value: ROOM }, uView: { value: this.view }, uShuttle: { value: this.shuttle }, uFill: { value: 1 }, uCap: { value: 1 }, uColor: { value: FRESH } },
       }))
       // Under the floor marks, which must stay readable.
       o.frustumCulled = false; o.renderOrder = 2; o.visible = false; scene.add(o); return o
     }
-    this.stam = [bar(STAM, this.shift(0)), bar(STAM, this.shift(1))]
+    this.stam = [bar(), bar()]
   }
 
   /** Pixels from the feet up to the stamina bar. */
-  shift(i: 0 | 1) { return i ? -12 : -30 }
+  shift(i: number) { return (i ? -12 : -30) * shrunk() }
 
-  update(players: readonly PlayerState[], shuttle: THREE.Vector3, count: number, on: boolean) {
+  update(players: readonly PlayerState[], shuttle: THREE.Vector3, count: number, on: boolean, ratio: number) {
     this.view.set(innerWidth, innerHeight); this.shuttle.copy(shuttle)
     this.stam.forEach((b, i) => {
       b.visible = on && i < count
       if (!b.visible) return
       const p = players[i], u = b.material.uniforms
       b.position.set(p.x, 0, p.z)
+      const k = shrunk(), [w, h, pad] = sized(STAM, ratio)
+      u.uSize.value.set(w, h); u.uShift.value.set(0, this.shift(i)); u.uPad.value = pad; u.uRoom.value = ROOM * k; u.uGrid.value = k === 1 ? 1 : ratio
       u.uFill.value = p.stam; u.uCap.value = p.cap
       u.uColor.value = p.stam > 0.5 ? FRESH : p.stam > 0.25 ? TIRED : SPENT
     })
