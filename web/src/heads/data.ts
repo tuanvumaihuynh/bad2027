@@ -172,15 +172,19 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
   // Broad face with full cheeks, arched brows, big ears, a tied black headband under parted hair.
   zia: {
     face: {
-      ...MAN, mouthY: -40.49, noseY: -13.41, skin: "#c08c70", lip: "#a45c53", chinY: -95.56, jawW: 67.4, cheekW: 73.09, templeW: 71.6, skullW: 75.43, chinP: 2.21, jawUp: 28, jawK: 1.05, chin: 4, chinW: 16, cheek: 3.5, full: 4, hollow: 0, temple: 0,
-      eyeW: 13.2, lidUp: 4.9, lidLo: 3.6, slant: 1.2, hood: 1, crease: 2.2, browY: 40.3, browTall: 4.6, browSlant: 3.4, browArch: 4.4, browIn: 12, browOut: 53,
-      noseW: 23.5, noseH: 18.5, bridge: 4, bridgeW: 7, tipW: 13.5, ball: 4.8, wing: 9.5, mouthW: 27, upH: 3.6, loH: 5.6, lipZ: 2.6, smile: -0.8, gape: 0, ear: 0.93, earOut: 40, mole: [-43, -37, 1.1],
+      ...MAN, skin: "#cb9a7c", lip: "#a8625a", chinY: -95, mouthY: -50, noseY: -23, jawW: 61.5, cheekW: 72.5, templeW: 71.5, skullW: 75, chinP: 2.7, jawUp: 19, jawK: 1.7, chin: 4, chinW: 16, cheek: 3.5, full: 4, hollow: 0, temple: 0, neckW: 50,
+      eyeW: 13.8, lidUp: 5, lidLo: 3.5, slant: 1.4, hood: 1, crease: 2.2, browY: 37, browTall: 4, browSlant: 2.4, browArch: 4.6, browIn: 12, browOut: 54, blush: 0.5,
+      noseW: 22, noseH: 18.5, tipUp: 1.5, bridge: 4, bridgeW: 7, tipW: 13.5, ball: 4.8, wing: 9.5, mouthW: 26.5, upH: 6, loH: 8.4, lipZ: 2.6, smile: -0.8, gape: 0, ear: 0.88, earOut: 40, mole: [-43, -47, 1],
+      bend: { sex: 1.2, west: 0.15, muscle: 0.3, "head-square": 0.3, "chin-width": 0.6, "chin-prominent": 0.1, "nose-scale-depth": 0.3, "nose-base": 0.4, "nose-flaring": 0.4, "nose-point-width": 0.5, "nose-volume": 0.3, "mouth-scale-depth": 0.3, "ear-wing": 0.4 },
     },
-    hair: { color: "#1c1815", shine: 0.5, fade: 14, ramp: 9, buzz: 0.82, line: lineM(71, 65, -2), cap: [8, 17, 7, 9], clipped: true, clumps: [
-      { n: 210, from: [0, 86], to: [180, 131], both: true, len: [22, 32], wide: 5.6, lift: 0.4, comb: [0.2, -0.2, 0.3], part: 0.5, mess: 0.7, bend: [0, -6, 0] },
-      // Two curtains part over the band and curl back in at the temples.
-      { n: 70, from: [6, 90], to: [62, 104], both: true, len: [28, 40], wide: 5.4, lift: 1.1, comb: [0, 0.35, 0.8], part: 1.1, mess: 0.4, bend: [0, -17, -2], sway: 0.8 },
-      { n: 90, from: [70, 62], to: [180, 92], both: true, len: [18, 26], wide: 5, lift: 0.3, comb: [0, -1, -0.3], mess: 0.4, bend: [0, -3, 0], dim: 0.45, peak: 0.8 }],
+    hair: { color: "#1b1613", tips: "#312822", shine: 0.75, fade: 14, ramp: 9, buzz: 0.82, line: lineM(71, 65, -2), cap: [11, 20, 10, 12], clipped: true, clumps: [
+      { n: 200, from: [0, 98], to: [180, 133], both: true, len: [26, 36], wide: 3.6, lift: 0.45, comb: [0, -0.3, 0.5], part: 1, mess: 0.35, bend: [0, -6, 0], dim: 0.6 },
+      // Two heavy curtains rise over the band and roll out to the temples.
+      { n: 80, from: [3, 94], to: [40, 106], both: true, len: [24, 33], wide: 3.4, lift: 1.5, comb: [0, 0.9, 0.6], part: 1.3, mess: 0.3, bend: [0, -20, 2], sway: 0.5 },
+      { n: 60, from: [38, 84], to: [70, 104], both: true, len: [22, 32], wide: 3.4, lift: 1, comb: [0, 0, 0.3], part: 0.6, mess: 0.3, bend: [0, -12, -6], sway: 0.4 },
+      // A few locks hang over it on each side of the parting.
+      { n: 7, from: [12, 94], to: [30, 99], both: true, len: [22, 30], wide: 2.4, lift: 2, comb: [0, 0.2, 1], part: 0.9, mess: 0.35, bend: [0, -14, -6], sway: 0.9 },
+      { n: 100, from: [66, 62], to: [180, 96], both: true, len: [20, 28], wide: 3.4, lift: 0.3, comb: [0, -1, -0.2], mess: 0.3, bend: [0, -3, 0], dim: 0.45, peak: 0.8 }],
       band: { front: 72, back: 10, tall: 16, color: "#15161a" }, knot: [0, 6, -103] },
   },
   // Slim long face, straight nose, full lips, ash-brown hair swept off the forehead.
