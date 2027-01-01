@@ -3,18 +3,12 @@
 import * as THREE from "three"
 import { MEET, level, skinOf, sunk } from "../mesh"
 import { nod } from "../body"
-import { OUTFITS } from "../outfits"
-import { PLAYERS, type PlayerId } from "../roster"
+import { OUTFITS, seat } from "../outfits"
+import type { PlayerId } from "../roster"
 import { smooth, type V3 } from "./sculpt"
 
 // The head bone at rest. Warping a body for its player never moves it.
-export const JOINT: V3 = [0, 1.5687, 0.0051]
-// Heads vary less than bodies do, and are a little larger than life so a face
-// still reads from the far court.
-export function seat(id: PlayerId) {
-  const { sex, height } = PLAYERS[id], size = height / 1.84
-  return sex === "m" ? { k: 1.12 * (1 + 1 / size) / 2, drop: 0.036 } : { k: 1.09 / size, drop: 0.046 }
-}
+const JOINT: V3 = [0, 1.5687, 0.0051]
 
 export interface Trunk {
   // Moves a point of the neck, in the head's millimetres, onto the skin below as far as it

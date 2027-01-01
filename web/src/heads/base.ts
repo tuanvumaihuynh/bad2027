@@ -15,7 +15,7 @@ interface Change { at: Uint16Array, by: Int8Array, unit: number, eye: V3 }
 interface Base { t: Table, pos: Int16Array, rest: Int16Array, tris: Uint16Array, kinds: Uint8Array, changes: Map<string, Change> }
 let base: Base | null = null
 
-export function readBase(all: ArrayBuffer) {
+function readBase(all: ArrayBuffer) {
   const size = new DataView(all).getUint32(0, true), t = JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, size))) as Table
   let at = 4 + size
   const take = <A>(Kind: { new(b: ArrayBuffer, o: number, n: number): A, BYTES_PER_ELEMENT: number }, n: number) => { const a = new Kind(all, at, n); at += n * Kind.BYTES_PER_ELEMENT; return a }
@@ -266,4 +266,3 @@ export function eyeGeometry(m: Mould): THREE.BufferGeometry {
   }
   return b.geometry()
 }
-

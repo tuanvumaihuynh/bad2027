@@ -1,8 +1,7 @@
-// The skin of a head: a loft of horizontal sections, whose curves are the front
-// and side silhouettes, with the features of the face shaped on it. Lengths are in
-// millimetres around a point at ear height (y = 1.7 m). Features are placed on
-// a common face, then `level` slides them to where each player has them. The rows
-// of the mesh follow the edges of the lids and lips, so those have a thickness.
+// The outline of a head: a loft of horizontal sections between the front and side
+// silhouettes, which base.ts bends the common head to, and the tools to build a mesh.
+// Lengths are in millimetres around a point at ear height (y = 1.7 m). `level` slides
+// heights on the common face to where each player has them.
 import * as THREE from "three"
 import type { Face } from "./data"
 

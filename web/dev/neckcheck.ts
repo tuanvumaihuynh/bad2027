@@ -17,6 +17,7 @@ await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import
 const gltf = await new GLTFLoader().parseAsync(await Bun.file(new URL("../public/models/athlete.glb", import.meta.url)).arrayBuffer(), "")
 const POSES = [[0, 0], [72, 0], [-72, 0], [0, -48], [0, 38], [72, -48], [-72, -48], [72, 38], [-72, 38], [36, -24]]
 // Square millimetres of an edge that may stand out from the other skin, by this much, in one picture.
+// The lowest view is a little above level: from below, the body shows through a wide armhole.
 const MOST = 12, FLUSH = 0.0015, SIZE = 200, VIEWS = [5, 25, 50].flatMap(up => Array.from({ length: 8 }, (_, i) => new V().setFromSphericalCoords(1, (90 - up) * RAD, i * Math.PI / 4)))
 const near = new Float32Array(SIZE * SIZE), kind = new Uint8Array(SIZE * SIZE), skins = [1, 2].map(() => new Float32Array(SIZE * SIZE))
 // Past these heights a skin dips under the other one.

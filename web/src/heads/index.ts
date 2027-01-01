@@ -5,7 +5,7 @@ import type { PlayerId } from "../roster"
 import { PAINTED, eyeGeometry, loadBase, mould, skinGeometry, skull, type Mould } from "./base"
 import { HEADS } from "./data"
 import { clothGeometry, hairGeometry, scalp } from "./hair"
-import { Hang, seat, trunk } from "./neck"
+import { Hang, trunk } from "./neck"
 import { eyeMaterial, hairMaterial, clothMaterial, live, skinMaterial, skinShadow, type Live } from "./paint"
 
 export interface Head { group: THREE.Group, skin: string, update(dt: number, motion: THREE.Vector3, effort: number): void
@@ -16,7 +16,7 @@ export interface Head { group: THREE.Group, skin: string, update(dt: number, mot
 interface Made { mould: Mould, skin: THREE.BufferGeometry, eyes: THREE.BufferGeometry, hair: THREE.BufferGeometry, cloth: THREE.BufferGeometry | null, ms: number, tris: number }
 const cache = new Map<PlayerId, Made>()
 
-export { loadBase, seat }
+export { loadBase }
 
 // The meshes of a head, with their build time and triangle count.
 export function meshHead(id: PlayerId, bald = false): Made {
