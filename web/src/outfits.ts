@@ -337,9 +337,11 @@ export const OUTFITS: Record<PlayerId, Outfit> = {
       vec2 side = vec2(x > .24 ? p.x * 1. : p.x + p.z * .5, y), g = floor(side / .0235), u = fract(side / .0235);
       // Full at the hem, and the last loose blocks reach the chest.
       float full = smoothstep(1.24, .86, y + .05 * sin(p.x * 11. + 1.)), n = hash(g + 3.);
+      // From afar a block is no bigger than a dot of the screen: the blocks run together there, or they would flicker.
+      float w = max(length(vec2(dFdx(side.x), dFdy(side.x))), length(vec2(dFdx(side.y), dFdy(side.y)))) / .0235, far = smoothstep(.12, .4, w);
       float block = min(min(u.x, 1. - u.x), min(u.y, 1. - u.y)) - .05;
       vec3 tint = n < .5 ? ${c("#35d6a4")} : n < .8 ? ${c("#1f8f86")} : ${c("#8a5cf0")};
-      col = mix(col, tint, on(block * .02) * step(1. - full, hash(g * 1.7 + 11.)) * step(x, .24));
+      col = mix(col, mix(tint, ${c("#329c97")}, far), mix(smoothstep(-w, w, block) * step(1. - full, hash(g * 1.7 + 11.)), full, far * .85) * step(x, .24));
       col = mix(col, ${c("#35d6a4")}, line(x - .378, .0045));`,
     shorts: `
       col = ${c("#15161c")};
