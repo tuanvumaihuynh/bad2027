@@ -418,8 +418,9 @@ export class Athlete {
     if (dt <= 0) return
     const p = { ...now0 }
     // Once the shuttle is hit, or missed, the player may already be lining up the next one. This stroke ends as it was played,
-    // from its first frame on, if an earlier one has shown it: after a miss the next contact can be at the other end of the body.
-    if (p.stroke > 0 && p.hit > 0.5 && (this.wasHit || p.t > dt + 0.02) && this.played) Object.assign(p, this.played); else this.played = { backhand: p.backhand, cx: p.cx, cy: p.cy, cz: p.cz }
+    // and after a miss from the first frame on: the shuttle is still coming, and the next contact can be at the other end of the
+    // body. A hit says itself where it was; online, the stroke shown before it may have been a wrong guess.
+    if (p.stroke > 0 && p.hit > 0.5 && (this.wasHit || sc.incoming && p.t > dt + 0.02) && this.played) Object.assign(p, this.played); else this.played = { backhand: p.backhand, cx: p.cx, cy: p.cy, cz: p.cz }
     if (ahead > 0) {
       p.x += p.vx * ahead; p.z += p.vz * ahead
       if (p.y > 0) p.y = Math.max(0.002, p.y + p.vy * ahead)

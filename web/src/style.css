@@ -2847,11 +2847,11 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
 
   .dossier-name {
     margin-top: 0;
-    font-size: 21px;
+    font-size: clamp(17px, 2.75vw, 21px);
   }
 
   .dossier-line {
-    margin-top: 2px;
+    margin-top: 5px;
     font-size: 13px;
     min-height: 0;
   }

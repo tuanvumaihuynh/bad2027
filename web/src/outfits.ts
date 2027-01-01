@@ -334,7 +334,7 @@ export const OUTFITS: Record<PlayerId, Outfit> = {
     shoe: { upper: "#f2f4f5", toe: "#f2f4f5", panel: "#35d6a4", sole: "#f2f4f5", gum: "#8a5cf0", lace: "#1a1b21" },
     shirt: `
       col = ${c("#15161c")};
-      vec2 side = vec2(x > .24 ? p.x * 1. : p.x + p.z * .5, y), g = floor(side / .0235), u = fract(side / .0235);
+      vec2 side = vec2(x > .24 ? p.x : p.x + p.z * .5, y), g = floor(side / .0235), u = fract(side / .0235);
       // Full at the hem, and the last loose blocks reach the chest.
       float full = smoothstep(1.24, .86, y + .05 * sin(p.x * 11. + 1.)), n = hash(g + 3.);
       // From afar a block is no bigger than a dot of the screen: the blocks run together there, or they would flicker.
@@ -345,8 +345,9 @@ export const OUTFITS: Record<PlayerId, Outfit> = {
       col = mix(col, ${c("#35d6a4")}, line(x - .378, .0045));`,
     shorts: `
       col = ${c("#15161c")};
-      vec2 g = floor(vec2(z, y) / .0235);
-      col = mix(col, hash(g + 7.) < .6 ? ${c("#35d6a4")} : ${c("#8a5cf0")}, step(.45, hash(g * 1.7 + 4.)) * on(.036 - abs(z)) * on(x - .1));`,
+      vec2 side = vec2(z, y) / .0235, g = floor(side);
+      float far = smoothstep(.12, .4, max(length(vec2(dFdx(side.x), dFdy(side.x))), length(vec2(dFdx(side.y), dFdy(side.y)))));
+      col = mix(col, mix(hash(g + 7.) < .6 ? ${c("#35d6a4")} : ${c("#8a5cf0")}, ${c("#5cb4ae")}, far), mix(step(.45, hash(g * 1.7 + 4.)), .55, far) * on(.036 - abs(z)) * on(x - .1));`,
     print: { name: "ĐỘ MIXY", country: "VIETNAM", ink: "#f3f4f6", flag: "vn", mark: "#35d6a4" },
   },
   // Made up for him in the red and yellow of Vietnam: yellow shoulders, and the sun and rings of a bronze drum at the hip.
