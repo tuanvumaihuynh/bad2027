@@ -111,9 +111,10 @@ const PINCH = {
 // The same hand closed: three bends of a finger, and the thumb across them like in PINCH.
 const FIST = { finger: [85, 95, 60], thumb: [20, 10, -3, 42, 58] }
 
-// The shot a button promises, as the body shows it. A feint goes on showing the first one, and out of a jump a soft shot looks like a smash.
+// The shot a button promises, as the body shows it. A feint goes on showing the first one, and where a soft shot would be a chop (ALOFT and CHOP_AT in main.blood) it looks like a smash.
+// That goes by the feet at the hit, `left` seconds from now, as in the sim.
 const PROMISE: Stroke[][] = [[], ["clear", "lift"], ["drop", "net"], ["smash", "drive"]]
-const promised = (p: PlayerState, button = p.show || p.hold): Stroke | undefined => PROMISE[button === 2 && p.y > 0 && p.cy > 1.75 ? 3 : button][p.cy > 1.75 ? 0 : 1]
+const promised = (p: PlayerState, button = p.show || p.hold, left = 0.18): Stroke | undefined => PROMISE[button === 2 && p.y > 0 && p.y + (p.vy - 9.81 * left / 2) * left > 0.2 && p.cy > 2.3 ? 3 : button][p.cy > 1.75 ? 0 : 1]
 
 // What player i needs to know about the match to pick a pose. `mind` tells whether the user means to hit
 // an overhead backhand; the computer shows it in its own state.
@@ -493,9 +494,10 @@ export class Athlete {
     mix(this.lowered, this.lowered, prepFor(this.prepSide, sc.shape), this.prep > 0.01 ? settle : 1)
     if (this.prep > 0.01) mix(pose, pose, this.lowered, this.prep)
     let swingW = 0
-    const turned = swinging && p.hit < 0.5 && p.t >= this.swingT && p.stroke !== this.swung   // the feint of the last moment
     if (!swinging || p.t < this.swingT) this.guise = null
-    if (swinging && p.hit < 0.5 && p.show) this.guise = promised(p, p.show)!
+    const shown = this.guise
+    if (swinging && p.hit < 0.5 && p.show) this.guise = promised(p, p.show, Math.max(0, p.lead - p.t))!
+    const turned = swinging && p.hit < 0.5 && p.t >= this.swingT && (p.stroke !== this.swung || shown !== this.guise)   // the feint of the last moment, or a jump that came late
     this.swung = p.stroke
     if (swinging) {
       sample(pose, this.guise ? feintKeys(this.guise, name, p.backhand > 0.5, tall) : keysFor(name, p.backhand > 0.5, tall), t, clamp(p.lead / 0.32, 0.4, 1), smooth(0.03, 0.24, p.lead))

@@ -109,6 +109,7 @@ else if (import.meta.main) {
   }
   assert(T["chop aimed short"].z > 1.8 && T["chop aimed long"].z < 3.2 && T["chop aimed long"].z - T["chop aimed short"].z > .7, "the keys set its length")
   assert(T["chop let go early"].inn < .9 && T["chop let go late"].fly > T["chop, known 0"].fly + .04, "an early one catches the net, a late one hangs")
+  assert(T["smash rolled into a chop"].inn > .9 && T["smash rolled into a chop"].won > .6, "a smash can be changed into one")
   // What it is worth: the show, less of it once known, more with guile, and always something the rival can reach.
   assert(T["chop, known 0"].won > T["chop, known 0.8"].won + .2 && T["chop, guile 10"].won >= T["chop, guile 5"].won, "deception")
   assert(won("chop from the back", 1) < .97 && won("chop from the back", 2) < .85 && T["chop, known 0.8"].won < .7, "it can be reached")

@@ -4,14 +4,15 @@ import assert from "node:assert/strict"
 import { PHASE, STROKES } from "../web/src/sim.ts"
 import { m, setM, setP, setS, sim } from "./match.mjs"
 
-const FASTEST = { net: 20, block: 20, drop: 28 }   // m/s off the racket; a drop comes from the back of the court
+const FASTEST = { net: 20, block: 20, drop: 28, chop: 28 }   // m/s off the racket; a drop comes from the back of the court
 const HIGHEST = 7        // metres: high enough to be an easy kill, and still on its way over
 const most = { speed: 0, top: 0 }
 let shots = 0, over = 0
-for (const i of [0, 1]) for (const stroke of ["net", "block", "drop"])
+for (const i of [0, 1]) for (const stroke of ["net", "block", "drop", "chop"])
   for (const z of [.05, .2, .5, 1, 1.8, 2.6]) for (const y of [.4, .9, 1.4, 1.9, 2.4])
     for (const quality of [.1, .4, .7, 1]) for (const duel of [0, 2, 8]) for (const aim of [-1, 0, 1]) for (const depth of [-1, 0, 1]) {
       if (stroke === "drop" && y < 1.75) continue   // a drop is hit overhead
+      if (stroke === "chop" && y < 2.3) continue   // and a chop out of a jump
       const sd = i ? -1 : 1, at = { cx: 0, cy: y, cz: sd * z }
       sim.init({ seed: 1 + shots, level: 1, style: 0, target: 11, need: 1 }); sim.two()
       setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: 4, last_stroke: STROKES.indexOf("net"), timer: 0, duel })

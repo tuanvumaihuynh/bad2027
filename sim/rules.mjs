@@ -316,6 +316,8 @@ done("targets")
   hit("clear"); land(); at("Drop it short", "another stroke"); hit("drop"); land(0, 0); at("Drop it short", "in the net or out")
   hit("drop"); land(); at("Smash"); hit("smash"); land(); at("Fool them")
   hit("drop"); land(); at("Fool them", "a drop that looked like one"); play.me.trick = .9; hit("smash"); land(); at("Fool them", "the smash itself"); hit("drop"); land(); at("Block a smash"); assert.equal(play.feed, 4)
+  // Jumping with J makes it a chop, which is as good in both steps.
+  lesson.start(); for (let i = 0; i < 4; i++) lesson.next(); hit("chop"); land(); at("Smash"); lesson.next(); hit("chop"); land(); at("Block a smash")
   hit("block"); lesson.next(); at("You are ready", "a step can be left"); land(); at("You are ready")
   lesson.next(); assert.equal(over, 1); lesson.stop(); assert(!lesson.on && card === null && play.feed === 0 && play.pace === 0)
   // The real match: K is held, then J or L tapped for a single step.
