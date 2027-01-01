@@ -56,8 +56,8 @@ freely, but naming another change needs a new bake. Her face is made in two step
 
 The head brings its own neck. Under the collar it runs onto the body, whose own skin is
 cut off there (`outfits.ts` sets `cut` in her `Build`, and `mesh.ts` and `body.ts` follow it),
-and it bends with the body's bones. `athlete.ts` moves it, and lets her tip a turned head back less far. `bun dev/neckcheck.ts`
-in `web/` proves that there are never two necks.
+and it bends with the body's bones. `athlete.ts` moves it, and lets her tip a turned head
+back less far. `bun dev/neckcheck.ts` in `web/` proves that there are never two necks.
 
 ## Check
 

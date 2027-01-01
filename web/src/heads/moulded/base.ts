@@ -96,11 +96,11 @@ function outline(f: Face) {
   const P = curve([[-140, 2], [-90, 2], [-72, f.chinP], [-40, mix(f.chinP, 2.25, 0.6)], [4, 2.3], [34, 2.4], [MID, 2.12]])
   const lift = curve([[-140, 0], [-104, 12], [-84, f.jawUp - 3], [-72, f.jawUp], [-50, f.jawUp * 0.74], [-16, f.jawUp * 0.28], [22, 0]])
   const level = curve([[-140, -140], [-100, -101], [-72, f.chinY], [-36, f.mouthY], [-16, f.noseY], [22, f.eyeY], [MID, MID], [138, f.top]])
-  const edge = (a: number, y: number): [number, number] => {
+  const rim = (a: number, y: number): [number, number] => {
     const c = Math.cos(a), n = Math.sin(a), p = c > 0 ? Math.max(1.85, P(y)) : 2.15, r = (Math.abs(n) ** p + Math.abs(c) ** p) ** (-1 / p)
     return [(c < 0 ? mix(W(y), N(y), smooth(0, 0.42, -c)) : W(y)) * n * r, y + lift(y) * (c > 0 ? (n * n) ** f.jawK : 1)]
   }
-  return { edge, level }
+  return { rim, level }
 }
 
 // Height of the upper and the lower lip at x.
@@ -138,8 +138,8 @@ export function mould(f: Face): Mould {
   for (const i of m.lower) { const x = p[i * 3] / p[m.corner * 3] * f.mouthW; pin(i, x, f.mouthY - lips(f, x)[1] + f.smile * (x / f.mouthW) ** 2) }
   pin(m.chin, 0, f.chinY + 3)
   // The outline from the temple to the jaw, where it is widest in front of the ear.
-  const { edge, level } = outline(f), side = new Map<number, number>()
-  for (let y = -72; y < 60; y += 1) for (let a = 20; a < 95; a += 3) { const [wide, high] = edge(a * RAD, y), h = Math.round(level(high) / 2); side.set(h, Math.max(side.get(h) ?? 0, wide)) }
+  const { rim, level } = outline(f), side = new Map<number, number>()
+  for (let y = -72; y < 60; y += 1) for (let a = 20; a < 95; a += 3) { const [wide, high] = rim(a * RAD, y), h = Math.round(level(high) / 2); side.set(h, Math.max(side.get(h) ?? 0, wide)) }
   for (const at of [42, 24, 4, -18, -38, -56, -67]) {
     let best = -1
     for (let i = t.middle; i < n; i++) if (kinds[i * 3] > 60 && kinds[i * 3 + 2] < 8 && !kinds[i * 3 + 1] && Math.abs(r[i * 3 + 1] - at) < 5 && p[i * 3 + 2] > -12 && (best < 0 || p[i * 3] > p[best * 3])) best = i
