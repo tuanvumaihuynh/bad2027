@@ -171,7 +171,7 @@ export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, 
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
         vec3 g = sign(det) * (dFdx(gBump) * r1 + dFdy(gBump) * r2) * .001;
         normal = normalize(abs(det) * normal - g); }`],
-    ["#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * (vec3(.05, .015, .008) * gSoft + .4 * step(1.98, vKind) * step(vKind, 3.5)); // teeth would drown in the shadow of the lips\n#include <opaque_fragment>"]], MOVE + "vAlong = mat3(modelViewMatrix) * mat3(hung()) * vec3(position.x, (position.y - 1.72) * .6, position.z + .02); vMeet = hang.z;" + BENT, HANG)
+    ["#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * (vec3(.05, .015, .008) * gSoft + vec3(.055, .018, .010) * vMeet + .4 * step(1.98, vKind) * step(vKind, 3.5)); // teeth would drown in the shadow of the lips\n#include <opaque_fragment>"]], MOVE + "vAlong = mat3(modelViewMatrix) * mat3(hung()) * vec3(position.x, (position.y - 1.72) * .6, position.z + .02); vMeet = hang.z;" + BENT, HANG)
 }
 
 export function eyeMaterial(f: Face, l: Live, at: [number, number]): THREE.Material {
@@ -202,7 +202,7 @@ export function eyeMaterial(f: Face, l: Live, at: [number, number]): THREE.Mater
 export function hairMaterial(f: Face, hair: string, tips: string, shine: number, l: Live): THREE.Material {
   return wire(new THREE.MeshPhysicalMaterial({ roughness: 0.62, specularIntensity: 0.35, side: THREE.DoubleSide, alphaToCoverage: true }), f, l, "hair", { uHair: col(hair), uTips: col(tips), uShine: { value: shine }, uRoot: { value: 0.3 + 0.5 * Math.min(1, new THREE.Color(hair).r * 6) } }, "uniform vec3 uHair, uTips; uniform float uShine, uRoot; float gStrand;\n", /* glsl */`
     // The cap's edge frays into hairs, smoothly for the samples of a pixel.
-    float fray = min(vKind, 20.), dense = .12 + .88 * smoothstep(-.5, 12., fray) + .1 * step(12., fray) - noise(vec2(vFx.z * 4.5, 1.)) * .6 - noise(vec2(vFx.z * 12., 7.)) * .4, soft = max(fwidth(vFx.z) * .8, .02);
+    float fray = min(vKind, 20.), dense = .12 + .88 * smoothstep(-.5, 12., fray * mix(.35, 1.7, noise(vec2(vFx.z * .9, 11.)) * .5 + noise(vec2(vFx.z * 2.3, 5.)) * .5)) + .1 * step(12., fray) - noise(vec2(vFx.z * 4.5, 1.)) * .6 - noise(vec2(vFx.z * 12., 7.)) * .4, soft = max(fwidth(vFx.z) * .8, .02);
     diffuseColor.a = smoothstep(-min(soft, .2), min(soft, .2), dense); if (diffuseColor.a < .05) discard;
     gStrand = noise(vec2(vFx.z, .5)) * .3 + noise(vec2(vFx.z * 2.7, 3.)) * .3 + mix(.5, noise(vec2(vFx.z * 8., 5.)), 1. - smoothstep(.1, .3, fwidth(vFx.z * 2.))) * .4;
     diffuseColor.rgb = mix(uHair, uTips, smoothstep(.55, 1., vFx.w)) * mix(uRoot, 1.05, vFx.w) * (.66 + .68 * gStrand);

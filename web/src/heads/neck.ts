@@ -33,11 +33,10 @@ export function trunk(id: PlayerId): Trunk {
   const back = (q: V3, p: V3) => { p[0] = q[0] / k * 1000; p[1] = ((q[1] - JOINT[1]) / k + JOINT[1] + drop - 1.7) * 1000; p[2] = ((q[2] - JOINT[2]) / k + JOINT[2]) * 1000 }
   const slope = ([x, y, z]: V3, n: V3) => { n[0] = far(x + e, y, z) - far(x - e, y, z); n[1] = far(x, y + e, z) - far(x, y - e, z); n[2] = far(x, y, z + e) - far(x, y, z - e); const l = Math.hypot(...n) || 1; for (let c = 0; c < 3; c++) n[c] /= l; return l / 2 / e }
   // What stands out from the skin below, as the shoulders this neck came with do, is taken in from higher up.
-  const share = (q: V3, d: number) => smooth(MEET + 0.060 + 0.031 * smooth(0, 0.006, d), MEET + 0.022 + 0.008 * smooth(0, 0.006, d), level(q[1], q[2]))
-  // Its last edge dips under the skin, as the edge of the body's own neck dips under this one.
+  const share = (q: V3, d: number) => smooth(MEET + 0.080 + 0.011 * smooth(0, 0.006, d), MEET + 0.034, level(q[1], q[2]))
+  // A hair above the skin of the body, so that only one of them shows. Its last edge dips under the skin, as the edge of the body's own neck dips under this one.
   const onto = (q: V3, n: V3, s: number) => {
-    const dip = sunk(2 * MEET - 0.006 - level(q[1], q[2]))
-    for (let i = 0; i < 4; i++) { const steep = slope(q, n), d = (far(...q) / steep + dip) * (i ? 1 : s); if (i && s < 1) break; for (let c = 0; c < 3; c++) q[c] -= n[c] * d }
+    for (let i = 0; i < 7; i++) { const steep = slope(q, n), d = (far(...q) / steep + sunk(2 * MEET - 0.006 - level(q[1], q[2])) * 1.1 - 0.0008) * (i ? 1 : s); if (i && s < 1) break; for (let c = 0; c < 3; c++) q[c] -= n[c] * d }
   }
   return {
     settle(p, nor) { const q = out(p), s = share(q, far(...q)); if (s) { onto(q, nor, s); back(q, p) } return s },

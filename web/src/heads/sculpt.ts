@@ -80,6 +80,7 @@ export function lips(f: Face, x: number): [number, number] {
 export class Build {
   pos: number[] = []; rest: number[] = []; nor: number[] = []; fx: number[] = []; lid: number[] = []; index: number[] = []
   get count() { return this.pos.length / 3 }
+  move(i: number, p: V3) { this.pos[i * 3] = p[0] / 1000; this.pos[i * 3 + 1] = 1.7 + p[1] / 1000; this.pos[i * 3 + 2] = p[2] / 1000 }
   at(i: number): V3 { return [this.pos[i * 3] * 1000, (this.pos[i * 3 + 1] - 1.7) * 1000, this.pos[i * 3 + 2] * 1000] }
   put(p: V3, rest: V3, fx: number[], lid = [0, 0, 0, 0]) { this.pos.push(p[0] / 1000, 1.7 + p[1] / 1000, p[2] / 1000); this.rest.push(...rest); this.fx.push(...fx); this.lid.push(...lid); return this.count - 1 }
   grid(first: number, cols: number, rows: number, wrap: boolean, flip = false) {

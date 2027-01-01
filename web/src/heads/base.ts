@@ -59,6 +59,25 @@ function warp(anchors: [V3, V3][]): (p: V3) => V3 {
   }
 }
 
+// From the angle of the jaw to the shoulder the outline is one calm curve, however much
+// the jaw was narrowed: each point moves towards the middle of its neighbours.
+let round: number[][] | null = null
+function calm(p: Float32Array, r: Float32Array) {
+  const { t, tris, kinds } = base!, n = t.half, last = new Float32Array(n * 3)
+  if (!round) {
+    const sets = Array.from({ length: n }, () => new Set<number>())
+    for (let i = 0; i < tris.length; i += 3) for (let k = 0; k < 3; k++) { const a = tris[i + k], b = tris[i + (k + 1) % 3]; if (a < n && b < n) { sets[a].add(b); sets[b].add(a) } }
+    round = sets.map(s => [...s])
+  }
+  const share = Float32Array.from({ length: n }, (_, i) => { const x = r[i * 3], y = r[i * 3 + 1], z = r[i * 3 + 2]; return kinds[i * 3 + 1] || kinds[i * 3 + 2] > 8 ? 0 : 0.6 * Math.max(smooth(-46, -58, y) * smooth(34, 44, x) * smooth(40, 20, z), smooth(-84, -104, y)) })
+  for (let pass = 0; pass < 8; pass++) {
+    last.set(p.subarray(0, n * 3))
+    for (let i = 0; i < n; i++) if (share[i]) for (let c = i < t.middle ? 1 : 0; c < 3; c++) { let sum = 0; for (const j of round[i]) sum += last[j * 3 + c]; p[i * 3 + c] += (sum / round[i].length - last[i * 3 + c]) * share[i] }
+  }
+  // The nape is straight, and the throat does not fall back behind the pit below it.
+  for (let i = 0; i < n; i++) { const y = p[i * 3 + 1], z = p[i * 3 + 2]; p[i * 3 + 2] += (smooth(-10, 20, z) * 6 - smooth(-20, -50, z) * 2) * Math.exp(-(((y + 116) / 20) ** 2)) * (y < -84 ? 1 : 0) }
+}
+
 export function mould(f: Face): Mould {
   const { t, pos, rest, changes, kinds } = base!, n = t.half, p = new Float32Array(t.points * 3), r = new Float32Array(t.points * 3), eye: V3 = [...t.eye], m = t.marks
   for (let i = 0; i < n * 3; i++) { p[i] = pos[i] * t.units.base; r[i] = rest[i] * t.units.rest }
@@ -102,6 +121,7 @@ export function mould(f: Face): Mould {
     for (let c = 0; c < 3; c++) p[i * 3 + c] += d[c] * low
     if (i < t.middle) p[i * 3] = 0
   }
+  calm(p, r)
   // Lips that are stretched come apart, so the edge of the lower one is tucked up behind the upper.
   { const open = changes.get("open+")!; open.at.forEach((v, i) => { const y = r[v * 3 + 1] + 36; if (kinds[v * 3 + 1] < 2 && open.by[i * 3 + 1] * open.unit < -25 && r[v * 3 + 2] > 50) p[v * 3 + 1] += (0.5 + 0.1 * f.upH) * smooth(-4, -0.5, y) * smooth(1, 0, y) }) }
   // The teeth meet a little below the line between the lips, whatever the warp did to them.
@@ -208,7 +228,10 @@ export function skinGeometry(m: Mould, over: (a: number, y: number) => number, t
   b.shade(0, 0)
   // Where the two skins meet they are lit alike.
   for (const [i, s, ...to] of slopes) for (let c = 0; c < 3; c++) b.nor[i * 3 + c] = mix(b.nor[i * 3 + c], to[c], s)
+  const coarse = b.count
   b.refine(y => y < -84 ? 0.011 : 0.0078)
+  // A point between two others is only a guess of where the skin below is.
+  for (let i = coarse; i < b.count; i++) { const at = b.at(i); if (at[1] < -60 && on.settle(at, nor) > 0.99) { b.move(i, at); for (let c = 0; c < 3; c++) b.nor[i * 3 + c] = nor[c] } }
   if (!bald) for (const side of [1, -1]) lashes(b, m, side)
   const g = b.geometry(), hang = new Float32Array(b.count * 3)
   for (let i = 0; i < b.count; i++) { const at = b.at(i); if (at[1] < -60) hang.set(on.hang(at), i * 3) }

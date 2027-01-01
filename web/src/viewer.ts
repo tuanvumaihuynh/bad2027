@@ -54,7 +54,7 @@ function actor(look: PlayerId | null) {
 }
 function shoot(n: number, { a, st }: ReturnType<typeof actor>) {
   dot.position.set(st.cx, st.cy, st.cz)
-  const dir = { side: [-1, 0.12, 0.05], front: [0.15, 0.12, 1], back: [0.2, 0.3, -1], three: [-0.8, 0.25, 0.8], other: [0.9, 0.15, 0.6], behind: [0, 0.12, -1], above: [0.5, 0.9, -1], under: [0.35, -0.55, 1], left: [1, 0.05, 0.05] }[view]!
+  const dir = { side: [-1, 0.12, 0.05], front: [0.15, 0.12, 1], back: [0.2, 0.3, -1], three: [-0.8, 0.25, 0.8], other: [0.9, 0.15, 0.6], behind: [0, 0.12, -1], above: [0.5, 0.9, -1], under: [0.35, -0.55, 1], left: [1, 0.05, 0.05] }[view] ?? view.split(",").map(Number)
   const d = new THREE.Vector3(...dir).normalize().multiplyScalar(num("dist", all ? 5.6 : 5)), mid = q.get("on") ? a.root.localToWorld(a.g(q.get("on")!).p.clone()) : new THREE.Vector3(st.x, num("h", all ? 0.98 : 1.2) + hopTop / 2, st.z)
   cam.position.copy(mid).add(d); cam.lookAt(mid)
   const x = n % cols * W, y = (rows - 1 - Math.floor(n / cols)) * H
