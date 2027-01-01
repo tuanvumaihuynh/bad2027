@@ -137,7 +137,7 @@ pub fn flat(from_y: f64, speed: f64, dist: f64, net: f64, margin: f64) -> Launch
 }
 
 // The lowest angle that passes the net by `margin` at this speed.
-fn over(from_y: f64, speed: f64, net: f64, margin: f64) -> f64 {
+pub fn over(from_y: f64, speed: f64, net: f64, margin: f64) -> f64 {
     let lo: f64 = -1.2
     let hi: f64 = 0.7
     for i in 0..13 {

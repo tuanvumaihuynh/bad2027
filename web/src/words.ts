@@ -69,7 +69,8 @@ export const VI = {
 
   // On court
   "on target": "trúng đích", "on target, best run {0}": "trúng đích, liên tiếp {0}", "Speed {0}%": "Tốc độ {0}%", "Mixed": "Trộn", "High": "Cầu cao", "Short": "Cầu ngắn", "Flat": "Cầu tạt",
-  "Middle": "Giữa", "Body": "Vào người", "Lines": "Sát biên", "{feed5} again: next place": "Bấm {feed5} nữa để đổi chỗ", "Faster after every {0} in a row": "Cứ {0} quả liền là nhanh hơn", "saved": "đỡ được", "in a row": "liên tiếp", "best run": "kỷ lục", "next km/h": "km/h tới",
+  "Middle": "Giữa", "Body": "Vào người", "Lines": "Sát biên", "{feed4} again: next place": "Bấm {feed4} nữa để đổi chỗ", "{feed5} again: next place": "Bấm {feed5} nữa để đổi chỗ", "Faster after every {0} in a row": "Cứ {0} quả liền là nhanh hơn", "saved": "đỡ được", "in a row": "liên tiếp", "best run": "kỷ lục", "next km/h": "km/h tới",
+  "driven back": "tạt trả được", "Hold {smash} early, let go as the rings meet: it goes back flat": "Giữ {smash} sớm, hai vòng chạm nhau thì buông: cầu tạt trả đi căng", "Driven back": "Tạt trả được", "Not driven back": "Không tạt trả được", "Not a drive": "Không phải cú tạt", "Too high": "Cầu bổng quá", "Let go too late": "Buông quá trễ",
   "Saved": "Đỡ được", "Not saved": "Không đỡ được", "faster": "nhanh hơn", "after {0} in a row": "sau {0} quả liên tiếp",
   "Rally": "Đường cầu", "You, {0}": "Bạn, {0}",
   "High serve": "Giao cao", "Short serve": "Giao ngắn", "Clear": "Phông cầu", "Drop": "Bỏ nhỏ", "Chop": "Chặt cầu", "Drive": "Tạt cầu", "Net shot": "Gài lưới", "Lift": "Hất cầu", "Block": "Đỡ cầu", "Net kill": "Chụp lưới", "Counter-drive": "Phản tạt",
@@ -97,7 +98,7 @@ export const VI = {
   "Skip this step": "Bỏ qua bước này", "Go on": "Tiếp tục", "Skip the lesson": "Bỏ qua bài học",
 
   // Pause and result
-  "Paused": "Tạm dừng", "The match goes on": "Trận đấu vẫn tiếp tục", "Leave the match": "Rời trận", "Resume": "Chơi tiếp", "Start again": "Chơi lại từ đầu", "Keys on court": "Bảng phím trên sân", "Shown": "Hiện", "Hidden": "Ẩn", "Shuttles": "Loại cầu", "Smashes to": "Hướng đập",
+  "Paused": "Tạm dừng", "The match goes on": "Trận đấu vẫn tiếp tục", "Leave the match": "Rời trận", "Resume": "Chơi tiếp", "Start again": "Chơi lại từ đầu", "Keys on court": "Bảng phím trên sân", "Shown": "Hiện", "Hidden": "Ẩn", "Shuttles": "Loại cầu", "Smashes to": "Hướng đập", "Drives to": "Hướng tạt",
   "Against a friend, first to {0}": "Đấu với bạn, chạm {0}", "You win": "Bạn thắng", "Your friend wins": "Bên kia thắng", "{0} wins": "{0} thắng", "Fastest smash": "Cú đập nhanh nhất", "Longest rally": "Đường cầu dài nhất",
   "None": "Chưa có", "{0} shots": "{0} chạm", "Play again": "Đấu lại", "Highlights": "Pha cầu hay", "1 point": "1 điểm", "{0} points": "{0} điểm", "Change player": "Đổi nhân vật",
   "Watch again": "Xem lại", "Drag or use {turn} to look around, scroll or press {closer} and {away} to zoom": "Kéo chuột hoặc dùng {turn} để xoay, cuộn chuột hoặc bấm {closer} và {away} để thu phóng",

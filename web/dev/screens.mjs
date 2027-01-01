@@ -74,11 +74,28 @@ async function tour(w, h, touch) {
   const clip = async (n, paused, what) => { const s = await ev(() => { const { tape } = game.play; return [tape.clips.indexOf(tape.clip), tape.paused] }); if (s[0] !== n || s[1] !== paused) wrong.push(`${w}x${h} highlights after ${what}: number ${s[0] + 1}, ${s[1] ? "stopped" : "running"}`) }
   await clip(0, false, "opening"); await press("[data-replay=following]"); await clip(1, false, "next"); await press("[data-replay=previous]"); await clip(0, false, "previous")
   await (touch ? page.touchscreen.tap(w / 2, h / 3) : page.mouse.click(w / 2, h / 3)); await wait(250); await clip(0, true, "a tap on the picture"); await press("[data-replay=stepOn]"); await clip(0, true, "a step"); await press("#replay-at"); await clip(0, true, "the slider"); await press("[data-replay=play]"); await clip(0, false, "play"); await press("[data-replay=play]"); await see("highlights-stopped"); await press("#replay-close")
-  await press("[data-res-action=home]"); await counted(1234568); await press("[data-action=practice]"); await press("#player-confirm"); await press("#racket-confirm"); await wait(600); await see("practice"); await pause(); await see("practice-pause"); await press("[data-pause-idx='0']")
+  await press("[data-res-action=home]"); await counted(1234568); await press("[data-action=practice]"); await press("#player-confirm"); await press("#racket-confirm"); await wait(600); await see("practice"); await pause(); await see("practice-pause"); await drives()
   if (touch) { await page.setViewportSize({ width: h, height: w }); await see("upright"); assert.equal(await ev(() => game.menu.screen), "pause", "turning the phone stops the game") }
   if (reports !== 1) wrong.push(`${w}x${h}: practice was reported as a match`)
   await ctx.close(); return { wrong, shown }
 
+  // The drill of drives: chosen on the pause screen, and with its key, then one sent at the body is driven back.
+  async function drives() {
+    for (let i = 0; i < 3; i++) await press("[data-pause-idx='2']")
+    for (let i = 0; i < (touch ? 3 : 1); i++) await press("[data-pause-idx='3']")
+    await see("drives-pause"); await press("[data-pause-idx='0']"); if (!touch) for (let i = 0; i < 2; i++) await page.keyboard.press("Digit4")
+    const [place, on] = await ev(() => {
+      const { play, input: { keys, thumbs }, device } = game, { m } = play; let held = false
+      for (let i = 0; i < 3600 && play.drill.score.on < 3; i++) {
+        const hold = m.phase === 1 && m.hitter === 1 && m.cue > 0
+        if (hold !== held) { held = hold; if (device.touch) thumbs[held ? "press" : "release"]("smash"); else keys[held ? "press" : "release"]("KeyL") }
+        game.tick(1 / 60)
+      }
+      return [play.drill.place, play.drill.score.on]
+    })
+    if (place !== 4 || on < 3) wrong.push(`${w}x${h} drives: ${on} driven back at place ${place}`)
+    await see("drives")
+  }
   // Thumbs that come up do not turn the pages of the lesson; its button does, by one.
   async function lesson() {
     const title = () => page.textContent("#lesson-title"), first = await title()

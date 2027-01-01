@@ -114,6 +114,11 @@ starts at the pace of an ordinary smash and gives itself away as early as a riva
 Every return that lands in is a save. Every third save in a row makes it faster, up to 259 km/h, and a miss
 ends the run.
 
+Flat (4) trains the counter-drive. The machine drives to a mix of places, or, with 4 pressed again, only to the left, the right or
+your body, and you drive it back with L. Only a drive that goes back flat and lands in counts: no lift, block or net shot, and no
+drive that floats because it was hit late or hardly loaded. Hold L before the machine fires, as you can in a match, and let go as the rings meet: one you never let go does not count. Every third one in a row makes
+the next faster, from 101 to 155 km/h.
+
 The green bar at each player's feet is their stamina for the match. Every stroke and every metre takes some, smashes and
 jumps the most. A third of that is gone for the match. Of the rest the bar gets a part back in one step when a point
 ends, and time brings back nothing, so waiting to serve gains nothing. A usual match to 11 ends with some 60% left and
@@ -161,7 +166,7 @@ In `web/src`:
 - `showcase.ts` shows the players and rackets behind the menus, and takes the picture of each player for the tiles of the select screen as soon as `cast.ts` has them ready.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `walkon.ts` holds the walk-on before a match against the computer: how each player walks, the tunnel and the camera. It plays while one of the two has not been seen yet since the page opened, and any key of the game skips it.
-- `drill.ts` counts the saves against the machine's smashes.
+- `drill.ts` counts what comes back in the two drills of the machine, against smashes and drives. `DRILLS` in `sim.ts` holds their places and speeds.
 - `roster.ts` lists players and rackets with their stats, and in `STYLES` how the computer likes to play each of them.
 - `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
 - `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` can dress everyone while the page opens. The loading picture waits for the last of them.
@@ -178,7 +183,7 @@ In `web/src`:
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves, turning the back, two thumbs and the styles of the computer, some minutes
+sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the drills, feints, saves, turning the back, two thumbs and the styles of the computer, some minutes
 cd web && pnpm check          # types; no text or file but actions.ts names a key; keys and thumbs play the same shots
 pnpm screens                  # every screen at 1168x730, and by touch at 844x390 and 667x375: nothing outside, cut off, too small for a finger or held down; needs Chrome, or its path in CHROME
 node dev/gaps.mjs             # builds the page and lists the frames over 30 ms after the cover lifts, then on the way into a match; `built quick` uses the last build and does not wait

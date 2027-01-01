@@ -25,7 +25,7 @@ for (let i = 0; i < 120 * 300; i++) {
   let key = 0; wait -= STEP
   if (m.phase === 1 && m.hitter === 1 && m.cue < 8 && wait < 0) {
     if (m.lock < 0.5) { if (m.spot_x < me.x - .12) key |= 1; if (m.spot_x > me.x + .12) key |= 2; if (m.spot_z < me.z - .12) key |= 4; if (m.spot_z > me.z + .12) key |= 8 }
-    if (m.cue > 0.01) key |= me.cy > 1.75 ? [64, 16, 32, 32][m.lands % 4] : kind === 2 ? 32 : 16
+    if (m.cue > 0.01) key |= me.cy > 1.75 ? [64, 16, 32, 32][m.lands % 4] : kind === 2 ? 32 : kind === 3 ? 64 : 16
     if (me.cy > 1.75 && m.lands % 4 === 3 && m.cue < 0.14) key |= 128   // a chop
   } else if (m.hitter === 0) { if (me.x > .15) key |= 1; if (me.x < -.15) key |= 2; if (me.z > 3.5) key |= 4; if (me.z < 3.3) key |= 8 }
   sim.feed(key, kind)

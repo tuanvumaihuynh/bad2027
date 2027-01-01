@@ -34,13 +34,21 @@ export const SKILL = [0.06, 0.17, 0.245] as const
 export const fatigue = (p: { stam: number }) => Math.max(0, 1 - p.stam / 0.7) ** 2
 export const RING = 0.9  // radius of the ring to stand in, as in main.blood
 export const STEP = 1 / 120
-export const SMASHES = 4   // the feed of smashes, as FEED_SMASH in main.blood
-/** Where the machine smashes to, in the order of main.blood. */
+export const FLATS = 3, SMASHES = 4   // the feeds that are drills, as FEED_FLAT and FEED_SMASH in main.blood
+/** Where a drill sends the shuttle, in the order of main.blood. */
 export const PLACES = ["Mixed", "Left", "Right", "Middle", "Body", "Lines"] as const
-export const RISE = 3   // so many saves in a row make the fed smashes faster
-/** Speed of the next fed smash after a run of saves, m/s. It starts at 209 km/h, in the air for as long as an
- * ordinary smash of a match, and stops at 259: at that speed a quick reaction still reaches nearly all of them. */
-export const pace = (run: number) => Math.min(72, 58 + 2 * Math.floor(run / RISE))
+export const RISE = 3   // so many in a row make the shuttles of a drill faster
+/** Which of `PLACES` a drill uses, and its speed in m/s: at first, how much faster after every RISE in a row, and at most.
+ * Smashes start at 209 km/h, in the air for as long as an ordinary smash of a match, and stop at 259: at that speed a quick
+ * reaction still reaches nearly all of them. Drives go from 101 to 155 km/h: slow hands with a poor sense
+ * of timing can answer the first, and of the last a good player nearly all. */
+export const DRILLS = {
+  [FLATS]: { places: [0, 1, 2, 4], from: 28, by: 3, most: 43 },
+  [SMASHES]: { places: [0, 1, 2, 3, 4, 5], from: 58, by: 2, most: 72 },
+}
+export type DrillFeed = keyof typeof DRILLS
+/** Speed of the next shuttle of a drill after so many in a row, m/s. */
+export const pace = (run: number, feed: DrillFeed = SMASHES) => { const { from, by, most } = DRILLS[feed]; return Math.min(most, from + by * Math.floor(run / RISE)) }
 
 type Rec<T extends readonly string[]> = { [K in T[number]]: number }
 export type Body = Rec<typeof BODY>
@@ -52,8 +60,8 @@ export const SAVES = ["", "dive", "legs", "behind"] as const
 export const keyOf = (p: PlayerState, before: number) => p.hold || p.button || before
 /** Whether the near player's last shot was let go on time and from the right place. A raised racket has nothing to time, so only one let go on time counts. */
 export const isClean = (m: MatchState, me: PlayerState) => m.hitter === 0 && m.served < 0.5 && !(me.save > 0) && (m.clean === 0 ? m.guard < 0 : Math.abs(me.grade) <= m.clean && me.err <= 0.45)
-/** Whether the machine is getting ready to smash. The rally is on by then, but nobody has hit anything. */
-export const winding = (p: PlayerState) => p.button === SMASHES && p.stroke > 0 && p.hit < 0.5
+/** Whether the machine is getting ready to smash, or to drive in its drill. The rally is on by then, but nobody has hit anything. */
+export const winding = (p: PlayerState) => (p.button === SMASHES || p.button === FLATS && p.aim_z >= 0) && p.stroke > 0 && p.hit < 0.5
 const cap = (m: MatchState) => m.target > 15 ? 30 : m.target + 4   // the point that ends a game whatever the lead
 /** Whether one more point may end the match. */
 export const atMatchPoint = (m: MatchState) => {
@@ -146,8 +154,8 @@ export class Sim {
     this.e.sim_style(this.ptr, i, s.smash ?? 0, s.net ?? 0, s.backhand ?? 0, s.tempo ?? 0, s.corners ?? 0, s.feints ?? 0, s.hold ?? 0, s.guard ?? 0)
   }
   step(input: number) { this.e.sim_step(this.ptr, input) }
-  /** A step with the machine. `place`, one of `PLACES`, and `speed`, in m/s, are for its smashes. */
-  feed(input: number, kind: number, place = 0, speed = pace(0)) { this.e.sim_feed(this.ptr, input, kind, place, speed) }
+  /** A step with the machine. `place`, one of `PLACES`, and `speed`, in m/s, are for its drills. */
+  feed(input: number, kind: number, place = 0, speed = pace(0, kind === FLATS ? FLATS : SMASHES)) { this.e.sim_feed(this.ptr, input, kind, place, speed) }
   // A match between two people. `two` comes after `init`, before `player` and `racket`.
   two() { this.e.sim_two(this.ptr) }
   versus(near: number, far: number) { this.e.sim_versus(this.ptr, near, far) }
