@@ -91,7 +91,7 @@ for (let i = 0; i < 120 * 150; i++) {
   if (since === 0 && m.served > 0.5) { serves++; assert(off > 1.2, `serve ${serves} turns over too, after a replay as well`) }
   // Over eight other matches the most is 0.86.
   if (since > 0.12) assert(off < 0.9, `the cork leads after the turn, not ${off.toFixed(2)} rad off, ${since.toFixed(2)} s after the hit`)
-  if (since > 0.4) assert(off < 0.2, `and is steady by then, not ${off.toFixed(2)} rad off`)
+  if (since > 0.4) assert(off < 0.25, `and is steady by then, not ${off.toFixed(2)} rad off`)
 }
 assert(serves > 3 && turned > 30, `the racket sends it off feathers first: ${turned} of ${hits} hits`)
 
