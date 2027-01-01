@@ -64,8 +64,8 @@ const USERS = { liner, jumper, clearer }
 if (job) done(games(job.level, job.n, USERS[job.user], job.even, job.from))
 else {
   // Whole matches take the longest: they run on their own threads beside the rest.
-  // What smashing at the lines wins at Ace lies right at its limit, on average over all pairs: 18.05% of 2000 matches, with
-  // the styles and before them. Fewer matches only show luck.
+  // What smashing at the lines wins at Ace lies right at its limit: on 2027-01-01 the user won 361 of these 2000 matches, 18.05%,
+  // with the styles and without them alike. A small change can turn this red. Fewer matches only show luck.
   const SPLIT = 8, aces = Array.from({ length: SPLIT }, (_, i) => ({ user: "liner", level: 2, even: true, ...part(2000, SPLIT, i) }))
   const matches = pool(import.meta.url, [...[["liner", 1, 120], ["jumper", 1, 240], ["jumper", 2, 240], ["clearer", 1, 30]].map(([user, level, n]) => ({ user, level, n })), ...aces])
   const back = LEVELS.map((name, level) => {
