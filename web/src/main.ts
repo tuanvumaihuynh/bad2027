@@ -277,8 +277,8 @@ addEventListener("blur", rest)
 // ---- Fingers ----
 const pads = new Pads(input.thumbs)
 for (const b of $$("[data-act]")) b.onclick = () => act(b.dataset.act as Action)
-// A tap anywhere goes on to the serve, and is not also a click on the pause button that then comes up.
-addEventListener("touchend", e => { if (walkOn.on) { if (e.cancelable) e.preventDefault(); walkOn.end() } }, { passive: false })
+// A tap anywhere goes on to the serve, and is not also a click on the pause button that then comes up. The tap that began the walk-on is used up already.
+addEventListener("touchend", e => { if (walkOn.on && !e.defaultPrevented) { if (e.cancelable) e.preventDefault(); walkOn.end() } }, { passive: false })
 $("#full").hidden = !device.fills; $("#full").onclick = () => void device.fill()
 // A phone lets sound start only as a finger comes up, and stops it while another app is in front.
 addEventListener("touchend", () => sound.start(), { capture: true, passive: true })

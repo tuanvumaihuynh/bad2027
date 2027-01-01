@@ -58,7 +58,8 @@ async function tour(w, h, touch) {
   if (touch) {
     // A replay that starts by itself, and a thumb that is still in the middle of the point.
     await run("game.play.tape.latest")
-    const [on, off] = await ev(() => { const { play } = game, { tape } = play, tap = () => { for (const k of ["play", "close"]) document.querySelector(`[data-replay=${k}]`).click(); return tape.playing && !tape.paused }; play.watch(tape.latest, false, false); const on = tap(); tape.show(41); return [on, tap()] })
+    const [on, off] = await ev(() => { const { play } = game, { tape } = play, tap = () => { for (const k of ["play", "close"]) document.querySelector(`[data-replay=${k}]`).click(); return tape.playing && !tape.paused }; play.watch(tape.latest, false, false); const down = () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
+      down(); tape.show(60); const on = tap(); down(); return [on, tap()] })
     if (!on || off) wrong.push(`${w}x${h}: a replay that starts by itself ${on ? "cannot be closed" : "is stopped by a thumb that still plays"}`)
   }
   await run("game.menu.screen === 'result'"); await see("result"); await press("[data-res-action=clips]"); await see("highlights")
