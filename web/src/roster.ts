@@ -54,10 +54,10 @@ export const STYLES: Partial<Record<PlayerId, Style>> = {
   axelson: { smash: 0.8, guard: 0.1 },
   gaade: { hold: 1, smash: -0.3 },
   momoto: { corners: 0.6, net: 0.15, guard: 0.5 },
-  zia: { smash: 0.7, backhand: 0.7, net: -0.15 },
+  zia: { smash: 0.7, backhand: 0.7, tempo: 0.2, net: -0.1 },
   yin: { feints: 0.7, smash: -0.3 },
   yong: { smash: -0.7, tempo: -1, guard: 0.4 },
-  shinda: { tempo: 0.7, net: 0.15, smash: -0.5 },
+  shinda: { tempo: 0.7, smash: -0.6 },
   mixy: { feints: 0.8, net: 0.3, smash: -0.5 },
   minh: { corners: 0.5, net: 0.1, guard: 0.2 },
 }
