@@ -906,7 +906,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else if st == DRIVE {
         flat_shot(p, (1.0 + 0.09 * p.power) * (22.0 + 6.0 * q + 7.0 * load) + 5.6 * borrowed * q, dist, net, safe + 0.05)
     } else if st == CLEAR {
-        shuttle.roofed(p.cy, 0.64 - 0.34 * swift(az, hop, free) - 0.24 * std.f64.min(0.0, az) + rushed * 0.2, dist, net, 0.3, ROOF)
+        shuttle.roofed(p.cy, 0.67 - 0.37 * swift(az, hop, free) - 0.24 * std.f64.min(0.0, az) + rushed * 0.2, dist, net, 0.3, ROOF)
     } else if st == LIFT {
         shuttle.roofed(p.cy, 0.98 - 0.14 * az + (if free { rushed * 0.1 } else { 0.0 }), dist, net, 0.3, ROOF)
     } else if st == DROP {
