@@ -4,10 +4,12 @@
 import * as THREE from "three"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { buildHead, meshHead } from "./heads"
+import { loadBase } from "./heads/moulded/base"
 import { PLAYERS, PLAYER_IDS, type PlayerId } from "./roster"
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d)
 const one = q.get("id")?.split(",") as PlayerId[] | undefined, still = q.get("still") === "1", named = q.get("names") !== "0"
+await loadBase()
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
 r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.setScissorTest(true)
 r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05

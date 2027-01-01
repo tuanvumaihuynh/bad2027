@@ -31,7 +31,7 @@ const MOVE = /* glsl */`
   transformed.z -= smoothstep(1.4, .0, abs(rest.y + 36.)) * step(.01, abs(fx.x)) * min(gape, 2.) * .0006;
 `
 
-function wire(mat: THREE.MeshStandardMaterial, f: Face, l: Live, name: string, own: Record<string, THREE.IUniform>, head: string, color: string, extra: [string, string][] = [], move = MOVE) {
+export function wire(mat: THREE.MeshStandardMaterial, f: Face, l: Live, name: string, own: Record<string, THREE.IUniform>, head: string, color: string, extra: [string, string][] = [], move = MOVE) {
   const uniforms: Record<string, THREE.IUniform> = {
     uEye: { value: new THREE.Vector4(f.eyeX, f.eyeW, f.slant, f.crease) }, uLid: { value: new THREE.Vector3(f.lidUp, f.lidLo, f.lash) },
     uLip: { value: new THREE.Vector4(f.mouthW, f.upH, f.loH, f.smile) }, uGape: { value: f.gape }, uShut: l.lid, uGrit: l.grit, uGaze: l.gaze, uSway: l.sway, ...own,
@@ -46,7 +46,7 @@ function wire(mat: THREE.MeshStandardMaterial, f: Face, l: Live, name: string, o
   mat.customProgramCacheKey = () => "head-" + name
   return mat
 }
-const col = (h: string) => ({ value: new THREE.Color(h) })
+export const col = (h: string) => ({ value: new THREE.Color(h) })
 
 export function skinMaterial(f: Face, hair: string, fade: number, buzz: number, l: Live): THREE.Material {
   // Both sides are drawn: from the side one looks past the eyeball at the skin's inside.

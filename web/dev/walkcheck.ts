@@ -7,8 +7,10 @@ import { Athlete } from "../src/athlete"
 import { PLAYER_IDS, type PlayerId } from "../src/roster"
 import { SWEET } from "../src/racket"
 import { GAITS, LONG, STANCE, walk, walker } from "../src/walkon"
+import { loadBase } from "../src/heads/moulded/base"
 ;(globalThis as any).self = globalThis
 let dice = 1; Math.random = () => (dice = dice * 16807 % 2147483647) / 2147483647   // every run is the same
+await loadBase(new Response(Bun.file(new URL("../public/models/head.bin", import.meta.url))))
 const gltf = await new GLTFLoader().parseAsync(await Bun.file(new URL("../public/models/athlete.glb", import.meta.url)).arrayBuffer(), "")
 const ids = (process.argv.length > 2 ? process.argv.slice(2) : PLAYER_IDS) as PlayerId[], deg = 180 / Math.PI, V = THREE.Vector3
 const BONES = ["thighL", "shinL", "footL", "thighR", "shinR", "footR", "shoulderR", "upper_armR", "forearmR", "handR", "upper_armL", "forearmL", "handL", "head"], ARMS = BONES.slice(6)

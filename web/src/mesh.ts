@@ -11,8 +11,9 @@ interface Edge { at: Field, hem?: number, tuck?: number }
 interface Piece { part: number, field: Field, min: P, max: P, cell: number, mirror?: boolean, edges?: Edge[] }
 
 // Lengths are metres on a figure 1.84 m tall; the rest are factors of girth, but for
-// `neck`, the half width of the head's own neck.
-export interface Build { legs: number, arms: number, shoulders: number, chest: number, waist: number, seat: number, arm: number, leg: number, neck: number, bust: number }
+// `neck`, the half width of the head's own neck. `cut` ends the skin under the collar,
+// where a moulded head brings its own.
+export interface Build { legs: number, arms: number, shoulders: number, chest: number, waist: number, seat: number, arm: number, leg: number, neck: number, bust: number, cut?: boolean }
 // `sleeve` is where the sleeve ends along the arm; below 0.2 there is none. A
 // `dress` joins the skirt to the shirt. Below 0.8, `wide` makes the shorts tights.
 export interface Cut { sleeve: number, polo: boolean, hem: number, shorts: number, wide: number, skirt: number, dress: boolean, sock: number, chain: number }
@@ -107,7 +108,11 @@ const SHOE = (() => {
 })()
 
 // Heights around the neck are measured from a plane that slopes down to the front.
-const ring = (x: number, z: number) => Math.hypot(x, z + 0.028), level = (y: number, z: number) => y + (z + 0.03) * 0.34
+export const level = (y: number, z: number) => y + (z + 0.03) * 0.34
+const ring = (x: number, z: number) => Math.hypot(x, z + 0.028)
+// Just under a round collar the skin of a moulded head takes over, at MEET. Each skin
+// ends a little way past it, sunk under the other one.
+export const MEET = 1.489, sunk = (high: number) => 0.007 * smooth(MEET + 0.002, MEET + 0.011, high)
 // How far a point lies inside the neck opening, which a V deepens at the front.
 function opening(v: number): Field {
   const foot = 1.487 - v
@@ -121,7 +126,7 @@ function opening(v: number): Field {
 // Where a shirt without sleeves ends: the armhole narrows towards the top of the shoulder.
 const armhole = (y: number) => 0.163 + 0.03 * smooth(1.40, 1.30, y) + Math.max(0, 1.27 - y)
 
-interface Figure { pieces: Piece[], skin: Field, shirt: Field }
+interface Figure { pieces: Piece[], skin: Field, hollow: Field, shirt: Field }
 function figure({ build: b, cut, v, bands }: Shape): Figure {
   const A = b.arm, L = b.leg, bare = cut.sleeve < 0.2, woman = b.bust > 0, tone = woman ? 0.6 : 1, slim = woman ? 0.90 : 1
   // The wrist changes less from one person to the next than the upper arm.
@@ -157,6 +162,8 @@ function figure({ build: b, cut, v, bands }: Shape): Figure {
     if (a > 0.03) d = blend(d, arm(a, y, z), 0.050)
     return y > 1.34 ? blend(d, neck(x, y, z), 0.036) : d
   }
+  // The pit between the collar bones, which the throat of a moulded head runs into.
+  const hollow: Field = (x, y, z) => skin(x, y, z) + (z > -0.01 && y > 1.35 ? 0.009 * smooth(-0.01, 0.04, z) * bell(x, 0.070) * bell(y - 1.480, 0.045) : 0)
   // The shirt hangs from the chest and the blades instead of following the waist in.
   const dress = cut.dress, hang = woman ? 0.55 : 0.8, wl = w + (c - w) * hang * 0.6
   const cloth = limb("y", [...(dress ? [[cut.skirt - 0.03, 0, 0, 0.226 * s, 0.190 * s], [0.80, 0, -0.004, 0.203 * s, 0.165 * s], [0.90, 0, -0.004, 0.186 * s, 0.147 * s], [0.98, 0, -0.002, 0.168 * s, 0.128 * s]]
@@ -190,7 +197,7 @@ function figure({ build: b, cut, v, bands }: Shape): Figure {
   const skirtHem = (x: number) => cut.skirt + (dress ? 0.024 * smooth(0.19, 0.07, Math.abs(x)) : 0)
   const pieces: Piece[] = [
     // Skin well under the cloth is never seen, and could only push through it.
-    { part: PART.SKIN, field: skin, min: [-0.30, 1.29, -0.17], max: [0.30, 1.62, 0.10], cell: 0.0100, edges: [{ at: (x, y, z) => Math.max(open(x, y, z) + 0.055, (Math.abs(x) - (bare ? armhole(y) : cut.sleeve)) + 0.05) }] },
+    { part: PART.SKIN, field: b.cut ? (x, y, z) => hollow(x, y, z) + sunk(level(y, z)) : skin, min: [-0.30, 1.29, -0.17], max: [0.30, b.cut ? 1.55 : 1.62, 0.10], cell: 0.0100, edges: [...(b.cut ? [{ at: (_: number, y: number, z: number) => MEET + 0.011 - level(y, z) }] : []), { at: (x, y, z) => Math.max(open(x, y, z) + 0.055, (Math.abs(x) - (bare ? armhole(y) : cut.sleeve)) + 0.05) }] },
     { part: PART.SKIN, field: arm, min: [Math.max(0.28, bare ? 0 : cut.sleeve - 0.08), 1.36, -0.14], max: [0.726, 1.51, 0.01], cell: 0.0100, mirror: true },
     { part: PART.SKIN, field: hand(arm, slim), min: [0.712, 1.34, -0.135], max: [0.985, 1.47, 0.045], cell: 0.0042, mirror: true },
     { part: PART.SKIN, field: leg, min: [0.01, 0.03, -0.11], max: [0.20, cut.shorts + 0.10, 0.11], cell: 0.0105, mirror: true },
@@ -210,7 +217,7 @@ function figure({ build: b, cut, v, bands }: Shape): Figure {
     const field: Field = (x, y, z) => { const at = place(x, y); return on(x * side, y, z) - d.thick * (0.75 + 0.25 * smooth(0, 0.006, Math.min(at - d.from, d.to - at))) }
     pieces.push({ part: PART.BAND + i, field, min: side > 0 ? lo : [-hi[0], lo[1], lo[2]], max: side > 0 ? hi : [-lo[0], hi[1], hi[2]], cell: Math.min(0.0080, (d.to - d.from) / 3), edges: [{ at: (x, y) => place(x, y) - d.from, hem, tuck }, { at: (x, y) => d.to - place(x, y), hem, tuck }] })
   })
-  return { pieces, skin, shirt }
+  return { pieces, skin, hollow, shirt }
 }
 
 export interface Made { pos: number[], nor: number[], part: number[], index: number[] }
@@ -385,6 +392,9 @@ function chain(on: Field, thick: number, out: Made) {
   for (const p of path) for (let k = 0; k < 8; k++) { const d = thick + 0.003 - on(...p), l = Math.hypot(p[0], p[2] + 0.028); if (d <= 0) break; p[0] += p[0] / l * d * 0.7; p[1] += d * 0.7; p[2] += (p[2] + 0.028) / l * d * 0.7 }
   sheet(out, PART.CHAIN, 7, cols, true, (i, j) => { const a = -i / 6 * Math.PI * 2, [x, y, z] = path[j], l = Math.hypot(x, z + 0.028), o = Math.cos(a) * thick; return [x * (1 + o / l), y + Math.sin(a) * thick, (z + 0.028) * (1 + o / l) - 0.028] })
 }
+
+// The skin under a moulded head, as a distance from it.
+export const skinOf = (of: Shape): Field => figure(of).hollow
 
 const cache = new Map<string, Made>()
 export function shape(of: Shape): Made {

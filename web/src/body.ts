@@ -3,7 +3,7 @@
 // `Warp` then moves it, together with the bones, to the player's own proportions,
 // so paint positions never change.
 import * as THREE from "three"
-import { clamp, FINGERS, PART, shape, smooth, type Build, type Shape } from "./mesh"
+import { clamp, FINGERS, level, MEET, PART, shape, smooth, type Build, type Shape } from "./mesh"
 
 // Moves rest positions to the player's proportions. Legs gain length from the
 // trunk, so the head stays where it is.
@@ -162,9 +162,16 @@ function handWeights(x: number, y: number, z: number, S: string): Weights {
   return r
 }
 
+// How much of the skin under a moulded head goes with the neck at a height, as `level` has it,
+// and how much with the head. It bends between the collar, which lies still on the chest, and the jaw.
+export function nod(high: number): [number, number] {
+  const head = smooth(MEET + 0.050, MEET + 0.090, high)
+  return [smooth(MEET + 0.018, MEET + 0.052, high) * (1 - head), head]
+}
+
 // Bone weights by place on the T-pose. Skin and cloth that lie together share them, so
 // they also move together.
-function weights(x: number, y: number, z: number, part: number, woman: boolean, collared: boolean): Weights {
+function weights(x: number, y: number, z: number, part: number, woman: boolean, collared: boolean, cut: boolean): Weights {
   const S = x > 0 ? "L" : "R", ax = Math.abs(x), r: Weights = []
   if (part === PART.SHOE || part === PART.SOLE) { const toe = smooth(0.06, 0.13, z); return [["foot" + S, 1 - toe], ["toe" + S, toe]] }
   if (part !== PART.SHORTS && y > 1.2 && ax > 0.30) {
@@ -181,14 +188,18 @@ function weights(x: number, y: number, z: number, part: number, woman: boolean, 
   // The arm takes over along a slanted line, from the top of the shoulder into the armpit.
   const out = ax - 0.192 + Math.min(0, y - 1.41) * 0.9, arm = smooth(-0.065, 0.030, out), trunk = 1 - arm
   if (arm) { const swing = arm * smooth(-0.010, 0.060, out); r.push(["upper_arm~" + S, arm - swing]); if (part === PART.SHIRT) along(ax, SLEEVE, SLEEVE_AT, swing, S, r); else along(ax, ARM.slice(1, 6), ARM_AT.slice(1, 5), swing, S, r) }
-  const collar = smooth(0.05, 0.17, ax) * smooth(1.28, 1.44, y) * 0.75 * trunk, core = trunk - collar
+  // Skin that a moulded head's neck runs into stays on the chest with the cloth and the chain;
+  // further out it rises with the shoulder as the cloth over it does.
+  const nape = cut && part === PART.SKIN, [neck, head] = nape ? nod(level(y, z)) : [0, 0]
+  const collar = smooth(0.05, 0.17, ax) * (nape ? smooth(0.095, 0.125, Math.hypot(x, z + 0.03)) : 1) * smooth(1.28, 1.44, y) * 0.75 * trunk, core = (trunk - collar) * (1 - neck - head)
   // Cloth stays on the shoulders while the neck turns inside it; a chain goes with the
   // skin, unless a collar holds it.
-  const column = part === PART.SKIN || part === PART.CHAIN && !collared ? smooth(0.092, 0.056, Math.hypot(x, z + 0.028) - Math.max(0, y - 1.46) * 0.3) : 0, high = y - Math.max(0, y - 1.32) * 0.7 * (1 - column)
+  const column = !cut && (part === PART.SKIN || part === PART.CHAIN && !collared) ? smooth(0.092, 0.056, Math.hypot(x, z + 0.028) - Math.max(0, y - 1.46) * 0.3) : 0, high = y - Math.max(0, y - 1.32) * 0.7 * (1 - column)
   // From the lower edge of the modelled head's neck upwards, the skin turns with the head.
   // The neck begins only just below its joint: chest that followed it would swing out
   // over the collar when the head tips back.
   const edge = woman ? 1.499 : 1.516, steps = [[0.93, 1.05], [1.05, 1.18], [1.18, 1.32], [edge - 0.090, edge - 0.040], [edge - 0.040, edge]], names = ["hips", "spine001", "spine002", "spine003", "neck", "head"]
+  if (nape) r.push(["neck", neck], ["head", head])
   r.push(["shoulder" + S, collar])
   for (let i = 0; i < names.length; i++) {
     const rise = i ? smooth(steps[i - 1][0], steps[i - 1][1], high) : 1, fall = i < steps.length ? 1 - smooth(steps[i][0], steps[i][1], high) : 1
@@ -213,7 +224,7 @@ export function buildBody(model: THREE.Object3D, of: Shape, warp: Warp, rests: M
   const bone = new Map(rig.bones.map((b, i) => [b.name.replace("DEF-", ""), i]))
   for (let i = 0; i < part.length; i++) {
     const x = pos[i * 3], y = pos[i * 3 + 1]
-    const w = four(weights(x, y, pos[i * 3 + 2], part[i], of.build.bust > 0, polo))
+    const w = four(weights(x, y, pos[i * 3 + 2], part[i], of.build.bust > 0, polo, !!of.build.cut))
     for (let k = 0; k < 4; k++) { si.push(w[k] ? bone.get(w[k][0])! : 0); sw.push(w[k] ? w[k][1] : 0) }
     loose.push(part[i] === PART.SHIRT ? dress ? smooth(1.0, skirt, y) * 1.2 : Math.max(smooth(hem + 0.35, hem + 0.05, y), sleeve < 0.2 ? 0 : smooth(sleeve - 0.105, sleeve, Math.abs(x)) * 0.35)
       : part[i] === PART.SHORTS ? smooth(shorts + 0.21, shorts, y) * (wide < 0.8 ? 0 : skirt ? 0.2 : 0.8) : part[i] === PART.SKIRT ? smooth(0.94, skirt, y) * 1.5 : 0)

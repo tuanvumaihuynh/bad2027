@@ -178,6 +178,7 @@ bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint sp
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
 bun dev/handcheck.ts               # fails if a player goes through their own racket while waiting, cheering or walking on
+bun dev/neckcheck.ts               # fails if the neck of Chiharu Shinda's head and that of her body show as two
 bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor, a joint snaps or shakes, or the free arm goes through the strings
 bun dev/savecheck.ts               # fails if a dive or another save misses, or puts the body, clothes or racket through the floor, the net or the trunk
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
@@ -256,6 +257,12 @@ It has no connection with, or approval from, any athlete, brand or federation.
 ## Credits
 
 The skeleton comes from Quaternius's Universal Animation Library (CC0).
+
+Chiharu Shinda's head, and only hers, is bent from the base mesh and shape targets of
+[MakeHuman](https://github.com/makehumancommunity/makehuman), made by the MakeHuman team,
+copyright Data Collection AB, and released as CC0 in September 2020
+([licence](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), section C; commit a8bc2d5, taken on 1 January 2027).
+None of its program code, which is under the AGPL, is used.
 
 The squeaks of the shoes are cut from recordings on Freesound, all CC0:
 [sneaker squeak rubber](https://freesound.org/s/88502/) and [sneaker_skid](https://freesound.org/s/68247/) by shakaharu,

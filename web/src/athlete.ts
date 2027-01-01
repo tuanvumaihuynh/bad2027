@@ -8,12 +8,13 @@ import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
 import { gripsFor, type Grip } from "./grip"
 import { dress } from "./kit"
-import { OUTFITS, plain, type Kit } from "./outfits"
+import { OUTFITS, plain, seat, type Kit } from "./outfits"
 import { makeRacket, SWEET } from "./racket"
 import { HELD, SCALE } from "./shuttle"
 import { PLAYERS, type PlayerId, type RacketId } from "./roster"
 
 const V = THREE.Vector3, Q = THREE.Quaternion
+const ONE = new THREE.Vector3(1, 1, 1)
 type Vec = THREE.Vector3
 type Quat = THREE.Quaternion
 const X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1)
@@ -313,10 +314,9 @@ export class Athlete {
       dressed.skin.set(this.bust.skin)
       this.bust.group.position.copy(hj.restPos).negate()
       dressed.head.add(this.bust.group)
-      // Heads vary less than bodies do, and are a little larger than life so a face
-      // still reads from the far court. A left-hander's face is not mirrored.
-      const k = info!.sex === "m" ? 1.12 * (1 + 1 / this.size) / 2 : 1.09 / this.size
-      this.bust.group.position.y -= info!.sex === "m" ? 0.036 : 0.046
+      // A left-hander's face is not mirrored.
+      const { k, drop } = seat(this.id)
+      this.bust.group.position.y -= drop
       dressed.head.scale.set(k * this.hand, k, k)
     }
     this.root.add(this.racket)
@@ -409,6 +409,9 @@ export class Athlete {
     this.falls.length = 0
   }
 
+  private m1 = new THREE.Matrix4(); private m2 = new THREE.Matrix4(); private m3 = new THREE.Matrix4(); private m4 = new THREE.Matrix4()
+  /** How a bone has moved since rest. */
+  private since(name: string, out: THREE.Matrix4) { const j = this.g(name); return out.compose(j.p, j.q, ONE).multiply(this.m4.compose(j.restPos, j.rest, ONE).invert()) }
   private t1 = new V(); private t2 = new V(); private t3 = new V(); private t4 = new V(); private t5 = new V()
   private q3 = new Q(); private q4 = new Q()
 
@@ -700,7 +703,9 @@ export class Athlete {
     this.look.lerp(eye, 1 - Math.exp(-16 * dt))
     const neck = this.g("neck"); neck.p.copy(neck.len).applyQuaternion(neck.parent!.q).add(neck.parent!.p)
     const to = new V().subVectors(this.look, neck.p).normalize()
-    const cy = -pose.chest - pose.turn, from = this.gaze.yaw - cy, yaw = clamp(from + wrap(Math.atan2(to.x, to.z) / rad - cy - from), -72, 72) + cy, pitch = clamp(-Math.asin(clamp(to.y, -1, 1)) / rad, -48, 38)
+    const cy = -pose.chest - pose.turn, from = this.gaze.yaw - cy, yaw = clamp(from + wrap(Math.atan2(to.x, to.z) / rad - cy - from), -72, 72) + cy
+    // A head with a neck of its own cannot tip back as far when it is turned.
+    const least = this.bust?.neck ? -48 + 24 * ((yaw - cy) / 72) ** 2 : -48, pitch = clamp(-Math.asin(clamp(to.y, -1, 1)) / rad, least, 38)
     const g = this.gaze, turn = (a: number, b: number) => a + clamp((b - a) * (1 - Math.exp(-14 * dt)), -620 * dt, 620 * dt)
     g.yaw = turn(g.yaw, yaw); g.pitch = turn(g.pitch, pitch)
     const headQ = new Q().setFromAxisAngle(Y, g.yaw * rad).multiply(new Q().setFromAxisAngle(X, g.pitch * rad))
@@ -708,6 +713,7 @@ export class Athlete {
     const h = this.put("head", new Q().copy(headQ).multiply(this.g("head").rest))
     this.head.copy(h.p)
     if (this.bust) {
+      this.bust.neck?.bend(this.since("head", this.m1), this.since("neck", this.m2), this.since("spine003", this.m3))
       // Hair is dragged by the head's acceleration, felt in the head's own frame.
       const v = this.t1.copy(this.root.position).multiplyScalar(s).setY(this.root.position.y / this.size)
       v.x *= this.hand; v.add(h.p)

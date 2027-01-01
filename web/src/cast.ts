@@ -4,6 +4,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { Athlete } from "./athlete"
+import { loadBase } from "./heads/moulded/base"
 import { shapeOf } from "./kit"
 import { stock, type Made } from "./mesh"
 import { OUTFITS } from "./outfits"
@@ -20,7 +21,7 @@ export class Cast {
   /** Called once for each player, as soon as they can be drawn without a stutter. */
   painted = (_: Athlete) => { /* nobody waits */ }
   private constructor(private model: THREE.Object3D, private stage: Stage) {}
-  static async load(stage: Stage): Promise<Cast> { return new Cast((await new GLTFLoader().loadAsync("/models/athlete.glb")).scene, stage) }
+  static async load(stage: Stage): Promise<Cast> { const [body] = await Promise.all([new GLTFLoader().loadAsync("/models/athlete.glb"), loadBase()]); return new Cast(body.scene, stage) }
 
   private mesh(id: PlayerId): Promise<void> {
     let p = this.meshed.get(id)

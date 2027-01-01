@@ -2671,6 +2671,11 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
 
 /* ---- As low as a phone on its side ---- */
 @media (max-height: 520px) {
+  /* On a low picture it would turn the face behind it grey. */
+  .select-screen::before {
+    height: 64px;
+  }
+
   .screen {
     --pad-x: 14px;
     --pad-y: 8px;

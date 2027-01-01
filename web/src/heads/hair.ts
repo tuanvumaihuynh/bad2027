@@ -4,13 +4,13 @@ import * as THREE from "three"
 import type { Clumps, Hair } from "./data"
 import { Build, MID, RAD, clamp, curve, mix, smooth, type Loft, type V3 } from "./sculpt"
 
-const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
-const flat = (d: V3, n: V3): V3 => add(d, n, -dot(d, n))
+export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
+export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+export const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+export const flat = (d: V3, n: V3): V3 => add(d, n, -dot(d, n))
 const FINE = 2
-const random = (seed: number) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+export const random = (seed: number) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 
 // How far a point is over the hairline, in millimetres.
 export function hairline(h: Hair) {
@@ -144,6 +144,17 @@ export function onFace(l: Loft, x: number, y: number): V3 {
   return o
 }
 
+// A ring in one colour: a hair tie or an earring.
+export function ring(b: Build, paint: number[], at: V3, axis: V3, r: number, thick: number, c: THREE.Color) {
+  const first = b.count, from = b.index.length, n = 16, m = 6, z = unit(axis), u = unit(cross(Math.abs(z[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0], z)), v = cross(z, u)
+  for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) {
+    const q = i / n * Math.PI * 2, k = j / m * Math.PI * 2, d = add([u[0] * Math.cos(q), u[1] * Math.cos(q), u[2] * Math.cos(q)], v, Math.sin(q))
+    b.put(add(add(at, d, r + thick * Math.cos(k)), z, thick * Math.sin(k)), [0, 0, 0], [0, 0, 0, 1]); paint.push(c.r, c.g, c.b)
+  }
+  b.grid(first, n, m + 1, true)
+  b.shade(from, first)
+}
+
 const GOLD = new THREE.Color("#e8b84a")
 // Headbands, hair ties and earrings, coloured per vertex; null when there are none.
 export function clothGeometry(l: Loft, h: Hair): THREE.BufferGeometry | null {
@@ -160,15 +171,6 @@ export function clothGeometry(l: Loft, h: Hair): THREE.BufferGeometry | null {
     b.grid(0, n, rim.length, true)
     b.shade(0, 0)
   }
-  const ring = (at: V3, axis: V3, r: number, thick: number, c: THREE.Color) => {
-    const first = b.count, from = b.index.length, n = 16, m = 6, z = unit(axis), u = unit(cross(Math.abs(z[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0], z)), v = cross(z, u)
-    for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) {
-      const q = i / n * Math.PI * 2, k = j / m * Math.PI * 2, d = add([u[0] * Math.cos(q), u[1] * Math.cos(q), u[2] * Math.cos(q)], v, Math.sin(q))
-      b.put(add(add(at, d, r + thick * Math.cos(k)), z, thick * Math.sin(k)), [0, 0, 0], [0, 0, 0, 1]); tint(c)
-    }
-    b.grid(first, n, m + 1, true)
-    b.shade(from, first)
-  }
   // The loose ends of a tied headband, two ribbons that swing.
   if (h.band && h.knot) for (const s of [1, -1]) {
     const first = b.count, from = b.index.length, len = s > 0 ? 100 : 122, main = new THREE.Color(h.band.tails ?? h.band.color), mark = new THREE.Color(h.band.color)
@@ -180,8 +182,8 @@ export function clothGeometry(l: Loft, h: Hair): THREE.BufferGeometry | null {
     b.grid(first, 3, 9, false)
     b.shade(from, first)
   }
-  if (h.tie) ring(h.tie.at, h.tie.axis, h.tie.r, h.tie.thick, new THREE.Color(h.tie.color))
-  if (h.studs) for (const k of [1, -1]) { const p: V3 = [0, 0, 0]; l.bare(94 * RAD, 2, p); ring([k * (p[0] + 4 + 6 * Math.sin(l.f.earOut * RAD)), l.level(10) - 27 * l.f.ear, p[2] + 7], h.studs === "hoop" ? [1, 0, 0] : [0, 0, 1], h.studs === "hoop" ? 3.6 : 1.2, h.studs === "hoop" ? 0.8 : 1.2, GOLD) }
+  if (h.tie) ring(b, paint, h.tie.at, h.tie.axis, h.tie.r, h.tie.thick, new THREE.Color(h.tie.color))
+  if (h.studs) for (const k of [1, -1]) { const p: V3 = [0, 0, 0]; l.bare(94 * RAD, 2, p); ring(b, paint, [k * (p[0] + 4 + 6 * Math.sin(l.f.earOut * RAD)), l.level(10) - 27 * l.f.ear, p[2] + 7], h.studs === "hoop" ? [1, 0, 0] : [0, 0, 1], h.studs === "hoop" ? 3.6 : 1.2, h.studs === "hoop" ? 0.8 : 1.2, GOLD) }
   if (!b.count) return null
   const g = b.geometry()
   g.setAttribute("color", new THREE.Float32BufferAttribute(paint, 3))
