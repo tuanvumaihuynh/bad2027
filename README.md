@@ -112,13 +112,13 @@ starts at the pace of an ordinary smash and gives itself away as early as a riva
 Every return that lands in is a save. Every third save in a row makes it faster, up to 259 km/h, and a miss
 ends the run.
 
-The bar at each player's feet is breath, the stamina for the rally. Smashes, jumps and sprints use it up fast. It comes
-back fast too: a high clear or lift gives time for that, and after a point it is nearly full. The thin bar under it is
-the strength for the match. Every stroke and every metre takes a little, and a point's rest brings back about a
-hundredth: a match to 11 ends with about three quarters and one to 21 with half. When it gets low, breath comes back more slowly and
-no longer fills up. Tired players run slower, hit softer and miss more, the computer too. The Stamina rating counts for both bars,
-and a light player pays a little less. The better the computer plays, the sooner it expects nothing but smashes, or smashes at
-the lines: one at the body, a drop or a clear then catches it.
+The green bar at each player's feet is their stamina for the match. Every stroke and every metre takes some, smashes and
+jumps the most. A third of that is gone for the match. Of the rest the bar gets a part back in one step when a point
+ends, and time brings back nothing, so waiting to serve gains nothing. A usual match to 11 ends with some 60% left and
+one to 21 with a good third. Above half it hardly matters. Below a quarter a player, the computer too, clearly runs
+slower, hits softer and misses more. The Stamina rating makes it last, a light player pays a little less, and the harder
+one can smash, the more a smash costs. The better the computer plays, the sooner it expects nothing but smashes, or
+smashes at the lines: one at the body, a drop or a clear then catches it.
 
 To play a friend, choose **Play a friend**, pick a player and send the link. The match starts
 when both are ready. Nobody needs an account; a name is asked for and may stay empty. It has no pause and no replays, because neither
