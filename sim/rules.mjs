@@ -1,12 +1,12 @@
 // Asserts the rules through the built wasm: keys, stamina, and the same treatment at both ends.
 import assert from "node:assert/strict"
 import { actionOf, APART, BITS } from "../web/src/actions.ts"
-import { atMatchPoint, BREAK, dip, isClean, keyOf, LONG, onTarget, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
+import { atMatchPoint, BREAK, dip, brim, isClean, keyOf, onTarget, SKILL, STROKES, PHASE, Sim } from "../web/src/sim.ts"
 import { Lesson } from "../web/src/lesson.ts"
 import { readFile } from "node:fs/promises"
 import { sim, m, p, o, setP, setM, setS } from "./match.mjs"
 import { usual } from "./usual.mjs"
-const FLOOR = .45, CLEAR = 3, SMASH = 5, DRIVE = 6, LIFT = 8, KILL = 10
+const CLEAR = 3, SMASH = 5, DRIVE = 6, LIFT = 8, KILL = 10
 const init = (seed = 5, level = 1) => sim.init({ seed, level, style: 0, target: 11, need: 1 })
 const near = (a, b, what, eps = 1e-9) => assert(Math.abs(a - b) < eps, `${what}: ${a} against ${b}`)
 const done = name => console.log("ok", name)
@@ -170,29 +170,28 @@ done("J K L in the back court, at the net, against a smash and on serve")
 
 // ---- Stamina ----
 // Player `i` meets the shuttle on the next step. Both ends get the same shot, turned round.
-function strike(i, { n = 2, stam = 1, cap = 1, seed = 5, stroke = SMASH, stamina = 5, level = 1, charge = 1 } = {}) {
+function strike(i, { n = 2, stam = 1, tank = 1, seed = 5, stroke = SMASH, stamina = 5, level = 1, charge = 1 } = {}) {
   init(seed, level)
   const sd = i ? -1 : 1, low = stroke === DRIVE || stroke === LIFT
   const c = { cx: 0, cy: low ? 1.2 : 2.5, cz: sd*(stroke === KILL ? 1 : 4) }
   setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: n - 1, last_stroke: CLEAR, timer: 0 })
   setS({ x: c.cx, y: c.cy, z: c.cz, vx: 0, vy: 0, vz: 0 })
-  setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge, stam, cap, stamina })
+  setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge, stam, tank, stamina })
   sim.step(stroke === SMASH ? BITS.up : 0)   // the computer goes in with a smash from here, so the user does too
   const a = sim.players[i]
   assert.equal(m.hitter, i, "the shot was played")
   assert.equal(m.rally, n)
-  return { cost: stam - a.stam, cap: a.cap, speed: m.last_speed, x: m.land_x, z: m.land_z*sd }
+  return { cost: stam - a.stam, wear: tank - a.tank, speed: m.last_speed, x: m.land_x, z: m.land_z*sd }
 }
-for (const i of [0, 1]) for (const stamina of [5, 9]) {
-  const c = Array.from({ length: 31 }, (_, n) => n < 2 ? null : strike(i, { n, stamina }))
-  for (let n = 2; n < LONG; n++) { near(c[n].cost, c[2].cost, `cost of shot ${n}`); assert.equal(c[n].cap, 1, `ceiling at shot ${n}`) }
-  for (let n = LONG; n <= 23; n++) { assert(c[n].cost > c[n-1].cost + 1e-3, `shot ${n} must cost more than ${n-1}`); assert(c[n].cap < c[n-1].cap, `shot ${n} must lower the ceiling more`) }
-  for (let n = 24; n < 31; n++) near(c[n].cost, c[23].cost, "the climb ends")
-  assert(strike(i, { n: 20, stamina: 9 }).cost < strike(i, { n: 20, stamina: 5 }).cost, "staying power helps")
-  assert.equal(strike(i, { n: 30, cap: FLOOR, stam: FLOOR }).cap, FLOOR)
-  assert.equal(strike(i, { n: 30, cap: FLOOR + .001, stam: .4 }).cap, FLOOR)
+for (const i of [0, 1]) {
+  const c = Object.fromEntries([CLEAR, SMASH, DRIVE, KILL, LIFT].map(stroke => [stroke, strike(i, { stroke })]))
+  assert(c[SMASH].cost > 3*c[CLEAR].cost && c[CLEAR].cost > c[LIFT].cost, "a smash costs the most breath")
+  for (const r of Object.values(c)) assert(r.wear > 0 && r.wear < .1*r.cost, "every stroke takes a little of the tank")
+  near(strike(i, { n: 30 }).cost, c[SMASH].cost, "the length of the rally does not change it")
+  const fit = strike(i, { stamina: 9 }); assert(fit.cost < c[SMASH].cost && fit.wear < c[SMASH].wear, "staying power helps both")
+  assert.equal(strike(i, { tank: 0, stam: .01 }).wear, 0)
 }
-done(`cost climbs from shot ${LONG}, ceiling never below ${FLOOR}`)
+done("what strokes cost")
 
 const spread = a => Math.sqrt(a.reduce((s, v) => s + v*v, 0)/a.length - (a.reduce((s, v) => s + v, 0)/a.length)**2)
 for (const stroke of [CLEAR, SMASH, DRIVE, KILL]) {
@@ -203,7 +202,7 @@ for (const stroke of [CLEAR, SMASH, DRIVE, KILL]) {
     assert(wide(tired) > wide(fresh)*1.2 && wide(spent) > wide(tired)*1.2, `player ${i}: tired ${STROKES[stroke]} must scatter`)
   }
   // A neutral clear is aimed 5 cm shorter by the user than by the computer, tired or not.
-  const same = stroke === CLEAR ? { cost: 1e-6, cap: 1e-6, x: .02 } : { cost: 1e-6, cap: 1e-6, speed: 1e-6, x: 1e-6, z: 1e-6 }
+  const same = stroke === CLEAR ? { cost: 1e-6, wear: 1e-6, x: .02 } : { cost: 1e-6, wear: 1e-6, speed: 1e-6, x: 1e-6, z: 1e-6 }
   // A person smashes harder than the computer, see `force` in main.blood. Everything else is alike.
   if (stroke !== SMASH) by[0].forEach((a, s) => a.forEach((r, k) => { for (const f in same) near(r[f], by[1][s][k][f], `${STROKES[stroke]} ${f} for the user and the computer`, same[f]) }))
 }
@@ -229,36 +228,39 @@ near(run(0, .5), run(0, 1), "half full is still fresh")
 assert(run(0, .3) < run(0, .5)*.95 && run(0, 0) < run(0, .3)*.95 && run(0, 0) > run(0, 1)*.7)
 done("tired is slower, softer and wilder, alike for the user and the computer")
 
-// Rest fills up to the ceiling and stops there; the next point keeps it.
+// Rest fills the breath up to the brim, lower and slower the emptier the tank; the next point keeps both.
 for (const i of [0, 1]) {
-  init()
-  setP(i, { stam: .1, cap: .6 })
-  for (let k = 0; k < 120*30; k++) { sim.step(0); assert(sim.players[i].stam <= .6) }   // the user never serves
-  assert.equal(m.phase, PHASE.SERVE)
-  assert.equal(sim.players[i].stam, .6)
+  const time = [1, .6, .3, 0].map(tank => {
+    init(); setP(i, { stam: 0, tank }); let k = 0
+    while (sim.players[i].stam < .45) { sim.step(0); setP(i, { tank }); assert(++k < 120*30) }   // the user never serves
+    for (let j = 0; j < 120*10; j++) { sim.step(0); setP(i, { tank }) }
+    assert.equal(m.phase, PHASE.SERVE); near(sim.players[i].stam, brim({ tank }), `how far breath comes back with ${tank} in the tank`, 1e-3)
+    return k
+  })
+  assert(time[0] === time[1] && time[1] < time[2]*.85 && time[2] < time[3]*.85, `an empty tank slows it down: ${time}`)
 }
 setM({ phase: PHASE.DEAD, timer: 0 })
-setP(1, { cap: .6, stam: .1 })
+setP(1, { tank: .5, stam: .1 })
 while (m.phase === PHASE.DEAD) sim.step(0)
-assert.equal(o.cap, .6)
-assert(o.stam > .1 && o.stam < .6, "a short rest restores only part")
+assert(o.tank > .5 && o.tank < .52, "a point brings back about a hundredth of the tank")
+assert(o.stam > .7, "and nearly all of the breath")
 init()
-for (const a of [p, o]) { assert.equal(a.cap, 1); assert.equal(a.stam, 1) }
-// Over whole matches the ceiling only falls, only from long rallies, and only for whoever hit.
+for (const a of [p, o]) { assert.equal(a.tank, 1); assert.equal(a.stam, 1) }
+// Over whole matches the tank only falls in rallies and only rises between them.
 for (let g = 0; g < 12; g++) {
   init(301 + g*17)
-  let caps = [1, 1], hits = 0
+  let tanks = [1, 1], phase = 0
   while (m.phase !== PHASE.OVER) {
     sim.auto()
     sim.players.forEach((a, i) => {
-      assert(a.cap <= caps[i] && a.cap >= FLOOR && a.stam >= 0 && a.stam <= a.cap)
-      if (a.cap < caps[i]) assert(m.hits > hits && m.hitter === i && m.rally >= LONG)
-      caps[i] = a.cap
+      assert(a.tank >= 0 && a.tank <= 1 && a.stam >= 0 && a.stam <= brim(a) + 1e-9)
+      if (phase === m.phase) assert(phase === PHASE.RALLY ? a.tank <= tanks[i] : a.tank >= tanks[i] || a.stroke)
+      tanks[i] = a.tank
     })
-    hits = m.hits
+    phase = m.phase
   }
 }
-done("rest, ceiling and a new match")
+done("rest, both bars and a new match")
 
 // ---- What the hall reacts to: the point that may end a match, and a clean hit ----
 for (const target of [11, 21]) for (let g = 0; g < 12; g++) {

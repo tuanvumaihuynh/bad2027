@@ -15,7 +15,7 @@ import { FEEDS, Play, SPEEDS, type Pick, type Tone } from "./play"
 import { PLAYER_IDS, PLAYERS, RACKETS, type PlayerId } from "./roster"
 import { Replayer } from "./replayer"
 import { Showcase } from "./showcase"
-import { LONG, NONE, PHASE, PLACES, RISE, Sim, SMASHES, type Stroke } from "./sim"
+import { NONE, PHASE, PLACES, RISE, Sim, SMASHES, type Stroke } from "./sim"
 import { Stage } from "./stage"
 import { WalkOn } from "./walkon"
 import { capOf, rich, t, type Key } from "./words"
@@ -302,7 +302,6 @@ function tick(real: number) {
   else if (play.mode !== "practice") {
     if (m.rally !== rally) {
       rally = m.rally; $("#hud-rally-val").textContent = String(rally)
-      const long = rally >= LONG - 1; $("#hud-rally").classList.toggle("is-long", long); $("#hud-rally-note").hidden = !long
     }
     // A few reminders between the first points. A replay goes through the phases again and counts for none.
     if (m.phase !== phase && !play.tape.playing && !online.waiting) {

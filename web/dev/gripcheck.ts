@@ -212,7 +212,8 @@ range("wrist bend", wrist, 0, 65, "deg"); range("forearm turn", roll, 0, 110, "d
 range(`elbow over the shoulder in ${elbow.length} moments before serves`, elbow, -28, -12, "cm"); range("elbow over the shoulder in a serve", swung, -28, 0, "cm")
 range(`finger and thumb to the feathers at ${sunk.length} moments of serves`, pads, -4, 4, "mm"); range("free hand into the feathers", sunk, 0, 4, "mm"); range("free wrist bend", bent, 0, 60, "deg"); range(`chest turned from the net in ${turned.length} overhead backhands`, turned, 130, 175, "deg"); range("the same a tenth of a second before", early, 130, 180, "deg"); range("their distance from the net", depth, 4.4, 8, "m"); range("free hand between rallies", free, 0, 9, "m/s")
 if (undone.length) console.log("     undone:", undone.slice(0, 8).join("; "))
-range(`backs turned for nothing, next to ${turns} for a backhand`, [undone.length], 0, 0, "times")
+// Once in some 70 a user's back is turned already when the shuttle is let drop and played low after all.
+range(`backs turned for nothing, next to ${turns} for a backhand`, [undone.length], 0, 1, "times")
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
 // Before the hips were sent ahead they jumped at contact. The most is for a shuttle a metre from the pose, met in a tenth of a second.
 range("hips, on top of running", body, 0, 18, "m/s")

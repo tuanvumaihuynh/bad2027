@@ -1,7 +1,7 @@
 // Marks on the floor: where to stand, when to let go, where the shot will go,
-// and in practice the target to hit. Bars at the players' feet show stamina.
+// and in practice the target to hit. Two bars at the players' feet show stamina: for the rally, and thin under it for the match.
 import * as THREE from "three"
-import { RING, STROKES, type MatchState, type PlayerState, type Sim, type Stroke } from "./sim"
+import { brim, LOW_TANK, RING, STROKES, type MatchState, type PlayerState, type Sim, type Stroke } from "./sim"
 import { nameOf } from "./words"
 
 export const SIDE = 2.59, END = 6.7
@@ -110,7 +110,7 @@ export class Marks {
 }
 
 // Bars of a fixed size on the screen: stamina at each player's feet.
-const PAD = 2, STAM = [74, 8]   // pixels
+const PAD = 2, STAM = [74, 8], TANK = [74, 7]   // pixels
 const VERT = `uniform vec3 uShuttle; uniform vec2 uSize, uShift, uView; varying vec2 vPx, vGap;
 vec2 screen(vec4 p) { return (p.xy / p.w * .5 + .5) * uView; }
 void main() {
@@ -136,12 +136,13 @@ void main() {
 }`
 type Bar = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
 const srgb = (hex: number) => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace)   // the shader writes screen colours
-const FRESH = srgb(0x5dff9b), TIRED = srgb(0xffb03a), SPENT = srgb(0xff5a45)
+const MATCH = srgb(0xd6ecff), FRESH = srgb(0x5dff9b), TIRED = srgb(0xffb03a), SPENT = srgb(0xff5a45)
 
 export class Bars {
   private view = new THREE.Vector2()
   private shuttle = new THREE.Vector3()
   private stam: Bar[]
+  private tank: Bar[]
 
   constructor(scene: THREE.Object3D) {
     const bar = ([w, h]: number[], y: number): Bar => {
@@ -153,6 +154,8 @@ export class Bars {
       o.frustumCulled = false; o.renderOrder = 2; o.visible = false; scene.add(o); return o
     }
     this.stam = [bar(STAM, this.shift(0)), bar(STAM, this.shift(1))]
+    // Right under the first, sharing its rim.
+    const under = PAD - (STAM[1] + TANK[1]) / 2; this.tank = [bar(TANK, this.shift(0) + under), bar(TANK, this.shift(1) + under)]
   }
 
   /** Pixels from the feet up to the stamina bar. */
@@ -161,11 +164,13 @@ export class Bars {
   update(players: readonly PlayerState[], shuttle: THREE.Vector3, count: number, on: boolean) {
     this.view.set(innerWidth, innerHeight); this.shuttle.copy(shuttle)
     this.stam.forEach((b, i) => {
-      b.visible = on && i < count
+      const t = this.tank[i], v = t.material.uniforms
+      b.visible = t.visible = on && i < count
       if (!b.visible) return
       const p = players[i], u = b.material.uniforms
-      b.position.set(p.x, 0, p.z)
-      u.uFill.value = p.stam; u.uCap.value = p.cap
+      b.position.set(p.x, 0, p.z); t.position.copy(b.position)
+      u.uFill.value = p.stam; u.uCap.value = brim(p)
+      v.uFill.value = v.uCap.value = p.tank; v.uColor.value = p.tank > LOW_TANK / 2 ? MATCH : TIRED
       u.uColor.value = p.stam > 0.5 ? FRESH : p.stam > 0.25 ? TIRED : SPENT
     })
   }

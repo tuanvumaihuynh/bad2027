@@ -19,7 +19,7 @@ const STEPS: Step[] = [
   { title: "Smash", text: "Same timing, with {smash}, while the shuttle is high. {jump} first makes you jump.", needs: ["smash", "jump"], feed: 1, pace: 1, done: l => landed(l, "smash", "kill") },
   { title: "Fool them", text: "Hold {smash} as for a smash. Just as the white ring meets the circle, press {drop}: it drops instead. Changing later fools better, sooner is safer.", needs: ["smash", "drop"], feed: 1, pace: 1, done: l => landed(l, "drop", "chop") && l.play.me.trick > 0 },
   { title: "Block a smash", text: "Now it comes fast. Run into the ring and hold {drop}. The racket blocks by itself, best in the middle.", needs: ["drop", ...RUN], feed: 4, pace: 2, done: l => landed(l, "block") },
-  { title: "You are ready", text: "In a match, {drop} serves short and {clear} serves high, onto the marks. Move them with {aim}. Win a rally, win a point. The bar at your feet is stamina: it runs down in long rallies.", needs: [], feed: 0, pace: 1, done: () => false },
+  { title: "You are ready", text: "In a match, {drop} serves short and {clear} serves high, onto the marks. Move them with {aim}. Win a rally, win a point. The bar at your feet is your breath for the rally, the thin one under it your strength for the match.", needs: [], feed: 0, pace: 1, done: () => false },
 ]
 
 /** What the player is shown. */
