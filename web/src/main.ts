@@ -39,6 +39,7 @@ addEventListener("keydown", e => {
 const stage = new Stage($<HTMLCanvasElement>("#view"), device.graphics)
 const [sim, cast] = await Promise.all([part(Sim.load("/sim.wasm")), part(Cast.load(stage)), part(document.fonts.load("800 62px 'Archivo Variable'", "aế").catch(() => { /* the system's own face will do */ }))])
 const sound = new Sound(), input = new Input(), showcase = new Showcase(stage, cast)
+cast.painted = a => menu.face(a.id!, showcase.portrait(a))
 
 // ---- The display over the court ----
 let speedFor = 0, rally = -1
@@ -106,12 +107,12 @@ pair.push(draw(PLAYER_IDS.filter(p => p !== pair[0])))
 const demo = () => play.start("demo", pair.map(p => ({ player: p, racket: PLAYERS[p].racket })) as [Pick, Pick])
 const menu: Menu = new Menu(device, {
   view(screen) {
-    const c = menu.choice, them = screen === "lobby" ? friend() : null, key = `${screen}${c.player}${c.racket}${c.rival}${them?.player}${them?.racket}`
+    const c = menu.choice, them = screen === "lobby" ? friend() : null, key = `${screen}${c.player}${c.racket}${c.rival}${them?.player}${them?.racket}${menu.picking}`
     if (key === shown) return
     const fresh = !shown.startsWith(screen); shown = key
     if (COVERED.includes(screen)) {
       if (fresh) play.leave()
-      if (screen === "player") showcase.players([[c.player, PLAYERS[c.player].racket]], 0.3)
+      if (screen === "player") { const id = c[menu.picking]; showcase.fit(menu.room); showcase.players([[id, PLAYERS[id].racket]], 0) }
       else if (screen === "racket") showcase.show(c.racket)
       else if (screen === "setup") showcase.players([[c.player, c.racket], [c.rival, PLAYERS[c.rival].racket]], 0.34)
       // The same player with the same racket is one model, so two of them show as one.
@@ -136,6 +137,7 @@ const menu: Menu = new Menu(device, {
   place(by) { play.drill.turn(by); board() },
   blip() { sound.start(); sound.click() },
 })
+addEventListener("resize", () => { if (menu.screen === "player") showcase.fit(menu.room) })
 // The keys stay beside the court until the first match is over, or for as long as someone wants them.
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null /* private window */ } }
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private window */ } }

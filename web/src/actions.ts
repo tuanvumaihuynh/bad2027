@@ -43,6 +43,7 @@ const WAYS = (["up", "left", "down", "right"] as const).map(a => cap("court", a)
 // Names of several actions together, or of one in a certain place. Every action also has its own name.
 const GROUPS = {
   run: WAYS, aim: WAYS, turn: TURNS, aimUp: [cap("court", "up")], rows: [cap("menu", "up"), cap("menu", "down")], sides: [cap("menu", "left"), cap("menu", "right")],
+  tiles: [cap("menu", "up"), cap("menu", "left"), cap("menu", "down"), cap("menu", "right")],
   ok: [cap("menu", "confirm")], okOr: [cap("menu", "confirm"), cap("menu", "confirm", 1)], closeClips: [cap("clips", "close")],
 }
 /** What a text can name in braces. */

@@ -149,6 +149,7 @@ In `web/src`:
 - `words.ts` holds every text in both languages. The English one is the key, so a text without a translation does not compile. Texts in `index.html` are looked up there too.
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `view.ts` places the camera of a match and draws it back while a high shot is up, by the flight still ahead of the shuttle.
+- `showcase.ts` shows the players and rackets behind the menus, and takes the picture of each player for the tiles of the select screen as soon as `cast.ts` has them ready.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `walkon.ts` holds the walk-on before a match against the computer: how each player walks, the tunnel and the camera. It plays while one of the two has not been seen yet since the page opened, and any key of the game skips it.
 - `drill.ts` counts the saves against the machine's smashes.
@@ -194,7 +195,7 @@ in the console during a match.
 To time a frame, run `await (await import("/dev/frame.js")).frame()` on the home page; it throws when
 frames are too slow.
 
-To compare faces, open the player screen and run `(await import("/dev/sheet.js")).sheet()`; it pictures all eleven side by side.
+To compare faces, open the player screen and run `(await import("/dev/sheet.js")).sheet()`; it pictures everyone side by side.
 
 `tools/face` compares the faces with reference photos on a Mac: see [docs/faces.md](docs/faces.md).
 Open work is in [docs/roadmap.md](docs/roadmap.md).
