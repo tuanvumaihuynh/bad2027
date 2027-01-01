@@ -249,7 +249,7 @@ fn reset_player(old: Player, x: f64, z: f64) -> Player {
     p.wary_j = old.wary_j
     p.wary_l = old.wary_l
     p.stam = old.stam
-    p.tank = old.tank
+    p.tank = std.f64.min(1.0, old.tank + 0.01)   // what the rest after a point gives; waiting to serve gives no more
     p
 }
 
@@ -339,7 +339,7 @@ fn staying(p: Player) -> f64 { rating(p.stamina) * (1.0 - 0.008 * (p.weight - 70
 fn brim(p: Player) -> f64 { 1.0 - 0.5 * worn(p) }
 
 // Strokes, jumps and steps draw on the breath, and a little on the tank as well.
-const DRAIN: f64 = 0.0205
+const DRAIN: f64 = 0.0225
 fn spend(mut p: Player, cost: f64) {
     let due = cost / staying(p)
     p.stam = clamp(p.stam - due, 0.0, brim(p))
@@ -356,10 +356,10 @@ fn breathe(mut p: Player, rally: bool, shots: f64) {
     let run = std.f64.sqrt(p.vx * p.vx + p.vz * p.vz)
     let pace = run / LEGS
     let k = staying(p)
+    // After forty shots of a rally less and less of it comes back, so that none lasts for ever.
     let rest = (if rally { 0.13 * (1.0 - 0.9 * clamp((shots - 40.0) / 80.0, 0.0, 1.0)) } else { 0.40 }) * k * (1.0 - 0.5 * worn(p))
-    // After forty shots the breath comes back less and less, so that no rally lasts for ever.
-    // Between points the walk back is no effort, and a point's rest brings back a hundredth of the tank.
-    if rally { p.tank = std.f64.max(0.0, p.tank - WEAR * run / k * DT) } else { p.tank = std.f64.min(1.0, p.tank + 0.0025 * DT) }
+    // Between points the walk back is no effort.
+    if rally { p.tank = std.f64.max(0.0, p.tank - WEAR * run / k * DT) }
     p.stam = clamp(p.stam + (rest - (if rally { BREATH * pace * pace / k } else { 0.0 })) * DT, 0.0, brim(p))
 }
 
@@ -784,12 +784,16 @@ fn slack_for(from: Match, p: Player, st: f64, q: f64) -> f64 {
     if carry(from, st) > 0.0 { base * 1.8 + 0.18 } else { base }
 }
 
+// What an arm with no breath left takes off a smash or a drive. A person's smash is solved for its mark, which wins some of
+// that back, so it takes more to cost it the same share of its speed as the computer's: `rules.mjs` holds them together.
+const HEAVY_ARM: f64 = 0.14
+const HEAVY_SMASH: f64 = 0.19
 // A smash or drive. The net often limits its speed more than the arm does, so
 // tiredness comes off the speed that is left, and the shot sits up.
 fn flat_shot(p: Player, speed: f64, dist: f64, net: f64, margin: f64) -> shuttle.Launch {
     let l = shuttle.flat(p.cy, speed, dist, net, margin)
     let tired = fatigue(p)
-    if tired > 0.0 { shuttle.flat(p.cy, l.speed * (1.0 - 0.14 * tired), dist, net, margin) } else { l }
+    if tired > 0.0 { shuttle.flat(p.cy, l.speed * (1.0 - HEAVY_ARM * tired), dist, net, margin) } else { l }
 }
 
 // What a smash loses to the back line, and to a weak backhand.
@@ -919,7 +923,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         let full = force(p, load, q)
         let least = shuttle.within(p.cy, FLOOR * full, dist * (abs(p.cz) + BACK) / abs(dz), net, safe - LOW_OVER)
         let first = shuttle.steep(p.cy, full, least, dist, net, safe - LOW_OVER)
-        let tired = first.speed * (1.0 - 0.25 * fatigue(p))
+        let tired = first.speed * (1.0 - HEAVY_SMASH * fatigue(p))
         if tired < first.speed { shuttle.steep(p.cy, tired, tired, dist, net, safe - LOW_OVER) } else { first }
     } else if st == SMASH {
         flat_shot(p, pace * (36.0 + 19.0 * load + 7.0 * q + 14.0 * std.f64.min(hop, 0.6)) * blunt(p), dist, net, safe)
@@ -1132,7 +1136,7 @@ fn choose(mut m: Match, i: f64, cy: f64, depth: f64) -> Player {
     let o = get(m, 1.0 - i)
     let sd = side(i)
     let r = rand(mut m)
-    let wit = clamp((m.level - 0.06) / 0.225, 0.0, 1.0)
+    let wit = clamp((m.level - 0.06) / 0.2, 0.0, 1.0)
     let smart = 0.45 + 0.4 * wit
     // Aim away from the opponent, in the bot's own frame.
     let away = if o.x * sd > 0.0 { -1.0 } else { 1.0 }
@@ -2483,7 +2487,8 @@ test "breath is spent fast and comes back fast, the tank slowly and hardly at al
     let before = p.tank
     for j in 0..360 { breathe(mut p, false, 1.0) }
     assert p.stam == 1.0
-    assert p.tank > before && p.tank < before + 0.02
+    assert p.tank == before
+    assert reset_player(p, 0.0, 2.0).tank == before + 0.01
     // On an empty tank the breath comes back at half the pace, to half the height.
     p.tank = 0.0
     p.stam = 0.0
@@ -2491,7 +2496,6 @@ test "breath is spent fast and comes back fast, the tank slowly and hardly at al
     assert p.stam > 0.06 && p.stam < 0.07
     for j in 0..3600 { p.tank = 0.0; breathe(mut p, true, 1.0) }
     assert p.stam == 0.5
-    assert reset_player(p, 0.0, 2.0).tank == p.tank
 }
 
 test "tired players scatter more" {

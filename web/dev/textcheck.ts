@@ -1,5 +1,5 @@
 // Fails when a text or a file outside src/actions.ts names a key, or a text names a control that does not exist or
-// that its translation leaves out. Usage: bun dev/textcheck.ts
+// that its translation leaves out. Also when a file but src/device.ts asks what it runs on. Usage: bun dev/textcheck.ts
 import assert from "node:assert/strict"
 import { readdir } from "node:fs/promises"
 import { actionOf, capsOf } from "../src/actions"
@@ -29,6 +29,7 @@ if (html.includes("<kbd")) wrong.push("a key cap in index.html")
 for (const file of (await readdir(new URL("../src", import.meta.url), { recursive: true })).filter(f => f.endsWith(".ts") && f !== "actions.ts")) {
   const code = await read(`src/${file}`)
   for (const [name] of code.matchAll(/["'](Key[A-Z]|Digit\d|Arrow(Left|Right|Up|Down)|Escape|Enter|Space|Shift(Left|Right)?)["']/g)) if (!ALLOWED(file, name)) wrong.push(`${file} knows the key ${name}`)
+  if (file !== "device.ts" && /userAgent|maxTouchPoints|ontouchstart|pointerType|matchMedia\((?!"\(prefers-reduced-motion)/.test(code)) wrong.push(`${file} asks what it runs on, and not device.ts`)
   // A cap drawn by hand, and what a key types, asked outside the two files that serve text fields and focused buttons.
   if (file !== "words.ts" && code.includes("<kbd")) wrong.push(`${file} draws a key cap`)
   for (const [name] of code.matchAll(/\bcap\(\s*["'`][^)]*\)/g)) wrong.push(`${file} draws the key ${name}`)

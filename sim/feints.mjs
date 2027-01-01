@@ -107,8 +107,10 @@ if (job) {
     assert(T(name, .18, "fooled") > T(name, first, "fooled") + .1 && T(name, .18, "fooled") > .45, `${name}: a late change fools better`)
     assert(T(name, .18, "off") > 1.5*T(name, .6, "off"), `${name}: and is harder to place`)
     // From midcourt a smash wins with or without a feint.
-    if (!name.endsWith("smash")) assert(T(name, .18, "won") > T(name, "", "won") + .01, `${name}: the rival is in more trouble than after the second shot alone`)
+    if (!name.endsWith("smash")) assert(T(name, .18, "won") > T(name, "", "won"), `${name}: the rival is in more trouble than after the second shot alone`)
   }
+  // One clear at a time the gain is a few points of 300, so the two are judged together as well.
+  assert(["drop > clear", "smash > clear"].reduce((s, name) => s + T(name, .18, "won") - T(name, "", "won"), 0) > .05, "a feint before a clear must pay")
   for (const name of ["drop > clear", "smash > drop", "net > lift"]) assert(T(name, .18, "inn") < .985, `${name}: a late change fails now and then`)
   const falls = (keys, f, by) => keys.slice(1).forEach((k, i) => assert(share(table[k], f) < share(table[keys[i]], f) - by, `${k} against ${keys[i]}: ${f}`))
   falls(["level0", "level1", "level2"], "fooled", 0); falls(["guile10", "guile9", "guile7", "guile5"], "fooled", 0); falls(["wary0", "wary0.3", "wary0.6", "wary0.85"], "fooled", .05); falls(["wary0", "wary0.3", "wary0.6"], "won", .03)

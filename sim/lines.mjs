@@ -87,7 +87,7 @@ else {
   for (const [name, r, up, lo, hi] of [["Pro", pro, proUp, .6, .9], ["Ace", ace, aceUp, .18, .45]]) {
     console.log(name, `loses ${pc(r.won)} of its matches to smashes at the lines, ${pc(up.won)} to jump smashes; it drives ${pc(r.drives)} and lifts or clears ${pc(r.high)}`)
     assert(r.won >= lo && r.won <= hi, `smashing at the lines wins ${pc(r.won)} at ${name}`)
-    assert(up.won >= lo && up.won <= hi + .01, `jump smashes at the lines win ${pc(up.won)} at ${name}`)
+    assert(up.won >= lo && up.won <= hi, `jump smashes at the lines win ${pc(up.won)} at ${name}`)
   }
   assert(ace.drives > .1 && ace.high < .35, "Ace must drive, not lift everything")
   console.log("Pro loses", pc(only.won), "to nothing but fast clears")

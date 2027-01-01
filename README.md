@@ -2,7 +2,7 @@
 
 ![The main menu, with a match playing behind it](docs/home.png)
 
-BAD2027 is a 3D badminton game for the keyboard that runs in the browser. Play
+BAD2027 is a 3D badminton game that runs in the browser, for the keyboard and for touch on phones. Play
 singles against the computer or a friend, or practise against a shuttle machine. There are
 11 players, each with their own look, build and strengths, and 8 rackets.
 
@@ -37,7 +37,15 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 | R | See the last point again |
 | H | Show or hide the list of keys |
 
-To serve, move the two marks with the direction keys and press J for the short one or K for the high
+On a phone, held on its side, two thumbs do the same. The left one runs: put it down anywhere on that side and the stick
+is there. The right one plays: each shot is a button and a stick at once. Hold it to load, drag it to where the
+shuttle should go, let go to hit. The place of the thumb is the place of the mark, and a shot without a drag goes where
+it does without a direction key. Jump lies under the smash. Tap it before the shot, slide from it up to the shot, or tap it with another finger while you hold
+one: the jump waits until it meets a high shuttle at the top. A second finger on another shot feints.
+For a serve, hold drop or clear, drag to aim and let go. To leave a shuttle, press nothing. The controls change over as soon as a
+finger or a key of the game is used, also on a laptop with a touch screen.
+
+To serve with keys, move the two marks with the direction keys and press J for the short one or K for the high
 one. Close to a line the marks turn orange: now and then such a serve is out.
 
 Hold a shot, aim, and let go when the closing ring meets the circle. Near the ring the
@@ -136,7 +144,8 @@ same result to the last bit, and each checks the other's with a hash.
 In `web/src`:
 
 - `main.ts` joins the parts, `menu.ts` holds the screens, `play.ts` one session on court, `lesson.ts` the first lesson.
-- `actions.ts` lists everything a player can do and its key. `input.ts` turns keys into the bits that one step of the match reads. Everything else, from the menus to the texts, speaks of actions only.
+- `actions.ts` lists everything a player can do, its key and its touch button. `input.ts` turns keys into the bits that one step of the match reads, and `thumbs.ts` does so for two thumbs: both are a `Source`, and the game does not know which one plays. `pads.ts` draws the touch controls and follows the fingers. Everything else, from the menus to the texts, speaks of actions only.
+- `device.ts` is the only place that asks what the game runs on: what the player uses now, how the screen is held, and which row of the `GRAPHICS` table draws it.
 - `words.ts` holds every text in both languages. The English one is the key, so a text without a translation does not compile. Texts in `index.html` are looked up there too.
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `view.ts` places the camera of a match and draws it back while a high shot is up, by the flight still ahead of the shuttle.
@@ -150,14 +159,17 @@ In `web/src`:
 
 ### Add something
 
-- **An action.** Give it a key in `actions.ts`, under the place where it counts: on court, in a menu or in a replay. Something the match itself reads also needs a bit in `BITS`, and its meaning in `human` of `main.blood`. Anything else is handled in `act` of `main.ts`, `menu.ts` or `replayer.ts`.
-- **A text.** Write it in English where it is used and add it to `words.ts` with its translation. Name what to press by its action, as in "Hold {smash}". `t` gives plain text and `rich` draws the key. `{run}` and `{aim}` stand for the directions.
+- **An action.** It has to work with keys and by touch. Give it a key in `actions.ts`, under the place where it counts: on court, in a menu or in a replay. Something the match itself reads also needs a bit in `BITS`, and its meaning in `human` of `main.blood`. Anything else is handled in `act` of `main.ts`, `menu.ts` or `replayer.ts`. For touch it needs something to press: in a menu the item itself, on court a button in `index.html` (`data-act="pause"` shows how) with its name in `BUTTONS`. Then play it in `dev/inputcheck.ts`.
+- **A text.** Write it in English where it is used and add it to `words.ts` with its translation. Name what to press by its action, as in "Hold {smash}". `t` gives plain text and `rich` draws the key. `{run}` and `{aim}` stand for the directions. By touch the same text names the button. Only where the advice itself differs, `by-keys` and `by-touch` in `index.html` show one or the other.
+- **A screen.** One layout serves all sizes: build it in `index.html` and `style.css`, and let the block for low screens at the end of `style.css` tighten it. Keep clear of `--safe-top` and its three siblings, and give what a finger presses at least `--tap`. Every screen needs a way out without a key: an item in it, or the back button, whose screens are listed under "The corner" in `style.css`. Then add it to the tour in `dev/screens.mjs`.
+- **A graphics setting.** Add a column to `GRAPHICS` in `device.ts`, with the value of today under `full`, and read it from `device.graphics` where the thing is built.
 
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves and turning the back, about two minutes
-cd web && pnpm check          # types; no text or file but actions.ts names a key; every source of input plays the same shots
+sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves, turning the back and two thumbs, some minutes
+cd web && pnpm check          # types; no text or file but actions.ts names a key; keys and thumbs play the same shots
+pnpm screens                  # every screen at 1168x730, and by touch at 844x390 and 667x375: nothing outside, cut off, too small for a finger or held down; needs Chrome, or its path in CHROME
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens

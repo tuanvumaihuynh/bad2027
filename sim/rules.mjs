@@ -211,6 +211,10 @@ for (const stroke of [CLEAR, LIFT]) for (const i of [0, 1]) {
   const [fresh, spent] = [1, .05].map(stam => Array.from({ length: 200 }, (_, k) => -strike(i, { stroke, stam, charge: .55, seed: 11 + 977*k }).z).reduce((s, v) => s + v, 0)/200)
   assert(fresh - spent > .15, `player ${i}: a tired ${STROKES[stroke]} must fall short, ${fresh} against ${spent}`)
 }
+// A person smashes harder, but a spent arm costs both the same share of it.
+const kept = [0, 1].map(i => [0, 1].map(stam => Array.from({ length: 100 }, (_, k) => strike(i, { stam, seed: 11 + 977*k }).speed).reduce((s, v) => s + v, 0)).reduce((spent, fresh) => spent/fresh))
+console.log("a spent smash keeps", kept.map(v => (100*v).toFixed(1) + "%").join(" and "), "of its speed, the user's and the computer's")
+near(kept[0], kept[1], "what a spent smash keeps", .02)
 // Difficulty changes how well the computer plays, not what tiredness does to it.
 for (const level of [0, 1, 2]) near(strike(1, { n: 20, stam: .1, level, stroke: DRIVE }).speed, strike(0, { n: 20, stam: .1, stroke: DRIVE }).speed, "level " + level, 1e-6)
 
@@ -242,7 +246,9 @@ for (const i of [0, 1]) {
 setM({ phase: PHASE.DEAD, timer: 0 })
 setP(1, { tank: .5, stam: .1 })
 while (m.phase === PHASE.DEAD) sim.step(0)
-assert(o.tank > .5 && o.tank < .52, "a point brings back about a hundredth of the tank")
+near(o.tank, .51, "a point brings back a hundredth of the tank")
+for (let k = 0; k < 120*60; k++) sim.step(0)
+near(o.tank, .51, "waiting to serve brings back no more")
 assert(o.stam > .7, "and nearly all of the breath")
 init()
 for (const a of [p, o]) { assert.equal(a.tank, 1); assert.equal(a.stam, 1) }

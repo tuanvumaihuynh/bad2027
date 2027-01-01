@@ -14,7 +14,7 @@ const STEPS: Step[] = [
   { title: "Hold a shot", text: "Stop in the ring and hold {clear}. Yellow is a forehand, blue a backhand.", needs: ["clear"], feed: 1, pace: 2, done: l => l.held > 0.2 },
   // Ends once that shot has landed, so nobody misses where it went.
   { title: "Let go on time", text: "Keep {clear} down. A white ring closes in: let go when it meets the circle.", needs: ["clear"], feed: 1, pace: 2, done: l => l.down && l.play.timed && l.play.by === CLEAR },
-  { title: "Aim", text: "While you hold {clear}, steer the mark onto the orange circle. Aim with {aim}: hold it for far, tap it for a little.", needs: ["clear", ...RUN], feed: 1, pace: 1, done: l => l.down && l.onTarget && l.play.by === CLEAR },
+  { title: "Aim", text: "While you hold {clear}, steer the mark onto the orange circle. Aim with {aim}: a little for near, more for the lines.", needs: ["clear", ...RUN], feed: 1, pace: 1, done: l => l.down && l.onTarget && l.play.by === CLEAR },
   { title: "Drop it short", text: "Same timing, with {drop}. The shuttle falls just behind the net.", needs: ["drop"], feed: 1, pace: 1, done: l => landed(l, "drop", "net", "chop") },
   { title: "Smash", text: "Same timing, with {smash}, while the shuttle is high. {jump} first makes you jump.", needs: ["smash", "jump"], feed: 1, pace: 1, done: l => landed(l, "smash", "kill") },
   { title: "Fool them", text: "Hold {smash} as for a smash. Just as the white ring meets the circle, press {drop}: it drops instead. Changing later fools better, sooner is safer.", needs: ["smash", "drop"], feed: 1, pace: 1, done: l => landed(l, "drop", "chop") && l.play.me.trick > 0 },
@@ -50,8 +50,10 @@ export class Lesson {
     play.feed = s.feed; play.pace = s.pace
     this.held = 0; this.shot = NONE; this.on0 = play.score.on; this.hits = play.m.hits; this.lands = play.m.lands
     if (s.title === "Aim") play.newTarget([5.9]); else play.hideTarget()   // where a clear can land
-    this.show({ at: to, of: STEPS.length, title: s.title, text: s.text, needs: s.needs })
+    this.redraw()
   }
+  /** Shows the card again, after the names of the controls have changed. */
+  redraw() { if (this.on) { const { title, text, needs } = STEPS[this.step]; this.show({ at: this.step, of: STEPS.length, title, text, needs }) } }
 
   update(dt: number) {
     const { m, me, score } = this.play

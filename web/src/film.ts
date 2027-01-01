@@ -8,6 +8,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { setUp } from "../dev/saves"
 import { Athlete, ownScene, sceneFor } from "./athlete"
+import { GRAPHICS } from "./device"
 import { PLAYERS, type PlayerId } from "./roster"
 import { Shuttle } from "./shuttle"
 import { Sim, STEP, STROKES, type Stroke } from "./sim"
@@ -19,7 +20,7 @@ const views = (q.get("views") ?? "behind,side").split(","), W = num("w", 260), H
 Math.random = () => 0.37
 const canvas = document.createElement("canvas"), out = document.createElement("canvas"), g = out.getContext("2d")!
 out.width = W * cols; out.height = H * views.length
-const stage = new Stage(canvas), r = stage.renderer; r.setPixelRatio(1); r.setSize(W, H, false)
+const stage = new Stage(canvas, GRAPHICS.full), r = stage.renderer; r.setPixelRatio(1); r.setSize(W, H, false)
 const cam = new THREE.PerspectiveCamera(num("fov", 27), W / H, 0.1, 60)
 const sim = await Sim.load("/sim.wasm"), m = sim.m
 const other: PlayerId = id === "dang" ? "wey" : "dang"

@@ -20,8 +20,9 @@ const run = (target, games) => {
 const short = run(11, 60), long = run(21, 30)
 for (const g of groups) console.log(`rally ${g.lo}+`.padEnd(10), String(g.n).padStart(4), `points, breath left ${(g.stam/g.n).toFixed(2)}, at the next serve ${(g.next/g.n).toFixed(2)}`)
 const mean = groups.map(g => g.stam/g.n)
-assert(mean[0] > .6, "an ordinary rally must not wear anyone out")
-assert(mean[2] < mean[0] - .08 && mean[3] < mean[0] - .15, "a long rally must show")
+assert(mean[0] > .66, "an ordinary rally must not wear anyone out")
+// Breath comes back within a rally, so only the very long ones leave it low.
+assert(mean[2] < .76 && mean[3] < .68, "a long rally must show")
 assert(mean.every((v, i) => !i || v < mean[i-1]), "longer rallies must tire more")
 assert(groups.every(g => g.next/g.n > .85), "a point's rest brings the breath back")
 assert(short.tank > .66 && short.tank < .8 && long.tank > .42 && long.tank < .6, "a match must cost what it should")

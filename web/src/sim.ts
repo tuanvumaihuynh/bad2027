@@ -27,7 +27,7 @@ export const LEAVE = 256
 export const BREAK = 2.1   // seconds from a point to the next serve, as in main.blood
 // How well the computer plays at each level of the menu: Rookie, Pro, Ace. This is the
 // only way from a level to the number the match uses, for the game and for every check.
-export const SKILL = [0.06, 0.17, 0.26] as const
+export const SKILL = [0.06, 0.17, 0.25] as const
 // Under this much strength for the match, breath no longer fills up, as in main.blood.
 export const LOW_TANK = 0.6
 export const brim = (p: { tank: number }) => 1 - 0.5 * Math.max(0, 1 - p.tank / LOW_TANK)
