@@ -6,7 +6,7 @@ BAD2027 is a 3D badminton game that runs in the browser, for the keyboard and fo
 singles against the computer or a friend, or practise against a shuttle machine. There are
 14 players, each with their own look, build and strengths, and 8 rackets.
 
-The match runs in [Blood](https://blood-lang.org), compiled to 77 KB of
+The match runs in [Blood](https://blood-lang.org), compiled to about 100 KB of
 WebAssembly. Three.js draws it. There are no animation files: strokes are posed in
 code and solved with inverse kinematics. Sounds are synthesised, but for the shoes, whose squeaks are real.
 
@@ -82,7 +82,7 @@ shot comes: L to J is a smash that drops, J to K a drop or net shot that goes lo
 nothing much happens, but the shot is safe. Press the second button as the rings meet, or up to a tenth of a second before the
 hit, and the rival believes the first shot most often; the second is then harder to place and now and then dies in the net.
 A rival sent the wrong way needs a moment to turn. The same trick again soon is hardly believed; other shots
-in between make it work again. Guile says how well a player does all this. At Ace the computer feints back now and then, Zu Yin and Gaade from Pro on and much more. Watch its racket: for a false
+in between make it work again. Guile says how well a player does all this. At Ace the computer feints back now and then, Zu Yin, Độ Mixy and Gaade from Pro on and much more. Watch its racket: for a false
 shot it goes up a moment early and waits. Against a friend nobody is made to stumble: they only see what you show.
 
 Jump and play J, and the drop becomes a chop: a fast drop with the body and arm of a jump smash, whose strings slice
@@ -127,11 +127,12 @@ when both are ready. Nobody needs an account; a name is asked for and may stay e
 can stop the other's game. Whoever loses the connection has ten seconds to come back. Switching to another tab, or
 hiding the window, holds the match for up to two minutes in all.
 
-The computer plays eight of the players in a way of their own. Hidaya turns his back in the deep corner instead of running round, Zi Jya
-attacks from there too, Axelson smashes steeply from everywhere, and Chong Wey takes the shuttle early and jumps. Momoto moves you through
-the corners and finishes once you are tired or out of place. Se Yong hardly smashes and gets everything back, high and deep. Zu Yin shows
-one overhead shot and plays another, or plays back to where you come from, and Gaade does the same at the net. It changes what they
-choose, not how strong they are, and nothing changes for you when you play them.
+The computer plays eleven of the players in a way of their own; Dang, Yuki and Marinn stay all-round. Hidaya turns his back in the deep
+corner instead of running round, Zi Jya attacks from there too, Axelson smashes steeply from everywhere, and Chong Wey takes the shuttle
+early and jumps. Momoto moves you through the corners and finishes once you are tired or out of place, and Tiến Minh waits for the gap
+too. Se Yong hardly smashes and gets everything back, high and deep. Zu Yin and Độ Mixy show one overhead shot and play another, or play
+back to where you come from, and Gaade does the same at the net. Chiharu Shinda takes everything early, low and flat. It changes what
+they choose, not how strong they are, and nothing changes for you when you play them.
 
 ## How it fits together
 
@@ -163,7 +164,7 @@ In `web/src`:
 - `drill.ts` counts the saves against the machine's smashes.
 - `roster.ts` lists players and rackets with their stats, and in `STYLES` how the computer likes to play each of them.
 - `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
-- `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` has everyone ready about a second after the page opens.
+- `mesh.ts` shapes bodies and clothes from distance fields. `mesher.ts` runs it in a worker, so `cast.ts` can dress everyone while the page opens. The loading picture waits for the last of them.
 - `outfits.ts` paints the clothes, `heads/` sculpts the faces, `racket.ts` builds the rackets.
 
 ### Add something
