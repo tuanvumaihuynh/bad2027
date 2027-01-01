@@ -56,7 +56,7 @@ function board() {
   if (play.mode === "practice") {
     const { drill } = play, flat = play.feed === FLATS, { on, shots, best, streak } = drill?.score ?? score, rate = $("#drill-pace")
     $("#drill-on").textContent = `${on} / ${shots}`; $("#drill-note").textContent = drill ? t(flat ? "driven back" : "saved") : best > 1 ? t("on target, best run {0}", best) : t("on target")
-    $("#drill-run").hidden = !drill; $("#drill-hint").hidden = !flat; $("#drill-hint").innerHTML = rich("Hold {smash} early to drive it back, flat and in"); $("#drill-streak").textContent = String(streak); $("#drill-best").textContent = String(best)
+    $("#drill-run").hidden = !drill; $("#drill-hint").hidden = !flat; $("#drill-hint").innerHTML = rich("Hold {smash} early, let go as the rings meet: it goes back flat"); $("#drill-streak").textContent = String(streak); $("#drill-best").textContent = String(best)
     // It is lit when the last one made the next faster.
     if (drill) { rate.classList.toggle("is-up", drill.risen); rate.textContent = String(Math.round(drill.speed * 3.6)) }
     const places = drill && `<ul class="drill-places">${DRILLS[drill.feed].places.map(i => `<li class="${i === drill.place ? "on" : ""}">${t(PLACES[i])}</li>`).join("")}</ul><small>${rich(flat ? "{feed4} again: next place" : "{feed5} again: next place")}<br>${t("Faster after every {0} in a row", RISE)}</small>`

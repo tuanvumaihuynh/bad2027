@@ -229,7 +229,7 @@ export class Play {
   // What to say about a shuttle of a drill: how long the run is, or what ended it.
   private drilled(feed: number, { flaw, run, faster }: Result): [string, Tone, boolean] {
     const flat = feed === FLATS
-    if (flaw) { const why = flaw === "out" ? this.verdict() : t(flaw === "high" ? "Too high" : flaw === "stroke" ? "Not a drive" : flat ? "Not driven back" : "Not saved"); return [run > 1 ? `${why}, ${t("after {0} in a row", run)}` : why, "bad", true] }
+    if (flaw) { const why = flaw === "out" ? this.verdict() : t(flaw === "high" ? "Too high" : flaw === "late" ? "Let go too late" : flaw === "stroke" ? "Not a drive" : flat ? "Not driven back" : "Not saved"); return [run > 1 ? `${why}, ${t("after {0} in a row", run)}` : why, "bad", true] }
     const what = t(flat ? "Driven back" : "Saved"), said = run > 1 ? `${what} ×${run}` : what
     return [faster ? `${said}, ${t("faster")}` : said, "good", true]
   }
@@ -323,7 +323,7 @@ export class Play {
       while (this.acc >= STEP) {
         this.acc -= STEP
         const keys = live ? this.input.take(() => own(sim)) : 0
-        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed, this.drill?.place, this.drill?.speed); this.key = keyOf(this.me, this.key) } else sim.step(keys)
+        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed, this.drill?.place, this.drill?.speed); this.drills[sim.players[1].button]?.watch(m, this.me); this.key = keyOf(this.me, this.key) } else sim.step(keys)
         if (this.mode === "match") tape.record()
         this.events()
         if (this.slow > 0) { this.acc = 0; break }

@@ -116,7 +116,7 @@ ends the run.
 
 Flat (4) trains the counter-drive. The machine drives to a mix of places, or, with 4 pressed again, only to the left, the right or
 your body, and you drive it back with L. Only a drive that goes back flat and lands in counts: no lift, block or net shot, and no
-drive that floats because it was hit late or hardly loaded. Hold L before the machine fires, as you can in a match. Every third one in a row makes
+drive that floats because it was hit late or hardly loaded. Hold L before the machine fires, as you can in a match, and let go as the rings meet: one you never let go does not count. Every third one in a row makes
 the next faster, from 101 to 155 km/h.
 
 The green bar at each player's feet is their stamina for the match. Every stroke and every metre takes some, smashes and

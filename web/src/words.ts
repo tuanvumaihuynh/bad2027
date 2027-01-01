@@ -70,7 +70,7 @@ export const VI = {
   // On court
   "on target": "trúng đích", "on target, best run {0}": "trúng đích, liên tiếp {0}", "Speed {0}%": "Tốc độ {0}%", "Mixed": "Trộn", "High": "Cầu cao", "Short": "Cầu ngắn", "Flat": "Cầu tạt",
   "Middle": "Giữa", "Body": "Vào người", "Lines": "Sát biên", "{feed4} again: next place": "Bấm {feed4} nữa để đổi chỗ", "{feed5} again: next place": "Bấm {feed5} nữa để đổi chỗ", "Faster after every {0} in a row": "Cứ {0} quả liền là nhanh hơn", "saved": "đỡ được", "in a row": "liên tiếp", "best run": "kỷ lục", "next km/h": "km/h tới",
-  "driven back": "tạt trả được", "Hold {smash} early to drive it back, flat and in": "Giữ {smash} sớm để tạt trả, cầu đi căng và trong sân", "Driven back": "Tạt trả được", "Not driven back": "Không tạt trả được", "Not a drive": "Không phải cú tạt", "Too high": "Cầu bổng quá",
+  "driven back": "tạt trả được", "Hold {smash} early, let go as the rings meet: it goes back flat": "Giữ {smash} sớm, hai vòng chạm nhau thì buông: cầu tạt trả đi căng", "Driven back": "Tạt trả được", "Not driven back": "Không tạt trả được", "Not a drive": "Không phải cú tạt", "Too high": "Cầu bổng quá", "Let go too late": "Buông quá trễ",
   "Saved": "Đỡ được", "Not saved": "Không đỡ được", "faster": "nhanh hơn", "after {0} in a row": "sau {0} quả liên tiếp",
   "Rally": "Đường cầu", "You, {0}": "Bạn, {0}",
   "High serve": "Giao cao", "Short serve": "Giao ngắn", "Clear": "Phông cầu", "Drop": "Bỏ nhỏ", "Chop": "Chặt cầu", "Drive": "Tạt cầu", "Net shot": "Gài lưới", "Lift": "Hất cầu", "Block": "Đỡ cầu", "Net kill": "Chụp lưới", "Counter-drive": "Phản tạt",

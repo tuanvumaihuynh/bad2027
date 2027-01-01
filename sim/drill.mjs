@@ -11,8 +11,8 @@ const rnd = () => (seed = seed*16807 % 2147483647)/2147483647
 const steer = () => (m.spot_x < p.x-.12 ? 1 : m.spot_x > p.x+.12 ? 2 : 0) | (m.spot_z < p.z-.12 ? 4 : m.spot_z > p.z+.12 ? 8 : 0)
 const start = who => { sim.init({ seed: 77, level: 1, target: 11, need: 1 }); sim.player(0, PLAYERS[who]); sim.racket(0, RACKETS[PLAYERS[who].racket]) }
 // Someone who waits where the feet go by themselves, reads the ring `react` seconds after it shows, runs in and plays `key`.
-// J is tapped, the others are let go up to `off` seconds from the best moment. Below 0 `react` has the key down since the last hit.
-function drill(who, place, speed, n, key = J, react = .25, tap = key === J, off = .03, feed = SMASHES) {
+// J is tapped, the others are let go up to `off` seconds from the best moment. Below 0 `react` has the key down since the last hit, and `stuck` for ever.
+function drill(who, place, speed, n, key = J, react = .25, tap = key === J, off = .03, feed = SMASHES, stuck = false) {
   start(who); seed = 5
   const r = { n, met: 0, saved: 0, x: [], past: 0, air: 0, told: 0, depth: 0, fed: 0, peak: 0, flaws: {} }, d = new Drill(feed, place)
   let since = 0, hits = 0, lands = 0, err = 0, done = false, held = false, top = 0
@@ -23,10 +23,10 @@ function drill(who, place, speed, n, key = J, react = .25, tap = key === J, off 
     if (on && since > react) {
       if (held && (tap || m.cue <= err)) done = true
       if (p.hold) held = true
-      keys = (m.lock ? 0 : steer()) | (done ? 0 : key)
+      keys = (m.lock ? 0 : steer()) | (done && !stuck ? 0 : key)
     }
     r.told += m.tell
-    sim.feed(keys, feed, place, speed)
+    sim.feed(keys, feed, place, speed); d.watch(m, p)
     top = m.hits === hits ? Math.max(top, sim.shuttle.y) : 0
     if (m.hits !== hits) {
       hits = m.hits
@@ -122,7 +122,7 @@ assert.deepEqual([0, 2, 3, 21, 99].map(n => Math.round(pace(n)*3.6)), [209, 209,
 
 // ---- Drives ----
 {
-  const first = pace(0, FLATS), last = pace(1e3, FLATS), places = DRILLS[FLATS].places.slice(1), flat = (who, place, speed, key, react, off, n = 30) => drill(who, place, speed, n, key, react, false, off, FLATS)
+  const first = pace(0, FLATS), last = pace(1e3, FLATS), places = DRILLS[FLATS].places.slice(1), flat = (who, place, speed, key, react, off, n = 30, stuck = false) => drill(who, place, speed, n, key, react, false, off, FLATS, stuck)
   const total = { beginner: [0, 0], lost: [0, 0], good: [0, 0], ready: [0, 0] }, peaks = []
   for (const who of Object.keys(PLAYERS)) for (const place of places) {
     const name = `${who}, ${PLACES[place]}`, beginner = flat(who, place, first, L, .45, .12), lost = flat(who, place, last, L, .45, .12), good = flat(who, place, last, L, .2, .03), ready = flat(who, place, last, L, -1, .03)   // the shot held since the last one
@@ -136,6 +136,8 @@ assert.deepEqual([0, 2, 3, 21, 99].map(n => Math.round(pace(n)*3.6)), [209, 209,
   assert(Math.max(...peaks) < 2.5, "what counts goes back flat")
   // In, but not as a drive: nothing else counts.
   for (const key of [J, K]) for (const place of places) { const r = flat("wey", place, first, key, .25, .03); assert(r.met === r.n && !r.saved && r.flaws.stroke > .9*r.n, `${key === J ? "a net shot or block" : "a lift"} counted: ${JSON.stringify(r)}`) }
+  // Nor does a key that never comes up, though the game then plays the shot by itself.
+  for (const react of [-1, 0]) for (const speed of [first, last]) for (const place of places) { const r = flat("wey", place, speed, L, react, .03, 30, true); assert(r.met === r.n && !r.saved && r.flaws.late > .9*r.n, `a shot never let go counted: ${JSON.stringify(r.flaws)}`) }
   // A drive hit late and without load floats. That is no counter-drive.
   const late = flat("wey", 1, pace(12, FLATS), L, .45, .12); assert(late.flaws.high > 3, `no drive floated: ${JSON.stringify(late.flaws)}`)
   // The mix knows the three places, about as often each, and a smash and a drive each count in their own drill.
