@@ -39,7 +39,7 @@ addEventListener("keydown", e => {
 const stage = new Stage($<HTMLCanvasElement>("#view"), device.graphics)
 const [sim, cast] = await Promise.all([part(Sim.load("/sim.wasm")), part(Cast.load(stage)), part(document.fonts.load("800 62px 'Archivo Variable'", "aế").catch(() => { /* the system's own face will do */ }))])
 const sound = new Sound(), input = new Input(), showcase = new Showcase(stage, cast)
-cast.painted = a => menu.face(a.id!, showcase.portrait(a))
+cast.painted = a => showcase.picture(a, p => menu.face(a.id!, p))
 
 // ---- The display over the court ----
 let speedFor = 0, rally = -1

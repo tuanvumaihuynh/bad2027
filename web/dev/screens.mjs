@@ -54,7 +54,9 @@ async function tour(w, h, touch) {
   await pause(); await see("lesson-pause"); await ev(() => game.menu.show("home")); await see("home")
   await press("[data-action=howto]"); await see("howto"); await back()
   await press("[data-action=online]"); await wait(500); await press("#player-confirm"); await press("#racket-confirm"); await wait(700); await see("friend"); await back(); await back(); await back()
-  await press("[data-action=match]"); await wait(400); await see("player"); await press("#player-confirm"); await see("racket"); await press("#racket-confirm"); await see("setup"); await press("#s-opp-val"); await see("rival"); await press("[data-p='momoto']"); await press("#player-confirm"); assert.deepEqual(await ev(() => [game.menu.screen, game.menu.choice.rival]), ["setup", "momoto"], "the opponent is chosen from the tiles")
+  await press("[data-action=match]"); await wait(400); await see("player")
+  if (!touch) { await page.setViewportSize({ width: w, height: 600 }); await see("player-low"); await page.setViewportSize({ width: w, height: h }) }   // a small laptop
+  await press("#player-confirm"); await see("racket"); await press("#racket-confirm"); await see("setup"); await press("#s-opp-val"); await see("rival"); await press("[data-p='momoto']"); await press("#player-confirm"); assert.deepEqual(await ev(() => [game.menu.screen, game.menu.choice.rival]), ["setup", "momoto"], "the opponent is chosen from the tiles")
   await press("[data-level='0']"); await press("#setup-start"); await wait(700); await see("walkon"); await (touch ? page.touchscreen.tap(w - 33, 31) : page.keyboard.press("Enter")); await wait(700); await see("serve"); assert.equal(await ev(() => game.menu.screen), "hud", "skipping the walk-on pauses nothing")
   if (touch) await fingers()
   await run("game.play.sim.m.phase === 1 && game.play.sim.m.rally > 0"); await see("rally"); await pause(); await see("pause"); await press("[data-pause-idx='0']")

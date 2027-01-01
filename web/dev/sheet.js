@@ -13,7 +13,7 @@ export async function sheet() {
     for (let k = 0; k < 90; k++) game.tick(1 / 60)
     game.stage.render()
     const s = src.width / innerWidth, w = 270, h = w * H / W, x = innerWidth * 0.335 - w / 2
-    g.drawImage(src, x * s, 95 * s, w * s, h * s, i % COLS * W * devicePixelRatio, Math.floor(i / COLS) * H * devicePixelRatio, W * devicePixelRatio, H * devicePixelRatio)
+    g.drawImage(src, x * s, 20 * s, w * s, h * s, i % COLS * W * devicePixelRatio, Math.floor(i / COLS) * H * devicePixelRatio, W * devicePixelRatio, H * devicePixelRatio)
     press("KeyD"); await wait(100)
   }
   document.body.append(out)

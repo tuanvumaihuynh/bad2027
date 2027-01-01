@@ -419,7 +419,7 @@ kbd {
 #player-dossier {
   top: calc((58px + 100vh - var(--faces)) / 2);
   transform: translateY(-50%);
-  max-height: calc(100vh - 58px - var(--faces) - 16px);
+  max-height: calc(100vh - 58px - var(--faces) - 10px);
 }
 
 .select-screen .dossier {
@@ -791,30 +791,10 @@ kbd {
   right: 0;
   bottom: 0;
   max-width: none;
-  top: 0;
-  display: flex;
-  align-items: flex-end;
-  padding: 0 0 4px 6px;
-  background: linear-gradient(75deg, rgba(7, 10, 16, 0.95) 18%, rgba(7, 10, 16, 0.6) 38%, transparent 56%);
+  padding: 12px 6px 3px;
+  background: linear-gradient(transparent, rgba(7, 10, 16, 0.8) 80%);
   font-size: clamp(13px, 1.1vw, 16px);
   text-align: left;
-}
-
-.tile-mark {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 0;
-  padding: 2px 6px 3px;
-  background: var(--accent);
-  color: var(--ink-dark);
-  font-size: 12px;
-  font-weight: 860;
-  line-height: 1.1;
-}
-
-.face-tile:not(.is-focused, :disabled) .tile-mark {
-  display: none;
 }
 
 .face-tile.is-focused {
@@ -829,9 +809,8 @@ kbd {
 }
 
 .face-tile.is-focused .tile-name {
-  top: auto;
   right: auto;
-  padding: 2px 6px 3px;
+  padding-top: 3px;
   background: var(--accent);
   color: var(--ink-dark);
 }
@@ -843,10 +822,6 @@ kbd {
 
 .face-tile:disabled canvas {
   filter: grayscale(1) brightness(0.45);
-}
-
-.face-tile:disabled .tile-mark {
-  background: var(--ink-dim);
 }
 
 .racket-strip {
@@ -1053,14 +1028,17 @@ kbd {
 
 .stepper-val {
   text-align: center;
-  height: 28px;
-  background: rgba(244, 246, 242, 0.08);
-  border-radius: var(--cut);
   font-size: 15px;
   font-weight: 760;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+button.stepper-val {
+  height: 28px;
+  background: rgba(244, 246, 242, 0.08);
+  border-radius: var(--cut);
 }
 
 .setup-detail {
@@ -1709,6 +1687,78 @@ body:has(#replay:not([hidden])) .keys {
 
   .topbar-hints {
     display: none;
+  }
+}
+
+/* Between a phone and a full window, as on a small laptop: two rows of faces leave less for the card. */
+@media (max-height: 729px) and (min-height: 521px) {
+  #player-dossier {
+    padding: 12px 20px 10px;
+  }
+
+  #player-dossier .dossier-name {
+    margin-top: 2px;
+    font-size: 26px;
+  }
+
+  #player-dossier .dossier-line {
+    margin-top: 4px;
+    font-size: 14px;
+    min-height: 0;
+  }
+
+  #player-dossier .bio-grid {
+    margin-top: 8px;
+    padding: 6px 0;
+  }
+
+  #player-dossier .stat-list {
+    gap: 5px;
+    margin: 10px 0;
+  }
+
+  #player-dossier .dossier-foot {
+    padding-top: 8px;
+  }
+}
+
+@media (max-height: 649px) and (min-height: 521px) {
+  .screen {
+    --face: 56px;
+  }
+
+  #player-dossier .stat-list {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 16px;
+  }
+
+  #player-dossier .stat-row {
+    grid-template-columns: 60px 1fr 18px;
+    gap: 6px;
+  }
+
+  #player-dossier .stat-ticks {
+    gap: 1px;
+    height: 8px;
+  }
+
+  #player-dossier .stat-label,
+  #player-dossier .stat-val {
+    font-size: 12px;
+  }
+
+  #player-dossier .bio-grid > div {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  #player-dossier .bio-grid dt {
+    margin: 0;
+  }
+
+  #player-dossier .bio-grid dd {
+    font-size: 14px;
   }
 }
 
@@ -2527,7 +2577,7 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   height: var(--tap);
 }
 
-[data-hands="touch"] .stepper-val {
+[data-hands="touch"] button.stepper-val {
   height: var(--tap);
 }
 
@@ -2754,17 +2804,12 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   }
 
   .face-tile .tile-name {
-    padding: 0 0 2px 4px;
+    padding: 6px 4px 1px;
     font-size: 12px;
   }
 
   .face-tile.is-focused .tile-name {
-    padding: 1px 4px 2px;
-  }
-
-  .tile-mark {
-    padding: 1px 4px 2px;
-    font-size: 10px;
+    padding-top: 1px;
   }
 
   .stat-list {

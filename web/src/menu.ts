@@ -21,7 +21,7 @@ export const stripes = (you: PlayerId, rival: PlayerId) => { const s = document.
 const STATS = [["smash", "Smash"], ["speed", "Speed"], ["net", "Net"], ["defence", "Defence"], ["backhand", "Backhand"], ["guile", "Guile"], ["stamina", "Stamina"]] as const
 const TRAITS = [["power", "Power"], ["swing", "Swing speed"], ["control", "Control"], ["touch", "Touch"], ["forgive", "Forgiveness"]] as const
 // The players stand in two rows. The second is set off by half a tile, so the tiles lie on a grid of half tiles.
-const COLS = Math.ceil(PLAYER_IDS.length / 2), HALVES = COLS * 2 + Number(PLAYER_IDS.length % 2 === 0)
+const COLS = Math.ceil(PLAYER_IDS.length / 2), HALVES = COLS * 2 + Number(PLAYER_IDS.length % 2 === 0), half = (i: number) => i < COLS ? 2 * i : 2 * (i - COLS) + 1
 export const LEVELS = ["Rookie", "Pro", "Ace"] as const
 
 export type Mode = "match" | "practice" | "lesson"
@@ -160,7 +160,7 @@ export class Menu {
           return `<div class="stat-row ${v >= 9 ? "is-peak" : v <= 5 ? "is-low" : ""}"><span class="stat-label">${t(label)}</span><div class="stat-ticks" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? "on" : ""}"></i>`).join("")}</div><span class="stat-val">${v}</span></div>`
         }).join("")
         // Nobody plays against themselves.
-        for (const b of $$<HTMLButtonElement>("[data-p]")) { b.disabled = far && b.dataset.p === c.player; b.querySelector(".tile-mark")!.textContent = far && !b.disabled ? t("Opponent") : "1P" }
+        for (const b of $$<HTMLButtonElement>("[data-p]")) b.disabled = far && b.dataset.p === c.player
         this.kick($("#player-dossier"), dir); this.light("p", id); break
       }
       case "racket": {
@@ -209,8 +209,8 @@ export class Menu {
   }
   // To the nearest player of the other row. Of two that are as near it takes the one in the same place of its row, so that the way back leads to the start.
   private cross() {
-    const i = PLAYER_IDS.indexOf(this.choice[this.picking]), off = (id: PlayerId) => Math.abs(PLAYER_IDS.indexOf(id) % COLS - i % COLS)
-    this.choose((i < COLS ? PLAYER_IDS.slice(COLS) : PLAYER_IDS.slice(0, COLS)).filter(id => this.picking === "player" || id !== this.choice.player).sort((a, b) => off(a) - off(b))[0])
+    const i = PLAYER_IDS.indexOf(this.choice[this.picking]), off = (k: number) => Math.abs(half(k) - half(i)) + Number(k % COLS !== i % COLS) / 2
+    this.choose(PLAYER_IDS[PLAYER_IDS.map((_, k) => k).filter(k => k < COLS !== i < COLS && (this.picking === "player" || PLAYER_IDS[k] !== this.choice.player)).sort((a, b) => off(a) - off(b))[0]])
   }
   private volume(v: number) { this.choice.volume = Math.max(0, Math.min(10, v)); this.hooks.volume(this.choice.volume / 10); this.changed() }
   private confirm() {
@@ -311,7 +311,7 @@ export class Menu {
     const field = $<HTMLInputElement>("#l-name")
     this.typing(field)
     const tiles = $("#player-tiles"); tiles.style.setProperty("--cols", String(COLS)); tiles.style.setProperty("--halves", String(HALVES))
-    tiles.innerHTML = PLAYER_IDS.map((id, i) => `<button type="button" tabindex="-1" class="face-tile" role="option" data-p="${id}" style="grid-area: ${i < COLS ? 1 : 2} / ${i < COLS ? 2 * i + 1 : 2 * (i - COLS) + 2} / auto / span 2"><span class="tile-mark"></span><span class="tile-name">${SHORT[id]}</span></button>`).join("")
+    tiles.innerHTML = PLAYER_IDS.map((id, i) => `<button type="button" tabindex="-1" class="face-tile" role="option" data-p="${id}" style="grid-area: ${i < COLS ? 1 : 2} / ${half(i) + 1} / auto / span 2"><span class="tile-name">${SHORT[id]}</span></button>`).join("")
     $("#racket-strip").innerHTML = RACKET_IDS.map(id => `<button type="button" tabindex="-1" class="strip-tile" role="option" data-r="${id}"><span class="tile-meta"><span>${RACKETS[id].grams} g</span><span class="tile-dot" hidden></span></span><span class="tile-name">${RACKETS[id].name}</span></button>`).join("")
     const c = this.choice
     for (const t of $$("[data-p]")) t.onclick = () => { const id = t.dataset.p as PlayerId; if (id === c[this.picking]) this.confirm(); else this.choose(id) }
