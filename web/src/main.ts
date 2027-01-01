@@ -24,8 +24,9 @@ import { Stage } from "./stage"
 import { WalkOn } from "./walkon"
 import { capOf, rich, speak, spoken, t, type Key } from "./words"
 
-// The picture that covers the page until the hall and both players are there. Its bar counts what has come.
-const boot = $("#boot"), PARTS = 7
+// The picture that covers the page until the hall, the sound and every player are there: whoever is got ready later makes
+// the game stutter. Its bar counts what has come. After PATIENCE the game opens all the same and gets the rest ready as it goes.
+const boot = $("#boot"), PARTS = 7 + PLAYER_IDS.length, PATIENCE = 15000
 let come = 0
 const part = <T>(p: T | Promise<T>) => Promise.resolve(p).then(v => { boot.style.setProperty("--at", String((1 + ++come) / (1 + PARTS))); return v }, e => { boot.classList.add("is-broken"); throw e })
 
@@ -352,12 +353,17 @@ function tick(real: number) {
   }
 }
 
-await Promise.all([part(stage.ready()), ...pair.map(id => part(cast.ready(id)))])
 sound.setVolume(menu.choice.volume / 10)
+await part(stage.ready())
+try { sound.prepare() } catch { /* a game without sound */ }
+void part(null)
+const everyone = cast.warm([...pair, menu.choice.player], () => void part(null))
+// Without the two on court there is nothing to show.
+await part(Promise.all(pair.map(id => cast.ready(id))))
+await Promise.race([everyone, new Promise(ok => setTimeout(ok, PATIENCE))])
 menu.keysShown = read("bad2027.keys") !== "0"
 if (read("bad2027.learned") !== "1") { menu.awaited = !!invited; menu.show("welcome") } else { menu.show("home"); if (invited) menu.invited() }
 requestAnimationFrame(t => { last = t; frame(t) })
 // The first frames send every picture to the graphics card, which takes a moment nobody needs to see.
 void part(new Promise(ok => { let n = 0; const wait = () => ++n < 4 ? requestAnimationFrame(wait) : ok(0); wait() })).then(() => { if (boot.classList.contains("is-broken")) return; boot.classList.add("is-over"); setTimeout(() => boot.remove(), 500) })
-void cast.ready(menu.choice.player).then(() => cast.warm())
 if (import.meta.env.DEV) Object.assign(window, { game: { device, pads, sound, sim, play, menu, stage, input, showcase, cast, lesson, tick, online, walkOn } })
