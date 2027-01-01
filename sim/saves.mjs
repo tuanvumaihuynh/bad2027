@@ -44,7 +44,7 @@ async function replayed(key, held, stroke, n, then = 0) {
   for (let k = 0; k < n; k++) {
     seed = 13 + k*7919; rnd()
     const x = (rnd() - .5)*3, wait = stroke === 4 ? .45 + .5*rnd() : .45*rnd(), off = (rnd() - .5)*.06, keys = []
-    sim.init({ seed: 1 + k, level: 1, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[PLAYER_IDS[k % PLAYER_IDS.length]])
+    sim.init({ seed: 1 + k, level: 1, target: 11, need: 1 }); sim.player(0, PLAYERS[PLAYER_IDS[k % PLAYER_IDS.length]])
     setM({ phase: 1, hitter: 0, served: 0, rally: 4, last_stroke: 8, timer: 0 }); setS({ x, y: 2.7, z: -4.6, vx: 0, vy: 0, vz: 0 })
     setP(0, { x: (rnd() - .5)*3.4, z: 2 + rnd()*3.2, leave: 1 }); setP(1, { x, z: -5, cx: x, cy: 2.7, cz: -4.6, lead: .12, t: 0, hit: 0, charge: 1, quality: 1, stroke, aim_x: (rnd() - .5)*1.9 })
     plain.raw().set(sim.raw()); plain.raw()[6 + 2*Object.keys(p).length + Object.keys(m).indexOf("plain")] = 1
@@ -96,7 +96,7 @@ function tricked(level, stroke, n) {
   const r = { saves: 0, met: 0, able: 0, out: 0 }
   for (let k = 0; k < n; k++) {
     const x = (k*.618 % 1 - .5)*3, q = k*.414 % 1
-    sim.init({ seed: 1 + k*7919, level, style: 0, target: 11, need: 1 })
+    sim.init({ seed: 1 + k*7919, level, target: 11, need: 1 })
     setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 8, timer: 0 }); setS({ x, y: 2.6, z: 4.5, vx: 0, vy: 0, vz: 0 })
     setP(0, { x: x - .15, z: 4.9, cx: x, cy: 2.6, cz: 4.5, lead: .12, t: 0, hit: 0, charge: 1, stroke, quality: 1, aim_x: k % 2 ? .8 : -.8 }); setP(1, { x: 0, z: -4.4 - q })
     const hits = m.hits
@@ -115,7 +115,7 @@ function tricked(level, stroke, n) {
 // Practice against smashes, always late: what is left of a block that failed must not spoil the next shuttle.
 function practice() {
   let late = 0, hits = 0, saves = 0, was = 0, t = 0
-  sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 })
+  sim.init({ seed: 5, level: 1, target: 11, need: 1 })
   for (let i = 0; i < 120*120; i++) {
     t = m.hitter === 1 && m.phase === 1 ? t + 1/120 : 0
     sim.feed(t > .05 + hits % 8 * .03 ? (m.cue < 8 ? to(m.spot_x, m.spot_z) : to(m.land_x, m.land_z)) | DROP : 0, SMASHES, 5, pace(20))
@@ -128,7 +128,7 @@ function practice() {
 if (workerData?.key) parentPort.postMessage([await replayed(workerData.key, true, 5, 800), await replayed(workerData.key, false, 5, 800), await replayed(workerData.key, true, 4, 800), await replayed(workerData.key, false, 4, 800), await replayed(DROP, true, 5, 800, workerData.key === DROP ? 0 : workerData.key)])
 else if (!isMainThread) parentPort.postMessage({ ...run(workerData.level, workerData.n), drop: tricked(workerData.level, 4, 600), smash: tricked(workerData.level, 5, 600) })
 else {
-  const n = Number(process.argv[2] || 120)
+  const n = Number(process.argv[2] || 300)
   const work = workerData => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData }).on("message", ok).on("error", no))
   const [again, all] = await Promise.all([Promise.all([DROP, CLEAR, SMASH].map(key => work({ key }))), Promise.all([0, 1, 2].map(level => work({ level, n })))])
   for (const [i, key] of ["J", "K", "L"].entries()) {

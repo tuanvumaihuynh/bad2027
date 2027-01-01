@@ -12,7 +12,7 @@ import { Drill, type Saved } from "./drill"
 import type { Duel } from "./net/duel"
 import { Fresh } from "./net/fresh"
 import { DELAY } from "./net/rollback"
-import { PLAYERS, RACKETS, type PlayerId, type RacketId } from "./roster"
+import { PLAYERS, RACKETS, STYLES, type PlayerId, type RacketId } from "./roster"
 import { Run } from "./run"
 import { Shuttle } from "./shuttle"
 import { atMatchPoint, dip, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type Stroke } from "./sim"
@@ -94,8 +94,8 @@ export class Play {
   get told() { return this.sure.m }
 
   start(mode: "demo" | "match" | "practice", picks: [Pick, Pick], level = 1, target = 21) {
-    this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, style: 0, target, need: mode === "demo" ? 9 : 1 })
-    picks.forEach((p, i) => { this.sim.player(i as 0 | 1, PLAYERS[p.player]); this.sim.racket(i as 0 | 1, RACKETS[p.racket]) })
+    this.sim.init({ seed: 1 + Math.floor(Math.random() * 2e9), level, target, need: mode === "demo" ? 9 : 1 })
+    picks.forEach((p, i) => { this.sim.player(i as 0 | 1, PLAYERS[p.player]); this.sim.racket(i as 0 | 1, RACKETS[p.racket]); if (mode === "demo" || mode === "match" && i) this.sim.style(i, STYLES[p.player] ?? {}) })
     this.duel = null; this.sure = this.sim
     this.begin(mode, picks)
   }

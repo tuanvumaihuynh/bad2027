@@ -12,7 +12,7 @@ const DROP = "drop", CLEAR = "clear", SMASH = "smash", mine = () => own(sim, 0)
 const WIDE = 2.47, BACK = 6.58, ok = name => console.log("ok", name)
 const HIGH = { last: 3, z: 4.4, s: { y: 2.4, z: -5, vy: 14, vz: 20.5 } }, DEEP = { last: 3, z: 5.6, s: { y: 2.4, z: -5, vy: 16, vz: 23 } }, LOW = { last: 7, z: 2.4, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }, FAST = { last: 5, z: 3.4, s: { y: 2.7, z: -3.4, vy: -9, vz: 60 } }
 const feed = ({ last, z, s }, { x = .3, at = x, seed = 5, two = false } = {}) => {
-  sim.init({ seed, level: 1, style: 0, target: 11, need: 1 }); if (two) sim.two()
+  sim.init({ seed, level: 1, target: 11, need: 1 }); if (two) sim.two()
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: last, timer: 0 }); setS({ x, vx: 0, ...s }); setP(0, { x: at, z, think: 0 }); setP(1, { x: 0, z: -4 })
 }
 const walk = (x = m.spot_x, z = m.spot_z) => (x < p.x-.15 ? 1 : x > p.x+.15 ? 2 : 0) | (z < p.z-.15 ? 4 : z > p.z+.15 ? 8 : 0)
@@ -127,7 +127,7 @@ function rules() {
 
   // ---- Serves ----
   for (const [shot, name] of [[DROP, "serveShort"], [CLEAR, "serveHigh"]]) for (const x of [-1, 0, 1]) for (const z of [-1, 0, 1]) {
-    sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 }); const t = new Thumbs()
+    sim.init({ seed: 5, level: 1, target: 11, need: 1 }); const t = new Thumbs()
     for (let k = 0; k < 400 && !m.hits; k++) {
       if (k === 60) { t.press(shot); t.drag(shot, { x, z }) }
       if (k === 62) { assert.equal(p.stroke, 0, "a press must not serve"); t.release(shot) }   // a flick: the serve waits for its mark

@@ -11,7 +11,7 @@ import { Sim, STROKES, STEP } from "../src/sim"
 const buf = async (p: string) => (await Bun.file(new URL(p, import.meta.url)).arrayBuffer())
 const gltf = await new GLTFLoader().parseAsync(await buf("../public/models/athlete.glb"), "")
 const sim = await Sim.from(await buf("../public/sim.wasm")), m = sim.m, me = sim.players[0]
-sim.init({ seed: 5, level: 0, style: 0, target: 11, need: 1 })
+sim.init({ seed: 5, level: 0, target: 11, need: 1 })
 const who = process.argv[2] as PlayerId | undefined
 if (who) sim.player(0, PLAYERS[who])
 const a = new Athlete(gltf.scene, who ?? KITS.red, 0); a.place(me.x, me.z)

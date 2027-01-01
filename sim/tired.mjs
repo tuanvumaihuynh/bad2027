@@ -24,7 +24,7 @@ console.log(`after matches to 21 yong has ${pct(wall, 1)} left and the hitters $
 assert(wall > hitter + .05, "a wall lasts longer than a hitter")
 for (const r of [short, long]) assert(r.back > 0 && r.back < .75*r.took, "the bar must be seen to go down")
 // Practice lasts as long as you like.
-sim.init({ seed: 7, level: 1, style: 0, target: 11, need: 1 })
+sim.init({ seed: 7, level: 1, target: 11, need: 1 })
 for (let i=0; i<120*120; i++) sim.feed(m.hitter === 1 && m.cue < .3 && m.cue > 0 ? 16 : 0, 1)
 assert(m.hits > 20)
 assert(p.stam > .99)

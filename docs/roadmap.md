@@ -5,7 +5,7 @@ files (`main.ts`, `sim.ts`, `roster.ts`) go in on their own.
 
 | Track | Files | Next |
 | --- | --- | --- |
-| Gameplay | `sim/` | Difficulty steps; Se Yong wins only about 34% of matches; Marinn and Yin are a little weak |
+| Gameplay | `sim/` | Computer against computer, attacking beats patience: Se Yong, Momoto and Minh win 20 to 35%, Axelson 69% (`node sim/roster.mjs`). Against a user it is the other way round, so `STYLES` alone cannot even out both |
 | Faces and hair | `web/src/heads/` | Zi Jya, Shi Yuki and Chong Wey are the hardest to recognise |
 | Bodies and clothes | `mesh.ts`, `body.ts`, `kit.ts`, `outfits.ts` | The neck bulges when the head tips far back; shirt hems stand off the thigh in a deep lunge |
 | Movement | `athlete.ts`, `poses.ts` | Footwork, backhands, more of each player's own manner; Gaade hides his face at rest |

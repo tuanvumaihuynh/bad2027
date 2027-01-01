@@ -33,7 +33,7 @@ const RALLY: { from: typeof HIGH, shot: Shot, x: number, z: number, jump?: boole
   { from: NET, shot: "drop", x: 1, z: 0, want: "net" }, { from: NET, shot: "clear", x: 0, z: -1, want: "lift" }, { from: NET, shot: "smash", x: -1, z: 0, want: "drive" }, { from: HARD, shot: "drop", x: 0, z: 0, want: "block" },
 ]
 async function play(h: Hands, { from, shot, x, z, jump }: (typeof RALLY)[0]) {
-  sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 })
+  sim.init({ seed: 5, level: 1, target: 11, need: 1 })
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: from.last, timer: 0 }); setS({ x: .3, vx: 0, ...from.s }); setP(0, { x: -.3, z: from.z, think: 0 }); setP(1, { x: 0, z: -4 })
   let held = false, done = false, locked = 0, up = 0, mark = [0, 0]
   for (let i = 0; i < 400 && m.phase === 1 && m.hitter; i++) {

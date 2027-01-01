@@ -19,7 +19,7 @@ for (const [name, w] of Object.entries(WHO)) for (let kind = 1; kind < 6; kind++
   const { exports: e } = (await WebAssembly.instantiate(bytes, {})).instance; e.__wasm_call_ctors?.()
   if (e.sim_size() !== names.length * 8) throw new Error("layout")
   const ptr = e.blood_alloc(e.sim_size(), 16) >>> 0, v = new Float64Array(e.memory.buffer, ptr, names.length), G = n => v[at[n]]
-  e.sim_init(ptr, 5, SKILL[0], 0, 11, 1)
+  e.sim_init(ptr, 5, SKILL[0], 11, 1)
   let hits = 0, lands = 0, fed = 0, back = 0, bh = 0, over = 0, inn = 0, out = 0, net = 0, miss = 0, fit = 0, react = 0, err = 0, aim = 2, spot = null, side = 0, jump = 0, done = false, bad = 0
   const pace = [[], []]
   for (let i = 0; i < 120 * 200; i++) {

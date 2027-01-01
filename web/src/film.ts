@@ -9,7 +9,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { begin as moment } from "../dev/saves"
 import { Athlete, ownScene, sceneFor } from "./athlete"
 import { GRAPHICS } from "./device"
-import { PLAYERS, type PlayerId } from "./roster"
+import { PLAYERS, STYLES, type PlayerId } from "./roster"
 import { Shuttle } from "./shuttle"
 import { Sim, STEP, STROKES, type Stroke } from "./sim"
 import { Stage } from "./stage"
@@ -40,7 +40,7 @@ function keys() {
 let play = () => {}
 function begin() {
   if (save) { play = moment(sim, save, id, num("seed", 1)); return }
-  sim.init({ seed: num("seed", 5), level: 1, style: 0, target: 21, need: 9 }); (num("far", 0) ? [other, id] : [id, other]).forEach((p, i) => sim.player(i, PLAYERS[p])); wait = 0
+  sim.init({ seed: num("seed", 5), level: 1, target: 21, need: 9 }); (num("far", 0) ? [other, id] : [id, other]).forEach((p, i) => { sim.player(i, PLAYERS[p]); if (match) sim.style(i, STYLES[p] ?? {}) }); wait = 0
 }
 let hits = 0
 function step() {

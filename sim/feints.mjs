@@ -17,7 +17,7 @@ const FEEDS = {
 /** Plays a shuttle, showing `a` until `left` seconds before the hit and then changing to `b`, with a person's timing. `wary` is what the rival already knows. */
 function one(k, [a, b, feed], left, level, guile, wary = 0) {
   seed = 77 + 7919*k; rnd(); const f = FEEDS[feed](), err = (rnd() + rnd() - 1)*.05, aim = (rnd() < .5 ? -1 : 1)*(1.5 + .5*rnd()), wrong = (rnd() - .5)*.05
-  sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS.dang)
+  sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS.dang)
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: f.last, timer: 0 }); setS(f.s)
   setP(0, { x: 0, z: f.z, think: 0, guile, wary_k: wary, wary_j: wary, wary_l: wary }); setP(1, { x: 0, z: -3.7, want_x: 0, want_z: -3.7 })
   let over = false, t = 0
@@ -80,10 +80,10 @@ const TIMES = [.6, .45, .35, .25, .18, .13], n = Number(process.argv[2] || 300),
 const WAYS = { none: usual, mixed: feinter(.3), "only smash > drop": feinter(1, [L, J]) }
 if (job) {
   // Its own feints are counted on the way.
-  let hits = 0, shots = 0, feints = 0
-  const counted = seed => { const hands = WAYS[way](seed); return () => { if (m.hits !== hits) { hits = m.hits; if (hits && m.hitter === 1 && !m.served) { shots++; feints += o.trick > 0 } } return hands() } }
+  let hits = 0, shots = 0, feints = 0, slyShots = 0, slyFeints = 0
+  const counted = seed => { const hands = WAYS[way](seed); return () => { if (m.hits !== hits) { hits = m.hits; if (hits && m.hitter === 1 && !m.served) { const sly = o.taste_feints > 0 || o.taste_hold > 0; if (sly) { slyShots++; slyFeints += o.trick > 0 } else { shots++; feints += o.trick > 0 } } } return hands() } }
   const { way, level, from } = job, w = measure(level, games/PARTS, counted, from)
-  done({ wins: w.wins, points: w.points, total: w.total, shots, feints })
+  done({ wins: w.wins, points: w.points, total: w.total, shots, feints, slyShots, slyFeints })
 } else if (import.meta.main) {
   const table = {}
   for (const [name, kind] of Object.entries(KINDS)) {
@@ -99,8 +99,8 @@ if (job) {
   const got = await pool(import.meta.url, jobs)
   for (const way in WAYS) for (const level of SKILL.keys()) sum[way + level] = total(got.filter((_, i) => jobs[i].way === way && jobs[i].level === level))
   for (const way in WAYS) console.log(`ordinary user, feints: ${way}`.padEnd(42), [...SKILL.keys()].map(l => { const s = sum[way + l]; return `wins ${pc(s.wins, games)} points ${(s.points/s.total*100).toFixed(1)}%` }).join(" | "))
-  const own = [...SKILL.keys()].map(l => sum["none" + l].feints/sum["none" + l].shots)
-  console.log("feints of the computer, share of its shots:", own.map(x => (x*100).toFixed(1) + "%").join(" | "))
+  const own = [...SKILL.keys()].map(l => sum["none" + l].feints/sum["none" + l].shots), sly = [...SKILL.keys()].map(l => sum["none" + l].slyFeints/sum["none" + l].slyShots)
+  console.log("feints of the computer, share of its shots:", own.map(x => (x*100).toFixed(1) + "%").join(" | "), "and of those who live by it:", sly.map(x => (x*100).toFixed(1) + "%").join(" | "))
 
   const share = (r, f) => r[f]/r.n, T = (name, left, f) => share(table[name + left], f)
   for (const name in KINDS) {
@@ -122,12 +122,13 @@ if (job) {
     assert(at("mixed") > at("none") - .04 && at("mixed") < at("none") + .08, `feints help, and do not win by themselves, at level ${l}`)
   }
   assert(own[0] + own[1] === 0 && own[2] > .01 && own[2] < .08, "the computer feints seldom, and only at the top level")
+  assert(sly[0] === 0 && sly[1] > .05 && sly[1] < .2 && sly[2] > .05 && sly[2] < .2, "who lives by feints does it from Pro on, and not all the time")
 
   // ---- Slips of the hand ----
   // Runs a held smash on a high shuttle, with `more(cue, left)` adding or taking keys, and says what came of it.
   const slip = more => {
     seed = 5; const f = FEEDS.high()
-    sim.init({ seed: 9, level: 1, style: 0, target: 11, need: 1 }); setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 3 }); setS(f.s); setP(0, { x: 0, z: 4.6, think: 0 }); setP(1, { x: 0, z: -3.7 })
+    sim.init({ seed: 9, level: 1, target: 11, need: 1 }); setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 3 }); setS(f.s); setP(0, { x: 0, z: 4.6, think: 0 }); setP(1, { x: 0, z: -3.7 })
     let n = 0
     while (m.phase === 1 && m.hitter === 1) { const held = m.cue > 0 && m.cue < .6 ? L : 0; if (held) n++; sim.step(more(held, m.cue, p.stroke ? p.lead - p.t : 9, n)) }
     return { stroke: STROKES[p.stroke], trick: p.trick, quality: m.last_quality, speed: m.last_speed }
@@ -142,6 +143,6 @@ if (job) {
   console.log("slips of the hand cost nothing")
 
   // ---- What a rival learns wears off ----
-  sim.init({ seed: 3, level: 1, style: 0, target: 11, need: 1 })
+  sim.init({ seed: 3, level: 1, target: 11, need: 1 })
   one(1, KINDS["smash > drop"], .2, 1, 7); const after = p.wary_l; assert(after > .5, `a trick is remembered, ${after}`)
 }

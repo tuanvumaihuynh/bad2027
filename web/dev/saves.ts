@@ -20,7 +20,7 @@ const RUSH = [5, 10]
 export function setUp(sim: Sim, what: string, id: PlayerId, seed = 1, late = 0) {
   const { stroke, from: [fx, fy, fz], aim, me: at, wait, key } = MOMENTS[what], p = sim.players[0], m = sim.m
   const mirror = PLAYERS[id].hand === "left" ? -1 : 1, names = Object.keys(p), rest = Object.keys(m), raw = () => sim.raw()
-  sim.init({ seed: 1 + seed * 7919, level: 1, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS.dang)
+  sim.init({ seed: 1 + seed * 7919, level: 1, target: 11, need: 1 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS.dang)
   const set = (base: number, all: string[], v: Record<string, number>) => { for (const k in v) raw()[base + all.indexOf(k)] = v[k] }
   set(0, ["x", "y", "z", "vx", "vy", "vz"], { x: fx * mirror, y: fy, z: fz, vx: 0, vy: 0, vz: 0 })
   set(6, names, { ...at, x: at.x * mirror, vx: (at.vx ?? 0) * mirror, leave: 1 })
@@ -43,7 +43,7 @@ export function begin(sim: Sim, what: string, id: PlayerId, seed = 1, late = 0) 
   const set = (base: number, all: string[], v: Record<string, number>) => { for (const k in v) sim.raw()[base + all.indexOf(k)] = v[k] }
   for (let n = 1000 * seed, found = 0; n < 1000 * seed + 9999; n++) {
     const deep = 4.4 + n * 0.618 % 1.2, x = (n * 0.414 % 1 - 0.5) * 2
-    sim.init({ seed: 1 + n * 7919, level: 2, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS[id])
+    sim.init({ seed: 1 + n * 7919, level: 2, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS[id])
     set(0, ["x", "y", "z", "vx", "vy", "vz"], { x, y: 2.7, z: deep, vx: 0, vy: 0, vz: 0 })
     set(6, names, { x, z: deep + 0.38, cx: x, cy: 2.7, cz: deep, lead: 0.12, t: 0, hit: 0, charge: 1, quality: 1, stroke: STROKES.indexOf("smash"), aim_x: -way * 0.85 })
     set(6 + 2 * names.length, rest, { phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 8, timer: 0 })

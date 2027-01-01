@@ -128,7 +128,7 @@ export class Online {
       l.ready = false
       const { seat, world } = { seat: l.host ? 0 : 1, world: this.world! }, picks = msg.picks.map((p, i) => ({ player: p.player, racket: p.racket, name: nameOf(p.name, i) })) as [Pick, Pick]
       if (picks.some(p => !Object.hasOwn(PLAYERS, p.player) || !Object.hasOwn(RACKETS, p.racket))) { this.link?.say({ t: "done" }); return this.stop(t("Your friend's player is not known here. Reload the page on both computers.")) }
-      world.init({ seed: msg.seed, level: 0, style: 0, target: msg.points, need: 1 }); world.two()
+      world.init({ seed: msg.seed, level: 0, target: msg.points, need: 1 }); world.two()
       picks.forEach((p, i) => { world.player(i, PLAYERS[p.player]); world.racket(i, RACKETS[p.racket]) })
       l.note = ""; this.waiting = ""; this.gone = { since: performance.now(), spent: 0 }
       const duel = this.duel = new Duel(world, seat, msg.round, data => this.link?.send(data), performance.now())

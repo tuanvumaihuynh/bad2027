@@ -14,7 +14,7 @@ function shots(key, aim, off, { least, low } = {}) {
   for (let k = 0; k < TRIES; k++) {
     let dice = 77 + 7919*k; const rnd = () => (dice = dice*16807 % 2147483647)/2147483647; rnd()
     const err = least ?? (rnd() + rnd() - 1)*off, side = rnd() < .5 ? 1 : -1, x = side*.8; let seen = 0, over = false
-    sim.init({ seed: 1 + Math.floor(rnd()*2e9), level: 1, style: 0, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS.dang)
+    sim.init({ seed: 1 + Math.floor(rnd()*2e9), level: 1, target: 11, need: 1 }); sim.player(0, PLAYERS.dang); sim.player(1, PLAYERS.dang)
     setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 3, timer: 0 }); setS({ x: x*.5, y: 2.4, z: -5, vx: x*.55, vy: 14, vz: 23 + 4*rnd() }); if (low) { setM({ last_stroke: 7 }); setS({ x, y: 1.5, z: -.9, vx: 0, vy: 4.2, vz: 2.1 }) } setP(0, { x: 0, z: low ? 2.4 : 3.4, think: 0 }); setP(1, { x: 0, z: -4 })
     const keys = (aim.includes("long") ? UP : 0) | (aim.includes("side") ? side > 0 ? LEFT : RIGHT : 0)
     while (m.phase === 1 && m.hitter === 1) {

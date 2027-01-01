@@ -7,7 +7,7 @@ const LEFT = 1, RIGHT = 2, UP = 4, CLEAR = 16, DROP = 32, SMASH = 64, LINE = 2.5
 // A high shuttle to the back, or one that drops short at `x`. `aim` puts the user in the ring.
 const BACKCOURT = { last: 3, z: 5.6, s: { y: 2.4, z: -5, vy: 16, vz: 23 } }, NET = { last: 7, z: 2, s: { y: 1.5, z: -.9, vy: 4.2, vz: 2.1 } }
 function feed({ last, z, s }, x = 0, at = x, seed = 5) {
-  sim.init({ seed, level: 1, style: 0, target: 11, need: 1 })
+  sim.init({ seed, level: 1, target: 11, need: 1 })
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: last, timer: 0 }); setS({ x, vx: 0, ...s }); setP(0, { x: at, z, think: 0 }); setP(1, { x: 0, z: -4 })
 }
 // Loads a shot, waits for the lock and returns the mark after every step of `keys(k)`.
@@ -130,7 +130,9 @@ for (const [from, shot] of [[NET, DROP], [NET, CLEAR], [NET, SMASH], [BACKCOURT,
 }
 
 // Someone who runs up with the keys down and needs a tenth of a second to change over still has time to aim, both ways.
-{
+// That is about the keys, so the rival plays all-round. The real Chong Wey clears low and fast and smashes more: he leaves less
+// time and wins more shuttles outright, within limits of his own. The keys go over as surely as before.
+for (const styles of [{}, undefined]) {
   const rows = { drop: [], clear: [], net: [], lift: [] }, mid = a => a.sort((x, y) => x - y)[a.length >> 1]
   let shots = 0, missed = 0, turned = 0
   for (let g = 1; g <= 36; g++) {
@@ -152,15 +154,22 @@ for (const [from, shot] of [[NET, DROP], [NET, CLEAR], [NET, SMASH], [BACKCOURT,
     }, ["dang", "wey"], { reset() {}, point() {}, observe() {
       if (m.hits === hits || m.hitter || m.served || hits < 0 || !from) return
       shots++; turned += side && (p.backhand ? -1 : 1) !== side; rows[STROKES[m.last_stroke]]?.push([(t - from)/120, m.mark_x*to])
-    } })
+    } }, 11, styles)
     missed += m.whiffs
   }
   const time = Object.fromEntries(Object.entries(rows).map(([k, a]) => [k, mid(a.map(r => r[0]))])), out = Object.fromEntries(Object.entries(rows).map(([k, a]) => [k, a.filter(r => r[1] > 2).length/a.length]))
-  console.log("running with the keys down, seconds to aim:", Object.entries(time).map(([k, v]) => `${k} ${v.toFixed(2)} (${Math.round(out[k]*100)}% reach the side)`).join(", "), `| ${turned} other hands than shown, ${missed} missed in ${shots}`)
+  console.log(`running with the keys down${styles ? "" : " against a fast rival"}, seconds to aim:`, Object.entries(time).map(([k, v]) => `${k} ${v.toFixed(2)} (${Math.round(out[k]*100)}% reach the side)`).join(", "), `| ${turned} other hands than shown, ${missed} missed in ${shots}`)
+  assert(!turned, "taking over early costs the hand")
+  if (!styles) {
+    assert(time.drop >= .55 && time.clear >= .7 && time.net >= .4 && time.lift >= .4, "a fast rival leaves no time to aim")
+    assert(out.drop > .7 && out.clear > .9 && out.net > .45 && out.lift > .35, "a side line is out of reach against a fast rival")
+    assert(missed < .08*shots, "a fast rival wins too many shuttles outright")
+    continue
+  }
   assert(time.drop >= .8 && time.clear >= .8 && time.net >= .4 && time.lift >= .4, "the keys go over to aiming too late")
   // Some low shuttles come too fast for the far line; at the net half a second is just enough. Everything else leaves time for both.
   assert(out.drop > .75 && out.clear > .9 && out.net > .5 && out.lift > .35, "a side line is out of reach in time")
-  assert(!turned && missed < .05*shots, "taking over early costs the hand or the shuttle")
+  assert(missed < .05*shots, "taking over early costs the shuttle")
 }
 // Keys that never come up do not aim at first. Then a sideways one joins in, but not one along the court.
 for (const [key, moves] of [[RIGHT, true], [LEFT, true], [UP, false], [8, false]]) {

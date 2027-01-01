@@ -42,7 +42,7 @@ function rally(way, key, level, n, anywhere = false) {
   const r = { n, hit: 0, back: 0, strokes: {}, height: 0, depth: 0, short: 0, timed: 0, speed: 0, told: 0, shown: 0, read: 0, saved: 0, after: 0, gone: 0, moved: 0 }
   for (let k = 0; k < n; k++) {
     seed = 1000 + 7919*k + 1; rnd(); rnd()
-    sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, style: 0, target: 11, need: 1 })
+    sim.init({ seed: 1 + Math.floor(rnd()*2e9), level, target: 11, need: 1 })
     const x = (rnd()*2 - 1)*1.8, z = -3.6 - 1.8*rnd()
     setM({ phase: 1, hitter: 0, served: 0, rally: 4, last_stroke: 8, timer: 0 })
     setS({ x, y: 2.55, z, vx: 0, vy: 0, vz: 0 })
@@ -114,7 +114,7 @@ assert(lost.after > 2500 && !lost.gone && lost.moved < .005*lost.after, `after t
 // ---- One attack, step by step ----
 // A smash on its way to the player, who presses `keys(t)`.
 function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, before = {} } = {}, keys) {
-  sim.init({ seed, level: 1, style: 0, target: 11, need: 1 })
+  sim.init({ seed, level: 1, target: 11, need: 1 })
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: last, last_speed: speed, timer: 0, ...before })
   setS({ x, y: 2.9, z: -3.4, vx, vy: -7, vz: 45 }); setP(0, { x: -.3, z: 3.2, think: 0 })
   for (let k = 0; m.phase === 1 && m.hitter === 1; k++) sim.step(keys(k, aim))
@@ -144,20 +144,20 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
   console.log("counter-drive off 30 and 60 m/s:", slow.toFixed(1), fast.toFixed(1), "m/s")
   assert(fast > slow + 2, "a counter-drive must borrow pace")
   // From the first moment of the swing the mark belongs to this shot, not to the last one.
-  sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 })
+  sim.init({ seed: 5, level: 1, target: 11, need: 1 })
   setM({ phase: 1, hitter: 0, served: 0, rally: 4, last_stroke: 8, mark_x: 1.7, mark_z: -5.75 }); setS({ x: .3, y: 2.55, z: -4, vx: 0, vy: 0, vz: 0 })
   setP(1, { x: .45, z: -4.38, cx: .3, cy: 2.55, cz: -4, stroke: SMASH, lead: .24, t: 0, hit: 0, quality: 1, charge: .9 }); setP(0, { x: 0, z: 3.4 })
   let told = 0
   for (let k = 0; k < 28; k++) { sim.step(J); if (m.tell) { told++; assert(m.mark_z > -2 && Math.abs(m.mark_x) < .1, "an old aim shows") } }
   assert(told > 10)
   // Running before the machine feeds is not running since the attack: practice reaches as far as a match.
-  sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 })
+  sim.init({ seed: 5, level: 1, target: 11, need: 1 })
   for (let k = 0; !m.hits; k++) sim.feed(k < 20 ? 1 : 0, 4)
   assert.equal(p.leave, 0)
   // In practice a shot let go before the last shuttle fell must not answer the next feed.
   let late = 0
   for (let at = 10; at < 120; at += 2) {
-    sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 })
+    sim.init({ seed: 5, level: 1, target: 11, need: 1 })
     let feeds = 0, since = 0, was = 0, tapped = false
     for (let k = 0; k < 1200 && feeds < 2; k++) {
       const on = feeds === 1 && m.phase === 1 && m.hitter === 1 && since++ >= at && since < at + 4
@@ -174,7 +174,7 @@ function attack({ last = SMASH, speed = 56, aim = 0, x = .3, vx = 0, seed = 5, b
 // The legs start alike on both sides of the net, against an attack and against a clear.
 {
   const start = (i, last) => {
-    sim.init({ seed: 5, level: 1, style: 0, target: 11, need: 1 }); for (const k of [0, 1]) sim.player(k, PLAYERS.wey)
+    sim.init({ seed: 5, level: 1, target: 11, need: 1 }); for (const k of [0, 1]) sim.player(k, PLAYERS.wey)
     const sd = i ? -1 : 1
     setM({ phase: 1, hitter: 1 - i, served: 0, rally: 4, last_stroke: last }); setP(i, { x: -1.5, z: 3.4*sd, vx: 0, vz: 0, think: 0 })
     setS({ x: 1.5, y: 2.6, z: -5*sd, vx: 0, vy: 0, vz: 28*sd })

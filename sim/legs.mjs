@@ -4,7 +4,7 @@ import { sim, m, p, setP, setM, setS } from "./match.mjs"
 const W = 4, S = 8, SMASH = 5, NET = 7, CLEAR = 3
 // The user meets the shuttle at (0, cy, cz) after a swing of 0.18 s, then `keys(t)` runs, t seconds from the hit.
 function after(stroke, cz, keys, { stam = 1, jump = false, x = 0, me = {}, until = () => false, secs = 2.5 } = {}) {
-  sim.init({ seed: 5, level: 0, style: 0, target: 11, need: 1 })
+  sim.init({ seed: 5, level: 0, target: 11, need: 1 })
   const low = stroke === NET, c = { cx: x, cy: low ? 1.3 : 2.5 + (jump ? .5 : 0), cz }
   setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: 8, timer: 0 })
   setS({ x, y: c.cy, z: cz, vx: 0, vy: 0, vz: 0 }); setP(1, { x: 3.4, z: -6.5 })
@@ -37,7 +37,7 @@ assert(t.jump > t.smash + .03 && t.tired > t.smash + .2 && t.smash > time(CLEAR,
 // The legs answer a key: seconds to nine tenths of full speed, to a stop, and to the same speed the other way.
 {
   const v = [], still = { stroke: 0, vx: 0, vz: 0 }, steps = (key, test) => { let k = 0; while (!test()) { sim.step(key); assert(++k < 120, "the legs do not answer") } return k/120 }
-  sim.init({ seed: 5, level: 0, style: 0, target: 11, need: 1 }); setM({ phase: 2, hitter: 1 }); setP(0, { ...still, x: 0, z: 6 })
+  sim.init({ seed: 5, level: 0, target: 11, need: 1 }); setM({ phase: 2, hitter: 1 }); setP(0, { ...still, x: 0, z: 6 })
   for (let k = 0; k < 60; k++) { sim.step(W); v.push(-p.vz) }
   const top = v.at(-1), go = v.findIndex(x => x > .9*top)/120, stop = steps(0, () => Math.abs(p.vz) < .05); setP(0, { vz: -top })
   const turn = steps(S, () => p.vz > .9*top)
@@ -79,7 +79,7 @@ const rest = (stroke, cz, keys = () => 0, opt = {}) => after(stroke, cz, keys, {
   assert(end(rest(CLEAR, 5.5, t => (t < .1 ? W : 0))) < 4)
   // Shift, a served shuttle and the rival's stroke leave the feet alone.
   assert(end(rest(CLEAR, 5.5, t => (t > 0 ? 256 : 0))) > 5.5)
-  sim.init({ seed: 5, level: 0, style: 0, target: 11, need: 1 })
+  sim.init({ seed: 5, level: 0, target: 11, need: 1 })
   while (m.phase === 0 || m.hits < 1) sim.step(!m.server && m.timer > 1 ? 32 : 0)
   if (!m.hitter) { const z = p.z; for (let k = 0; k < 40 && !m.hitter; k++) sim.step(0); assert(Math.abs(p.z - z) < .05, "a serve is no rally shot to drift after") }
 }

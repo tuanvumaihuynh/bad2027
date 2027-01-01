@@ -13,7 +13,7 @@ function touch(feed, err, n = 300, react = .25) {
   const r = { n, miss: 0, net: 0, out: 0, good: 0, over: 0, depth: 0 }
   for (let k = 0; k < n; k++) {
     seed = 77 + 7919*k; rnd(); const f = FEEDS[feed]()
-    sim.init({ seed: 1 + Math.floor(rnd()*2e9), level: 1, style: 0, target: 11, need: 1 })
+    sim.init({ seed: 1 + Math.floor(rnd()*2e9), level: 1, target: 11, need: 1 })
     setM({ phase: 1, hitter: 1, served: 0, rally: 4, last_stroke: f.last, timer: 0 }); setS(f.s)
     setP(0, { x: f.x, z: f.z, think: 0 }); setP(1, { x: 0, z: -4 })
     let done = false, t = 0

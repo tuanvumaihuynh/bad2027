@@ -25,7 +25,7 @@ export const PLAYERS: Record<PlayerId, PlayerInfo> = {
   hidaya: { name: "Tofik Hidaya", country: "Indonesia", sex: "m", height: 1.76, weight: 65, hand: "right", line: "The backhand other players dream about", racket: "arcsabre", stats: s(9, 6, 8, 6, 10, 8, 5) },
   axelson: { name: "Viktor Axelson", country: "Denmark", sex: "m", height: 1.94, weight: 88, hand: "right", line: "Hits down from a height nobody else reaches", racket: "astrax", stats: s(10, 7, 6, 8, 7, 5, 9) },
   gaade: { name: "Pieter Gaade", country: "Denmark", sex: "m", height: 1.83, weight: 73, hand: "right", line: "Shows you one shot and plays another", racket: "arcsabre", stats: s(7, 8, 8, 7, 6, 9, 7) },
-  momoto: { name: "Kenta Momoto", country: "Japan", sex: "m", height: 1.75, weight: 68, hand: "left", line: "Owns the net and gives nothing away", racket: "nanoflash", stats: s(6, 7, 10, 9, 6, 7, 7) },
+  momoto: { name: "Kenta Momoto", country: "Japan", sex: "m", height: 1.75, weight: 68, hand: "left", line: "Moves you from corner to corner until you crack", racket: "nanoflash", stats: s(6, 7, 10, 9, 6, 7, 7) },
   zia: { name: "Lee Zi Jya", country: "Malaysia", sex: "m", height: 1.86, weight: 75, hand: "right", line: "All-out attack, from the backhand side too", racket: "ryuka", stats: s(10, 8, 6, 6, 9, 6, 7) },
   yuki: { name: "Shi Yuki", country: "China", sex: "m", height: 1.84, weight: 74, hand: "right", line: "Absorbs the attack, then takes the net", racket: "ninety", stats: s(8, 8, 8, 9, 6, 7, 6) },
   yin: { name: "Tai Zu Yin", country: "Chinese Taipei", sex: "w", height: 1.63, weight: 57, hand: "right", line: "You never know where the shuttle is going", racket: "feather", stats: s(4, 6, 8, 6, 8, 10, 5) },
@@ -34,6 +34,32 @@ export const PLAYERS: Record<PlayerId, PlayerInfo> = {
   shinda: { name: "Chiharu Shinda", country: "Japan", sex: "w", height: 1.62, weight: 54, hand: "right", line: "First to every shuttle at the net", racket: "nanoflash", stats: s(5, 10, 9, 7, 5, 5, 6) },
   mixy: { name: "Độ Mixy", country: "Vietnam", sex: "m", height: 1.70, weight: 65, hand: "right", line: "A trick for every shot, and breath for half of them", racket: "bamboo", stats: s(8, 7, 8, 7, 7, 10, 5) },
   minh: { name: "Nguyễn Tiến Minh", country: "Vietnam", sex: "m", height: 1.68, weight: 60, hand: "right", line: "Never in a hurry: he waits, and then he finds the gap", racket: "arcsabre", stats: s(6, 8, 8, 8, 6, 8, 8) },
+}
+
+// How the computer plays each of them, from -1 to 1. It is a taste in choices, not a strength, and a person who picks
+// the player never notices it. Whoever has no row plays all-round. One row gives a new player a style.
+export interface Style {
+  smash?: number      // attacks, steep, from everywhere and out of a jump; below 0 it hardly smashes
+  net?: number        // drops, net shots and blocks, and waits nearer the net; below 0 it goes long instead
+  backhand?: number   // 1 turns its back in the deep corner instead of running round, whenever there is time to turn
+  tempo?: number      // early contact, jumps, drives and low clears; below 0 it clears high and slowly
+  corners?: number    // far into the corners, and no smash before the rival is tired or out of place
+  feints?: number     // shows one overhead shot and plays another, and plays back to where the rival comes from
+  hold?: number       // the same at the net: shows a net shot and flicks, or a lift and plays it tight
+  guard?: number      // gets everything back: waits a step further in, blocks smashes and throws itself at what it would miss; at -1 never does
+}
+export const STYLES: Partial<Record<PlayerId, Style>> = {
+  wey: { tempo: 0.9, net: -0.1 },
+  hidaya: { backhand: 1, net: 0.1 },
+  axelson: { smash: 1, guard: 0.1 },
+  gaade: { hold: 1, smash: -0.3 },
+  momoto: { corners: 0.6, guard: 0.3 },
+  zia: { smash: 0.55, backhand: 0.7, tempo: 0.2, net: -0.1 },
+  yin: { feints: 0.7, smash: -0.3 },
+  yong: { smash: -0.7, tempo: -1, guard: 0.4 },
+  shinda: { tempo: 0.7, smash: -0.6 },
+  mixy: { feints: 0.8, net: 0.3, smash: -0.5 },
+  minh: { corners: 0.5, guard: 0.1 },
 }
 
 // Racket traits run from -1 to 1 and shift play by about ten percent at most.

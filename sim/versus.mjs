@@ -19,7 +19,7 @@ const keysOf = seeds => { const hands = [usual(seeds[0]), feinter(.5)(seeds[1])]
 
 for (let g = 0; g < count; g++) {
   const pair = [PLAYER_IDS[g % PLAYER_IDS.length], PLAYER_IDS[(g * 3 + 1) % PLAYER_IDS.length]]
-  a.init({ seed: 7 + 31 * g, level: 0, style: 0, target: 11, need: 1 }); a.two()
+  a.init({ seed: 7 + 31 * g, level: 0, target: 11, need: 1 }); a.two()
   pair.forEach((id, i) => { a.player(i, PLAYERS[id]); a.racket(i, RACKETS[PLAYERS[id].racket]) })
   b.restore(a.raw()); b.turn()
   back.restore(b.raw()); back.turn()
@@ -53,7 +53,7 @@ assert(served[0] > count * 0.25 && served[1] > count * 0.25, "either end may ser
 assert(rallies[rallies.length >> 1] >= 3 && rallies.at(-1) < 400, "rallies are neither over at once nor endless")
 
 // Nobody presses anything: the serves come by themselves and the match still ends.
-a.init({ seed: 3, level: 0, style: 0, target: 11, need: 1 }); a.two()
+a.init({ seed: 3, level: 0, target: 11, need: 1 }); a.two()
 let idle = 0
 while (a.m.phase !== PHASE.OVER && idle < 120 * 1200) { a.versus(0, 0); idle++ }
 assert.equal(a.m.phase, PHASE.OVER, "a match nobody plays ends")
