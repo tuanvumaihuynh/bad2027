@@ -809,6 +809,7 @@ fn slice(p: Player, load: f64, q: f64) -> f64 {
 }
 // Aimed shorter than the net allows, it gives up speed down to this share. No arm makes it steeper than that.
 const FLOOR: f64 = 0.9
+const ROOF: f64 = 8.5        // m a clear or a lift may rise: the view follows it that far, and the lamps hang at 12
 const LOW_OVER: f64 = 0.04   // m a person's smash passes lower over the tape than other shots
 
 // ---- Where a serve goes ----
@@ -930,9 +931,9 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     } else if st == DRIVE {
         flat_shot(p, (1.0 + 0.09 * p.power) * (22.0 + 6.0 * q + 7.0 * load) + 5.6 * borrowed * q, dist, net, safe + 0.05)
     } else if st == CLEAR {
-        shuttle.lofted(p.cy, 0.78 - 0.48 * swift(az, hop, free) - 0.24 * std.f64.min(0.0, az) + rushed * 0.2, dist, net, 0.3)
+        shuttle.roofed(p.cy, 0.67 - 0.37 * swift(az, hop, free) - 0.24 * std.f64.min(0.0, az) + rushed * 0.2, dist, net, 0.3, ROOF)
     } else if st == LIFT {
-        shuttle.lofted(p.cy, 0.98 - 0.14 * az + (if free { rushed * 0.1 } else { 0.0 }), dist, net, 0.3)
+        shuttle.roofed(p.cy, 0.98 - 0.14 * az + (if free { rushed * 0.1 } else { 0.0 }), dist, net, 0.3, ROOF)
     } else if st == DROP {
         shuttle.lofted(p.cy, 0.04 + rushed * 0.45 - 0.2 * std.f64.max(0.0, p.cy - 2.5) + 0.12 * pinned(p.cz), dist, net, safe + 0.03)
     } else if st == CHOP {
