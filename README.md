@@ -211,7 +211,7 @@ changing `sim/`.
 
 ### Cloudflare
 
-`worker/` holds the rooms where two people meet: `lobby.ts` counts rooms, `room.ts` seats the two,
+`worker/` holds the rooms where two people meet: `lobby.ts` counts rooms and the matches played, `room.ts` seats the two,
 starts the match and helps their browsers connect. `infra/cloudflare` sets up the Worker, its two Durable Object classes, the Realtime SFU app and the `workers.dev` address with OpenTofu. You need `tofu`, `task` and pnpm.
 
 ```sh
@@ -226,6 +226,11 @@ task infra:url
 
 To play against yourself on one machine, start the Worker with `task worker:dev`, the game with
 `VITE_ROOMS=http://127.0.0.1:8791 pnpm dev --port 5199` in `web/`, and open the link in a second window.
+
+The start menu shows how many matches have been played to their end, by anyone: `GET /matches` tells the total and `POST /matches` adds one.
+A page reports its match against the computer, and for a match between two people the one that opened the room does. Only the number is
+kept. `matches_base` in `terraform.tfvars` holds the matches played before the server counted. When the server does not answer, the line stays away.
+
 Deploy the Worker before a page that needs something new from it goes live.
 
 `.env`, `terraform.tfvars` and the state always sit in the main checkout, also when you run this from

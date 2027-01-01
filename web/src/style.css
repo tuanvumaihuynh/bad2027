@@ -258,6 +258,19 @@ kbd {
   gap: 4px;
 }
 
+/* In a corner of its own, so the menu stays where it is when the number comes. */
+.home-played {
+  position: absolute;
+  right: calc(var(--pad-x) + var(--safe-right));
+  bottom: calc(var(--pad-y) + var(--safe-bottom));
+  padding: 5px 10px;
+  background: var(--bg-plate-soft);
+  font-size: 13px;
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+
 .hint-gap {
   width: 10px;
 }

@@ -36,3 +36,13 @@ variable "room_minutes" {
   default     = 90
   description = "Minutes until a room closes. It closes earlier when nobody uses it."
 }
+
+variable "matches_base" {
+  type        = number
+  default     = 0
+  description = "Matches played before the server counted. The total on the start menu begins here."
+  validation {
+    condition     = var.matches_base >= 0 && floor(var.matches_base) == var.matches_base
+    error_message = "A number of matches is whole and not negative."
+  }
+}
