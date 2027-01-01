@@ -2,9 +2,11 @@
 // film.html?id=wey&stroke=clear&n=2&views=behind,side&from=-0.6&to=0.5&cols=12
 // After the shot they run to &runx=0&runz=3.4, or with &drift=1 let the keys go. &hand=0 films a forehand, &feed=2 low shuttles.
 // &show=smash feints: that shot is held first and changed &left=0.2 seconds before the hit.
+// &save=dive+right films a last resort instead, one of the moments in dev/saves.ts; it wants &from=-0.4&to=1.5 or so.
 // The player drills on the practice court; ?match=1 lets the computer play itself instead, seen from &far=1 too.
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { setUp } from "../dev/saves"
 import { Athlete, ownScene, sceneFor } from "./athlete"
 import { PLAYERS, type PlayerId } from "./roster"
 import { Shuttle } from "./shuttle"
@@ -12,7 +14,7 @@ import { Sim, STEP, STROKES, type Stroke } from "./sim"
 import { Stage } from "./stage"
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d)
-const id = (q.get("id") ?? "wey") as PlayerId, stroke = (q.get("stroke") ?? "clear") as Stroke, match = q.has("match"), hand = num("hand", 1)
+const id = (q.get("id") ?? "wey") as PlayerId, stroke = (q.get("stroke") ?? "clear") as Stroke, match = q.has("match"), save = q.get("save"), hand = num("hand", 1)
 const views = (q.get("views") ?? "behind,side").split(","), W = num("w", 260), H = num("h", 380), cols = num("cols", 12), from = num("from", -0.6), to = num("to", 0.5)
 Math.random = () => 0.37
 const canvas = document.createElement("canvas"), out = document.createElement("canvas"), g = out.getContext("2d")!
@@ -34,12 +36,14 @@ function keys() {
   if (m.phase === 1 && m.hitter === 1 && m.cue < 8 && wait < 0) return jump | aim | (m.lock < 0.5 ? go(m.spot_x, m.spot_z, 0.12) : 0) | (show && m.cue + 0.18 > num("left", 0.2) && !me.show ? m.cue > 0.01 ? KEY[show] ?? 16 : 0 : m.cue > 0.01 || show && num("left", 0.2) > 0.18 ? KEY[stroke] ?? 16 : 0)
   return m.hitter === 0 && !q.has("drift") ? go(num("runx", 0), num("runz", 3.4), 0.15) : 0
 }
+let press = () => 0
 function begin() {
+  if (save) { press = setUp(sim, save, id, num("seed", 1)); return }
   sim.init({ seed: num("seed", 5), level: 1, style: 0, target: 21, need: 9 }); (num("far", 0) ? [other, id] : [id, other]).forEach((p, i) => sim.player(i, PLAYERS[p])); wait = 0
 }
 let hits = 0
 function step() {
-  if (match) sim.auto(); else sim.feed(keys(), num("feed", 5))
+  if (save) sim.step(press()); else if (match) sim.auto(); else sim.feed(keys(), num("feed", 5))
   if (m.hits === hits) return -1
   hits = m.hits; if (m.hitter === 1) wait = 0.22
   return m.hitter
@@ -50,6 +54,7 @@ let at = -1, who = 0
 for (let i = 0, n = num("n", 1); i < 120 * 1200 && at < 0; i++) {
   const by = step(); if (by !== num("far", 0)) continue
   const p = sim.players[by]
+  if (save) { if (p.save > 0) { at = i; break } continue }
   if ((p.cy > 1.75 || q.has("feed")) && p.backhand === hand && p.y > 0 === q.has("jump") && STROKES[p.stroke] === stroke && !!show === p.trick > 0 && --n === 0) { at = i; who = by }
 }
 if (at < 0) throw new Error("no such stroke")

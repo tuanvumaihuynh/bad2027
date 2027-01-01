@@ -2,8 +2,8 @@
 // The stroke poses say where the hands, racket and trunk go; two-bone IK
 // solves the limbs, and a step planner keeps the feet planted on the floor.
 import * as THREE from "three"
-import { blendOut, clone, feintKeys, keysFor, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, raised, READY, sample, SERVE, type Act, type Key, type Manner, type Move, type V3 } from "./poses"
-import { PHASE, STEP, STROKES, type PlayerState, type Sim, type Stroke } from "./sim"
+import { blendOut, clone, dive, feintKeys, keysFor, lying, newLay, saveKeys, tipped, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, raised, READY, sample, SERVE, type Act, type Key, type Lay, type Manner, type Move, type V3 } from "./poses"
+import { PHASE, SAVES, STEP, STROKES, type PlayerState, type Sim, type Stroke } from "./sim"
 import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
 import { gripsFor, type Grip } from "./grip"
@@ -32,8 +32,7 @@ function face(k: Key): Key {
   return k
 }
 const contacts = new WeakMap<Key[], Key>()
-function contactKey(...of: Parameters<typeof keysFor>): Key {
-  const keys = keysFor(...of)
+function contactKey(keys: Key[]): Key {
   let k = contacts.get(keys)
   if (!k) contacts.set(keys, k = face(clone(keys.find(k => k.t === 0)!)))
   return k
@@ -168,6 +167,10 @@ function passing(b: Sim["shuttle"], p: PlayerState, i: number) {
   return { reach: 0, reachIn: 9 }
 }
 
+// A dive under way: which way it goes, turned from the net and in the hall, how long it takes from the hit until the
+// body is up, and what the body did as it began.
+interface Dive { rows: Lay[], turn: number, x: number, z: number, whole: number, hips: number, feet: Vec[], from: number, down: boolean }
+
 const FOLD = 0.16  // no closer does a heel come to the hip, m
 const HOP = 0.18   // seconds in the air in a split step: 4 cm high
 
@@ -262,6 +265,8 @@ export class Athlete {
   private changed = 0
   private hold = -1        // 0 is the forehand grip, 1 the backhand grip
   private hop = 0          // how far a short player leaves the floor to reach
+  private dive: Dive | null = null
+  private lay = newLay(); private landing = newLay()   // the body in it now, and at the hit
 
   constructor(model: THREE.Object3D, look: PlayerId | Kit, private facing: 0 | 1, racket?: RacketId) {
     this.id = typeof look === "string" ? look : null
@@ -374,6 +379,7 @@ export class Athlete {
   }
 
   private toLocal(out: Vec, world: Vec): Vec {
+    if (this.dive) { out.copy(world).sub(this.root.position).applyQuaternion(this.q4.copy(this.root.quaternion).invert()).divideScalar(this.size); out.x *= this.hand; return out }
     const s = (this.facing === 0 ? -1 : 1) / this.size
     return out.set((world.x - this.root.position.x) * s * this.hand, (world.y - this.root.position.y) / this.size, (world.z - this.root.position.z) * s)
   }
@@ -386,12 +392,13 @@ export class Athlete {
   // Puts the player somewhere without a move: at the start, and when a replay cuts in or out.
   place(x: number, z: number) {
     this.taking = -1
-    this.played = null
+    this.played = null; this.dive = null
+    this.wasHit = true   // a picture that cuts in after a hit does not show the hit
     this.turn = this.turnV = this.backed = this.loaded = 0
     this.carry(this.heading.clone().invert()); this.heading.identity()
     this.gaze = { yaw: 0, pitch: 0 }; this.look.set(0, 1.5, 4)
     this.lastV = null; this.push.set(0, 0, 0); this.wasUp = false; this.split = this.down = 9; this.falls.length = 0; this.dug = false
-    this.root.position.set(x, 0, z)
+    this.root.position.set(x, 0, z); this.root.rotation.set(0, this.facing === 0 ? Math.PI : 0, 0)
     for (const f of this.feet) { this.toWorld(f.pos, f.side * 0.24, 0, 0); f.t = -1 }
   }
 
@@ -433,10 +440,12 @@ export class Athlete {
     const now = swinging && p.hit > 0.5 && !this.wasHit
     const t = now ? 0 : p.t - p.lead
     this.wasHit = swinging && p.hit > 0.5
+    this.falls.length = 0
+    const stood = !this.dive, save = SAVES[Math.max(0, p.save || 0)], lie = this.throwDown(p, save === "dive", t, ahead), cut = lie && stood && p.hit > 0.5   // the picture starts with them on the floor
     this.ease = 1 - Math.exp(-24 * dt)
     this.dt = dt
 
-    this.falls.length = 0; this.split += dt; this.down += dt
+    this.split += dt; this.down += dt
     const v = new V(vx, 0, vz), gain = v.clone().sub(this.lastV ?? v).divideScalar(dt)
     this.lastV = v
     // Cloth is a soft spring pushed by the body's speed and changes of speed.
@@ -499,12 +508,14 @@ export class Athlete {
     if (swinging && p.hit < 0.5 && p.show) this.guise = promised(p, p.show, Math.max(0, p.lead - p.t))!
     const turned = swinging && p.hit < 0.5 && p.t >= this.swingT && (p.stroke !== this.swung || shown !== this.guise)   // the feint of the last moment, or a jump that came late
     this.swung = p.stroke
-    if (swinging) {
-      sample(pose, this.guise ? feintKeys(this.guise, name, p.backhand > 0.5, tall) : keysFor(name, p.backhand > 0.5, tall), t, clamp(p.lead / 0.32, 0.4, 1), smooth(0.03, 0.24, p.lead))
+    const keys = save === "legs" || save === "behind" ? saveKeys(save, tall, Math.atan2((p.cx - p.want_x) * s * this.hand, (p.want_z - p.cz) * s) / rad) : keysFor(name, p.backhand > 0.5, tall)
+    if (lie) { mix(pose, lie.key, lie.key, 0); swingW = 1 }
+    else if (swinging) {
+      sample(pose, this.guise ? feintKeys(this.guise, name, p.backhand > 0.5, tall) : keys, t, clamp(p.lead / 0.32, 0.4, 1), smooth(0.03, 0.24, p.lead))
       swingW = Math.min(smooth(0, Math.min(0.12, p.lead * 0.55), p.t), 1 - smooth(0.34, 0.5, t))
     }
     // When another motion takes over, carry the old pose into it and let the difference fade.
-    const fresh = swinging && (p.t < this.swingT || turned), source = swinging ? (fresh || !this.source ? this.source + 1 : this.source) : 0
+    const fresh = swinging && (p.t < this.swingT || turned), source = swinging || lie ? (fresh || !this.source ? this.source + 1 : this.source) : 0
     this.swingT = swinging ? p.t : 1e9
     if (source !== this.source) {
       this.source = source
@@ -513,16 +524,17 @@ export class Athlete {
       this.offsetT = 0
       this.offsetFor = swinging ? clamp((p.lead - p.t) * 0.9, 0.05, 0.2) : 0.24
     }
-    this.offsetT += dt
+    this.offsetT = cut ? 9 : this.offsetT + dt
     const keep = now ? 0 : 1 - smooth(0, this.offsetFor, this.offsetT)
     if (keep > 0) blendOut(pose, this.offset, keep)
     mix(this.stroke, pose, pose, 0)
-    if (swinging) this.turn = pose.turn
+    if (lie) this.turnV = 0
+    if (swinging || lie) this.turn = pose.turn
     // From here on every length is in the player's own frame, which faces the net.
     const was = this.q4.copy(this.heading).invert(), way = -pose.turn * rad
     this.heading.setFromAxisAngle(Y, way)
     this.carry(was.premultiply(this.heading))
-    face(pose)
+    face(pose); if (lie) tipped(pose, lie)
 
     // ---- Grip ----
     // The thumb goes up the handle for a backhand before the swing needs it.
@@ -535,10 +547,9 @@ export class Athlete {
     const grip = fromAuthor(this.t1, pose.grip), dir = fromAuthor(this.t2, pose.dir).normalize()
     const pull = swinging ? smooth(-Math.min(0.17, p.lead), -0.008, t) * (1 - smooth(0.02, 0.15, t)) : 0
     this.quick = swinging ? 30 + 30 * pull : 16
-    const shift = this.t3.set(0, 0, 0)
+    const shift = this.t3.set(0, 0, 0), key0 = lie ? tipped(clone(this.landing.key), this.landing) : contactKey(keys)
     if (swinging && t < 0.15) {
-      const key0 = contactKey(name, p.backhand > 0.5, tall)
-      const c = this.toLocal(this.t4, this.t5.set(p.cx, p.cy, p.cz))
+      const c = lie ? this.toLying(this.t4, p, t) : this.toLocal(this.t4, this.t5.set(p.cx, p.cy, p.cz))
       const d0 = fromAuthor(this.t5, key0.dir).normalize()
       shift.copy(c).addScaledVector(d0, -this.sweet)
       shift.x += key0.grip[0]; shift.y -= key0.grip[1]; shift.z -= key0.grip[2]
@@ -551,7 +562,7 @@ export class Athlete {
     const dip = swinging && over ? 0.1 : 0.32
     // A spring gives the hips weight: they dip on the split step and on landing. The split step starts with
     // a light hop as the rival's racket comes, so that the feet land just after the hit, ready to push off.
-    const ready = !swinging && !up, hit = sc.opponentContact
+    const ready = !swinging && !up && !lie, hit = sc.opponentContact
     if (ready && hit > -HOP / 2 && hit < 0 && this.split > 0.4 && speed < 2.5) { this.split = 0; this.sinkV -= 1.8 * (1 - smooth(1.5, 2.5, speed)) }
     const split = ready && hit > 0.06 && hit < 0.24 ? 0.09 : 0
     if (this.wasUp && !up) {
@@ -566,7 +577,7 @@ export class Athlete {
     const wantSink = pose.sink + split + air + run * 0.02 + 0.045 * smooth(6, 24, this.push.length()) * (1 - swingW)
     this.sinkV += ((wantSink - this.sink) * 190 - this.sinkV * 21) * dt
     this.sink += this.sinkV * dt
-    const low = swinging ? clamp(-shift.y, 0, 0.8) * pull : 0
+    const low = swinging && !lie ? clamp(-shift.y, 0, 0.8) * pull : 0
     const target = this.t4.set(shift.x * 0.18 * pull, this.hips - this.sink - low * dip, shift.z * 0.15 * pull)
     const mid = this.toLocal(this.t5, this.feet[0].pos).add(this.toLocal(new V(), this.feet[1].pos)).multiplyScalar(0.5)
     if (!up) { target.x += clamp(mid.x, -0.2, 0.2) * 0.4; target.z += clamp(mid.z, -0.3, 0.3) * 0.45 * (1 - 0.7 * run) }
@@ -576,9 +587,11 @@ export class Athlete {
     this.pelvis.y = damp(this.pelvis.y, target.y, 34, dt)
     // A walk knows where its hips are.
     if (sc.walk) { this.sink = pose.sink; this.sinkV = 0; this.pelvis.set(sc.walk.sway, this.hips - pose.sink, 0) }
+    // The hips of a diver are where the whole body turns about.
+    if (lie) { this.sink = this.hips - lie.hips[0]; this.sinkV = 0; this.pelvis.set(0, lie.hips[0], 0) }
 
     // The body leans where it pushes: into a start, back against a stop, inwards in a turn. A stroke needs it straight.
-    const free = 1 - swingW, bank = -(soft(vx * 0.8, 4) + soft(this.push.x * 0.6, 13) * free) * rad, tilt = soft(this.push.z * 0.6, this.push.z > 0 ? 15 : 12) * free * rad
+    const free = lie ? 0 : 1 - swingW, sway = lie ? 0 : 1, bank = -(soft(vx * 0.8, 4) * sway + soft(this.push.x * 0.6, 13) * free) * rad, tilt = soft(this.push.z * 0.6, this.push.z > 0 ? 15 : 12) * free * rad
     const chestQ = new Q(), hipQ = new Q(), turnQ = new Q(), front = new V()
     const trunk = (k: Key, low: number, at: Vec, grip: Vec) => {
       const way = -k.turn * rad, over = bank * Math.cos(way) + tilt * Math.sin(way), lean = (k.lean + low * 26) * rad - bank * Math.sin(way) + tilt * Math.cos(way), q = new Q()
@@ -593,12 +606,13 @@ export class Athlete {
       this.put("shoulderL", q.setFromAxisAngle(Z, clamp((k.off[1] - 1.45) * 0.5, 0, 0.35)).premultiply(chestQ).multiply(this.g("shoulderL").rest))
     }
     // Around contact the strings must face the shot; otherwise the wrist stays easy.
-    const faceOf = (k: Key) => fromAuthor(new V(), k.face).multiplyScalar(thumbed ? -1 : 1), square = swinging ? smooth(-Math.min(0.16, p.lead), -0.02, t) * (1 - smooth(0.05, 0.2, t)) : 0
+    const faceOf = (k: Key) => fromAuthor(new V(), k.face).multiplyScalar(thumbed ? -1 : 1), square = Math.max(swinging ? smooth(-Math.min(0.16, p.lead), -0.02, t) * (1 - smooth(0.05, 0.2, t)) : 0,
+      lie && p.hit > 0.5 ? 0.6 * smooth(40, 80, lie.tip) : 0)   // on the floor the racket lies flat
     // The contact is worked out ahead, body and all, so that the hips can be on
     // their way there instead of being dragged along when the arm falls short.
     if (swinging && t <= 0) {
-      const key = contactKey(name, p.backhand > 0.5, tall), run = new V(vx, up ? (p.vy + 4.9 * t) / this.size : 0, vz).multiplyScalar(-t), lack = shift.clone().sub(run), meet = fromAuthor(new V(), key.grip).add(lack), down = clamp(-lack.y, 0, 0.8)
-      const from = new V(lack.x * 0.18, this.hips - key.sink - down * dip, lack.z * 0.15), to = fromAuthor(new V(), key.dir).normalize(), face = faceOf(key), body = this.body, arm = this.ahead
+      const key = key0, run = new V(vx, up ? (p.vy + 4.9 * t) / this.size : 0, vz).multiplyScalar(lie ? 0 : -t), lack = shift.clone().sub(run), meet = fromAuthor(new V(), key.grip).add(lack), down = lie ? 0 : clamp(-lack.y, 0, 0.8)
+      const from = lie ? new V(0, this.pelvis.y, 0) : new V(lack.x * 0.18, this.hips - key.sink - down * dip, lack.z * 0.15), to = fromAuthor(new V(), key.dir).normalize(), face = faceOf(key), body = this.body, arm = this.ahead
       const search = (rounds: number) => {
         let cost = 0
         for (; rounds > 0; rounds--) {
@@ -632,19 +646,20 @@ export class Athlete {
     trunk(pose, low, new V().addVectors(this.pelvis, this.give), grip)
     // The last rally can leave the arm in an answer with the elbow above the shoulder. So start
     // afresh from the perfect racket until the server has come out of the rest and changed grip.
-    // A walk starts like that too.
-    if (sc.walk ? this.weight < 0.9 : sc.phase === PHASE.SERVE && sc.serving && !swinging && (this.weight > 0.05 || this.changed < 1)) {
-      this.now.q.copy(frame(new Q(), dir, sc.walk ? faceOf(pose) : fromAuthor(new V(), SERVE.face).negate())).multiply(new Q().copy(this.grip.q).invert())
+    // A walk starts like that too, and a picture of somebody on the floor.
+    if (cut) { this.joints = null; this.last.clear() }
+    if (cut || (sc.walk ? this.weight < 0.9 : sc.phase === PHASE.SERVE && sc.serving && !swinging && (this.weight > 0.05 || this.changed < 1))) {
+      this.now.q.copy(frame(new Q(), dir, sc.walk || cut ? faceOf(pose) : fromAuthor(new V(), SERVE.face).negate())).multiply(new Q().copy(this.grip.q).invert())
       this.now.swing = this.now.roll = 0; this.asked.copy(dir)
     }
     const left = new V()
-    this.hit(this.now, grip, dir, pose, faceOf(pose), square, pin, swinging && t <= 0 ? pull * pull : 0, left, -t)
+    this.hit(this.now, grip, dir, pose, faceOf(pose), square, pin, !swinging ? 0 : t <= 0 ? pull * pull : save && !lie ? 0.7 * (1 - smooth(0, 0.09, t)) : 0, left, -t)   // behind the back the arm leaves its answer slowly, clear of the body
     // Whatever the arm could not do in time, the whole body makes up for.
     this.give.add(left)
     for (const n of ["spine001", "spine002", "spine003", "shoulderR", "shoulderL", "upper_armR", "forearmR", "handR"]) this.g(n).p.add(left)
     this.stand(new V().addVectors(this.pelvis, this.give))
     // Past tiptoe, a short player leaves the floor for what is missing.
-    this.hop = up ? 0 : clamp(this.give.y - 0.07, 0, 0.5)
+    this.hop = up || lie ? 0 : clamp(this.give.y - 0.07, 0, 0.5)
     this.seat()
     const palm = this.racket.position
     const twirl = (act?.spin ?? 0) * this.weight
@@ -657,9 +672,9 @@ export class Athlete {
 
     // ---- Free arm ----
     const off = this.free, reachOut = fromAuthor(new V(), pose.off).sub(off)
-    off.addScaledVector(reachOut.clampLength(0, (calm ? 5 : 8) * dt), 1)   // no hurry once the point is over
+    off.addScaledVector(reachOut.clampLength(0, (lie ? 16 : calm ? 5 : 8) * dt), 1)   // no hurry once the point is over
     // It travels with the body, and never folds into the shoulder.
-    const hold = new V().addVectors(this.pelvis, this.give).setY(clamp(this.pelvis.y + this.give.y - this.hips + 0.09, -0.4, 0.1)).multiplyScalar(0.9).add(off)
+    const hold = new V().addVectors(this.pelvis, this.give).setY(clamp(this.pelvis.y + this.give.y - this.hips + 0.09, -0.4, 0.1)).multiplyScalar(lie ? 0 : 0.9).add(off)
     // Before a serve it holds the shuttle, which hangs at the same height for tall and short.
     if (holding) {
       // The hand leans with the shuttle, whose cork points the same way on both sides of the net.
@@ -674,6 +689,7 @@ export class Athlete {
     this.limb("upper_armL", "forearmL", hold, this.elbowL(hold), new V(0, 0, -1), this.arm, true)
     const fl = this.g("forearmL")
     this.put("handL", new Q().copy(fl.q).multiply(fl.rest.clone().invert()).multiply(new Q().setFromAxisAngle(X, 0.5)).slerp(this.q3.multiplyQuaternions(this.lean, PINCH.hand), this.pinched).multiply(this.g("handL").rest))
+    if (lie) this.palm(lie)
 
     // ---- Head ----
     const eye = this.toLocal(new V(), sc.shuttle)
@@ -703,11 +719,23 @@ export class Athlete {
 
     // ---- Legs ----
     if (sc.walk) sc.walk.feet.forEach((w, i) => { const f = this.feet[i]; this.toWorld(f.pos, w.x, w.y, w.z); f.yaw = w.yaw; f.pitch = w.pitch; f.t = -1 })
-    else this.step(dt, p, pose, swingW, t, up, speed, name)
+    else if (!lie) this.step(dt, p, pose, swingW, t, up, speed, name, save)
     const ankle = new V(), pole = new V(), footQ = new Q()
     for (const f of this.feet) {
       const S = f.side > 0 ? "L" : "R"
       const hipJ = this.g("thigh" + S); hipJ.p.copy(hipJ.len).applyQuaternion(hipJ.parent!.q).add(hipJ.parent!.p)
+      if (lie) {
+        // Knees bend towards the front of the body, wherever that points, and the shoes trail or stand as the dive says.
+        const tilt = -lie.tip * rad, [, , , bare, round] = lie.feet[f.side > 0 ? 0 : 1], full = this.leg[0] + this.leg[1]
+        this.toLocal(ankle, f.pos).sub(hipJ.p)
+        // On the chest the legs trail straight: a bent knee would go into the floor.
+        ankle.setLength(Math.max(ankle.length(), full * 0.993 * smooth(80, 86, lie.tip))).add(hipJ.p)
+        this.limb("thigh" + S, "shin" + S, ankle, pole.set(f.side * 0.18, 0, 1), Z, this.leg, true)
+        const shoe = (heel: number) => footQ.setFromAxisAngle(X, tilt).multiply(this.q3.setFromAxisAngle(Y, (round - lie.bare) * this.dive!.turn * this.hand)).multiply(this.q3.setFromAxisAngle(X, heel))
+        this.put("foot" + S, shoe(bare).multiply(this.g("foot" + S).rest))
+        this.put("toe" + S, shoe(bare > 1.6 ? bare : bare * 0.12).multiply(this.g("toe" + S).rest))
+        continue
+      }
       if (up) ankle.copy(f.air); else { this.toLocal(ankle, f.pos); ankle.y = f.pos.y + this.hop }
       const flat = ankle.y
       const fwd = new V(Math.sin(f.yaw), 0, Math.cos(f.yaw))
@@ -732,6 +760,61 @@ export class Athlete {
       footQ.setFromAxisAngle(Y, f.yaw).multiply(this.q3.setFromAxisAngle(X, up ? pitch * 0.7 : Math.min(pitch, 0) + pitch * 0.12))
       this.put("toe" + S, new Q().copy(footQ).multiply(this.g("toe" + S).rest))
     }
+  }
+
+  // Tips the whole body for a dive and puts its feet; null for everyone on their feet. `p.down` runs out as they get up.
+  private throwDown(p: PlayerState, on: boolean, t: number, ahead: number): Lay | null {
+    const { root, size, hand } = this, base = this.facing === 0 ? Math.PI : 0, before = p.stroke > 0 && p.hit < 0.5
+    if (!on) {
+      if (!this.dive) return null
+      // Up again: the feet stay where they are.
+      this.dive = null; root.rotation.set(0, base, 0)
+      for (const f of this.feet) { f.pos.y = 0; f.yaw = f.pitch = 0; f.t = -1 }
+      return null
+    }
+    if (!this.dive) {
+      // Towards where they meet the shuttle. A picture that cuts in later has to work out the time on the floor
+      // for itself, like `recovery` in the match.
+      let x = p.cx - p.x, z = p.cz - p.z
+      const long = Math.hypot(x, z)
+      if (long < 0.05) { x = 0; z = this.facing === 0 ? -1 : 1 } else { x /= long; z /= long }
+      let turn = Math.atan2(x, z) - base; turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI))
+      this.dive = { rows: dive(p.cy / size, p.backhand > 0.5, Math.hypot(p.cx - p.want_x, p.cz - p.want_z) / size), turn, x, z, whole: before ? 0 : 1.15 + 0.35 * clamp(1 - p.stam / 0.5, 0, 1), hips: this.pelvis.y + this.give.y, feet: this.feet.map(f => f.pos.clone()), from: before ? -p.lead : -1, down: !before }
+      lying(this.landing, this.dive.rows, 0, p.lead)
+    }
+    const d = this.dive, whole = d.rows[d.rows.length - 1].key.t
+    d.whole = Math.max(d.whole, p.down)
+    if (!before && !d.down) { d.down = true; this.falls.push({ x: p.x, force: 1, grip: 0.4 }) }
+    const at = before ? t : d.whole ? (d.whole - Math.max(0, p.down - ahead)) * whole / d.whole : 0, lay = lying(this.lay, d.rows, at, p.lead)
+    const e = before ? smooth(d.from, d.from * 0.45, t) : 1
+    lay.tip *= e; lay.bare *= e; for (const foot of lay.feet) { foot[3] *= e; foot[4] *= e } lay.hips[0] += (d.hips - lay.hips[0]) * (1 - e); lay.hips[1] *= e
+    root.quaternion.setFromAxisAngle(Y, base + d.turn * lay.bare).multiply(this.q3.setFromAxisAngle(X, lay.tip * rad))
+    const [h, f] = lay.hips
+    root.position.set(p.x + d.x * f * size, h * size, p.z + d.z * f * size).sub(this.t5.set(0, h * size, 0).applyQuaternion(root.quaternion))
+    // The racket side lies to the right of the way they go, or to the left of it for a left-hander.
+    this.feet.forEach((foot, i) => {
+      const [side, clear, ahead, heel] = lay.feet[i], height = clear + Math.max(0.155 * Math.sin(heel) + this.footBase * Math.cos(heel), 0.09)
+      foot.pos.set(p.x + (d.x * ahead - d.z * side * hand) * size, height * size, p.z + (d.z * ahead + d.x * side * hand) * size)
+      if (e < 1) foot.pos.lerp(this.t5.copy(d.feet[i]).setY(d.feet[i].y + this.footBase * size), 1 - e)
+      foot.t = -1
+    })
+    return lay
+  }
+  // The shuttle a diver goes for, seen from the body: as it will be at the hit while that is still to come, then as it is.
+  private toLying(out: Vec, p: PlayerState, t: number): Vec {
+    if (t >= 0) return this.toLocal(out, this.t5.set(p.cx, p.cy, p.cz))
+    // Near the hit it shows whether the dive falls a little short.
+    const k = smooth(-0.14, -0.04, t), short = (want: number, x: number, v: number) => want + (x - v * t - want) * k
+    const d = this.dive!, x = (p.cx - short(p.want_x, p.x, p.vx)) / this.size, z = (p.cz - short(p.want_z, p.z, p.vz)) / this.size, { tip, hips: [h, f] } = this.landing
+    const y = p.cy / this.size - h, on = x * d.x + z * d.z - f, c = Math.cos(tip * rad), s = Math.sin(tip * rad)
+    return out.set((x * d.z - z * d.x) * this.hand, h + y * c + on * s, on * c - y * s)
+  }
+
+  // The free palm of a diver comes to lie on the floor, fingers ahead.
+  private palm({ tip, key }: Lay) {
+    const hand = this.g("handL"), c = Math.cos(tip * rad), s = Math.sin(tip * rad)
+    const flat = new Q().setFromRotationMatrix(basis.makeBasis(bx.set(0, s, c), by.set(0, c, -s), bz.set(-1, 0, 0))).multiply(hand.rest)
+    this.put("handL", hand.q.clone().slerp(flat, smooth(0.40, 0.20, key.off[1])))
   }
 
   // Puts the hips where the body stands.
@@ -773,6 +856,8 @@ export class Athlete {
     if (room > 0) grip.addScaledVector(out.normalize(), room * (1 - Math.max(0, pin)))
     const asked = dir.clone(), last = grip.clone(), sweet = grip.clone().addScaledVector(dir, this.sweet), shift = this.pinned.clone().multiplyScalar(pin < 0 ? Math.exp(pin * 18) : 1)
     const G = new V(0, 1, 0).applyQuaternion(this.grip.q), N = new V(0, 0, 1).applyQuaternion(this.grip.q)
+    // The floor as a tipped body sees it: the way up, and where the hips are above it.
+    const how = this.dive && (early ? this.landing : this.lay), flat = how && new V(0, Math.cos(how.tip * rad), -Math.sin(how.tip * rad)), flatAt = how ? [this.pelvis.y, how.hips[0]] : [0, 0]
     const aim = face.clone().addScaledVector(asked, -face.dot(asked)).normalize(), n = new V()
     // What is wrong with a hand turned to `q`, an elbow swung by `swing` and a moved body.
     const wrong = (q: Quat, swing: number, e: number[], final = false) => {
@@ -794,6 +879,9 @@ export class Athlete {
       e[0] = at.x - asked.x; e[1] = at.y - asked.y; e[2] = at.z - asked.z
       e[3] = (n.x - aim.x) * square; e[4] = (n.y - aim.y) * square; e[5] = (n.z - aim.z) * square
       e[6] = past(flex, FLEX); e[7] = past(side, side > 0 ? ULNAR : RADIAL); e[8] = past(turned, TURN); e[9] = swing * 0.3
+      // Of a diver's racket, not even the rim goes through the floor.
+      const deep = flat ? Math.max(0, 0.03 - (at.dot(flat) * this.sweet + (grip.y - short.y + body.y - flatAt[0]) * flat.y + (grip.z - short.z) * flat.z + flatAt[1] - 0.12 * Math.sqrt(Math.max(0, 1 - n.dot(flat) ** 2)))) * 8 : 0
+      e[early ? 16 : 10] = deep
       if (early) { e[10] = short.x * 20; e[11] = short.y * 20; e[12] = short.z * 20; e[13] = (had.x + body.x) * 2; e[14] = (had.y + body.y) * 2; e[15] = (had.z + body.z) * 2 }
       return turned
     }
@@ -824,7 +912,7 @@ export class Athlete {
       // `hold` keeps the answer near the last frame; a step that makes things worse is tried again, shorter.
       const cost = sum(e, e) + hold * hold * sum(gone, gone)
       let better = false
-      for (let i = 0; i < 4 && !better; i++, stiff *= 8) {
+      for (let i = 0; i < (flat ? 8 : 4) && !better; i++, stiff *= 8) {
         const x = solve(J.map((a, i) => [...J.map((b, j) => sum(a, b) + (i === j ? hold * hold + stiff : 0)), -sum(a, e) - hold * hold * gone[i]]))
         const to = go(next.copy(q), x), then = gone.map((m, i) => m + x[i])
         wrong(next, to, f)
@@ -846,7 +934,7 @@ export class Athlete {
       return sum(e, e)
     }
     // An arm that has far to go sets off straight away.
-    if (this.meet && near > 0) this.blend(to, this.meet, Math.max(near, smooth(0.5, 0.9, this.apart(this.meet) / Math.max(1e-3, left * 50))))
+    if (this.meet && near > 0) this.blend(to, this.meet, Math.max(near, left < 0 ? 0 : smooth(0.5, 0.9, this.apart(this.meet) / Math.max(1e-3, left * 50))))
     // While nothing hurries, a new answer is drifted into rather than taken at once.
     if (this.joints && this.rest > 0.01) this.blend(to, this.joints, this.rest * Math.exp(-22 * this.dt))
     this.move(to)
@@ -922,7 +1010,7 @@ export class Athlete {
     return mid
   }
 
-  private step(dt: number, p: PlayerState, pose: Key, swingW: number, t: number, up: boolean, speed: number, name: string) {
+  private step(dt: number, p: PlayerState, pose: Key, swingW: number, t: number, up: boolean, speed: number, name: string, save: string) {
     const s = (this.facing === 0 ? -1 : 1) / this.size, vx = p.vx * s * this.hand, vz = p.vz * s
     if (up) {
       if (!this.flying) for (const f of this.feet) this.toLocal(f.air, f.pos).setY(0.02)
@@ -946,7 +1034,7 @@ export class Athlete {
     if (dig && !this.dug && speed < 3 && on) this.falls.push({ x: on.pos.x, force: 0, grip: 0.3 })
     this.dug = dig
     const hip = -(pose.hip + pose.turn) * rad, c = Math.cos(hip), sn = Math.sin(hip)
-    const under = swingW > 0 && !["smash", "clear", "drop", "chop", "reverse", "kill", "serveHigh", "serveShort"].includes(name)
+    const under = swingW > 0 && !save && !["smash", "clear", "drop", "chop", "reverse", "kill", "serveHigh", "serveShort"].includes(name)
     const lunge = under && t < 0.2 ? swingW : 0
     const con = this.toLocal(new V(), new V(p.cx, p.cy, p.cz))
     const goals = this.feet.map(f => {
@@ -954,6 +1042,8 @@ export class Athlete {
       // With the back to the net the racket foot leads into the corner.
       const into = smooth(60, 130, -pose.turn)
       let gx = f.side * wide * (1 - 0.35 * into), gz = f.side < 0 ? -0.05 + 0.42 * into : 0.07 - 0.36 * into
+      // Wide apart, one a little ahead: the racket has to get through.
+      if (save === "legs" && swingW > 0.3 && t < 0.1) { gx = f.side * 0.33; gz = f.side * 0.12 }
       if (lunge > 0.3) {
         // The racket leg lunges at the shuttle.
         const big = clamp(1.25 - con.y, 0.15, 1)

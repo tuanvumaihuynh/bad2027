@@ -83,6 +83,13 @@ jump, and let go early it dies in the net, late it hangs. Without a jump, or wit
 falls closest to the net; the label says which one is coming. From Pro on the computer chops too: it jumps as for a smash, but the ring of a
 smash does not come.
 
+Nothing else needs a key: run at a shuttle that is just out of reach with a shot held, and the player may
+still save it. They throw themselves at a low one ahead or to the side, play one that has gone over them
+between the legs, and one at the wrong hip behind the back. That only happens when no ordinary stroke gets
+there any more. Against a smash only J does it: keep it down and keep running after the block has failed.
+The reply is weak, a dive costs stamina and about 1.2 seconds on the floor, and nobody dives from a
+standstill. The computer does it seldom, more the better it is, and never against a smash or a kill.
+
 A clean clear pins the rival to the back line, where a smash loses about a fifth of its speed and a drop
 hangs. Aim a clear long and it flies low and fast: worth most when the rival is near the net. A smash
 from the floor leaves the racket at some 230 km/h and one with a jump at 300; aimed shorter than the net allows, it lands
@@ -139,12 +146,13 @@ In `web/src`:
 ## Check it
 
 ```sh
-sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints and turning the back, about a minute
+sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the defence drill, feints, saves and turning the back, about two minutes
 cd web && pnpm check          # types
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
 bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor, a joint snaps or shakes, or the free arm goes through the strings
+bun dev/savecheck.ts               # fails if a dive or another save misses, or puts the body, clothes or racket through the floor, the net or the trunk
 bun dev/linkcheck.ts               # fails if a slow, stalled or dead way between two pages holds up a match
 bun dev/stepcheck.ts               # fails if the feet fall behind a fast player, or shoes squeak at the wrong moment
 bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the ring lies about where a block works, the shuttle turns over wrongly or a replay runs at the wrong pace, or the marks of a serve lie or show to the rival
@@ -156,6 +164,7 @@ bun dev/body.ts               # fails on holes, bad bone weights, skin through c
 On the dev server, `/viewer.html?all=1` lines up all players,
 `/viewer.html?id=dang&stroke=smash&view=side` shows a stroke frame by frame,
 `/film.html?stroke=clear&id=yin` films an overhead backhand from real play as a strip,
+`/film.html?save=dive+right&id=yin&from=-0.4&to=1.4` a dive (or `dive+left`, `dive+forwards`, `legs`, `behind`),
 `/heads.html` shows the faces and `/rackets.html` the rackets. To let a script
 play through real key events, run `await import("/dev/bot.js"); bot.on = true`
 in the console during a match.

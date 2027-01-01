@@ -249,6 +249,99 @@ export function blendOut(out: Key, b: Key, w?: number): Key {
   return out
 }
 
+// ---- Saves: a shuttle that no ordinary stroke reaches ----
+
+// Down through the legs, the back to the net. `low` runs from 0 for a shuttle at the knees to 1 for one above the floor.
+const through = (low: number): Key[] => {
+  const back = (...of: Parameters<typeof k>): Key => ({ ...k(...of), turn: -180 })
+  return [
+    { ...back(-0.36, 0, 14, 22, 4, 0.12, [0.42, 1.16, 0.22], [0.40, 0.72, 0.10], [0.8, 0.1, 0.5], [0.7, -0.3, -0.6], [-0.40, 1.22, 0.26]), turn: -110 },
+    back(-0.14, 0, 10, 36, 2, 0.20, [0.24, 1.10 - 0.12 * low, 0.46], [0.18, 0.50, 0.75], [0.5, 0.6, 0.5], [0.85, 0.1, -0.2], [-0.52, 1.16, 0.10]),
+    back(-0.05, 0, 4, 46, 0, 0.21, [0.10, 0.84 - 0.10 * low, 0.48], [0.02, -0.95, 0.15], [0, 0.4, 0.9], [0.85, 0.1, -0.1], [-0.56, 1.14, 0.00]),
+    back(0, 0, 0, 50, 0, 0.21, [0.04, 0.78 - 0.12 * low, 0.40], [0, -0.66 - 0.22 * low, -0.75 + 0.28 * low], [0, 0.75 - 0.25 * low, -0.66 - 0.2 * low], [0.85, 0.2, 0.1], [-0.56, 1.14, -0.04]),
+    back(0.06, 0, -2, 50, 0, 0.21, [0.03, 0.70 - 0.08 * low, 0.36], [0, -0.60, -0.80], [0, 0.8, -0.6], [0.85, 0.2, 0.1], [-0.54, 1.12, 0.00]),
+    back(0.13, 0, 0, 44, 0, 0.20, [0.15, 0.80, 0.58], [0.10, -0.95, 0.20], [0.2, 0.3, 0.9], [0.85, 0.0, 0.0], [-0.50, 1.10, 0.08]),
+    { ...back(0.22, 0, 4, 34, 0, 0.17, [0.28, 0.94, 0.46], [0.30, -0.65, 0.50], [0.4, 0.5, 0.6], [0.8, -0.2, -0.3], [-0.44, 1.10, 0.16]), turn: -165 },
+    { ...k(0.38, 0, 6, 26, 0, 0.14, [0.30, 1.04, 0.42], [0.05, 0.40, 0.80], [0.4, -0.5, 0.6], [0.6, -0.7, -0.2], [-0.32, 1.08, 0.34]), turn: -70 },
+    { ...READY, t: 0.5 },
+  ]
+}
+// Past the backhand hip with the racket behind the back. The chest turns away to make room for the arm.
+const behind = (low: number, bearing: number): Key[] => {
+  // The whole body turns, so that the shuttle, `bearing` degrees round from straight behind, comes to be off the back.
+  const round = Math.max(-30, Math.min(50, bearing - 45)), aside = (part: number, ...of: Parameters<typeof k>): Key => ({ ...k(...of), turn: part * round })
+  return [
+    aside(0.2, -0.24, 4, 14, 20, 4, 0.14, [0.44, 1.10, 0.20], [0.45, 0.60, 0.10], [0.6, 0.2, 0.6], [0.7, -0.4, -0.5], [-0.30, 1.16, 0.36]),
+    aside(0.75, -0.10, 6, 18, 15, 5, 0.14 + 0.06 * low, [0.46, 1.00 - 0.10 * low, -0.12], [0.45, -0.50, -0.55], [0.5, -0.3, 0.6], [0.8, 0.0, -0.6], [-0.36, 1.26, 0.34]),
+    aside(1, 0, 6, 20, 12, 6, 0.15 + 0.10 * low, [0.18, 1.00 - 0.14 * low, -0.30], [-0.95, 0.05 - 0.50 * low, 0], [0.05, 0.35, 0.95], [0.8, 0.1, -0.6], [-0.42, 1.34, 0.26]),
+    aside(0.95, 0.07, 6, 18, 13, 5, 0.15 + 0.06 * low, [0.18, 1.00 - 0.12 * low, -0.32], [-0.88, 0.25, -0.05], [0.1, 0.5, 0.85], [0.8, 0.1, -0.6], [-0.42, 1.30, 0.26]),
+    aside(0.8, 0.14, 6, 18, 15, 4, 0.15, [0.34, 0.98, -0.30], [-0.35, -0.85, -0.35], [0.5, 0.0, 0.8], [0.8, 0.0, -0.6], [-0.40, 1.24, 0.28]),
+    aside(0.5, 0.22, 4, 16, 18, 3, 0.15, [0.46, 0.98, -0.08], [0.45, -0.60, -0.30], [0.5, -0.2, 0.6], [0.8, -0.1, -0.6], [-0.36, 1.16, 0.32]),
+    aside(0.2, 0.32, 2, 12, 20, 1, 0.14, [0.46, 1.04, 0.18], [0.60, 0.25, 0.40], [0.5, -0.3, 0.6], [0.7, -0.4, -0.5], [-0.32, 1.12, 0.36]),
+    { ...READY, t: 0.45 },
+  ]
+}
+
+// The dive tips the whole body, so its keys are in another frame: that of the way the diver goes, from the floor under
+// them. `hips` are at [height, forward], `tip` leans the body from upright (0) to flat on the chest (90), `bare` is the share
+// of the turn towards the way of the dive, and each foot, the free side first, has [side, clear of the floor, forward, heel up
+// in radians], to which `lying` adds its own share of the turn: a shoe on the floor does not turn with the body.
+export interface Lay { tip: number, hips: [number, number], bare: number, feet: number[][], key: Key }
+const lay = (t: number, tip: number, hips: [number, number], bare: number, feet: Lay["feet"], grip: V3, dir: V3, face: V3, elbow: V3, off: V3, lean = 0, roll = 0, chest = 0): Lay =>
+  ({ tip, hips, bare, feet, key: k(t, 0, chest, lean, roll, 0, grip, dir, face, elbow, off) })
+/** `high`: height of the shuttle at the hit, `far`: how far it is then from where the match has the diver.
+ * Times are for a fresh diver, 1.15 s on the floor. */
+export function dive(high: number, back: boolean, far: number): Lay[] {
+  const h = Math.max(0.24, Math.min(0.62, 0.24 + 0.55 * (high - 0.2))), s = back ? 0.18 : 0.16, up = (high - h) * 0.55, on = Math.max(-0.25, Math.min(0.40, far - 1.52))   // the hips are so far ahead
+  // With the back of the hand up the racket points across, the thumb's way: the wrist does not bend it straight ahead.
+  const across = (fore: number, over: number) => back ? over : fore
+  return [
+    lay(-0.30, 22, [0.74, 0.02 + on * 0.1], 0.5, [[-0.18, 0, -0.35, 0.5], [0.16, 0, -0.20, 0.4]], [0.34, 1.02, 0.46], [0.15, 0.55, 0.80], [0.1, 0.8, 0.3], [0.8, -0.4, -0.3], [-0.34, 1.10, 0.36], 6),
+    lay(-0.13, 52, [0.60, 0.08 + on * 0.5], 0.9, [[-0.17, 0.16, -0.60, 1.2], [0.14, 0, -0.62, 1.1]], [0.26, 0.92, 0.86], [across(0.08, -0.35), 0.25, 0.95], [0.05, 0.95, 0.1], [0.8, -0.1, -0.4], [-0.36, 0.86, 0.60], 0),
+    lay(0, 82 - up * 25, [h, on], 1, [[-0.16, h - 0.02, on - 0.80, 2.2], [0.13, h - 0.14, on - 0.80, 2.1]], [s, h + 0.08 + up, on + 1.10], [across(0.06, -0.5), up * 0.5, across(1, 0.87)], [0, 1, 0.15], [0.9, 0.1, -0.2], [-0.42, h + 0.02, on + 0.58], -14),
+    lay(0.11, 88, [0.17, on * 0.7 + 0.03], 1, [[-0.17, 0.18, on * 0.7 - 0.79, 2.5], [0.14, 0.12, on * 0.7 - 0.79, 2.5]], [s * 0.6 + 0.12, 0.16, on * 0.7 + 1.02], [across(0.12, -0.5), 0.10, across(1, 0.87)], [0, 1, 0.1], [0.9, 0.2, -0.2], [-0.36, 0.12, on * 0.7 + 0.56], -12),
+    lay(0.26, 89, [0.16, 0.07], 1, [[-0.18, 0, -0.74, 2.7], [0.15, 0, -0.75, 2.7]], [0.36, 0.09, 0.96], [across(0.35, -0.42), 0.10, 0.93], [0, 1, 0], [0.8, 0.5, -0.4], [-0.36, 0.13, 0.62], -8),
+    lay(0.42, 88, [0.17, 0.07], 1, [[-0.18, 0, -0.74, 2.6], [0.15, 0, -0.75, 2.6]], [0.36, 0.09, 0.74], [across(0.35, -0.34), 0.12, 0.93], [0, 1, 0], [0.7, 0.7, -0.3], [-0.34, 0.15, 0.52], -6),
+    lay(0.54, 78, [0.36, 0.06], 1, [[-0.18, 0.10, -0.74, 1.6], [0.15, 0.10, -0.76, 1.6]], [0.36, 0.10, 0.56], [across(0.32, -0.20), 0.14, 0.94], [0, 1, 0], [0.8, 0.5, -0.3], [-0.33, 0.09, 0.45], -2),
+    lay(0.64, 74, [0.47, -0.18], 1, [[-0.18, 0, -0.75, 1.35], [0.15, 0, -0.75, 1.35]], [0.36, 0.10, 0.46], [across(0.30, 0), 0.15, 0.95], [0, 1, 0], [0.8, 0.5, -0.3], [-0.32, 0.09, 0.40], 0),
+    lay(0.82, 46, [0.56, -0.16], 0.5, [[-0.16, 0, 0.10, 0], [0.15, 0, -0.78, 1.1]], [0.38, 0.40, 0.44], [0.20, 0.10, 0.95], [0.2, 0.9, 0], [0.8, -0.1, -0.4], [-0.22, 0.52, 0.30], 4),
+    lay(1.00, 16, [0.72, 0.00], 0.15, [[-0.16, 0, 0.10, 0], [0.22, 0.02, 0.00, 0.2]], [0.34, 0.84, 0.40], [0.00, 0.45, 0.85], [0.3, -0.2, 0.7], [0.6, -0.7, -0.3], [-0.28, 0.86, 0.36], 14),
+    lay(1.15, 0, [0.80, 0.00], 0, [[-0.16, 0, 0.10, 0], [0.22, 0, 0.02, 0]], READY.grip, READY.dir, READY.face, READY.elbow, READY.off, 24),
+  ]
+}
+// Where a diver is `t` seconds from the hit. The way down takes as long as there is.
+export function lying(out: Lay, rows: Lay[], t: number, lead: number): Lay {
+  const squeeze = Math.min(1, lead / 0.30), keys = rows.map(r => r.key)
+  sample(out.key, keys, t, squeeze)
+  const at = (i: number) => keys[i].t < 0 ? keys[i].t * squeeze : keys[i].t, n = rows.length - 1
+  let i = 0
+  while (i < n - 1 && at(i + 1) < t) i++
+  const row = (j: number) => rows[Math.max(0, Math.min(n, j))], when = (j: number) => at(Math.max(0, Math.min(n, j))), u = Math.max(0, Math.min(1, (t - at(i)) / (at(i + 1) - at(i))))
+  const of = (get: (r: Lay) => number) => curve(get(row(i - 1)), get(row(i)), get(row(i + 1)), get(row(i + 2)), when(i - 1), when(i), when(i + 1), when(i + 2), u)
+  out.tip = of(r => r.tip); out.bare = of(r => r.bare); out.hips = [of(r => r.hips[0]), of(r => r.hips[1])]
+  out.feet = [0, 1].map(f => [0, 1, 2, 3].map(c => of(r => r.feet[f][c])))
+  out.feet.forEach((foot, f) => foot.push(t > 0.42 && row(i).feet[f][3] < 1.6 ? i === n - 1 || row(i).feet[f][2] > -0.5 ? 0 : row(i + 1).feet[f][2] > -0.5 ? 1 - u * u * (3 - 2 * u) : 1 : out.bare))
+  // A foot that comes forward while they get up is lifted.
+  if (t > 0.42) out.feet.forEach((foot, f) => { foot[1] += 0.3 * Math.sqrt(u * (1 - u)) * Math.min(1, Math.abs(row(i + 1).feet[f][2] - row(i).feet[f][2])) })
+  return out
+}
+// Turns a key from the frame of the dive into that of the tipped body.
+export function tipped(key: Key, { tip, hips: [h, f] }: Lay): Key {
+  const c = Math.cos(tip * Math.PI / 180), s = Math.sin(tip * Math.PI / 180)
+  for (const v of [key.dir, key.face, key.elbow]) { const [, y, z] = v; v[1] = y * c + z * s; v[2] = z * c - y * s }
+  for (const v of [key.grip, key.off]) { const y = v[1] - h, z = v[2] - f; v[1] = h + y * c + z * s; v[2] = z * c - y * s }
+  return key
+}
+export const newLay = (): Lay => ({ tip: 0, hips: [0, 0], bare: 0, feet: [], key: clone(READY) })
+const saves = new Map<string, Key[]>()
+/** The strokes of the other two saves, for a shuttle this high and so many degrees round from straight behind the player. */
+export function saveKeys(save: "legs" | "behind", height: number, bearing: number): Key[] {
+  const low = twentieth(save === "legs" ? (0.5 - height) / 0.3 : (1.15 - height) / 0.6, 0, 1), at = save === "legs" ? 0 : Math.round(bearing / 5) * 5, id = `${save} ${low} ${at}`
+  let keys = saves.get(id)
+  if (!keys) saves.set(id, keys = save === "legs" ? through(low) : behind(low, at))
+  return keys
+}
+
 // How to wait for a low shuttle on the forehand (1) or the backhand (-1).
 const prep = clone(READY)
 const FORE_PREP: Key = { ...fore(0, 1)[0], hip: 8, chest: 22, grip: [0.44, 1.10, 0.30], dir: [0.42, 0.55, 0.45] }
