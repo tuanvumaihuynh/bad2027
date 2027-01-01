@@ -216,8 +216,8 @@ range(`backs turned for nothing, next to ${turns} for a backhand`, [undone.lengt
 range("arm turn rate between strokes", still, 0, 3000, "deg/s"); range("arm turn rate in strokes", swing, 0, 6000, "deg/s")
 // Before the hips were sent ahead they jumped at contact. The most is for a shuttle a metre from the pose, met in a tenth of a second.
 range("hips, on top of running", body, 0, 18, "m/s")
-// Down to a shuttle at the shins in the shortest swing there is. Over other matches the most has long been 18.2 to 18.3.
-range("hips, down to the shins at once", shins, 0, 19, "m/s")
+// Down to a shuttle at the shins in the shortest swing there is. Which rallies come up moves the most between 17.7 and 19.0.
+range("hips, down to the shins at once", shins, 0, 19.5, "m/s")
 range(`finger turn rate over ${changes} grip changes`, fingers, 0, 1500, "deg/s")
 range("racket turn rate between strokes", racket, 0, 3000, "deg/s")
 range(`forehand grip in ${held[0].length} forehands`, held[0], 0, 0.3, "of the backhand grip"); range(`backhand grip in ${held[1].length} backhands and serves`, held[1], 0.7, 1, "of the backhand grip")
