@@ -19,7 +19,7 @@ import { Pads } from "./pads"
 import { PLAYER_IDS, PLAYERS, RACKETS, type PlayerId } from "./roster"
 import { Replayer } from "./replayer"
 import { Showcase } from "./showcase"
-import { NONE, PHASE, PLACES, RISE, Sim, SMASHES, type Stroke } from "./sim"
+import { DRILLS, FLATS, NONE, PHASE, PLACES, RISE, Sim, SMASHES, type Stroke } from "./sim"
 import { Stage } from "./stage"
 import { WalkOn } from "./walkon"
 import { capOf, rich, speak, spoken, t, type Key } from "./words"
@@ -54,13 +54,13 @@ function tip(html: string) { const t = $("#hud-tip"); t.hidden = !html; t.innerH
 function board() {
   const { told: m, score } = play
   if (play.mode === "practice") {
-    const { drill } = play, saves = play.feed === SMASHES, { on, shots, best, streak } = saves ? drill.score : score, kmh = String(Math.round(drill.speed(SMASHES) * 3.6)), rate = $("#drill-pace")
-    $("#drill-on").textContent = `${on} / ${shots}`; $("#drill-note").textContent = saves ? t("saved") : best > 1 ? t("on target, best run {0}", best) : t("on target")
-    $("#drill-run").hidden = !saves; $("#drill-streak").textContent = String(streak); $("#drill-best").textContent = String(best)
-    // It is lit when the last save made the smashes faster.
-    rate.classList.toggle("is-up", drill.risen); rate.textContent = kmh
-    const places = `<ul class="drill-places">${PLACES.map((p, i) => `<li class="${i === drill.place ? "on" : ""}">${t(p)}</li>`).join("")}</ul><small>${rich("{feed5} again: next place")}<br>${t("Faster after every {0} in a row", RISE)}</small>`
-    $("#drill-feeds").innerHTML = FEEDS.map((f, i) => `<li class="${i === play.feed ? "on" : ""}">${capOf(`feed${i + 1}` as Action)} ${t(f)}${saves && i === SMASHES ? places : ""}</li>`).join("") + `<li class="rate">${capOf("pace")} ${t("Speed {0}%", SPEEDS[play.pace] * 100)}</li>`
+    const { drill } = play, flat = play.feed === FLATS, { on, shots, best, streak } = drill?.score ?? score, rate = $("#drill-pace")
+    $("#drill-on").textContent = `${on} / ${shots}`; $("#drill-note").textContent = drill ? t(flat ? "driven back" : "saved") : best > 1 ? t("on target, best run {0}", best) : t("on target")
+    $("#drill-run").hidden = !drill; $("#drill-hint").hidden = !flat; $("#drill-hint").innerHTML = rich("Hold {smash} early to drive it back, flat and in"); $("#drill-streak").textContent = String(streak); $("#drill-best").textContent = String(best)
+    // It is lit when the last one made the next faster.
+    if (drill) { rate.classList.toggle("is-up", drill.risen); rate.textContent = String(Math.round(drill.speed * 3.6)) }
+    const places = drill && `<ul class="drill-places">${DRILLS[drill.feed].places.map(i => `<li class="${i === drill.place ? "on" : ""}">${t(PLACES[i])}</li>`).join("")}</ul><small>${rich(flat ? "{feed4} again: next place" : "{feed5} again: next place")}<br>${t("Faster after every {0} in a row", RISE)}</small>`
+    $("#drill-feeds").innerHTML = FEEDS.map((f, i) => `<li class="${i === play.feed ? "on" : ""}">${capOf(`feed${i + 1}` as Action)} ${t(f)}${places && i === play.feed ? places : ""}</li>`).join("") + `<li class="rate">${capOf("pace")} ${t("Speed {0}%", SPEEDS[play.pace] * 100)}</li>`
     return
   }
   for (const [who, i] of [["you", 0], ["opp", 1]] as const) {
@@ -137,9 +137,9 @@ const menu: Menu = new Menu(device, {
   keys: () => keys(!menu.keysShown),
   resume() { input.clear(); menu.show("hud") },
   volume(v) { sound.setVolume(v) },
-  machine: () => ({ feed: t(FEEDS[play.feed]), place: play.feed === SMASHES ? t(PLACES[play.drill.place]) : "" }),
+  machine: () => ({ feed: t(FEEDS[play.feed]), to: t(play.feed === FLATS ? "Drives to" : "Smashes to"), place: play.drill ? t(PLACES[play.drill.place]) : "" }),
   feed(by) { play.choose((play.feed + by + FEEDS.length) % FEEDS.length); board() },
-  place(by) { play.drill.turn(by); board() },
+  place(by) { play.drill?.turn(by); board() },
   blip() { sound.start(); sound.click() },
 })
 addEventListener("resize", () => { if (menu.screen === "player") showcase.fit(menu.room) })
@@ -155,7 +155,7 @@ function learned() {
 }
 function begin(mode: Mode) {
   play.start(mode === "match" ? mode : "practice", [pick(), rival()], menu.choice.level, menu.choice.points)
-  if (mode === "lesson") play.drill = new Drill(0, true)
+  if (mode === "lesson") play.drills[SMASHES] = new Drill(SMASHES, 0, true)
   onCourt()
   if (mode === "match" && walkOn.wanted(play.picks.map(p => p.player))) { $("#screen-hud").classList.add("is-waiting"); walkOn.start(play.athletes) }
 }

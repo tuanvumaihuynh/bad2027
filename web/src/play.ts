@@ -8,14 +8,14 @@ import type { Cast } from "./cast"
 import { own, type Source } from "./input"
 import { Machine } from "./machine"
 import { Bars, END, Marks, SIDE } from "./marks"
-import { Drill, type Saved } from "./drill"
+import { Drill, type Result } from "./drill"
 import type { Duel } from "./net/duel"
 import { Fresh } from "./net/fresh"
 import { DELAY } from "./net/rollback"
 import { PLAYERS, RACKETS, STYLES, type PlayerId, type RacketId } from "./roster"
 import { Run } from "./run"
 import { Shuttle } from "./shuttle"
-import { atMatchPoint, dip, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type Stroke } from "./sim"
+import { atMatchPoint, dip, FLATS, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
@@ -51,7 +51,7 @@ export class Play {
   private row = 0             // such shots in a row, up to the last one drawn
   private beat = 0
   readonly score = { shots: 0, on: 0, streak: 0, best: 0 }
-  drill = new Drill(0)        // saves against the machine's smashes
+  readonly drills: Partial<Record<number, Drill>> = { [FLATS]: new Drill(FLATS), [SMASHES]: new Drill(SMASHES) }   // by their place in FEEDS
   athletes!: [Athlete, Athlete]
   private layer = new THREE.Group()   // everything but the players and the hall
   private shuttle: Shuttle
@@ -112,7 +112,7 @@ export class Play {
     this.machine.root.visible = mode === "practice"; this.shuttle.arrow.value = Number(mode !== "demo")
     this.seen = { lands: 0, phase: -1, serve: true, swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
     this.acc = this.slow = this.drawn = this.row = this.stage.punch = 0; this.run = new Run(); this.replayed = true
-    Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 }); this.drill = new Drill(this.drill.place)
+    Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 }); for (const d of Object.values(this.drills)) this.drills[d!.feed] = new Drill(d!.feed, d!.place)
     this.tape.clear(); this.fooled = this.rescued = -1; this.seat(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
     if (mode === "practice") { this.sim.feed(0, this.feed); this.newTarget([1.5, 4.4, 5.9]); this.aims() }
     this.place(); this.input.clear(); this.hooks.replay()
@@ -163,13 +163,15 @@ export class Play {
     this.marks.target.position.set(pick([-1.75, 0, 1.75]), 0.014, -pick(depths)); this.marks.target.visible = true
   }
 
-  /** Sets what the machine sends. Smashes chosen again go to the next place. */
+  /** The drill that is on, if the machine does not just feed. */
+  get drill() { return this.drills[this.feed] }
+  /** Sets what the machine sends. A drill chosen again goes to the next place. */
   choose(feed: number) {
-    if (feed === SMASHES && this.feed === feed) this.drill.turn()
+    if (this.feed === feed) this.drill?.turn()
     this.feed = feed; this.aims()
   }
-  // Against smashes any return that lands in counts, so there is nothing to aim at.
-  private aims() { this.marks.target.visible = this.feed !== SMASHES }
+  // In a drill any good return that lands in counts, so there is nothing to aim at.
+  private aims() { this.marks.target.visible = !this.drill }
 
   hideTarget() { this.marks.target.visible = false }
 
@@ -224,10 +226,11 @@ export class Play {
     this.seen.mine = mine
   }
 
-  // What to say about a smash of the machine: how long the run is, or what ended it.
-  private saved({ ok, run, faster }: Saved): [string, Tone, boolean] {
-    if (!ok) { const why = this.told.hitter === 0 ? this.verdict() : t("Not saved"); return [run > 1 ? `${why}, ${t("after {0} in a row", run)}` : why, "bad", true] }
-    const said = run > 1 ? `${t("Saved")} ×${run}` : t("Saved")
+  // What to say about a shuttle of a drill: how long the run is, or what ended it.
+  private drilled(feed: number, { flaw, run, faster }: Result): [string, Tone, boolean] {
+    const flat = feed === FLATS
+    if (flaw) { const why = flaw === "out" ? this.verdict() : t(flaw === "high" ? "Too high" : flaw === "stroke" ? "Not a drive" : flat ? "Not driven back" : "Not saved"); return [run > 1 ? `${why}, ${t("after {0} in a row", run)}` : why, "bad", true] }
+    const what = t(flat ? "Driven back" : "Saved"), said = run > 1 ? `${what} ×${run}` : what
     return [faster ? `${said}, ${t("faster")}` : said, "good", true]
   }
 
@@ -235,8 +238,8 @@ export class Play {
     const m = this.told, s = this.sure.shuttle
     this.sound.land(Math.hypot(s.vx, s.vy, s.vz), s.x)
     if (this.mode === "practice") {
-      const { score, seen } = this, { position: at, visible } = this.marks.target, saved = this.drill.landed(m, this.sim.players[1])
-      if (saved) this.hooks.say(...this.saved(saved))
+      const { score, seen } = this, { position: at, visible } = this.marks.target, machine = this.sim.players[1], result = this.drills[machine.button]?.landed(m, machine)
+      if (result) this.hooks.say(...this.drilled(machine.button, result))
       else {
         const on = visible && seen.mine && onTarget(m, at.x, at.z)
         // Without a target there is nothing to score, but the user still hears why a shot failed.
@@ -320,7 +323,7 @@ export class Play {
       while (this.acc >= STEP) {
         this.acc -= STEP
         const keys = live ? this.input.take(() => own(sim)) : 0
-        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed, this.drill.place, this.drill.speed(this.feed)); this.key = keyOf(this.me, this.key) } else sim.step(keys)
+        if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed, this.drill?.place, this.drill?.speed); this.key = keyOf(this.me, this.key) } else sim.step(keys)
         if (this.mode === "match") tape.record()
         this.events()
         if (this.slow > 0) { this.acc = 0; break }

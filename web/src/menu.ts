@@ -48,9 +48,9 @@ export interface MenuHooks {
   resume(): void
   again(): void
   volume(v: number): void                    // 0 to 1
-  machine(): { feed: string, place: string } // what the shuttle machine sends, and where to if it smashes
+  machine(): { feed: string, to: string, place: string }   // what the shuttle machine sends, and in a drill where to
   feed(by: number): void                     // on to another kind of shuttle
-  place(by: number): void                    // smashes to another place
+  place(by: number): void                    // a drill to another place
   blip(): void
   keys(): void                               // show the keys on court, or hide them
 }
@@ -147,8 +147,8 @@ export class Menu {
         // A match against a friend goes on behind this screen.
         const alone = this.mode !== "online"
         set("#pause-title", t(alone ? "Paused" : "The match goes on")); set("#pause-leave", t(!alone ? "Leave the match" : this.mode === "lesson" ? "Skip the lesson" : "Main menu")); $("[data-pause-idx='1']").parentElement!.hidden = !alone
-        const { feed, place } = this.hooks.machine(), drills = this.mode === "practice"
-        $("[data-pause-idx='2']").parentElement!.hidden = !drills; $("[data-pause-idx='3']").parentElement!.hidden = !drills || !place; set("#pause-feed", feed); set("#pause-place", place)
+        const { feed, to, place } = this.hooks.machine(), drills = this.mode === "practice"
+        $("[data-pause-idx='2']").parentElement!.hidden = !drills; $("[data-pause-idx='3']").parentElement!.hidden = !drills || !place; set("#pause-feed", feed); set("#pause-to", to); set("#pause-place", place)
         $("[data-pause-idx='5']").parentElement!.hidden = this.mode === "lesson"; set("#pause-keys", t(this.keysShown ? "Shown" : "Hidden"))
         this.focus("pause", this.at.pause); set("#pause-sound", `${c.volume} / 10`); break
       }

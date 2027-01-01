@@ -1,7 +1,7 @@
 // Plays the practice court with key input only and reports how each feed goes.
 // Usage: node sim/check.mjs
 import { readFile } from "node:fs/promises"
-import { pace as smashPace, SKILL } from "../web/src/sim.ts"
+import { FLATS, pace as paceOf, SKILL, SMASHES } from "../web/src/sim.ts"
 const src = await readFile(new URL("src/main.blood", import.meta.url), "utf8"), bytes = await readFile(new URL("../web/public/sim.wasm", import.meta.url))
 const fields = n => [...src.match(new RegExp(`pub struct ${n} \\{([\\s\\S]*?)\\n\\}`))[1].replace(/\/\/.*$/gm, "").matchAll(/(\w+): ([\w.]+)/g)].map(m => [m[1], m[2]])
 const P = fields("Player").map(f => f[0]), names = fields("Match").flatMap(([n, t]) => t === "shuttle.Body" ? ["x", "y", "z", "vx", "vy", "vz"].map(k => "s." + k) : t === "Player" ? P.map(k => n + "." + k) : [n]), at = Object.fromEntries(names.map((n, i) => [n, i]))
@@ -38,7 +38,7 @@ for (const [name, w] of Object.entries(WHO)) for (let kind = 1; kind < 6; kind++
       if (!done && (react < 0 || w.react > 5)) { if (G("cue") > err) key |= b; else done = true
         if (G("lock") > 0.5 && i % 4) { const d = aim - G("mark_x"); if (d < -0.1) key |= 1; if (d > 0.1) key |= 2 } }
     }
-    e.sim_feed(ptr, key, kind, 0, smashPace(0))
+    e.sim_feed(ptr, key, kind, 0, paceOf(0, kind === FLATS ? FLATS : SMASHES))
     if (v.some(a => !Number.isFinite(a))) bad++
     if (G("lands") > lands) { lands = G("lands"); if (G("hitter") === 0) { if (G("land_in")) inn++; else if (G("land_z") > -0.3) net++; else out++; miss += Math.abs(G("land_x") - aim) } }
   }

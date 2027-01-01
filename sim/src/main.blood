@@ -2080,9 +2080,10 @@ fn human(mut m: Match, input: u32) {
 // The shuttle machine stands in the far court. Its head turns on a mast at
 // (p1.x, p1.y, p1.z) and the shuttle leaves from the muzzle at (cx, cy, cz).
 const BARREL: f64 = 0.46
-// The kind of a fed smash, in p1.button. The buttons of players stop at 3, so this also tells the machine from them.
+// The kinds of a fed drive and smash, in p1.button. The buttons of players stop at 3, so a smash also tells the machine from them.
+const FEED_FLAT: f64 = 3.0
 const FEED_SMASH: f64 = 4.0
-// Where a fed smash goes, as the user sees the court. 0 is a mix of the others.
+// Where a drill sends the shuttle, as the user sees the court. 0 is a mix of the others, and drives know only the first two and the body.
 const TO_LEFT: f64 = 1.0
 const TO_RIGHT: f64 = 2.0
 const TO_MIDDLE: f64 = 3.0
@@ -2096,8 +2097,9 @@ fn feed_launch(f: Player, k: f64, x: f64, y: f64, z: f64) -> shuttle.Launch {
     let net = dist * abs(z / dz)
     if k == 1.0 { return shuttle.lofted(y, f.aim_z, dist, net, 0.3) }
     if k == 2.0 { return shuttle.lofted(y, f.aim_z, dist, net, 0.15) }
-    if k == 3.0 { return shuttle.flat(y, 24.0, dist, net, 0.12) }
-    shuttle.flat(y, f.aim_x, dist, net, 0.08)
+    // Aimed at the tape and not at the floor: only so a drive stays flat and keeps its speed, however fast it is.
+    if drilled(f) && k == FEED_FLAT { return shuttle.Launch { speed: f.aim_x, elev: shuttle.over(y, f.aim_x, net, 0.12) } }
+    shuttle.flat(y, f.aim_x, dist, net, if k == FEED_FLAT { 0.12 } else { 0.08 })
 }
 
 // Points the head at the target and puts the muzzle there.
@@ -2112,27 +2114,32 @@ fn feed_point(mut f: Player) {
     f.cz = f.z + flat * dz / dist
 }
 
-// Sends a smash through where the user stands now.
+// Whether this shuttle belongs to a drill, and not to the mixed feed.
+fn drilled(f: Player) -> bool { (f.button == FEED_FLAT || f.button == FEED_SMASH) && f.aim_z >= 0.0 }
+
+// Sends a smash or a drive through where the user stands now.
 fn feed_at(mut f: Player, p: Player) {
     f.want_x = clamp(f.x + (p.x - f.x) * (f.want_z - f.z) / (p.z - f.z), -2.4, 2.4)
     feed_point(mut f)
 }
 
-// The machine keeps a smash in fields it has no other use for: `aim_x` is its speed in m/s,
+// The machine keeps a smash, and a drive of the drill, in fields it has no other use for: `aim_x` is its speed in m/s,
 // `aim_z` the place asked for, which the host counts by, or -1 among mixed shuttles, and `grade` the place it goes to.
-fn feed_smash(mut m: Match, mut f: Player, place: f64, speed: f64) {
+fn feed_drill(mut m: Match, mut f: Player, place: f64, speed: f64) {
+    let flat = f.button == FEED_FLAT
     f.aim_x = speed
     f.aim_z = place
-    f.grade = if place > 0.5 { place } else { 1.0 + std.f64.floor(rand(mut m) * 4.999) }
+    f.grade = if place > 0.5 { place } else if flat { 1.0 + std.f64.floor(rand(mut m) * 2.999) } else { 1.0 + std.f64.floor(rand(mut m) * 4.999) }
+    if flat && f.grade == TO_MIDDLE { f.grade = TO_BODY }
     let r = rand(mut m)
     let way = if rand(mut m) < 0.5 { -1.0 } else { 1.0 }
     f.want_x = if f.grade == TO_LEFT { -1.1 - 0.8 * r } else if f.grade == TO_RIGHT { 1.1 + 0.8 * r } else if f.grade == TO_LINE { way * (2.05 + 0.25 * r) } else { 0.35 * way * r }
-    // High and deep enough for the net to leave it its speed.
-    f.y = 2.9
+    // High and deep enough for the net to leave a smash its speed.
+    f.y = if flat { 1.6 } else { 2.9 }
     f.want_z = 4.95 + 0.25 * spread(mut m)
-    // It gives itself away as the swing of a player without tricks does.
+    // A smash gives itself away as the swing of a player without tricks does.
     f.guile = 5.0
-    // To the user it is a rally: the machine answers their lift.
+    // To the user it is a rally: the machine answers their lift, and a shot can be held before it does.
     m.phase = RALLY
     feed_ready(mut m)
     m.p0.button = 0.0
@@ -2160,9 +2167,10 @@ fn feed_start(mut m: Match, kind: f64, place: f64, speed: f64) {
     f.button = k
     f.want_x = if kind == 5.0 { (if away { 1.2 } else { -2.3 }) + 0.7 * rand(mut m) } else { (rand(mut m) * 2.0 - 1.0) * 2.2 }
     f.want_x *= hand_sign(m.p0)
+    f.aim_x = 24.0   // a mixed drive
     // Half of the high shuttles are fast attacking clears that hurry the feet.
     let quick = kind == 5.0 || rand(mut m) < 0.5
-    f.aim_z = if k == 1.0 { if kind == 5.0 { 0.5 } else if quick { 0.34 } else { 0.85 } } else { 0.48 }
+    f.aim_z = if k == 1.0 { if kind == 5.0 { 0.5 } else if quick { 0.34 } else { 0.85 } } else if k == FEED_FLAT { -1.0 } else { 0.48 }
     f.want_z = (if k == 1.0 && kind == 5.0 { 6.3 } else if k == 1.0 { 5.6 } else if k == 2.0 { 1.7 } else { 4.6 }) + 0.4 * spread(mut m)
     f.x = 0.0
     f.y = 1.5
@@ -2174,8 +2182,9 @@ fn feed_start(mut m: Match, kind: f64, place: f64, speed: f64) {
     f.lead = 0.6
     f.hit = 0.0
     f.backhand = 0.0
-    if k == FEED_SMASH { feed_smash(mut m, mut f, if kind == FEED_SMASH { place } else { -1.0 }, speed) }
-    if k == FEED_SMASH && f.grade == TO_BODY { feed_at(mut f, m.p0) } else { feed_point(mut f) }
+    f.grade = 0.0
+    if k == FEED_SMASH || kind == FEED_FLAT { feed_drill(mut m, mut f, if kind == k { place } else { -1.0 }, speed) }
+    if f.grade == TO_BODY { feed_at(mut f, m.p0) } else { feed_point(mut f) }
     m.p1 = f
 }
 
@@ -2213,7 +2222,7 @@ fn feed_hit(mut m: Match) {
 }
 
 // One step of practice: a machine feeds the human, and nobody keeps score. `place` and `speed`
-// are for smashes. Those are answered by the rules of a match, the others a little more kindly.
+// are for the drills. Those, and every smash, are answered by the rules of a match, the others a little more kindly.
 @export("sim_feed")
 pub fn sim_feed(mut m: Match, input: u32, kind: f64, place: f64, speed: f64) {
     m.time += DT
@@ -2226,8 +2235,8 @@ pub fn sim_feed(mut m: Match, input: u32, kind: f64, place: f64, speed: f64) {
     human(mut m, input)
     m.p0.stam = 1.0
     m.p0.tank = 1.0   // practice lasts as long as you like
-    swing(mut m, 0.0, false, m.p1.button != FEED_SMASH)
-    if kind == FEED_SMASH && m.phase == DEAD && m.timer > 0.4 { feed_ready(mut m) }
+    swing(mut m, 0.0, false, m.p1.button != FEED_SMASH && !drilled(m.p1))
+    if (kind == FEED_FLAT || kind == FEED_SMASH) && m.phase == DEAD && m.timer > 0.4 { feed_ready(mut m) }
     if m.phase == DEAD && m.timer > (if kind == 5.0 { 0.35 } else { 1.0 }) && m.p1.stroke == NONE { feed_start(mut m, kind, place, speed) }
     let f = m.p1
     if f.stroke != NONE {
@@ -2236,7 +2245,7 @@ pub fn sim_feed(mut m: Match, input: u32, kind: f64, place: f64, speed: f64) {
         if due { f.hit = 1.0 }
         if f.t > f.lead + 0.5 { f.stroke = NONE }
         // At the body: it follows the user until the shot can be read.
-        if f.button == FEED_SMASH && f.grade == TO_BODY && f.hit < 0.5 && m.tell < 0.5 { feed_at(mut f, m.p0) }
+        if f.grade == TO_BODY && f.hit < 0.5 && (if f.button == FEED_SMASH { m.tell < 0.5 } else { f.lead - f.t > 0.22 }) { feed_at(mut f, m.p0) }
         m.p1 = f
         if f.hit < 0.5 { m.s = shuttle.Body { x: f.cx, y: f.cy, z: f.cz, vx: 0.0, vy: 0.0, vz: 0.0 } }
         if due { feed_hit(mut m) }
