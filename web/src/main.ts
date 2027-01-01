@@ -177,16 +177,21 @@ function tags() {
 
 const LAST: Key[] = ["Dive", "Between the legs", "Behind the back"]   // by the number of the save, from 1
 // The shot being held, over the player's head: its name, the hand that will play it and how far it is loaded.
+let beside = 0   // the side of me that it is on, until the shot is over: that of the middle of the court
 function loading() {
   const l = menu.screen === "hud" ? play.loading : null, box = $("#loading")
   box.hidden = !l
-  if (!l) return
+  if (!l) { beside = 0; return }
   const name = t(l.save ? LAST[l.save - 1] : l.counter ? "Counter-drive" : NAMES[l.stroke]), said = l.back && !l.save ? t("Backhand {0}", name.toLowerCase()) : name, load = Math.round(l.load * 100)
   $("#loading-name").textContent = said[0].toUpperCase() + said.slice(1); $("#loading-val").textContent = `${load}%`
   box.classList.toggle("is-back", l.back); box.style.setProperty("--load", `${load}%`)
   // It clears the way for the shuttle, which must be seen all the way to the racket.
-  box.classList.toggle("is-faint", Math.abs(l.shuttle.x - l.at.x) < box.offsetWidth / 2 + 24 && l.shuttle.y < l.at.y + 24 && l.shuttle.y > l.at.y - box.offsetHeight - 24)
-  box.style.transform = `translate(${l.at.x.toFixed(1)}px, ${l.at.y.toFixed(1)}px) translate(-50%, -100%)`
+  // On a low screen the rival and their stamina are right over my head, so there it stands beside me.
+  const { offsetWidth: w, offsetHeight: h } = box
+  beside ||= l.low.x > innerWidth / 2 ? -1 : 1
+  const x = device.low ? l.low.x + beside * (w / 2 + 40) : l.at.x, y = device.low ? l.low.y : l.at.y
+  box.classList.toggle("is-faint", Math.abs(l.shuttle.x - x) < w / 2 + 24 && l.shuttle.y < y + 24 && l.shuttle.y > y - h - 24)
+  box.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
 }
 
 // ---- A match against a friend ----

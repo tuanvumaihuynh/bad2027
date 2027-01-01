@@ -1,6 +1,6 @@
 // Two thumbs as the bits the simulation reads. The left one only runs. The right one holds a shot, and
 // where it drags is where the shot goes: a small loop here drives the mark to the place it points at.
-// It knows nothing of the browser, so sim/thumbs.mjs plays with it.
+// It knows nothing of the browser, so sim/thumbs.mjs and dev/inputcheck.ts play with it.
 import { AIM, APART, BITS, type Move } from "./actions.ts"
 import type { Own, Source } from "./input.ts"
 import { STEP, type PlayerState } from "./sim.ts"

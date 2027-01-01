@@ -1,4 +1,4 @@
-// The controls of a phone, drawn over the court: a stick that appears under the left thumb, three shots that
+// The controls of a phone, drawn over the court: a stick that comes to wherever the left thumb lands, three shots that
 // are sticks as well, and a plain button for the jump. Fingers come in here, and `Thumbs` plays with them.
 import { device } from "./device"
 import { $, $$ } from "./menu"
@@ -26,7 +26,9 @@ export class Pads {
     const { root } = this
     root.addEventListener("pointerdown", e => { e.preventDefault(); root.setPointerCapture(e.pointerId); this.down(e.pointerId, e.clientX, e.clientY) })
     root.addEventListener("pointermove", e => this.move(e.pointerId, e.clientX, e.clientY))
-    for (const kind of ["pointerup", "pointercancel", "lostpointercapture"] as const) root.addEventListener(kind, e => this.up(e.pointerId))
+    for (const kind of ["pointerup", "lostpointercapture"] as const) root.addEventListener(kind, e => this.up(e.pointerId))
+    // The phone has taken the fingers for something else, so nothing that they held is meant.
+    root.addEventListener("pointercancel", () => this.clear())
     // Without this a phone selects, magnifies, scrolls or zooms. The last finger off the glass leaves nothing down, whatever was missed.
     for (const kind of ["touchstart", "touchmove"]) root.addEventListener(kind, e => { if (e.cancelable) e.preventDefault() }, { passive: false })
     for (const kind of ["touchend", "touchcancel"] as const) addEventListener(kind, e => { if (!e.touches.length && this.fingers.size) this.clear() }, { passive: true })
@@ -64,7 +66,7 @@ export class Pads {
     // One finger to a stick.
     if (!what || what !== "jump" && [...this.fingers.values()].some(f => f.what === what)) return
     this.fingers.set(id, { what, x, y, way: -1, pad }); pad?.classList.add("is-down")
-    if (what === "run") { this.stick.hidden = false; this.stick.style.translate = `${x}px ${y}px`; this.knob(this.stick, 0, 0) }
+    if (what === "run") { this.stick.classList.remove("is-idle"); this.stick.style.translate = `${x}px ${y}px`; this.knob(this.stick, 0, 0) }
     else if (what === "jump") this.thumbs.jump()
     else { this.knob(pad!, 0, 0); this.thumbs.press(what as Shot) }
   }
@@ -96,7 +98,7 @@ export class Pads {
     const f = this.fingers.get(id)
     if (!f) return
     this.fingers.delete(id); f.pad?.classList.remove("is-down")
-    if (f.what === "run") { this.thumbs.run = 0; this.stick.hidden = true } else if (f.what !== "jump") this.thumbs.release(f.what as Shot)
+    if (f.what === "run") { this.thumbs.run = 0; this.stick.classList.add("is-idle"); this.stick.style.translate = ""; this.knob(this.stick, 0, 0) } else if (f.what !== "jump") this.thumbs.release(f.what as Shot)
   }
   private knob(of: HTMLElement, x: number, y: number) { of.style.setProperty("--x", `${x}px`); of.style.setProperty("--y", `${y}px`) }
 }

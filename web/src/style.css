@@ -2178,6 +2178,7 @@ body:not([data-hands="touch"]) .by-touch,
 }
 
 [data-hands="touch"] .name-field {
+  min-height: var(--tap);
   user-select: text;
   -webkit-user-select: text;
   font-size: 16px;   /* below this an iPhone zooms in on the field */
@@ -2403,6 +2404,17 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   border: 2px solid rgba(255, 255, 255, 0.4);
 }
 
+/* Nobody runs: a faint ring says where the left thumb goes. */
+#stick.is-idle {
+  left: calc(112px + var(--safe-left));
+  top: calc(100% - 106px - var(--safe-bottom));
+  opacity: 0.4;
+}
+
+#stick.is-idle i {
+  opacity: 0.3;
+}
+
 /* ---- Everything else gets sizes for a finger ---- */
 [data-hands="touch"] .quiet-btn,
 [data-hands="touch"] .confirm-chip,
@@ -2411,6 +2423,15 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
 [data-hands="touch"] .seg-opt,
 [data-hands="touch"] .lesson-next {
   min-height: var(--tap);
+}
+
+[data-hands="touch"] .replay-bar button {
+  min-width: var(--tap);
+  justify-content: center;
+}
+
+[data-hands="touch"] #replay-at {
+  height: var(--tap);
 }
 
 [data-hands="touch"] .step-arrow {
@@ -2825,6 +2846,12 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
     font-size: 14px;
   }
 
+  .loading {
+    padding: 3px 7px 5px;
+    gap: 7px;
+    font-size: 11px;
+  }
+
   .drill {
     width: 178px;
   }
@@ -2891,11 +2918,32 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
     font-size: 13px;
   }
 
+  .replay-bar {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .replay-bar button {
+    padding-inline: 9px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  #replay-at {
+    min-width: 60px;
+  }
+
   /* Result: the score beside what to do next. */
+  .result-actions .quiet-val {
+    margin-left: 6px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
   .result-panel {
     width: min(500px, 64vw);
     display: grid;
-    grid-template-columns: 5fr 4fr;
+    grid-template-columns: 1fr 1fr;
     align-content: start;
     gap: 8px 18px;
   }

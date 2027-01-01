@@ -8,7 +8,7 @@ export type Hands = "keys" | "touch"
 
 // A trackpad or a mouse means a computer, whichever pointer the browser puts first.
 const handheld = matchMedia("(hover: none) and (pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches
-const portrait = matchMedia("(orientation: portrait)")
+const portrait = matchMedia("(orientation: portrait)"), low = matchMedia("(max-height: 520px)")
 
 class Device {
   /** What was used last. It changes over at once, also on a laptop with a touch screen. */
@@ -27,6 +27,8 @@ class Device {
   get touch() { return this.hands === "touch" }
   /** Held upright by someone who plays with the thumbs. The court needs the wide side. */
   get upright() { return this.touch && portrait.matches }
+  /** As low as a phone on its side; the style sheet asks the same. */
+  get low() { return low.matches }
   /** `then` is called whenever one of these changes. */
   changes(then: () => void) { this.told.push(then) }
   private tell() { for (const then of this.told) then() }
