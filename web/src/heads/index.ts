@@ -3,7 +3,7 @@
 import * as THREE from "three"
 import type { PlayerId } from "../roster"
 import { HEADS } from "./data"
-import { clothGeometry, hairGeometry, hairline } from "./hair"
+import { clothGeometry, hairGeometry, scalp } from "./hair"
 import { eyeMaterial, hairMaterial, clothMaterial, live, skinMaterial } from "./paint"
 import { eyeGeometry, loft, skinGeometry } from "./sculpt"
 
@@ -16,8 +16,8 @@ const cache = new Map<PlayerId, Made>()
 export function meshHead(id: PlayerId): Made {
   const have = cache.get(id)
   if (have) return have
-  const t = performance.now(), { face, hair } = HEADS[id], l = loft(face)
-  const skin = skinGeometry(l, hairline(hair)), eyes = eyeGeometry(l), locks = hairGeometry(l, hair, id.charCodeAt(0) * 31 + id.length), cloth = clothGeometry(l, hair)
+  const t = performance.now(), { face, hair } = HEADS[id], l = loft(face), cap = scalp(l, hair)
+  const skin = skinGeometry(l, cap.over, cap.thick), eyes = eyeGeometry(l), locks = hairGeometry(l, hair, id.charCodeAt(0) * 31 + id.length), cloth = clothGeometry(l, hair)
   const tris = [skin, eyes, locks, cloth].reduce((n, g) => n + (g ? g.index!.count / 3 : 0), 0)
   const made = { skin, eyes, hair: locks, cloth, ms: performance.now() - t, tris }
   cache.set(id, made)
@@ -29,7 +29,7 @@ export function buildHead(id: PlayerId): Head {
   const put = (g: THREE.BufferGeometry, m: THREE.Material, casts = true) => { const o = new THREE.Mesh(g, m); o.castShadow = casts; o.receiveShadow = true; o.frustumCulled = false; group.add(o) }
   put(made.skin, skinMaterial(face, hair.color, hair.fade, hair.buzz ?? 0.99, l))
   put(made.eyes, eyeMaterial(face, l), false)
-  put(made.hair, hairMaterial(face, hair.color, hair.tips ?? hair.color, hair.shine, l))
+  put(made.hair, hairMaterial(face, hair.color, hair.tips ?? hair.color, hair.shine, hair.parting ?? 0, l))
   if (made.cloth) put(made.cloth, clothMaterial(face, l))
 
   // Blinks come every few seconds, sometimes twice; the eyes hop between nearby points.

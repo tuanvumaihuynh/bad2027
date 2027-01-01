@@ -13,10 +13,10 @@ const FINE = 2
 const random = (seed: number) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 
 // How far a point is over the hairline, in millimetres.
-export function hairline(h: Hair) {
+function hairline(h: Hair) {
   const line = curve(h.line)
-  // Hair does not start on a ruler: the edge wanders by a few millimetres.
-  const rag = h.pull ? 0.8 : 2.4
+  // Hair does not start on a ruler: the edge wanders a little.
+  const rag = h.pull ? 0.6 : 0.9
   return (a: number, y: number) => y - line(Math.abs(a) / RAD) - rag * (Math.sin(a * 21) * 0.6 + Math.sin(a * 37 + 1) * 0.5 + Math.sin(a * 71 + 2) * 0.4)
 }
 
@@ -30,17 +30,29 @@ export function scalp(l: Loft, h: Hair) {
   }
   const deep = (a: number, y: number, real: number) => {
     const d = Math.abs(a) / RAD, round = d < 90 ? mix(h.cap[0], h.cap[2], smooth(20, 62, d)) : mix(h.cap[2], h.cap[3], smooth(100, 150, d))
-    let t = mix(round, h.cap[1], smooth(MID + 4, 118, y)) * smooth(0, h.ramp, over(a, real))
+    let t = mix(round, h.cap[1], smooth(MID + 4, 118, y)) * smooth(0, h.ramp, over(a, real)) + 0.3
     // Hair clipped below the headband starts inside it.
     if (h.clipped && h.band) { const c = mix(h.band.front, h.band.back, (1 - Math.cos(a)) / 2); t = mix(-2, t, mix(1, smooth(c - 5, c + 3, real), smooth(38, 56, d))) }
     if (h.under) t = mix(-2, t, mix(1, smooth(h.under[0], h.under[0] + h.under[1], real), smooth(38, 56, d)))
-    return t - 1.2
+    return t
   }
   // The point on top of the cap, its normal and how thick the hair is there.
   const at = (a: number, y: number) => { const p = spot(a, y), n = normal(a, y), t = deep(a, y, p[1]); return { p: add(p, n, t), n, t } }
-  // The row whose real height is y.
-  const row = (a: number, y: number) => { let lo = -110, hi = 138; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (spot(a, m)[1] < y) lo = m; else hi = m } return lo }
-  return { over, spot, at, row }
+  // The row whose real height is y, by false position.
+  const row = (a: number, y: number) => {
+    let lo = -110, hi = 138, f = spot(a, lo)[1] - y, g = spot(a, hi)[1] - y, m = y, last = 0
+    if (f >= 0) return lo
+    if (g <= 0) return hi
+    for (let i = 0; i < 12; i++) {
+      m = (lo * g - hi * f) / (g - f)
+      const e = spot(a, m)[1] - y
+      if (Math.abs(e) < 0.01) break
+      if (e < 0) { lo = m; f = e; if (last < 0) g /= 2 } else { hi = m; g = e; if (last > 0) f /= 2 }
+      last = e
+    }
+    return m
+  }
+  return { over, spot, at, row, thick: (a: number, y: number) => deep(a, y, spot(a, y)[1]) }
 }
 
 export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeometry {
@@ -51,39 +63,64 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
     const d = add(p, heart, -1)
     return Math.atan2(dot(d, side), dot(d, up)) * 26
   }
-  // Cap.
-  const cols = 44, rows = 15
+  // Cap. Its edge dissolves into single hairs, so it notes how far each point is inside.
+  const cols = 46, rows = 13
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const a = (i / cols * 2 - 1) * Math.PI, y0 = s.row(a, line(Math.abs(a) / RAD) - 1 + (pull ? 0 : 1 + 2.5 * Math.abs(Math.sin(i * 12.9) * Math.cos(i * 4.7)))), low = Math.max(0, MID - y0), far = (j / (rows - 1)) ** 0.9 * (low + 115)
+    const a = (i / cols * 2 - 1) * Math.PI, y0 = s.row(a, line(Math.abs(a) / RAD) - 3), low = Math.max(0, MID - y0), far = (j / (rows - 1)) ** 1.15 * (low + 115)
     const y = far < low ? y0 + far : Math.max(y0, MID + 76 * Math.sin(clamp((far - low) / 115) * Math.PI / 2))
-    const { p, n } = s.at(a, y), way = axis ? unit(cross(n, cross(axis, add(p, heart, -1)))) // along the meridians that meet at the tie
+    const { p, n, t } = s.at(a, y), way = axis ? unit(cross(n, cross(axis, add(p, heart, -1)))) // along the meridians that meet at the tie
        : unit(flat([0, 0.3, 1], n))
-    b.put(p, way, [0, 0, strand(p), pull ? mix(0.7, 0.95, smooth(0, 3, j)) : 0.55])
+    b.put(p, way, [0, 0, strand(p), pull ? mix(0.7, 0.95, smooth(0, 3, j)) : 0.55], [0, 0, 0, Math.min(far, h.under || h.clipped ? t * 4 : 99) * (pull ? 2 : 1)])
   }
   b.grid(0, cols, rows, true)
   b.shade(0, 0)
 
-  // A clump: a ridged blade in three steps that narrows to a point and bends as
-  // it goes. Its underside is left open, as it is never seen.
+  // A clump: a ridged blade that narrows to a point and bends as it goes, in two
+  // or three steps. Its underside is left open, as it is never seen.
   const clump = (root: V3, dir: V3, bend: V3, n: V3, len: number, wide: number, sway: number, dim = 0.3, peak = 1) => {
-    const first = b.count, wideWay = unit(cross(dir, n)), tag = rnd() * 60, size = [0.9, 1, 0.66]
-    for (let k = 0; k < 4; k++) {
-      const t = k / 3, c = add(add(root, dir, len * t), bend, len * t * t / 10), way = unit(add(dir, bend, t / 5)), top = unit(cross(wideWay, way))
-      const w = k < 3 ? wide * size[k] : 0
-      const corners: [number, number][] = k < 3 ? [[1, -0.3], [0, 0.45], [-1, -0.3]] : [[0, 0]]
+    const first = b.count, wideWay = unit(cross(dir, n)), tag = rnd() * 60, K = len < 32 ? 2 : len < 50 ? 3 : 5
+    for (let k = 0; k <= K; k++) {
+      const t = k / K, c = add(add(root, dir, len * t), bend, len * t * t / 10), way = unit(add(dir, bend, t / 5)), top = unit(cross(wideWay, way))
+      const w = wide * (1 - t ** 2.2) * (0.85 + 0.3 * t)
+      const corners: [number, number][] = k < K ? [[1, -0.3], [0, 0.45], [-1, -0.3]] : [[0, 0]]
       for (const [u, v] of corners) {
-        b.put(add(add(c, wideWay, u * w), top, v * w), way, [sway * t, 0, tag + u * wide * 0.42, mix(dim, peak, t ** 0.8) * (u ? 0.86 : 1)])
+        b.put(add(add(c, wideWay, u * w), top, v * w), way, [sway * t, 0, tag + u * wide * 0.9, mix(dim, peak, t ** 0.8) * (u ? 0.86 : 1)], [0, 0, 0, 99])
         b.nor.push(...unit(add(add([wideWay[0] * u, wideWay[1] * u, wideWay[2] * u], top, 1.1), n, 0.7)))
       }
     }
-    for (let k = 0; k < 2; k++) for (let i = 0; i < 2; i++) {
+    for (let k = 0; k + 1 < K; k++) for (let i = 0; i < 2; i++) {
       const p = first + k * 3 + i
       b.index.push(p, p + 3, p + 1, p + 1, p + 3, p + 4)
     }
-    b.index.push(first + 6, first + 9, first + 7, first + 7, first + 9, first + 8)
+    const end = first + (K - 1) * 3
+    b.index.push(end, end + 3, end + 1, end + 1, end + 3, end + 2)
+  }
+  // A loose lock falls under its own weight and lies on the face: at each step it
+  // turns further down and keeps close to the skin without sinking in.
+  const fall = (root: V3, dir: V3, len: number, wide: number, sway: number, dim: number, out: number, weight: number) => {
+    const K = 7, first = b.count, tag = rnd() * 60
+    let c = root, way = dir
+    for (let k = 0; k <= K; k++) {
+      const t = k / K
+      if (k) {
+        way = unit(add(way, [0, -1, 0], weight * mix(0.6, 1.4, t)))
+        c = add(c, way, len / K)
+        const a = Math.atan2(c[0], c[2] + 7), q = s.at(a, s.row(a, c[1])), gap = dot(add(c, q.p, -1), q.n) - out - 5 * t * (1 - t)
+        const pull = gap < 0 ? 1 : 0.55 * smooth(-60, -20, c[1]) // it clings to the head, and hangs free below the jaw
+        { const to = add(c, q.n, -gap * pull); way = unit(add(to, c, -1).map((v, i) => v + way[i] * len / K) as V3); c = to }
+      }
+      const a = Math.atan2(c[0], c[2] + 7), n: V3 = unit([Math.sin(a), 0.25, Math.cos(a)]), side = unit(cross(way, n)), w = wide * (1 - t ** 3) * mix(0.3, 1, smooth(0, 0.35, t))
+      for (const [u, v] of k < K ? [[1, -0.25], [0, 0.35], [-1, -0.25]] : [[0, 0]]) {
+        b.put(add(add(c, side, u * w), n, v * w), way, [sway * t * smooth(0.1, 0.5, t), 0, tag + u * wide * 1.4, mix(dim, 1, t ** 0.5) * (u ? 0.9 : 1)], [0, 0, 0, 99])
+        b.nor.push(...unit(add(n, side, u * 0.6)))
+      }
+    }
+    for (let k = 0; k + 1 < K; k++) for (let i = 0; i < 2; i++) { const p = first + k * 3 + i; b.index.push(p, p + 3, p + 1, p + 1, p + 3, p + 4) }
+    const end = first + (K - 1) * 3
+    b.index.push(end, end + 3, end + 1, end + 1, end + 3, end + 2)
   }
   const grow = (c: Clumps) => {
-    const n = Math.round(c.n * FINE) // Many thin locks look like hair, a few wide ones like scales.
+    const n = c.drape ? c.n : Math.round(c.n * FINE) // Many thin locks look like hair, a few wide ones like scales.
     for (let i = 0; i < n; i++) {
       // An even spread over the zone, with a little disorder.
       const u = (i * 0.7549 + rnd() * 0.12) % 1, v = (i + 0.5) / n
@@ -94,7 +131,8 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
       const comb = add([c.comb[0] + (c.part ?? 0) * Math.sign(a), c.comb[1], c.comb[2]], mess()), n2 = unit(add(nor, mess(), 0.5))
       // On the sides clumps lie closer, so the head keeps its round outline.
       const dir = unit(add(unit(flat(comb, nor)), n2, c.lift * mix(0.3, 1, smooth(0.1, 0.75, nor[1])))), len = mix(c.len[0], c.len[1], rnd()) * mix(0.62, 1, smooth(0.15, 0.8, nor[1] + nor[2] * 0.5))
-      clump(add(p, nor, -2.5), dir, c.bend, nor, len, c.wide * 1.25 / FINE * mix(0.7, 1.25, rnd()), c.sway ?? 0.35, c.dim, c.peak)
+      if (c.drape) fall(add(p, nor, -1.5), dir, mix(c.len[0], c.len[1], rnd()), c.wide * mix(0.6, 1.2, rnd()), c.sway ?? 0.8, c.dim ?? 0.8, c.drape, -c.bend[1] / 10)
+      else clump(add(p, nor, -2.5), dir, c.bend, nor, len, c.wide * 1.25 / FINE * mix(0.7, 1.25, rnd()), c.sway ?? 0.35, c.dim, c.peak)
     }
   }
   for (const c of h.clumps) grow(c)
@@ -104,7 +142,7 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
     for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) {
       const q = i / n * Math.PI * 2, t = j / m * Math.PI, swirl = q * 2 + t * 3
       const k = r * (1 + 0.10 * Math.sin(swirl * 2) + 0.05 * Math.sin(q * 5)), d: V3 = [Math.sin(t) * Math.cos(q), Math.cos(t) * 0.86, Math.sin(t) * Math.sin(q)]
-      b.put(add(at, d, k), unit([-d[2], 0.5, d[0]]), [0.3, 0, swirl * 6, 0.8])
+      b.put(add(at, d, k), unit([-d[2], 0.5, d[0]]), [0.3, 0, swirl * 6, 0.8], [0, 0, 0, 99])
     }
     b.grid(first, n, m + 1, true)
     b.shade(from, first)
@@ -121,7 +159,7 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
       const t = j / (m - 1), c = path(t), way = unit(add(path(Math.min(1, t + 0.03)), path(Math.max(0, t - 0.03)), -1)), u: V3 = [1, 0, 0], v = unit(cross(way, u))
       for (let i = 0; i < n; i++) {
         const q = i / n * Math.PI * 2, k = r * size(t) * (1 + 0.13 * Math.sin(q * 4 + t * 3))
-        b.put(add(add(c, u, Math.cos(q) * k), v, Math.sin(q) * k * 0.8), way, [t, 0, q * 14, mix(0.75, 1, t)])
+        b.put(add(add(c, u, Math.cos(q) * k), v, Math.sin(q) * k * 0.8), way, [t, 0, q * 14, mix(0.75, 1, t)], [0, 0, 0, 99])
       }
     }
     b.grid(first, n, m, true)
@@ -130,7 +168,7 @@ export function hairGeometry(l: Loft, h: Hair, seed: number): THREE.BufferGeomet
       const t = mix(0.45, 0.9, rnd()), c = path(t), way = unit(add(path(Math.min(1, t + 0.05)), c, -1)), q = rnd() * 6.28, d: V3 = [Math.cos(q), 0, Math.sin(q)]
       const start = b.count
       clump(add(c, d, r * size(t) * 0.7), unit(add(way, d, 0.12)), [0, -1, 0], d, len * 0.3, 4.5, 0, 0.8)
-      for (let k = start; k < b.count; k++) b.fx[k * 4] = Math.min(1.1, t + Math.floor((k - start) / 3) * 0.1)
+      for (let k = start; k < b.count; k++) b.fx[k * 4] = Math.min(1.1, t + Math.floor((k - start) / 3) * 0.06)
     }
   }
   return b.geometry()

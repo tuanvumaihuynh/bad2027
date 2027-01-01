@@ -11,10 +11,10 @@
   "chinY": 0
  },
  "dang": {
-  "noseY": -3.65,
-  "mouthY": -4.11,
-  "chinY": -11.29,
-  "browY": 0.71,
+  "noseY": 0,
+  "mouthY": 0,
+  "chinY": 0,
+  "browY": 0,
   "cheekW": 0,
   "templeW": 0,
   "skullW": 0,
