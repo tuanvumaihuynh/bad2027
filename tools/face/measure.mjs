@@ -4,9 +4,9 @@ import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 export const here = p => fileURLToPath(new URL(p, import.meta.url)), CROPS = here("../../ref/crops/")
 export const IDS = ["wey", "dang", "hidaya", "axelson", "gaade", "momoto", "zia", "yuki", "yin", "yong", "marinn"]
-// Everyone on the sheet of heads, in its order. The last two were set by eye, as no resting
+// Everyone on the sheet of heads, in its order. The last three were set by eye, as no resting
 // pictures of them were found: nothing to fit, but no holes or teeth either.
-export const ALL = [...IDS, "shinda", "mixy"], COLS = Math.ceil(ALL.length / 2)
+export const ALL = [...IDS, "shinda", "mixy", "minh"], COLS = Math.ceil(ALL.length / 2)
 // How many resting pictures each player has: <player>_rest0.png and up.
 export const photos = id => fs.readdirSync(CROPS).filter(f => f.startsWith(id + "_rest")).sort().map(f => CROPS + f)
 const mean = a => a.reduce((s, p) => [s[0] + p[0] / a.length, s[1] + p[1] / a.length], [0, 0])

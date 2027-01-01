@@ -55,6 +55,7 @@ export const VI = {
   "Loud, quick, and unstoppable on a run": "Máu lửa, nhanh, vào đà là khó cản",
   "First to every shuttle at the net": "Cầu lên lưới là có mặt trước tiên",
   "A trick for every shot, and breath for half of them": "Quả nào cũng có mẹo, chỉ thiếu hơi để đánh hết",
+  "Never in a hurry: he waits, and then he finds the gap": "Không vội: kiên nhẫn chờ, rồi đưa cầu vào chỗ trống",
   "Hardest smash. Punishes a late hand": "Đập mạnh nhất. Vung trễ là trả giá",
   "Fast, heavy smashes. Slow in defence": "Đập nhanh và nặng. Phòng thủ chậm",
   "A smasher's racket that stays easy to use": "Vợt tấn công mà vẫn dễ đánh",

@@ -963,7 +963,7 @@ kbd {
 .matchup-info strong {
   font-size: 17px;
   font-weight: 800;
-  font-stretch: 96%;
+  font-stretch: 88%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3021,6 +3021,7 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   .sb-name {
     padding-left: 8px;
     font-size: 13px;
+    font-stretch: 88%;
   }
 
   .sb-pts {

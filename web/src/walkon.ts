@@ -95,6 +95,11 @@ export const GAITS: Record<PlayerId, Gait> = {
     const w = between(0.7, 3.0, t, 0.7)
     return act(into(go(s, 1.15, 1.35, { lean: 1, roll: -3.5 * s }), { off: [-0.40, 1.50 + 0.04 * sin(t * 6), 0.30] }, w, 0.12), w > 0.4 ? [-1.1 + 0.9 * sin(t * 2), 1.8, 3.5] : [0.4, 1.6, 4], -0.15 * w)
   } },
+  // Plain and brisk, and a short wave at shoulder height on the way.
+  minh: { speed: 1.10, pace: 1.95, wide: 0.075, toe: 0.13, lift: 0.05, bob: 0.012, sway: 0.013, act(t, s) {
+    const w = between(0.9, 2.8, t, 0.6)
+    return act(into(go(s, 0.85, 0.9, { lean: 5 }), { off: [-0.38 + 0.035 * sin(t * 8), 1.46, 0.26] }, w, 0.14), w > 0.4 ? [-0.9, 1.75, 3.5] : [0, 1.5, 4.5], -0.2 * w)
+  } },
 }
 
 // ---- Feet and hips ----

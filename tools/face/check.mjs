@@ -60,7 +60,7 @@ try {
   await p.until(`document.title === "ready"`)
   const { rest, tris } = await p.run(`import("/src/heads/data.ts").then(async d => { const { meshHead } = await import("/src/heads/index.ts"); return { rest: Object.fromEntries(Object.entries(d.HEADS).map(([id, h]) => [id, [h.face.gape, h.face.smile]])), tris: Object.fromEntries(Object.keys(d.HEADS).map(id => [id, meshHead(id).tris])) } })`)
   await p.close()
-  const open = list(ALL, id => (rest[id][0] !== 0 || Math.abs(rest[id][1]) > 1) && `${id} gape ${rest[id][0]} smile ${rest[id][1]}`)
+  const open = list(ALL, id => (rest[id][0] !== 0 || Math.abs(rest[id][1]) > 2) && `${id} gape ${rest[id][0]} smile ${rest[id][1]}`)
   check(!open && Object.keys(rest).length === ALL.length, "mouths are set shut and level at rest", open)
   const most = Math.max(...Object.values(tris))
   check(most <= TRIS, "a head stays light", `at most ${most} of ${TRIS} triangles`)

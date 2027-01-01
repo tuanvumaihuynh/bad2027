@@ -349,6 +349,28 @@ export const OUTFITS: Record<PlayerId, Outfit> = {
       col = mix(col, hash(g + 7.) < .6 ? ${c("#35d6a4")} : ${c("#8a5cf0")}, step(.45, hash(g * 1.7 + 4.)) * on(.036 - abs(z)) * on(x - .1));`,
     print: { name: "ĐỘ MIXY", country: "VIETNAM", ink: "#f3f4f6", flag: "vn", mark: "#35d6a4" },
   },
+  // Made up for him in the red and yellow of Vietnam: yellow shoulders, and the sun and rings of a bronze drum at the hip.
+  minh: {
+    skin: "#cb9872", hair: "#171312", build: build("minh", { shoulders: 0.004, chest: 1.0, waist: 0.96, arm: 1.0, leg: 1.03 }), cut: cut({ sleeve: 0.385, hem: 0.84, shorts: 0.625, wide: 1.05 }),
+    bands: [wrist("R", "#f6c21c", 0.050)], neck: { v: 0.030, trim: "#f6c21c", width: 0.011 }, sock: "#f4f4f2",
+    shoe: { upper: "#f5f3ee", toe: "#f5f3ee", panel: "#d81f1a", sole: "#f5f3ee", gum: "#f6c21c", lace: "#d81f1a" },
+    shirt: `
+      col = ${c("#d81f1a")};
+      vec2 q = vec2(p.x + .075, y - .985); float r = length(q), a = atan(q.y, q.x), body = step(x, .24);
+      // Rays in the middle, rings around it; the teeth between two rings blend from afar.
+      float turn = abs(fract(a * 14. / 6.2832) - .5) * 2., teeth = smoothstep(.5 - fwidth(r) * 60., .5 + fwidth(r) * 60., turn);
+      float sun = on(.040 * mix(.38, 1., pow(turn, 2.)) - r);
+      float ring = max(max(line(r - .052, .0020), line(r - .060, .0012)), max(line(r - .088, .0020), max(line(r - .096, .0012), line(r - .130, .0024))));
+      ring = max(ring, teeth * on(r - .066) * on(.081 - r));
+      col = mix(col, ${c("#f6c21c")}, max(sun, ring) * step(0., z) * body);
+      // The shoulders, down to the sleeves along a slant.
+      float yoke = x + (y - 1.45) * .9 - .125;
+      col = mix(col, ${c("#f6c21c")}, on(yoke) * step(1.2, y));
+      col = mix(col, ${c("#8e120f")}, line(yoke + .009, .0045) * step(1.2, y));
+      col = mix(col, ${c("#d81f1a")}, on(x - .368));`,
+    shorts: `col = ${c("#a81613")}; col = mix(col, ${c("#f6c21c")}, on(.011 - abs(z + .004)) * on(x - .1));`,
+    print: { name: "TIẾN MINH", country: "VIETNAM", ink: "#f6d24a", flag: "vn", mark: "#f6c21c" },
+  },
 }
 
 // The plain kits of the first version, in the same terms.
