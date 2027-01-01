@@ -856,7 +856,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
     let serving = st == SERVE_HIGH || st == SERVE_SHORT
     // Loose timing and a long stretch cost accuracy.
     let slack = slack_for(m, p, st, if free { 1.0 - 0.73 * rushed } else { q })
-    slack += 0.8 * botch
+    slack += (if free { 1.07 } else { 0.8 }) * botch
     // What bad timing costs a person. Met behind the body or too far in front the shuttle gets no weight: it comes short,
     // slow and high, and not as wide as it was meant, so there is something for the rival to attack. Only a swing that is
     // far off, or tired, sends it out: a late one to the racket side, an early one across or into the net. The computer's misses are
@@ -867,6 +867,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         let out = sd * hand_sign(p) * (if p.backhand > 0.5 { -1.0 } else { 1.0 })
         if free {
             tx = tx * (1.0 - 0.15 * rushed) + out * std.f64.max(0.0, off - 0.28 * (1.0 - fatigue(p))) * (if p.grade > 0.0 { 1.0 } else { -0.8 })
+            if p.grade > 0.0 && (st == CLEAR || st == LIFT) { depth += 2.5 * off * fatigue(p) }   // arms that no longer hold it back
         } else {
             tx += out * off * (if p.grade > 0.0 { 1.0 } else { -0.7 })
             if p.grade > 0.0 && (st == CLEAR || st == LIFT) { depth += rushed * 1.5 + 0.7 * off }
