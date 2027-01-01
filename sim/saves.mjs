@@ -128,7 +128,7 @@ function practice() {
 if (workerData?.key) parentPort.postMessage([await replayed(workerData.key, true, 5, 800), await replayed(workerData.key, false, 5, 800), await replayed(workerData.key, true, 4, 800), await replayed(workerData.key, false, 4, 800), await replayed(DROP, true, 5, 800, workerData.key === DROP ? 0 : workerData.key)])
 else if (!isMainThread) parentPort.postMessage({ ...run(workerData.level, workerData.n), drop: tricked(workerData.level, 4, 600), smash: tricked(workerData.level, 5, 600) })
 else {
-  const n = Number(process.argv[2] || 120)
+  const n = Number(process.argv[2] || 300)
   const work = workerData => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData }).on("message", ok).on("error", no))
   const [again, all] = await Promise.all([Promise.all([DROP, CLEAR, SMASH].map(key => work({ key }))), Promise.all([0, 1, 2].map(level => work({ level, n })))])
   for (const [i, key] of ["J", "K", "L"].entries()) {
