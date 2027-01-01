@@ -363,7 +363,7 @@ export const prepFor = (side: number, stroke?: Stroke) => { const [b, f] = strok
 // Only a taunt moves more than that: `sway` shifts the hips to the right, `heel` lifts the left heel and the right
 // one, in radians, and `feet` puts each foot, the left first, further out to the right and forward. A foot steps there by itself.
 export interface Act { key: Key, eye?: V3, fist?: number, effort?: number, spin?: number, sway?: number, heel?: [number, number], feet?: [[number, number], [number, number]] }
-export interface Manner { ready: Key, wide: number, bounce: number, pace: number, wait(t: number): Act, cheer(t: number): Act, taunt?(t: number): Act }
+export interface Manner { ready: Key, wide: number, bounce: number, pace: number, wait(t: number): Act, cheer(t: number): Act, taunt?(t: number): Act }   // without a taunt of their own they share that of `PLAIN`
 
 export const act = (key: Key, eye?: V3, fist = 0, effort = 0, spin = 0): Act => ({ key, eye, fist, effort, spin })
 const { sin, max, min, exp, PI } = Math
@@ -383,6 +383,15 @@ export const PLAIN: Manner = {
   ready: READY, wide: 0, bounce: 0.006, pace: 2.1,
   wait: t => act(stand({ hip: -4, chest: -6, lean: 13, sink: 0.03, grip: [0.31, 0.86, 0.12], off: [-0.28, 0.94 + 0.01 * sin(t * 1.7), 0.10] })),
   cheer: t => act(stand({ hip: 6, chest: 8, lean: -4, sink: 0.06, grip: [0.38, 1.02, 0.18], dir: [0.35, 0.72, 0.55], face: [0.8, 0, 0.5], elbow: [0.8, -0.4, -0.5], off: [-0.22, 1.42 + 0.05 * sin(t * 1.7), 0.36] })),
+  // The racket is a parasol: it turns overhead while they step from side to side on their toes. It ends in a curtsey, one foot behind the other, racket swept low and the free hand high.
+  taunt: t => {
+    const u = rise(1.25, 1.6, t), on = 1 - u, w = sin(BEAT * t), b = sin(BEAT * t) ** 2, side = 0.17 * Math.sign(w) * on
+    return dance({
+      sink: (0.01 - 0.03 * b) * on + 0.19 * u, lean: -2 * on + 12 * u, roll: 9 * w * on - 7 * u, hip: 14 * w * on, chest: -10 * w * on + 12 * u, turn: 30 * w * on - 20 * u,
+      grip: [0.34 + 0.22 * u, 1.70 * on + 0.95 * u, 0.14 + 0.06 * u], dir: [0.16 + 0.10 * w * on + 0.70 * u, 0.98 * on - 0.15 * u, -0.10 * on + 0.50 * u], face: [0.3 * on, 0.2 + 0.7 * u, 0.9 * on + 0.2 * u], elbow: [0.9, -0.4, -0.1],
+      off: [-0.52 + 0.22 * u, 1.18 + 0.16 * w * on + 0.60 * u, 0.12 + 0.04 * u],
+    }, { eye: [0.8 * w * on, 1.6 - 0.5 * u, 2.6], sway: 0.05 * w * on, heel: [0.5 * on, 0.5 * on + 0.8 * u], feet: [[side + 0.05, 0.06 * u], [side - 0.05 - 0.46 * u, -0.34 * u]], fist: -0.6, spin: 3 * sin(BEAT * t / 2) * on })
+  },
 }
 
 export const MANNERS: Record<PlayerId, Manner> = {
@@ -448,15 +457,6 @@ export const MANNERS: Record<PlayerId, Manner> = {
     ready: ready({ lean: 19, sink: 0.10, grip: [0.26, 0.98, 0.38], dir: [-0.36, 0.42, 0.82], off: [-0.30, 1.08, 0.26] }), wide: -0.02, bounce: 0.012, pace: 6,
     wait: t => act(stand({ lean: 4, roll: 3, hip: 6, grip: [0.25, 1.16, 0.38], dir: [0.00 + 0.30 * sin(t * 5), 0.70, 0.50 + 0.30 * sin(t * 5 + 1.57)], elbow: [0.91, -0.71, -0.2], off: [-0.26, 0.90, 0.08] }), [0.3, 1.3, 2], 0, 0, 1.5 * sin(t * 5)),
     cheer: t => { const j = rise(0.15, 0.5, t), b = rise(0.6, 0.95, t) * (1 - rise(1.6, 2.0, t)); return act(stand({ lean: 2 + 26 * b, sink: 0.02 + 0.03 * b, grip: [0.40 - 0.265 * j, 0.96 + 0.42 * j - 0.05 * b, 0.13 + 0.19 * j + 0.07 * b], dir: [0.35, 0.86, 0.10], face: [0.8, 0, 0.5], elbow: [0.78, -0.67, 0.08], off: [-0.22 + 0.24 * j, 0.98 + 0.45 * j - 0.05 * b, 0.11 + 0.21 * j + 0.07 * b] }), [0, 1.5 - 0.8 * b, 2.4], -0.3) },
-    // Her racket is a parasol: it turns over her head while she steps from side to side on her toes. She ends in a curtsey, one foot behind the other, racket swept low and the free hand high.
-    taunt: t => {
-      const u = rise(1.25, 1.6, t), on = 1 - u, w = sin(BEAT * t), b = sin(BEAT * t) ** 2, side = 0.17 * Math.sign(w) * on
-      return dance({
-        sink: (0.01 - 0.03 * b) * on + 0.19 * u, lean: -2 * on + 12 * u, roll: 9 * w * on - 7 * u, hip: 14 * w * on, chest: -10 * w * on + 12 * u, turn: 30 * w * on - 20 * u,
-        grip: [0.34 + 0.22 * u, 1.70 * on + 0.95 * u, 0.14 + 0.06 * u], dir: [0.16 + 0.10 * w * on + 0.70 * u, 0.98 * on - 0.15 * u, -0.10 * on + 0.50 * u], face: [0.3 * on, 0.2 + 0.7 * u, 0.9 * on + 0.2 * u], elbow: [0.9, -0.4, -0.1],
-        off: [-0.52 + 0.22 * u, 1.18 + 0.16 * w * on + 0.60 * u, 0.12 + 0.04 * u],
-      }, { eye: [0.8 * w * on, 1.6 - 0.5 * u, 2.6], sway: 0.05 * w * on, heel: [0.5 * on, 0.5 * on + 0.8 * u], feet: [[side + 0.05, 0.06 * u], [side - 0.05 - 0.46 * u, -0.34 * u]], fist: -0.6, spin: 3 * sin(BEAT * t / 2) * on })
-    },
   },
   // Solid and patient, elbows in; leans on her knee for breath; both arms thrown up.
   yong: {

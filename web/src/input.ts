@@ -1,5 +1,5 @@
 // Where the actions on court come from.
-import { actionOf, BITS, isMove, type Move } from "./actions.ts"
+import { actionOf, BITS, isMove, type Move, type Place } from "./actions.ts"
 import { PHASE, type MatchState, type PlayerState, type Sim } from "./sim.ts"
 import { Thumbs } from "./thumbs.ts"
 
@@ -28,9 +28,9 @@ export class Keys implements Source {
   private down = new Map<string, Move>()   // by key: two of them may do the same
   private tapped = 0
   readonly serving = null   // a key serves as it goes down
-  press(code: string) {
-    const a = actionOf("court", code)
-    if (a && isMove(a)) { this.down.set(code, a); this.tapped |= BITS[a] }
+  press(code: string, place: Place = "court") {
+    const a = actionOf(place, code)
+    if (a && isMove(a)) { if (a !== "taunt") this.down.set(code, a); this.tapped |= BITS[a] }   // a taunt is pressed, never held
   }
   release(code: string) { this.down.delete(code) }
   /** Whatever is down comes up; a tap still counts. */

@@ -15,11 +15,12 @@ import { DELAY } from "./net/rollback"
 import { PLAYERS, RACKETS, STYLES, type PlayerId, type RacketId } from "./roster"
 import { Run } from "./run"
 import { Shuttle } from "./shuttle"
-import { atMatchPoint, dip, FLATS, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type Stroke } from "./sim"
+import { atMatchPoint, dip, FLATS, isClean, keyOf, onTarget, PHASE, Sim, SMASHES, STEP, STROKES, type PlayerState, type Stroke } from "./sim"
 import type { Stage } from "./stage"
 import { Streak } from "./streak"
 import { Tape, type Clip } from "./tape"
 import { View } from "./view"
+import { Taunt } from "./taunt"
 import { t, type Key } from "./words"
 
 export interface Pick { player: PlayerId, racket: RacketId, name?: string }   // `name` is what a person calls themselves, online only
@@ -35,6 +36,7 @@ export const FEEDS = ["Mixed", "High", "Short", "Flat", "Smash", "Backhand"] as 
 const FEATS: Key[] = ["What a dive!", "Between the legs!", "Behind the back!"]
 const BIG = ["smash", "clear", "kill", "chop"]
 const FLAT: Stroke[] = ["smash", "kill", "drive"]
+const MOCKS = 0.25   // how often the computer dances after a fine point of its own
 const BEAT = 1.05   // seconds between two beats of the heart
 
 export class Play {
@@ -79,6 +81,8 @@ export class Play {
   private drawn = 0
   private time = 0            // of the match in the last frame, and for how long it has stood still
   private stalled = 0
+  private taunt = new Taunt()  // mine
+  private mocked = false      // the computer has won a fine point, and dances until the next serve
   private seen = { lands: 0, phase: -1, serve: true, swing: [0, 0], locked: false, mine: false }
 
   constructor(private sim: Sim, private stage: Stage, private cast: Cast, private sound: Sound, private input: Source, private hooks: Hooks) {
@@ -111,6 +115,7 @@ export class Play {
     this.cast.show(...(mode === "practice" ? [this.athletes[0]] : this.athletes))
     this.machine.root.visible = mode === "practice"; this.shuttle.arrow.value = Number(mode !== "demo")
     this.seen = { lands: 0, phase: -1, serve: true, swing: [0, 0], locked: false, mine: false }; this.fresh = new Fresh()
+    this.taunt = new Taunt(); this.mocked = false
     this.acc = this.slow = this.drawn = this.row = this.stage.punch = 0; this.run = new Run(); this.replayed = true
     Object.assign(this.score, { shots: 0, on: 0, streak: 0, best: 0 }); for (const d of Object.values(this.drills)) this.drills[d!.feed] = new Drill(d!.feed, d!.place)
     this.tape.clear(); this.fooled = this.rescued = -1; this.seat(); this.marks.hide(); this.marks.landed.visible = this.marks.target.visible = false
@@ -257,13 +262,14 @@ export class Play {
     if (m.rally >= 8 && m.winner !== m.hitter) this.sound.gasp(0.8, false)
     this.sound.cheer(worth ? 1 : Math.min(1, 0.4 + m.rally / 20))
     this.replayed = this.mode !== "match"; this.good = worth
+    if (this.mode === "match" && worth && m.winner === 1) this.mocked = Math.random() < MOCKS
     if (this.mode !== "demo") { this.hooks.board(); this.hooks.say(m.land_in ? t("In") : this.verdict(), m.winner === 0 ? "good" : "bad", false) }
   }
 
   private events() {
     const m = this.m, seen = this.seen, sim = this.sim, active = this.mode === "practice" ? 1 : 2, serve = m.phase === PHASE.SERVE
     // The next serve is set up while the picture is dark.
-    if (serve && !seen.serve) { this.place(); this.snap = this.mode !== "demo" }
+    if (serve && !seen.serve) { this.taunt.stop(); this.mocked = false; this.place(); this.snap = this.mode !== "demo" }
     seen.serve = serve
     for (let i = 0; i < active; i++) {
       const p = sim.players[i], free = p.stroke === 0 || p.hit === 1
@@ -322,7 +328,7 @@ export class Play {
       this.acc += dt
       while (this.acc >= STEP) {
         this.acc -= STEP
-        const keys = live ? this.input.take(() => own(sim)) : 0
+        const keys = live ? this.hands(this.input.take(() => own(sim)), this.me) : 0
         if (this.mode === "demo") sim.auto(); else if (this.mode === "practice") { sim.feed(keys, this.feed, this.drill?.place, this.drill?.speed); this.drills[sim.players[1].button]?.watch(m, this.me); this.key = keyOf(this.me, this.key) } else sim.step(keys)
         if (this.mode === "match") tape.record()
         this.events()
@@ -340,11 +346,14 @@ export class Play {
     this.stage.arena.update(dt)
   }
 
+  // What is held, with the dance it may ask for. Nobody dances on the practice court.
+  private hands(keys: number, me: PlayerState) { return this.mode === "practice" ? keys : this.taunt.hold(keys, me) }
+
   // A frame against a friend. Nothing here may slow the match down or stop it.
   private together(real: number, live: boolean) {
     const { duel, sim } = this
     this.slow = 0
-    duel!.tick(performance.now(), real, () => live ? this.input.take(() => duel!.own, DELAY) : 0)
+    duel!.tick(performance.now(), real, () => live ? this.hands(this.input.take(() => duel!.own, DELAY), duel!.own.me) : this.hands(0, duel!.own.me))
     duel!.show(sim); duel!.showSure(this.sure)
     this.events()
     this.draw(real, duel!.ahead, live)
@@ -362,6 +371,7 @@ export class Play {
     this.athletes.forEach((a, n) => {
       if (n && this.mode === "practice") return
       const i = n as 0 | 1, sc = this.mode === "demo" || i && !this.duel ? sceneFor(sim, i) : ownScene(sim, i)
+      if (i && this.mocked && !tape.playing) sc.taunt = true
       // The machine winds up while the last shuttle still lies on the floor.
       if (this.mode === "practice" && sim.players[1].stroke > 0) sc.opponentContact = sim.players[1].t - sim.players[1].lead
       a.update(dt, sim.players[i], sc, ahead)

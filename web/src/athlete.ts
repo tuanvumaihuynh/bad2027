@@ -4,6 +4,7 @@
 import * as THREE from "three"
 import { blendOut, clone, dive, feintKeys, keysFor, lying, newLay, saveKeys, tipped, LOADED, BACK_LOADED, MANNERS, mix, PLAIN, prepFor, raised, READY, sample, SERVE, type Act, type Key, type Lay, type Manner, type Move, type V3 } from "./poses"
 import { fatigue, PHASE, SAVES, STEP, STROKES, type PlayerState, type Sim, type Stroke } from "./sim"
+import { TAUNT, taunts } from "./taunt"
 import { Warp } from "./body"
 import { buildHead, type Head } from "./heads"
 import { gripsFor, type Grip } from "./grip"
@@ -38,8 +39,6 @@ function contactKey(keys: Key[]): Key {
   if (!k) contacts.set(keys, k = face(clone(keys.find(k => k.t === 0)!)))
   return k
 }
-/** Seconds a taunt lasts. */
-export const TAUNT = 2.1
 const wrap = (x: number) => x - 360 * Math.round(x / 360)
 
 const basis = new THREE.Matrix4(), bx = new V(), by = new V(), bz = new V()
@@ -131,7 +130,7 @@ export function sceneFor(sim: Pick<Sim, "m" | "players" | "shuttle">, i: 0 | 1, 
     shape: incoming && !pressed ? promised(p) : undefined,
     highFor: back || incoming && high && s.y > 1.9 && Math.abs(m.land_z) > 3 ? 1 : 0, back,
     opponentContact: (live || m.phase === PHASE.SERVE) && o.stroke > 0 ? o.t - o.lead : 1,
-    shuttle: new V(s.x, s.y, s.z), won: m.winner === i ? 1 : 0, ...(incoming ? passing(s, sim.players[i], i) : { reach: 0, reachIn: 9 }),
+    shuttle: new V(s.x, s.y, s.z), won: m.winner === i ? 1 : 0, taunt: taunts(p), ...(incoming ? passing(s, sim.players[i], i) : { reach: 0, reachIn: 9 }),
   }
 }
 
@@ -501,9 +500,9 @@ export class Athlete {
     if (!sc.taunt) this.teased = false
     else if (!this.teased && free0) { this.teased = true; this.tauntT = 0 }
     if (!sc.taunt || !free0 || this.tauntT > TAUNT) this.tauntT = -1; else if (this.tauntT >= 0) this.tauntT += dt
-    const dance = this.tauntT >= 0 ? this.manner.taunt?.(this.tauntT) ?? null : null
+    const dance = this.tauntT >= 0 ? (this.manner.taunt ?? PLAIN.taunt!)(this.tauntT) : null
     if (dance) { mix(this.jig, dance.key, dance.key, 0); if (holding) this.jig.turn = 0 }   // the server keeps hold of the shuttle
-    this.taunting = clamp(this.taunting + (dance ? dt / 0.22 : -dt / (speed > 0.5 || !free0 ? 0.14 : 0.32)), 0, 1)
+    this.taunting = clamp(this.taunting + (dance ? dt / 0.22 : -dt / (speed > 0.5 || !free0 ? 0.14 : 0.42)), 0, 1)
     const jig = smooth(0, 1, this.taunting), shows = dance ?? act
     if (jig > 0) mix(pose, pose, this.jig, jig)
     // Sent the wrong way: as the legs brake, the body goes on over them and the free arm flies out.
