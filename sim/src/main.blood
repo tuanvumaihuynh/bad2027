@@ -1243,9 +1243,9 @@ fn seems_out(mut m: Match) -> bool {
 // How much deeper than a block the computer's reply out of a dive comes down, m: it sits up for whoever follows the smash.
 const SCOOP: f64 = 1.1
 // How often the computer throws itself at a shuttle that only a save still meets: this at Ace, and hardly ever at Rookie.
-const DARE: f64 = 0.75
+const DARE: f64 = 0.68
 fn dares(m: Match) -> f64 {
-    let wit = clamp((m.level - 0.06) / 0.19, 0.0, 1.0)
+    let wit = clamp((m.level - 0.06) / 0.185, 0.0, 1.0)
     DARE * (0.03 + 0.97 * wit * wit * wit * wit)
 }
 
@@ -1281,7 +1281,7 @@ fn bot(mut m: Match, i: f64) {
                 let r = rescue(m, i, B_DROP, true)
                 if r.ok {
                     // Left to read it, would it be beaten? Then it goes down for it. Else nothing changes.
-                    if !seems_out(mut m) && misses(m, i) { put(mut m, i, r.p); return }
+                    if misses(m, i) && !seems_out(mut m) { put(mut m, i, r.p); return }
                     p.brace = 0.0
                 }
             }
@@ -1363,11 +1363,11 @@ fn bot(mut m: Match, i: f64) {
     let due = windup(p, hard)
     let lead = clamp(due - p.err, 0.09, 0.32)
     if p.shown <= 0.0 && bt < lead + POISE && !hard { pretend(mut m, i, by, bt - lead) }
-    // A last resort, now and then, more the better it plays.
+    // A last resort, now and then, more the better it plays. Few soft shots get so far past it, and those it goes for more readily.
     if p.save == 0.0 && bt < LEAP && (hard || by < 0.35) {
         let r = rescue(m, i, if m.s.x * sd > 0.0 { B_DROP } else { B_CLEAR }, true)
         if r.ok {
-            if misses(m, i) && rand(mut m) < dares(m) { put(mut m, i, r.p) } else {
+            if misses(m, i) && rand(mut m) < (if hard { dares(m) } else { std.f64.sqrt(dares(m)) }) { put(mut m, i, r.p) } else {
                 let q = get(m, i)   // not `p`, which does not know of a feint begun just now
                 q.save = 0.0 - 1.0
                 put(mut m, i, q)
@@ -2267,7 +2267,9 @@ fn swing(mut m: Match, i: f64, auto: bool, practice: bool) {
             let st = stance(i, p, p.x, p.cx, p.cy, p.cz, if p.backhand > 0.5 { -1.0 } else { 1.0 })
             let dx = (if is_save(p) { p.want_x } else { st.x }) - p.x
             let dz = (if is_save(p) { p.want_z } else { st.z }) - p.z
-            if std.f64.sqrt(dx * dx + dz * dz) < 0.75 * reach(p) {
+            // A diver went for where it would have been, had it not caught the net on the way.
+            let astray = is_save(p) && abs(m.s.x - p.cx) + abs(m.s.y - p.cy) + abs(m.s.z - p.cz) > 1.0
+            if !astray && std.f64.sqrt(dx * dx + dz * dz) < 0.75 * reach(p) {
                 strike(mut m, i, auto, practice)
             } else { m.whiffs += 1.0 }
         }
