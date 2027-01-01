@@ -188,9 +188,9 @@ function weights(x: number, y: number, z: number, part: number): Weights {
   // The arm takes over along a slanted line, from the top of the shoulder into the armpit.
   const out = ax - 0.192 + Math.min(0, y - 1.41) * 0.9, arm = smooth(-0.065, 0.030, out), trunk = 1 - arm
   if (arm) { const swing = arm * smooth(-0.010, 0.060, out); r.push(["upper_arm~" + S, arm - swing]); if (part === PART.SHIRT) along(ax, SLEEVE, SLEEVE_AT, swing, S, r); else along(ax, ARM.slice(1, 6), ARM_AT.slice(1, 5), swing, S, r) }
-  // Cloth, a chain and the skin a neck runs into stay on the chest, and only cloth
-  // rises with the shoulder next to it.
-  const collar = smooth(part === PART.SKIN ? 0.11 : 0.05, 0.17, ax) * smooth(1.28, 1.44, y) * 0.75 * trunk, [neck, head] = part === PART.SKIN ? nod(level(y, z)) : [0, 0], core = (trunk - collar) * (1 - neck - head)
+  // Cloth, a chain and the skin a neck runs into stay on the chest. Further out, skin rises
+  // with the shoulder as the cloth over it does.
+  const collar = smooth(0.05, 0.17, ax) * (part === PART.SKIN ? smooth(0.095, 0.125, Math.hypot(x, z + 0.03)) : 1) * smooth(1.28, 1.44, y) * 0.75 * trunk, [neck, head] = part === PART.SKIN ? nod(level(y, z)) : [0, 0], core = (trunk - collar) * (1 - neck - head)
   const steps = [[0.93, 1.05], [1.05, 1.18], [1.18, 1.32]], names = ["hips", "spine001", "spine002", "spine003"]
   r.push(["neck", neck], ["head", head])
   r.push(["shoulder" + S, collar])

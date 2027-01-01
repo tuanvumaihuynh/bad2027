@@ -46,11 +46,12 @@ function edges(m: Made, part: number) {
   return { thin, back, twice, loops, torn, open, walked }
 }
 // How many open rims each part is meant to have. Shoes have no bottom: it lies in the
-// sole. Skin has 11: two at each arm and leg, one at each hand, and the neck; bare
+// sole. Skin has 12: two at each arm and leg, one at each hand, and two at the neck, a ring cut
+// off above, where the head's own neck takes over, and below, under the shirt; bare
 // shoulders, or a sleeve that ends where the arm begins, add theirs.
 const RIMS = (id: PlayerId): [number, string, number][] => {
   const { skirt, dress, polo, chain, sleeve } = OUTFITS[id].cut
-  return [[PART.SKIN, "skin", sleeve < 0.2 ? 13 : sleeve < 0.35 ? 15 : 11], [PART.SHIRT, "shirt", 4], [PART.SHORTS, "shorts", 3], [PART.SHOE, "shoes", 4], [PART.SOLE, "soles", 0], ...(skirt && !dress ? [[PART.SKIRT, "skirt", 2]] : []), ...(polo ? [[PART.COLLAR, "collar", 1]] : []), ...(chain ? [[PART.CHAIN, "chain", 2]] : []), ...OUTFITS[id].bands.map((_, i) => [PART.BAND + i, "band", 2])] as [number, string, number][]
+  return [[PART.SKIN, "skin", sleeve < 0.2 ? 14 : sleeve < 0.35 ? 16 : 12], [PART.SHIRT, "shirt", 4], [PART.SHORTS, "shorts", 3], [PART.SHOE, "shoes", 4], [PART.SOLE, "soles", 0], ...(skirt && !dress ? [[PART.SKIRT, "skirt", 2]] : []), ...(polo ? [[PART.COLLAR, "collar", 1]] : []), ...(chain ? [[PART.CHAIN, "chain", 2]] : []), ...OUTFITS[id].bands.map((_, i) => [PART.BAND + i, "band", 2])] as [number, string, number][]
 }
 
 // Triangles of the posed cloth in a grid of 3 cm boxes, for short rays. Rays are
