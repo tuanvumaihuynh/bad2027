@@ -2227,6 +2227,11 @@ body:has(#replay:not([hidden])) [data-act="pause"] {
   display: none;
 }
 
+.howto-touch {
+  margin-bottom: 14px;
+  line-height: 1.4;
+}
+
 /* The name of a button, as a text calls it. */
 .button-name {
   color: var(--accent);
