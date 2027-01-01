@@ -81,11 +81,6 @@ const wisps = (n: number, len: [number, number]): Clumps => ({ n, from: [60, 40]
 // Hairlines: a square front, a dip at the temples, sideburns, round the ear, nape.
 const lineM = (front: number, temple: number, burn = -4): number[][] => [[0, front], [22, front + 1], [38, front - 3], [47, temple], [56, 44], [66, 30], [76, burn], [84, burn], [90, 24], [102, 32], [116, 8], [130, -30], [150, -48], [180, -50]]
 
-// Upright bristles over the crown, and a neat wall of them along the brow.
-const crop = (n: number, len: [number, number], front: [number, number], comb: V3, lift: number, mess: number): Clumps[] => [
-  { n, from: [0, 72], to: [180, 131], both: true, len, wide: 4.2, lift, comb, mess, bend: [0, 0, 0] },
-  { n: Math.round(n * 0.3), from: [0, 72], to: [48, 92], both: true, len: front, wide: 3.8, lift: lift * 1.1, comb, mess: mess * 0.8, bend: [0, 0, 0] },
-]
 const sides = (n: number, len: [number, number], low = 40): Clumps => ({ n, from: [50, low], to: [180, 92], both: true, len, wide: 4, lift: 0.2, comb: [0, -0.7, -0.5], mess: 0.3, bend: [0, -3, 0], dim: 0.5, peak: 0.68, sway: 0.1 })
 
 export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
@@ -152,14 +147,16 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
   // High receding forehead, strong straight brows, long nose, square cleft chin.
   gaade: {
     face: {
-      ...MAN, bend: { sex: 1, west: 0.8 }, skin: "#c18b72", lip: "#a0594f", iris: "#5a4a30", chinY: -92, mouthY: -42.15, noseY: -13, jawW: 57, cheekW: 69, templeW: 69, skullW: 73, chinP: 2.25, jawUp: 29, jawK: 1.35, chin: 6, chinW: 19, cleft: 1.6, cheek: 4.5, hollow: 3.5, temple: 3, fold: 1.4,
-      brow: 6, socket: 9, eyeIn: 8.5, eyeX: 31, eyeW: 13.4, lidUp: 4.8, lidLo: 3.8, slant: -0.8, hood: 2.2, crease: 2, lash: 0.6, browY: 43, browTall: 4, browSlant: 0.4, browArch: 1.4,
-      noseW: 18, noseH: 22.5, bridge: 10, bridgeW: 6.5, tipW: 9, ball: 2.6, wing: 6.6, tipUp: -0.6, hump: 1.4, mouthW: 27.5, upH: 3, loH: 5.2, smile: -0.4, gape: 0, blush: 0.4, ear: 0.93, earOut: 38, beard: 0.24, moustache: 0.25, lipZ: 2.2,
+      ...MAN, skin: "#cb987b", lip: "#a8655b", iris: "#5b5238", chinY: -95, mouthY: -48, noseY: -23, jawW: 57, cheekW: 68.5, templeW: 69, skullW: 73, chinP: 2.6, jawUp: 19, jawK: 1.6, chin: 6, chinW: 19, cleft: 1.6, cheek: 4.5, hollow: 3.5, temple: 3, fold: 1.4,
+      brow: 6, socket: 9, eyeIn: 8.5, eyeX: 31, eyeW: 13, lidUp: 4.8, lidLo: 3.4, slant: -0.4, hood: 2.2, crease: 1.8, lash: 0.5, browY: 36, browTall: 3, browSlant: 1.4, browArch: 1.6, browColor: "#6a5039", browIn: 12, browOut: 54,
+      noseW: 17, noseH: 22.5, bridge: 10, bridgeW: 6.5, tipW: 9, ball: 2.6, wing: 6.6, tipUp: -1, hump: 1.4, mouthW: 27, upH: 4, loH: 6.4, smile: 0, gape: 0, blush: 0.55, ear: 0.9, earOut: 36, beard: 0.24, moustache: 0.25, lipZ: 2.2,
+      bend: { sex: 1.3, west: 1, weight: -0.5, "head-rectangular": 0.3, "cheek-bones": 0.1, "cheek-volume": -0.6, "chin-width": 0.6, "chin-cleft": 0.5, "nose-scale-depth": 0.25, "nose-hump": 0.3, "nose-width1": -0.2, "nose-width2": -0.3, "forehead-temple": -0.3 },
     },
-    hair: { color: "#5c4a33", tips: "#8a7350", shine: 0.35, fade: 9, ramp: 11, line: [[0, 85], [14, 86], [26, 93], [38, 96], [50, 74], [58, 48], [66, 34], [76, 0], [84, 0], [90, 24], [102, 32], [116, 8], [130, -30], [150, -48], [180, -50]], cap: [4, 7, 3.5, 4], under: [36, 26], clumps: [
-      { n: 204, from: [0, 85], to: [180, 131], both: true, len: [12, 19], wide: 3.6, lift: 1, comb: [0, 0.6, 0.2], mess: 0.7, bend: [0, 0, 0] },
-      { n: 57, from: [0, 86], to: [30, 100], both: true, len: [14, 21], wide: 3.4, lift: 1.2, comb: [0.2, 1, 0], mess: 0.6, bend: [0, 0, -3] },
-      sides(120, [9, 15], 48)] },
+    hair: { color: "#5d4930", tips: "#7f6b47", shine: 0.35, fade: 14, ramp: 20, line: [[0, 94], [12, 95], [24, 101], [36, 102], [47, 82], [57, 50], [66, 34], [76, 0], [84, 0], [90, 24], [102, 32], [116, 8], [130, -30], [150, -48], [180, -50]], cap: [2, 7, 2, 3], clumps: [
+      // Short, dry and fair, standing straight up over receding corners.
+      { n: 150, from: [0, 94], to: [40, 108], both: true, len: [17, 26], wide: 2, lift: 1.1, comb: [0.2, 1, 0.1], mess: 0.7, bend: [0, 0, -2], dim: 0.6 },
+      { n: 200, from: [0, 106], to: [180, 134], both: true, len: [12, 20], wide: 2.4, lift: 1.1, comb: [0, 0.6, -0.2], mess: 0.8, bend: [0, -1, 0], dim: 0.6 },
+      { n: 160, from: [46, 30], to: [180, 106], both: true, len: [8, 14], wide: 2, lift: 0.6, comb: [0, -0.7, -0.5], mess: 0.35, bend: [0, -2, 0], dim: 0.5, peak: 0.65 }] },
   },
   // Narrow pointed chin, long nose, slim brows, thick wet spikes, a mole on the cheek.
   momoto: {
@@ -215,8 +212,9 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
   // Yellow headband, bun on the crown with a blue tie, clipped sides, wide cheekbones.
   yin: {
     face: {
-      ...WOMAN, mouthY: -35.79, noseY: -17.57, skin: "#bf8b6c", chinY: -83, jawW: 58, cheekW: 75, templeW: 72, chinP: 1.95, jawK: 0.95, cheek: 4.5, full: 3.5, hollow: 0.3, eyeW: 13.6, lidUp: 5.1, lidLo: 3.6, slant: 2.2, hood: 1.3, crease: 2.2, lash: 1.7,
-      browY: 39.58, browTall: 2, browSlant: 1.6, browArch: 3, noseW: 17.5, noseH: 15.5, bridge: 3, tipW: 10.5, ball: 3.4, wing: 6.4, mouthW: 27.5, upH: 4.6, loH: 6.4, smile: -0.5, gape: 0, ear: 0.79, earOut: 34, lip: "#a35d55", lipZ: 2.4, skullW: 73,
+      ...WOMAN, skin: "#bc8866", lip: "#a8635a", chinY: -89, mouthY: -47, noseY: -23, jawW: 57, cheekW: 73, templeW: 71.5, skullW: 73, chinP: 2.2, jawUp: 23, jawK: 1.25, cheek: 4.5, full: 3.5, hollow: 0.3, eyeW: 13.8, lidUp: 4.8, lidLo: 3.3, slant: 2, hood: 1.3, crease: 2, lash: 1.2, irisR: 6.3,
+      browY: 37, browTall: 3.2, browSlant: 2, browArch: 4.6, browIn: 12, browOut: 54, noseW: 19, noseH: 15.5, bridge: 3, tipW: 10.5, ball: 3.4, wing: 6.4, mouthW: 28.5, upH: 5, loH: 7.8, smile: 1.6, gape: 0, ear: 0.82, earOut: 38, lipZ: 2.4, blush: 0.35,
+      bend: { sex: -0.25, west: 0.1, muscle: 0.2, "cheek-bones": 0.5, "chin-width": 0.3, "nose-point-width": 0.4, "nose-flaring": 0.4, "nose-scale-depth": 0.2, "ear-wing": 0.5 },
     },
     hair: { color: "#17130f", shine: 0.7, fade: 26, buzz: 0.8, ramp: 8, line: [[0, 76], [30, 76], [44, 68], [54, 52], [64, 40], [76, 8], [84, 6], [90, 24], [102, 32], [116, 8], [130, -26], [150, -44], [180, -46]], cap: [2, 4, 2, 3], clipped: true, clumps: [],
       pull: [0, 127, -80], bun: { at: [0, 141, -91], r: 23, wisps: 34 }, tie: { at: [0, 130, -80], axis: [0, 0.6, -0.8], r: 14, thick: 3, color: "#22b8cf" }, band: { front: 76, back: 33, tall: 20, color: "#f2c90c" }, studs: "stud" },
@@ -224,8 +222,9 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
   // Round soft face, sleepy single-lidded eyes, full lips, patterned headband, low ponytail.
   yong: {
     face: {
-      ...WOMAN, skin: "#ca987a", chinY: -88, mouthY: -54.5, noseY: -31.2, jawW: 57, cheekW: 74, templeW: 73, chinP: 1.95, jawK: 1, cheek: 4, full: 6.5, eyeW: 13.8, lidUp: 3.9, lidLo: 2.9, slant: 1.8, hood: 2.8, crease: 3.6, lash: 1.6, socket: 3, eyeIn: 5,
-      browY: 42.5, browTall: 3, browSlant: 0.6, browArch: 1, browIn: 13, browOut: 55, noseW: 16.5, noseH: 16.5, bridge: 2, bridgeW: 8, tipW: 12, ball: 5.2, wing: 6.4, mouthW: 24.5, upH: 7, loH: 9.6, lipZ: 5.4, smile: 0.3, gape: 0, lip: "#bd6c6a", ear: 0.75, earOut: 26, skullW: 74, jawUp: 25, mole: [-10, 4, 1],
+      ...WOMAN, skin: "#d0a184", lip: "#b76a66", chinY: -87, mouthY: -48.5, noseY: -25, jawW: 53.5, cheekW: 73, templeW: 72, skullW: 74, chinP: 2, jawUp: 24, jawK: 1.1, cheek: 4, full: 6.5, eyeW: 14, lidUp: 4.4, lidLo: 3, slant: 1.6, hood: 2.8, crease: 1.6, lash: 1.2, socket: 3, eyeIn: 5,
+      browY: 40, browTall: 3.6, browSlant: 1.6, browArch: 1.2, browIn: 12, browOut: 56, browColor: "#2c211c", noseW: 17.5, noseH: 16.5, bridge: 2, bridgeW: 8, tipW: 12, ball: 5.2, wing: 6.4, mouthW: 24.5, upH: 7, loH: 9.8, lipZ: 5.4, smile: 0.6, gape: 0, ear: 0.72, earOut: 24, mole: [-10, 4, 0.9],
+      bend: { sex: -0.9, "cheek-volume": 0.5, weight: 0.15, "chin-prominent": 0.2, "nose-point-width": 0.6, "nose-volume": 0.3, "nose-scale-depth": 0.15, "mouth-scale-depth": 0.5, "mouth-lowerlip-volume": 0.4 },
     },
     hair: { color: "#16120f", shine: 0.6, fade: 3, ramp: 14, line: [[0, 78], [24, 77], [40, 70], [52, 56], [62, 44], [72, 16], [82, 14], [90, 26], [102, 32], [116, 8], [130, -26], [150, -46], [180, -48]], cap: [3, 5, 5, 6], clumps: [wisps(16, [52, 72])],
       pull: [0, 8, -108], tail: { at: [0, 6, -106], out: [0, 0.05, -1], len: 150, r: 23 }, tie: { at: [0, 6, -108], axis: [0, 0, 1], r: 10, thick: 3, color: "#20242c" }, band: { front: 74, back: 26, tall: 21, color: "#232a5c", stripe: "#c23a50", tails: "#f3f3f5" }, knot: [0, 24, -112], studs: "hoop" },
@@ -233,10 +232,11 @@ export const HEADS: Record<PlayerId, { face: Face, hair: Hair }> = {
   // Big round eyes under arched brows, strong nose, wide mouth, high swinging ponytail.
   marinn: {
     face: {
-      ...WOMAN, skin: "#c48a6e", iris: "#3d2413", chinY: -88, mouthY: -50, noseY: -24.37, jawW: 53, cheekW: 72, templeW: 71, chinP: 1.95, jawK: 1, chin: 4, chinW: 10, cheek: 4, full: 2, brow: 0.8, socket: 5.5, eyeIn: 6.5, eyeW: 14.2, lidUp: 6.5, lidLo: 4.2, slant: 0.6, hood: 0.8, crease: 2.6, lash: 2, irisR: 6.8,
-      browY: 53, browTall: 2.7, browSlant: 2.6, browArch: 6, browIn: 12, browOut: 53, noseW: 16, noseH: 20.5, bridge: 8, bridgeW: 6, tipW: 8.8, ball: 3.2, wing: 6, hump: 1.2, tipUp: -0.6, mouthW: 28, upH: 4.6, loH: 7, smile: -0.4, gape: 0, lip: "#a8524c", ear: 0.78, earOut: 24, blush: 0.5, lipZ: 2.4, skullW: 73,
+      ...WOMAN, skin: "#cf9676", lip: "#b05650", iris: "#3d2413", chinY: -91, mouthY: -48, noseY: -24, jawW: 51, cheekW: 69.5, templeW: 69.5, skullW: 73, chinP: 2, jawUp: 26, jawK: 1.15, chin: 4, chinW: 10, cheek: 4, full: 2, brow: 0.8, socket: 5.5, eyeIn: 6.5, eyeX: 31, eyeW: 15, lidUp: 6.7, lidLo: 4.2, slant: 0.4, hood: 0.8, crease: 2.4, lash: 2, irisR: 6.8,
+      browY: 39.5, browTall: 4.4, browSlant: 2.2, browArch: 5, browIn: 11, browOut: 56, browColor: "#241610", noseW: 17, noseH: 20.5, bridge: 8, bridgeW: 6, tipW: 8.8, ball: 3.2, wing: 6, hump: 1.2, tipUp: 0, mouthW: 30, upH: 4.6, loH: 7.6, smile: 2.2, gape: 0, ear: 0.76, earOut: 24, blush: 0.6, lipZ: 2.4,
+      bend: { sex: -1, west: 0.85, "nose-scale-depth": 0.2, "nose-volume": 0.3, "nose-point-width": 0.5, "cheek-volume": 0.5, "chin-prominent": 0.3, "chin-triangle": 0.3 },
     },
-    hair: { color: "#2a1a12", shine: 0.7, fade: 3, ramp: 14, line: [[0, 85], [18, 83], [34, 75], [46, 61], [58, 45], [70, 18], [80, 12], [90, 26], [102, 32], [116, 8], [130, -26], [150, -46], [180, -48]], cap: [2, 3, 4.5, 5], clumps: [wisps(18, [46, 78])],
+    hair: { color: "#2a1a12", shine: 0.7, fade: 8, ramp: 20, line: [[0, 94], [18, 93], [32, 88], [44, 72], [56, 50], [70, 18], [80, 12], [90, 26], [102, 32], [116, 8], [130, -26], [150, -46], [180, -48]], cap: [2, 3, 4.5, 5], clumps: [wisps(18, [46, 78])],
       pull: [0, 100, -98], tail: { at: [0, 99, -92], out: [-0.75, 0.25, -0.75], len: 230, r: 27 }, tie: { at: [0, 101, -96], axis: [0, -0.35, 1], r: 11, thick: 3.2, color: "#c8202c" }, studs: "stud" },
   },
   // Slim oval face, fair skin, soft straight brows, brown hair parted in the middle with two loose strands, low ponytail.
