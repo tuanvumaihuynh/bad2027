@@ -784,10 +784,8 @@ fn slack_for(from: Match, p: Player, st: f64, q: f64) -> f64 {
     if carry(from, st) > 0.0 { base * 1.8 + 0.18 } else { base }
 }
 
-// What an arm with no breath left takes off a smash or a drive. A person's smash is solved for its mark, which wins some of
-// that back, so it takes more to cost it the same share of its speed as the computer's: `rules.mjs` holds them together.
+// What an arm with no breath left takes off a smash or a drive, a person's and the computer's alike.
 const HEAVY_ARM: f64 = 0.14
-const HEAVY_SMASH: f64 = 0.19
 // A smash or drive. The net often limits its speed more than the arm does, so
 // tiredness comes off the speed that is left, and the shot sits up.
 fn flat_shot(p: Player, speed: f64, dist: f64, net: f64, margin: f64) -> shuttle.Launch {
@@ -923,7 +921,7 @@ fn strike(mut m: Match, i: f64, auto: bool, practice: bool) {
         let full = force(p, load, q)
         let least = shuttle.within(p.cy, FLOOR * full, dist * (abs(p.cz) + BACK) / abs(dz), net, safe - LOW_OVER)
         let first = shuttle.steep(p.cy, full, least, dist, net, safe - LOW_OVER)
-        let tired = first.speed * (1.0 - HEAVY_SMASH * fatigue(p))
+        let tired = first.speed * (1.0 - HEAVY_ARM * fatigue(p))
         if tired < first.speed { shuttle.steep(p.cy, tired, tired, dist, net, safe - LOW_OVER) } else { first }
     } else if st == SMASH {
         flat_shot(p, pace * (36.0 + 19.0 * load + 7.0 * q + 14.0 * std.f64.min(hop, 0.6)) * blunt(p), dist, net, safe)

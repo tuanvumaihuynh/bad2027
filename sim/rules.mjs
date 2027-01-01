@@ -170,13 +170,13 @@ done("J K L in the back court, at the net, against a smash and on serve")
 
 // ---- Stamina ----
 // Player `i` meets the shuttle on the next step. Both ends get the same shot, turned round.
-function strike(i, { n = 2, stam = 1, tank = 1, seed = 5, stroke = SMASH, stamina = 5, level = 1, charge = 1 } = {}) {
+function strike(i, { n = 2, stam = 1, tank = 1, seed = 5, stroke = SMASH, stamina = 5, level = 1, charge = 1, deep = 4, y = 0, aim = 0 } = {}) {
   init(seed, level)
   const sd = i ? -1 : 1, low = stroke === DRIVE || stroke === LIFT
-  const c = { cx: 0, cy: low ? 1.2 : 2.5, cz: sd*(stroke === KILL ? 1 : 4) }
+  const c = { cx: 0, cy: low ? 1.2 : 2.5 + y, cz: sd*(stroke === KILL ? 1 : deep) }
   setM({ phase: PHASE.RALLY, hitter: 1 - i, served: 0, rally: n - 1, last_stroke: CLEAR, timer: 0 })
   setS({ x: c.cx, y: c.cy, z: c.cz, vx: 0, vy: 0, vz: 0 })
-  setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge, stam, tank, stamina })
+  setP(i, { ...c, x: low ? -sd*.62 : -sd*.15, z: c.cz + sd*(low ? .55 : .38), vx: 0, vz: 0, stroke, lead: .18, t: .18, hit: 0, quality: 1, charge, stam, tank, stamina, y, aim_x: aim })
   sim.step(stroke === SMASH ? BITS.up : 0)   // the computer goes in with a smash from here, so the user does too
   const a = sim.players[i]
   assert.equal(m.hitter, i, "the shot was played")
@@ -211,10 +211,11 @@ for (const stroke of [CLEAR, LIFT]) for (const i of [0, 1]) {
   const [fresh, spent] = [1, .05].map(stam => Array.from({ length: 200 }, (_, k) => -strike(i, { stroke, stam, charge: .55, seed: 11 + 977*k }).z).reduce((s, v) => s + v, 0)/200)
   assert(fresh - spent > .15, `player ${i}: a tired ${STROKES[stroke]} must fall short, ${fresh} against ${spent}`)
 }
-// A person smashes harder, but a spent arm costs both the same share of it.
-const kept = [0, 1].map(i => [0, 1].map(stam => Array.from({ length: 100 }, (_, k) => strike(i, { stam, seed: 11 + 977*k }).speed).reduce((s, v) => s + v, 0)).reduce((spent, fresh) => spent/fresh))
+// A person smashes harder, but a spent arm costs both the same share of it, over smashes from all over the court.
+const smashes = [3, 4, 5, 5.8].flatMap(deep => [0, .4].flatMap(y => [.4, 1].flatMap(charge => [0, .8].map(aim => ({ deep, y, charge, aim })))))
+const kept = [0, 1].map(i => smashes.reduce((sum, at) => { const [spent, fresh] = [0, 1].map(stam => { let v = 0; for (let k = 0; k < 12; k++) v += strike(i, { ...at, stam, seed: 11 + 977*k }).speed; return v }); return sum + spent/fresh/smashes.length }, 0))
 console.log("a spent smash keeps", kept.map(v => (100*v).toFixed(1) + "%").join(" and "), "of its speed, the user's and the computer's")
-near(kept[0], kept[1], "what a spent smash keeps", .02)
+near(kept[0], kept[1], "what a spent smash keeps", .015)
 // Difficulty changes how well the computer plays, not what tiredness does to it.
 for (const level of [0, 1, 2]) near(strike(1, { n: 20, stam: .1, level, stroke: DRIVE }).speed, strike(0, { n: 20, stam: .1, stroke: DRIVE }).speed, "level " + level, 1e-6)
 
