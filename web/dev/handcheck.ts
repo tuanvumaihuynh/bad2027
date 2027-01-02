@@ -1,6 +1,7 @@
 // Fails when a part of a player goes through the strings or the shaft of their own racket while they stand, wait, cheer, taunt
 // or walk on, and when a taunt slides a planted foot, snaps a joint or goes on after the press,
-// or a server who dances lets the shuttle jump or has it elsewhere at the serve. In a stroke, for the second after it and for the first second of a screen the racket is too quick to see it.
+// or a server who dances lets the shuttle jump or has it elsewhere at the serve,
+// or a replay that cuts into a dance shows another one than was danced. In a stroke, for the second after it and for the first second of a screen the racket is too quick to see it.
 // Usage: bun dev/handcheck.ts [player ...]
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
@@ -8,6 +9,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js"
 import { BITS } from "../src/actions"
 import { Athlete, sceneFor, type Foot } from "../src/athlete"
 import { PHASE, Sim, STEP } from "../src/sim"
+import { Tape } from "../src/tape"
 import { TAUNT } from "../src/taunt"
 import { PLAYER_IDS, PLAYERS, type PlayerId } from "../src/roster"
 import { makeRacket } from "../src/racket"
@@ -51,7 +53,7 @@ function skin(a: Athlete) {
 }
 let failed = false
 const JOINTS = ["hips", "spine003", "head", "upper_armR", "forearmR", "handR", "upper_armL", "forearmL", "thighL", "shinL", "thighR", "shinR"], worst = { slide: 0, turn: 0, joint: "" }   // m in a step, degrees a second
-const held = { leap: 0, off: 0, far: 9 }   // the shuttle of a dancing server: m/s (one picture out of line would be 50), m from its true place at the serve, and m it goes along in a whole dance
+const held = { leap: 0, off: 0, far: 9, replay: 0 }   // the shuttle of a dancing server: m/s (one picture out of line would be 50), m from its true place at the serve, m it goes along in a whole dance, and m between the hands of a replay and those of the dance, both hands together, once it has run for 0.15 s
 /** Counts the pictures in which any part goes through; a few among many may. */
 function tally(id: string, when: string) {
   const seen = new Set<string>(); let frames = 0, bad = 0
@@ -114,6 +116,16 @@ for (const id of who) {
     if (wait > 1) held.far = Math.min(held.far, far)
   }
   hand.say()
+  // ---- A replay keeps only the last moments before a serve, so it mostly cuts into a dance ----
+  for (const wait of [20, 50, 80, 150, 240]) {
+    const sim = await Sim.from(wasm); sim.init({ seed: 5, level: 1, target: 21, need: 9 }); sim.player(0, PLAYERS[id]); sim.player(1, PLAYERS.yin)
+    const a = new Athlete(clone(gltf.scene), id, 0), b = new Athlete(clone(gltf.scene), id, 0), p = sim.players[0], tape = new Tape(sim), live: THREE.Vector3[] = []; a.arrive(p, sceneFor(sim, 0))
+    const wrists = (a: Athlete) => a.g("handL").p.clone().add(a.g("handR").p)
+    for (let i = 0; i < 400 && sim.m.phase === PHASE.SERVE; i++) { sim.step(i < 60 ? 0 : i < 60 + wait ? BITS.taunt : BITS.drop); a.update(STEP, p, sceneFor(sim, 0)); tape.record(); live.push(wrists(a)) }
+    tape.cut(false, ""); tape.play(tape.latest!); b.arrive(p, sceneFor(sim, 0), tape.dancing)
+    const from = live.length - 1 - tape.last
+    for (let i = 0; i <= tape.last; i++) { tape.show(i); b.update(STEP, p, sceneFor(sim, 0)); if (i > 18) held.replay = Math.max(held.replay, wrists(b).distanceTo(live[from + i])) }
+  }
   const a = new Athlete(clone(gltf.scene), id, 1), go = walker(a, 0, 5), walk = tally(id, "walk")
   go.warm(0)
   const look = skin(a)
@@ -121,6 +133,6 @@ for (const id of who) {
   walk.say()
 }
 console.log(`taunts: a planted foot slides ${(worst.slide * 100).toFixed(2)} cm at most, a joint turns at ${Math.round(worst.turn)} degrees a second at most, ${worst.joint}`)
-console.log(`before a serve the shuttle goes ${held.far.toFixed(2)} m along at least, moves at ${held.leap.toFixed(1)} m/s at most and is ${(held.off * 1000).toFixed(1)} mm from its place at the hit`)
-if (held.leap > 15 || held.off > 0.002 || held.far < 0.2 || worst.slide > 0.002 || worst.turn > 1500) failed = true
+console.log(`before a serve the shuttle goes ${held.far.toFixed(2)} m along at least, moves at ${held.leap.toFixed(1)} m/s at most and is ${(held.off * 1000).toFixed(1)} mm from its place at the hit; a replay has the hands ${(held.replay * 100).toFixed(1)} cm from there at most`)
+if (held.replay > 0.15 || held.leap > 15 || held.off > 0.002 || held.far < 0.2 || worst.slide > 0.002 || worst.turn > 1500) failed = true
 console.log(failed ? "a player goes through the racket" : "ok, nobody goes through their racket"); if (failed) process.exit(1)

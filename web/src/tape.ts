@@ -1,6 +1,7 @@
 // Remembers the point being played from its serve, keeps the best points of a match and
 // shows them again, slow at the end, a step at a time if asked.
 import { STEP, STROKES, type Sim, type Stroke } from "./sim"
+import { taunts } from "./taunt"
 import type { Key } from "./words"
 
 // In steps: what is kept of the time before a serve, and the longest point, 90 seconds.
@@ -12,7 +13,7 @@ const ease = (a: number, b: number, x: number) => { const t = Math.max(0, Math.m
 const pace = (t: number) => SLOW + (FAST - SLOW) * (t < 0 ? ease(0.03, 0.11, -t) : ease(0.06, 0.24, t))
 
 // One point: the match at every step, and what there is to say about it.
-export interface Clip { steps: Float64Array[], side: 1 | -1, stroke: Stroke, kmh: number, shots: number, good: boolean, trick: Key | "", score: [number, number] }   // `trick`: what to say when a feint or a save of the user won it
+export interface Clip { steps: Float64Array[], danced: number[], side: 1 | -1, stroke: Stroke, kmh: number, shots: number, good: boolean, trick: Key | "", score: [number, number] }   // `danced`: how many steps the user had been dancing at each, as a taunt may begin before the clip. `trick`: what to say when a feint or a save of the user won it
 // A point won by a fine shot comes before one lost by a mistake.
 const worth = (c: Clip) => c.kmh / 15 + c.shots + (c.good ? 40 : 0) + (c.trick ? 25 : 0)
 
@@ -25,6 +26,8 @@ export class Tape {
   rate = 1                      // how fast the last frame ran
   private end: number[] = []    // the steps of the last two hits
   private steps: Float64Array[] = []
+  private danced: number[] = []
+  private dance = 0
   private waiting = true        // for the serve
   private back: Float64Array
   private i = 0
@@ -35,19 +38,26 @@ export class Tape {
   get playing() { return !!this.clip }
   get fresh() { return this.i < 3 }
   get place() { return Math.floor(this.i) }
+  /** Seconds the user has been dancing at the step on screen, 0 without a dance. */
+  get dancing() { return (this.clip?.danced[this.place] ?? 0) * STEP }
   get last() { return this.clip ? this.clip.steps.length - 1 : 0 }
 
   clear() { this.begin(); this.clips.length = 0; this.latest = this.clip = null }
-  record() { const s = this.steps.length < (this.waiting ? LEAD : LONGEST) ? new Float64Array(this.sim.size) : this.steps.shift()!; this.sim.save(s); this.steps.push(s) }
+  record() {
+    const full = this.steps.length >= (this.waiting ? LEAD : LONGEST), s = full ? this.steps.shift()! : new Float64Array(this.sim.size)
+    if (full) this.danced.shift()
+    this.dance = taunts(this.sim.players[0]) ? this.dance + 1 : 0
+    this.sim.save(s); this.steps.push(s); this.danced.push(this.dance)
+  }
   // A new point starts, so the end of the last one is not part of it.
-  begin() { this.steps = []; this.waiting = true }
+  begin() { this.steps = []; this.danced = []; this.waiting = true }
   /** The serve has been hit. */
   served() { this.waiting = false }
   // Keeps the point that has just been played.
   cut(good: boolean, trick: Clip["trick"]) {
     const m = this.sim.m
     this.latest = {
-      steps: this.steps, side: m.land_x > 0 ? 1 : -1,
+      steps: this.steps, danced: this.danced, side: m.land_x > 0 ? 1 : -1,
       stroke: STROKES[m.last_stroke], kmh: m.last_speed * 3.6, shots: m.rally, good, trick, score: [m.score0, m.score1],
     }
     this.begin()

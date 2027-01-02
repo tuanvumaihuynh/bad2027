@@ -130,7 +130,7 @@ export class Play {
   take() { this.place(); this.draw(STEP, 0, true); this.snap = true; this.camera(STEP); this.input.clear() }
   // Brings it back after such a menu.
   resume() { if (!this.layer.visible) { this.layer.visible = true; this.cast.show(...this.athletes); this.place() } }
-  private place() { this.sim.players.forEach((p, i) => { const a = this.athletes[i]; if (this.m.phase === PHASE.SERVE) a.arrive(p, sceneFor(this.sim, i as 0 | 1)); else a.place(p.x, p.z) }); this.shuttle.reset(this.sim.shuttle, true); this.shuttle.shine(this.golden); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
+  private place() { this.sim.players.forEach((p, i) => { const a = this.athletes[i], danced = i ? 0 : this.tape.dancing; if (this.m.phase === PHASE.SERVE) a.arrive(p, sceneFor(this.sim, i as 0 | 1), danced); else a.place(p.x, p.z, danced) }); this.shuttle.reset(this.sim.shuttle, true); this.shuttle.shine(this.golden); this.burst.clear(); this.streaks.forEach(s => s.clear()) }
 
   // ---- Replays ----
   watch(clip: Clip, hold: boolean) {

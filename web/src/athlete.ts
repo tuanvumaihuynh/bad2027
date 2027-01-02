@@ -396,9 +396,9 @@ export class Athlete {
     return out.set(this.root.position.x + x * s * this.hand, y, this.root.position.z + z * s)
   }
 
-  // Puts the player somewhere without a move: at the start, and when a replay cuts in or out.
-  place(x: number, z: number) {
-    this.taking = this.tauntT = -1; this.taunting = 0; this.teased = true
+  // Puts the player somewhere without a move: at the start, and when a replay cuts in or out, maybe `danced` seconds into a taunt.
+  place(x: number, z: number, danced = 0) {
+    this.taking = -1; this.join(danced); this.teased = true
     this.played = null; this.dive = null
     this.wasHit = true   // a picture that cuts in after a hit does not show the hit
     this.turn = this.turnV = this.backed = this.loaded = 0
@@ -410,11 +410,12 @@ export class Athlete {
   }
 
   /** Puts the player on their mark for a serve as if they had stood there for a while: the pose, both feet and the free hand are settled before anyone looks. */
-  arrive(p: PlayerState, sc: Scene) {
+  arrive(p: PlayerState, sc: Scene, danced = 0) {
     this.place(p.x, p.z); this.weight = 0
-    for (let i = 0; i < 24; i++) this.update(1 / 30, p, sc)
-    this.falls.length = 0
+    for (let i = 0; i < 24; i++) { this.join(danced); this.update(1 / 30, p, sc) }
+    this.join(danced); this.falls.length = 0
   }
+  private join(danced: number) { this.tauntT = danced > 0 ? danced : -1; this.taunting = clamp(danced / 0.22, 0, 1) }
 
   private m1 = new THREE.Matrix4(); private m2 = new THREE.Matrix4(); private m3 = new THREE.Matrix4(); private m4 = new THREE.Matrix4()
   /** How a bone has moved since rest. */
