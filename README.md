@@ -34,6 +34,7 @@ two minutes; it is also under How to play. The game speaks English and Vietnames
 | Space | Jump: a steeper smash with L, a chop with J |
 | Shift | Leave a shuttle that is flying out |
 | Esc | Pause |
+| 1 | Dance to tease the rival, in a match |
 | R | See the last point again |
 | H | Show or hide the list of keys |
 
@@ -127,6 +128,10 @@ slower, hits softer and misses more. The Stamina rating makes it last, a light p
 one can smash, the more a smash costs. The better the computer plays, the sooner it expects nothing but smashes, or
 smashes at the lines: one at the body, a drop or a clear then catches it.
 
+Press 1 in a match for a taunt, a dance of two seconds. Độ Mixy has the dance of a won point, only wilder, and the others share one. Before a serve the
+shuttle goes along in the hand. It is only a picture: the match does not wait for it, and any other key ends it at once. A friend sees it, replays show it, and the computer now and then dances after a fine point of
+its own. It has no touch button yet.
+
 To play a friend, choose **Play a friend**, pick a player and send the link. The match starts
 when both are ready. Nobody needs an account; a name is asked for and may stay empty. It has no pause and no replays, because neither
 can stop the other's game. Whoever loses the connection has ten seconds to come back. Switching to another tab, or
@@ -166,6 +171,7 @@ In `web/src`:
 - `showcase.ts` shows the players and rackets behind the menus, and takes the picture of each player for the tiles of the select screen as soon as `cast.ts` has them ready.
 - `tape.ts` keeps the best points of a match, and `replayer.ts` lets the player stop them, step through, look around with the mouse and save a picture.
 - `walkon.ts` holds the walk-on before a match against the computer: how each player walks, the tunnel and the camera. It plays while one of the two has not been seen yet since the page opened, and any key of the game skips it.
+- `taunt.ts` turns a press into a dance: one bit among the keys of each step, which the match carries along and never reads. The dances are in `MANNERS` of `poses.ts`.
 - `drill.ts` counts what comes back in the two drills of the machine, against smashes and drives. `DRILLS` in `sim.ts` holds their places and speeds.
 - `roster.ts` lists players and rackets with their stats, and in `STYLES` how the computer likes to play each of them.
 - `athlete.ts` turns a match into a moving body, using the strokes in `poses.ts`. `grip.ts` fits the fingers to the handle, for a forehand and a backhand grip.
@@ -190,7 +196,7 @@ node dev/gaps.mjs             # builds the page and lists the frames over 30 ms 
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
 bun dev/gripcheck.ts               # fails if fingers leave the handle, joints bend too far or the arm jumps
 bun dev/stillcheck.ts              # fails if the arms shake on the menu screens
-bun dev/handcheck.ts               # fails if a player goes through their own racket while waiting, cheering or walking on
+bun dev/handcheck.ts               # fails if a player goes through their own racket while waiting, cheering, taunting or walking on, slides a foot in a taunt, or serves from the wrong place after one
 bun dev/neckcheck.ts               # fails if the neck of Chiharu Shinda's head and that of her body show as two
 bun dev/walkcheck.ts               # fails if a planted foot slides in the walk-on, a shoe goes through the floor, a joint snaps or shakes, or the free arm goes through the strings
 bun dev/savecheck.ts               # fails if a dive or another save misses, or puts the body, clothes or racket through the floor, the net or the trunk
@@ -198,6 +204,7 @@ bun dev/linkcheck.ts               # fails if a slow, stalled or dead way betwee
 bun dev/stepcheck.ts               # fails if the feet fall behind a fast player, or shoes squeak at the wrong moment
 bun dev/feelcheck.ts               # fails if clean hits are miscounted, the applause runs into the serve, the view crops the baseline, the ring lies about where a block works, the shuttle turns over wrongly or a replay runs at the wrong pace, or the marks of a serve lie or show to the rival
 bun dev/viewcheck.ts               # fails if too many shots leave the picture, or the camera jerks, moves for a flat shot or is late for your hit
+bun dev/tauntcheck.ts              # fails if a taunt changes anything in a match, outlasts another key, or is lost or seen twice by a friend
 bun dev/netplay.ts            # two sides on made-up networks: they must stay the same
 bun dev/body.ts               # fails on holes, bad bone weights, skin through cloth or slow builds
 ```
@@ -205,6 +212,7 @@ bun dev/body.ts               # fails on holes, bad bone weights, skin through c
 On the dev server, `/viewer.html?all=1` lines up all players,
 `/viewer.html?id=dang&stroke=smash&view=side` shows a stroke frame by frame,
 `/film.html?stroke=clear&id=yin` films an overhead backhand from real play as a strip,
+`/film.html?taunt=1&id=mixy&views=front,game` a taunt, with `&serve=1` before a serve,
 `/film.html?save=dive+right&id=yin&from=-0.4&to=1.4` a dive (or `dive+left`, `dive+forwards`, `legs`, `behind`, or the computer's own, `dive+rival+left` and `dive+rival+right`, best with `&views=foe`),
 `/heads.html` shows the faces and `/rackets.html` the rackets. To let a script
 play through real key events, run `await import("/dev/bot.js"); bot.on = true`

@@ -64,7 +64,7 @@ async function tour(w, h, touch) {
   if (!touch) { await page.setViewportSize({ width: w, height: 600 }); await see("player-low"); await page.setViewportSize({ width: w, height: h }) }   // a small laptop
   await press("#player-confirm"); await see("racket"); await press("#racket-confirm"); await see("setup"); await press("#s-opp-val"); await see("rival"); await press("[data-p='momoto']"); await press("#player-confirm"); assert.deepEqual(await ev(() => [game.menu.screen, game.menu.choice.rival]), ["setup", "momoto"], "the opponent is chosen from the tiles")
   await press("[data-level='0']"); await press("#setup-start"); await wait(700); await see("walkon"); await (touch ? page.touchscreen.tap(w - 33, 31) : page.keyboard.press("Enter")); await wait(700); await see("serve"); assert.equal(await ev(() => game.menu.screen), "hud", "skipping the walk-on pauses nothing")
-  if (touch) await fingers()
+  if (touch) await fingers(); else await taunt()
   await run("game.play.sim.m.phase === 1 && game.play.sim.m.rally > 0"); await see("rally"); await pause(); await see("pause"); await press("[data-pause-idx='0']")
   // No replay starts by itself, and the one that is asked for begins at the serve.
   await run("game.play.canRepeat"); if (await ev(() => game.play.tape.playing)) wrong.push(`${w}x${h}: a replay started by itself`)
@@ -79,6 +79,14 @@ async function tour(w, h, touch) {
   if (reports !== 1) wrong.push(`${w}x${h}: practice was reported as a match`)
   await ctx.close(); return { wrong, shown }
 
+  // The dance of the one who serves, with the shuttle in hand. A key that runs ends it at once, and a replay shows it again.
+  async function taunt() {
+    const on = () => ev(() => game.play.athletes.map(a => a.tauntT >= 0))
+    if (!(await ev(() => game.play.serving))) await run("game.play.serving")
+    await page.keyboard.press("Digit1"); await wait(500); await see("taunt"); if (!(await on())[0]) wrong.push(`${w}x${h}: no taunt`)
+    await page.keyboard.down("KeyD"); await wait(80); await page.keyboard.up("KeyD"); if ((await on())[0]) wrong.push(`${w}x${h}: a taunt goes on after another key`)
+    await wait(700); await page.keyboard.press("Digit1"); await wait(200); await page.keyboard.press("KeyK"); await wait(150); if (!(await ev(() => game.play.me.stroke))) wrong.push(`${w}x${h}: a taunt holds up the serve`)
+  }
   // The drill of drives: chosen on the pause screen, and with its key, then one sent at the body is driven back.
   async function drives() {
     for (let i = 0; i < 3; i++) await press("[data-pause-idx='2']")

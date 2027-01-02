@@ -165,7 +165,7 @@ function onCourt() {
   const practice = play.mode === "practice"
   showcase.clear(); ending = speedFor = served = 0; rally = phase = -1; tip("")
   stripes(play.picks[0].player, play.picks[1].player)
-  $("#hud-drill").hidden = !practice || menu.mode === "lesson"; $("#hud-board").hidden = $("#hud-rally").hidden = practice
+  $("#hud-drill").hidden = !practice || menu.mode === "lesson"; $("#hud-board").hidden = $("#hud-rally").hidden = $("#key-taunt").hidden = practice
   $("#hud-speed").classList.remove("is-visible"); $("#hud-call").className = "hud-call"
   if (menu.mode === "lesson") lesson.start(); else lesson.stop()
   keys(menu.keysShown, false)
@@ -252,7 +252,7 @@ addEventListener("hashchange", () => { const code = location.hash.slice(1); if (
 
 // ---- What the player does ----
 // Where an action counts now. What a key means depends on it.
-const place = (): Place => walkOn.on ? "court" : play.tape.playing && menu.screen !== "pause" ? replayer.alone ? "clips" : "replay" : menu.screen === "hud" ? "court" : "menu"
+const place = (): Place => walkOn.on ? "court" : play.tape.playing && menu.screen !== "pause" ? replayer.alone ? "clips" : "replay" : menu.screen === "hud" ? play.mode === "practice" ? "court" : "match" : "menu"
 // Every source ends here, but for what it holds down on court. `again` means the action is held and repeats.
 function act(a: Action, again = false) {
   // Anything goes straight to the serve, and does nothing else. What chose the match may still be down.
@@ -272,9 +272,9 @@ function act(a: Action, again = false) {
 addEventListener("keydown", e => {
   const at = place(), a = actionOf(at, e.code)
   if (a) device.use("keys")
-  if (!a || e.metaKey || e.ctrlKey || e.altKey && at !== "court" || !walkOn.on && replayer.keeps(e)) return
+  if (!a || e.metaKey || e.ctrlKey || e.altKey && at !== "court" && at !== "match" || !walkOn.on && replayer.keeps(e)) return
   e.preventDefault()
-  if (at === "court" && !walkOn.on && isMove(a)) { if (!e.repeat) input.keys.press(e.code) } else act(a, e.repeat)
+  if ((at === "court" || at === "match") && !walkOn.on && isMove(a)) { if (!e.repeat) input.keys.press(e.code, at) } else act(a, e.repeat)
 })
 addEventListener("keyup", e => input.keys.release(e.code))
 // A stopped replay stays in view for whoever leaves to take a picture of it.
@@ -313,7 +313,7 @@ function frame(now: number) {
 }
 function tick(real: number) {
   clock += real
-  pads.update(device.touch && !device.upright && place() === "court" && !walkOn.on, play.serving)
+  pads.update(device.touch && !device.upright && menu.screen === "hud" && !play.tape.playing && !walkOn.on, play.serving)
   online.update()
   // Someone who goes back to choose again is not ready.
   if (online.lobby.ready && menu.screen !== "lobby") online.tell({ ready: false })

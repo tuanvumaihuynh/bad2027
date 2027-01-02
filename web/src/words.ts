@@ -83,7 +83,7 @@ export const VI = {
   "Your serve: {drop} short, {clear} high, aim with {aim}": "Bạn giao cầu: {drop} ngắn, {clear} cao, ngắm bằng {aim}", "{leave} leaves a shuttle that is flying out": "{leave} để bỏ quả cầu sắp ra ngoài", "Use {up} as you let go of a smash to follow it to the net": "Vừa thả cú đập vừa dùng {up} để lao theo lên lưới", "{jump} jumps for a steeper smash": "{jump} để nhảy, đập sẽ cắm hơn", "{jump} with {drop} chops: it looks like a jump smash and falls short": "{jump} cùng {drop} là chặt cầu: trông như nhảy đập mà cầu rơi ngắn",
   "{clear} aimed long with {aimUp} clears fast over a rival at the net": "{clear} rồi ngắm xa bằng {aimUp}: phông nhanh qua đầu đối thủ đang ở gần lưới",
   "Against a smash, run into the ring and press {drop} to block": "Bị đập thì chạy vào vòng, bấm {drop} để đỡ", "{smash} sends a smash straight back, if you time it": "{smash} trả thẳng cú đập, nếu canh đúng lúc",
-  "run, aim": "chạy, ngắm", "drop, block": "bỏ nhỏ, đỡ", "clear, lift": "phông, hất", "smash, drive": "đập, tạt", "jump": "nhảy", "leave it": "bỏ cầu", "hide this": "ẩn bảng này",
+  "run, aim": "chạy, ngắm", "drop, block": "bỏ nhỏ, đỡ", "clear, lift": "phông, hất", "smash, drive": "đập, tạt", "jump": "nhảy", "dance": "nhảy trêu", "leave it": "bỏ cầu", "hide this": "ẩn bảng này",
 
   // The lesson
   "Run to the ring": "Chạy tới vòng tròn", "The shuttle comes down there. The ring turns green once you are in it.": "Cầu sẽ rơi ở đó. Vào trong vòng thì vòng chuyển sang xanh lá.",
