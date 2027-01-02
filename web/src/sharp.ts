@@ -55,8 +55,8 @@ export class Sharpness {
     const { up, down } = this, from = this.ratio
     // One bad span, as while something loads, is no reason. Slower than when it last did not help, it may help now.
     if (this.slow > 1 && from > LEAST && (down.left <= 0 || fps < down.fps * 0.85)) {
-      // Where every picture waits for the screen, a small step can bring nothing and half the pixels twice the speed.
-      this.ratio = Math.max(LEAST, from * (down.wait > SOON ? STEP * STEP : STEP)); up.left = Math.max(up.left, up.wait)
+      // Where every picture waits for the screen, a small step can bring nothing and a big one twice the speed: each failure makes the next one bigger.
+      this.ratio = Math.max(LEAST, from * STEP ** Math.min(5, 1 + Math.log2(down.wait / SOON))); up.left = Math.max(up.left, up.wait)
     } else if (this.slow !== 1 && from < this.top && up.left <= 0) { this.ratio = Math.min(this.top, from / STEP); up.left = up.wait }
     else return
     this.trial = { from, fps }
