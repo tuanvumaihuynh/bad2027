@@ -2,11 +2,14 @@
 import { Sharpness } from "../src/sharp"
 
 // At second `t`: what the graphics card needs at two pixels a point and the processor beside it, in ms, and how often the screen shows a picture.
-interface Machine { card?: (t: number) => number, busy?: (t: number) => number, hertz?: number, top?: number }
-function run({ card = () => 8, busy = () => 0, hertz = 60, top = 2 }: Machine, seconds: number) {
+// With `waits` every picture is held until the screen is ready for it. Times vary by 3%, the same in every run.
+interface Machine { card?: (t: number) => number, busy?: (t: number) => number, hertz?: number, top?: number, waits?: boolean }
+function run({ card = () => 8, busy = () => 0, hertz = 60, top = 2, waits = false }: Machine, seconds: number) {
   const s = new Sharpness(top), seen: { t: number, ratio: number, ms: number }[] = [], changes: number[] = []
+  let seed = 1
+  const vary = () => { seed = seed * 16807 % 2147483647; return 1 + 0.06 * (seed / 2147483647 - 0.5) }
   for (let t = 0; t < seconds;) {
-    const ms = Math.max(1000 / hertz, card(t) * (s.ratio / 2) ** 2, busy(t)); t += ms / 1000
+    const tick = 1000 / hertz, work = Math.max(card(t) * (s.ratio / 2) ** 2, busy(t)) * vary(), ms = waits ? Math.max(1, Math.ceil(work / tick)) * tick : Math.max(tick, work); t += ms / 1000
     if (s.after(ms / 1000)) changes.push(t)
     seen.push({ t, ratio: s.ratio, ms })
   }
@@ -27,6 +30,7 @@ for (const hertz of [30, 48, 50]) {
   check(`${hertz} Hz is sharp after any start`, worst < 0.02 && most < 20, `at worst ${pc(worst)} blurred and ${most} changes in 14 minutes`)
 }
 { const r = run({ card: () => 34 }, 600); check("a weak card runs smoothly", r.rough(60) < 0.06 && r.mean(60) > 1.3, `${pc(r.rough(60))} slow, ratio ${r.mean(60).toFixed(2)}`) }
+for (const ms of [20, 24, 28, 30, 40]) { const r = run({ card: () => ms, waits: true }, 600); check(`a card of ${ms} ms that waits for the screen runs smoothly`, r.rough(60) < 0.06 && r.mean(60) > 1, `${pc(r.rough(60))} slow, ratio ${r.mean(60).toFixed(2)}`) }
 { const r = run({ card: () => 120 }, 300); check("a very weak card gets few pixels", r.mean(60) < 0.95, `ratio ${r.mean(60).toFixed(2)}`) }
 { const r = run({ card: () => 40, busy: () => 24 }, 600); check("no fewer pixels than help", r.mean(60) > 1.3, `ratio ${r.mean(60).toFixed(2)} with a weak card and a busy processor`) }
 { const r = run({ card: t => t < 300 ? 60 : 8, busy: t => t % 60 < 0.1 ? 400 : 0 }, 900); check("a card that recovers is sharp again, in spite of a hitch a minute", r.blurred(380) < 0.02, `${pc(r.blurred(380))} blurred afterwards`) }
