@@ -59,7 +59,7 @@ export class Stage {
     if (Math.abs(c.fov - now) > 0.02) { c.fov = now; c.updateProjectionMatrix() }
   }
 
-  /** After every frame, with the seconds since the one before. */
+  /** Before every picture, which a new size would wipe, with the seconds since the one before. */
   tune(dt: number) { if (this.sharp.after(dt)) this.resize() }
 
   /** Resolves when the graphics card knows the hall. */

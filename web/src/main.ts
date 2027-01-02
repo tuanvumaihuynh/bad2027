@@ -309,7 +309,7 @@ function frame(now: number) {
   const since = (now - last) / 1000, real = Math.min(0.05, since); last = now
   if (document.hidden || real <= 0) return
   tick(real)
-  stage.render(); stage.tune(since)
+  stage.tune(since); stage.render()
 }
 function tick(real: number) {
   clock += real
