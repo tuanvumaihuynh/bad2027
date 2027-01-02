@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5188",
     "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit && bun dev/textcheck.ts && bun dev/inputcheck.ts",
+    "check": "tsc --noEmit && bun dev/textcheck.ts && bun dev/inputcheck.ts && bun dev/sharpcheck.ts",
     "screens": "node dev/screens.mjs"
   },
   "dependencies": {

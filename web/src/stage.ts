@@ -3,6 +3,7 @@ import * as THREE from "three"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { buildArena } from "./arena"
 import type { Graphics } from "./device"
+import { Sharpness } from "./sharp"
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer
@@ -17,13 +18,11 @@ export class Stage {
   private eye = new THREE.Vector3(0, 4.4, 11.6)
   private at = new THREE.Vector3(0, 1, -1)
   private jolt = new THREE.Vector3()
-  private ratio: number
-  private frames = 0
-  private spent = 0
+  private sharp: Sharpness
   private clock = 0
 
   constructor(canvas: HTMLCanvasElement, graphics: Graphics) {
-    this.ratio = Math.min(devicePixelRatio, graphics.ratio)
+    this.sharp = new Sharpness(Math.min(devicePixelRatio, graphics.ratio))
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" })
     r.shadowMap.enabled = true
     r.toneMapping = THREE.ACESFilmicToneMapping
@@ -36,7 +35,7 @@ export class Stage {
   }
 
   private resize() {
-    this.renderer.setPixelRatio(this.ratio)
+    this.renderer.setPixelRatio(this.sharp.ratio)
     this.renderer.setSize(innerWidth, innerHeight, false)
     this.camera.aspect = innerWidth / innerHeight
     this.camera.updateProjectionMatrix()
@@ -60,13 +59,8 @@ export class Stage {
     if (Math.abs(c.fov - now) > 0.02) { c.fov = now; c.updateProjectionMatrix() }
   }
 
-  // Lowers the resolution when the machine cannot hold 60 frames a second.
-  tune(dt: number) {
-    this.frames++; this.spent += dt
-    if (this.frames < 90) return
-    const fps = this.frames / this.spent; this.frames = this.spent = 0
-    if (fps < 52 && this.ratio > 0.8) { this.ratio = Math.max(0.8, this.ratio * 0.85); this.resize() }
-  }
+  /** Before every picture, which a new size would wipe, with the seconds since the one before. */
+  tune(dt: number) { if (this.sharp.after(dt)) this.resize() }
 
   /** Resolves when the graphics card knows the hall. */
   async ready() { await this.renderer.compileAsync(this.scene, this.camera) }
@@ -76,7 +70,7 @@ export class Stage {
   // The view without any menu, at least 1920 pixels wide and signed with the name of the game.
   picture(): Promise<Blob | null> {
     const r = this.renderer, from = r.domElement
-    const out = document.createElement("canvas"), g = out.getContext("2d")!, w = out.width = Math.max(1920, Math.round(innerWidth * this.ratio)), h = out.height = Math.round(w * innerHeight / innerWidth)
+    const out = document.createElement("canvas"), g = out.getContext("2d")!, w = out.width = Math.max(1920, Math.round(innerWidth * this.sharp.ratio)), h = out.height = Math.round(w * innerHeight / innerWidth)
     try { r.setPixelRatio(1); r.setSize(w, h, false); this.render(); g.drawImage(from, 0, 0) } finally { this.resize(); this.render() }
     g.fillStyle = "#f4f6f2"; g.shadowColor = "rgba(7, 10, 16, .7)"; g.shadowBlur = w * 0.006
     g.font = `800 ${w * 0.026}px "Archivo Variable", sans-serif`; g.textAlign = "right"; g.fillText("BAD2027", w * 0.975, h - w * 0.022)

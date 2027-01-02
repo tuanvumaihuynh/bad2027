@@ -306,10 +306,10 @@ const eye = new THREE.Vector3(), at = new THREE.Vector3()
 let last = performance.now(), clock = 0
 function frame(now: number) {
   requestAnimationFrame(frame)
-  const real = Math.min(0.05, (now - last) / 1000); last = now
+  const since = (now - last) / 1000, real = Math.min(0.05, since); last = now
   if (document.hidden || real <= 0) return
   tick(real)
-  stage.render(); stage.tune(real)
+  stage.tune(since); stage.render()
 }
 function tick(real: number) {
   clock += real

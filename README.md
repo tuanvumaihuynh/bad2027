@@ -164,7 +164,7 @@ In `web/src`:
 
 - `main.ts` joins the parts, `menu.ts` holds the screens, `play.ts` one session on court, `lesson.ts` the first lesson.
 - `actions.ts` lists everything a player can do, its key and its touch button. `input.ts` turns keys into the bits that one step of the match reads, and `thumbs.ts` does so for two thumbs: both are a `Source`, and the game does not know which one plays. `pads.ts` draws the touch controls and follows the fingers. Everything else, from the menus to the texts, speaks of actions only.
-- `device.ts` is the only place that asks what the game runs on: what the player uses now, how the screen is held, and which row of the `GRAPHICS` table draws it.
+- `device.ts` is the only place that asks what the game runs on: what the player uses now, how the screen is held, and which row of the `GRAPHICS` table draws it. `sharp.ts` lowers the pixels when the graphics card cannot keep up, and raises them again.
 - `words.ts` holds every text in both languages. The English one is the key, so a text without a translation does not compile. Texts in `index.html` are looked up there too.
 - `online.ts` takes a match against a friend from the invitation to the end. In `net/`, `link.ts` carries packets, `duel.ts` keeps two clocks and matches together, `rollback.ts` goes back and forward, and `fresh.ts` makes sure a stroke is heard once.
 - `view.ts` places the camera of a match and draws it back while a high shot is up, by the flight still ahead of the shuttle.
@@ -190,7 +190,7 @@ In `web/src`:
 
 ```sh
 sh sim/check.sh               # rules, chops, stamina, difficulty, balance, the drills, feints, saves, turning the back, two thumbs and the styles of the computer, some minutes
-cd web && pnpm check          # types; no text or file but actions.ts names a key; keys and thumbs play the same shots
+cd web && pnpm check          # types; no text or file but actions.ts names a key; keys and thumbs play the same shots; the picture gets sharp again after a bad moment
 pnpm screens                  # every screen at 1168x730, and by touch at 844x390 and 667x375: nothing outside, cut off, too small for a finger or held down; needs Chrome, or its path in CHROME
 node dev/gaps.mjs             # builds the page and lists the frames over 30 ms after the cover lifts, then on the way into a match; `built quick` uses the last build and does not wait
 bun dev/motion.ts 60 5 wey yin   # racket-to-shuttle error, foot slide, joint speed
